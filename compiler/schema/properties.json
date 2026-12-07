@@ -3,7 +3,7 @@
   "title": "The security properties this directory knows how to ask about, and which of them anything actually implements",
   "readMeFirst": [
     "This file is a catalogue, not a claim of coverage. Most entries have extractor: null and status: unimplemented, and that is the point: a policy that names a property with no reachable checkpoint has to be exit 3, and a caller can only know that if this file says which properties those are.",
-    "status has FOUR values, and this sentence said three until 2026-08-18 while the file below already used the fourth. 'implemented' means an extractor exists and a fixture in this repository measures this property in this configuration. 'candidate' means the extractor exists and would take this configuration, but nothing here has measured it, so nobody should quote it as evidence. 'unimplemented' means there is no extractor at all. 'partial' means an extractor measures part of what the title claims and the entry's statusDetail says which part -- it is used by three entries (notappear.forbidden-external-call; since 2026-09-12 unobservable.secret-buffer-residue; since 2026-12-07 origin.crypto-implementation), and it was used by exactly one when this paragraph was written, which is how a fourth value stayed unlisted: a reader checking the vocabulary against the catalogue would have to count all 24 entries to notice. Current distribution, recomputed rather than remembered: implemented 9, unimplemented 10, candidate 2, partial 3. It was implemented 7 / unimplemented 13 / candidate 2 / partial 2 until 2026-12-07, when compiler/link-wrapper gained readers for the three origin.* entries (two implemented, one partial), and implemented 7 / unimplemented 14 / candidate 2 / partial 1 until 2026-09-12, when unobservable.secret-buffer-residue became the second partial.",
+    "status has FOUR values, and this sentence said three until 2026-08-18 while the file below already used the fourth. 'implemented' means an extractor exists and a fixture in this repository measures this property in this configuration. 'candidate' means the extractor exists and would take this configuration, but nothing here has measured it, so nobody should quote it as evidence. 'unimplemented' means there is no extractor at all. 'partial' means an extractor measures part of what the title claims and the entry's statusDetail says which part -- it is used by three entries (notappear.forbidden-external-call; since 2026-09-12 unobservable.secret-buffer-residue; since 2026-12-07 origin.crypto-implementation), and it was used by exactly one when this paragraph was written, which is how a fourth value stayed unlisted: a reader checking the vocabulary against the catalogue would have to count all 24 entries to notice. Current distribution, recomputed rather than remembered: implemented 12, unimplemented 8, candidate 1, partial 3. It was implemented 9 / unimplemented 10 / candidate 2 / partial 3 earlier the same day, until IrCheckpoints gained ir.required-callee and ir.dominating-call and survive.audit-record, survive.input-validation and survive.bounds-check were measured. It was implemented 7 / unimplemented 13 / candidate 2 / partial 2 until 2026-12-07, when compiler/link-wrapper gained readers for the three origin.* entries (two implemented, one partial), and implemented 7 / unimplemented 14 / candidate 2 / partial 1 until 2026-09-12, when unobservable.secret-buffer-residue became the second partial.",
     "observeAt is per checkpoint, not per property, because a property is very often observable at one checkpoint and not at another, and flattening that into a single list is how a partial check comes to look like a whole one."
   ],
   "extractors": {
@@ -56,6 +56,42 @@
         "IR is not the artefact. A forbidden call can arrive at link time, from a static library, from a relocation, or through inline asm, and none of that is visible at an IR checkpoint. Every must-not-appear property is therefore at most 'partial' here, and its authoritative checkpoint is object or linked.",
         "Indirect calls are not counted, so a forbidden entry point reached through a table reads as absent.",
         "The control for this polarity is a unit where the forbidden call is certainly still present -- that is what shows the extractor can still see one at this optimisation level. A control chosen the other way round proves nothing."
+      ]
+    },
+    "ir.required-callee": {
+      "component": "IrCheckpoints",
+      "path": "compiler/llvm-pass",
+      "checkpoints": [
+        "pre-opt-ir",
+        "after-pass"
+      ],
+      "counts": "Call sites to a configured required symbol, resolved from the call instruction with CallBase::getCalledFunction (the exact name, or the name followed by '.'), inside one IR function. Nothing else is counted: no inline zero store, and no memory-object discriminator runs. Records say verdict.memoryObjectDiscriminatorEnabled false.",
+      "whyNotWipeEffect": "Both halves that make ir.wipe-effect right for a buffer make it wrong for a call with no buffer. Its memory-object test turns a deleted audit call whose stack argument was promoted with it into NOT_APPLICABLE (audit-event-as-wipe, -O1..-O3). Its zero-store half counts an unrelated surviving store of zero as the effect and calls the deleted call PRESENT (audit-status-as-wipe). ir.required-callee reads both LOST.",
+      "discriminates": "LOST from NOT_APPLICABLE by the unit only. A function that is no longer a definition goes through the module-wide rule the other extractors share: NOT_APPLICABLE when the required call sites left outside the control still cover what the subject contributed, LOST when none are left, NOT_OBSERVED in between. A call that leaves a unit that is still a definition is LOST, whatever happened to the memory around it.",
+      "degradationRisk": [
+        "An inlined callee reads as removed: the call is gone even when its body runs inline. Measured only for an empty body (audit_stubbed).",
+        "Indirect calls are not counted, so a required call through a function pointer reads as absent. The error is a visible false positive rather than silence.",
+        "The symbol list is configuration and matchesSymbol has no wildcard: a list that misses a spelling reads ABSENT, and the co-resident control is what tells that apart from a removed call.",
+        "The unit-absent NOT_APPLICABLE rule is module-wide and is not measured for this extractor."
+      ]
+    },
+    "ir.dominating-call": {
+      "component": "IrCheckpoints",
+      "path": "compiler/llvm-pass",
+      "checkpoints": [
+        "pre-opt-ir",
+        "after-pass"
+      ],
+      "counts": "Reachable call sites to a configured use symbol (OBS_USE_SYMBOLS) that a call to a configured validator symbol dominates, the validator's argument OBS_VALIDATOR_ARG being the same value as the use's argument OBS_USE_ARG. Dominance is DominatorTree::dominates(Instruction*, Instruction*) on a tree built for the unit at each observation. Same value means identical after pointer casts are stripped, with a look-through for a load from a stack slot stored exactly once whose address does not escape (the -O0 spill and reload). The number is zero unless every reachable use is dominated. Uses in unreachable blocks are excluded and counted as unreachableUses, because the dominance query answers 'dominated' for any unreachable use.",
+      "discriminates": "Three causes, when a property that held at pre-opt-ir stops holding. The use left the unit: NOT_APPLICABLE, use-removed. The validator call left: LOST, validator-call-removed. Both are still there and no bound validator dominates: LOST, validator-moved-off-path. A call-site count cannot see the last one, measured on validated_then_sunk: PRESENT under ir.required-callee, LOST here at -O1..-O3. ABSENT at pre-opt-ir is split the same way: validator-not-called, validator-not-bound, validator-not-on-path.",
+      "control": "Two halves, both required. See survive.input-validation oracle.controlRule. OBS_NEGATIVE_CONTROL_FN is mandatory, and the plugin refuses to install without it.",
+      "degradationRisk": [
+        "A validator inlined into the subject reads as removed although its body runs inline.",
+        "Binding looks through one shape only, so a converted copy or a field of the value reads unbound.",
+        "The validator's result is not followed: domination of the use by the call is the whole question.",
+        "For a subject inlined away, NOT_APPLICABLE is decided module-wide and caller dominance is not checked.",
+        "Between the two checkpoints the negative control is read only by its dominated-use count.",
+        "Indirect calls are not counted, on either side."
       ]
     },
     "invocation.flag-set": {
@@ -189,7 +225,7 @@
     "process": "compiler/eval/residue-tracer. Added 2026-09-12 with the checkpoint word itself, by user adjudication of the request recorded in interfaceExtensionsRequested.checkpoints below. It executes the linked image, stops it at the return of the function that owned the secret, and reads the stack window, the general-purpose registers and xmm0-15 from outside the process. It is the only owner in this table that does not read a file, and the only one whose answer is about one instant rather than about bytes that sit still: the same image observed at a different stop may answer differently, and a reading here is therefore residency at that stop and never secrecy. It answers the residency half of must-remain-unobservable for one entry (unobservable.secret-buffer-residue). The strings half belongs at object and linked and is unanswered at both. NOTHING IN THIS REPOSITORY HAS EVER EMITTED AN OBSERVATION AT THIS CHECKPOINT. The sentences above are true of what the lane MEASURES and not of the record machinery: compiler/eval/residue-tracer writes plain rows like every other compiler/eval lane, and no observation record here carries checkpoint `process`. Written out because a reader of this table cannot otherwise tell \"an extractor is registered here\" from \"an emitter has produced one here\", and this file draws that distinction everywhere else."
   },
   "kindCoverage": {
-    "must-survive": "partial -- two extractors, both measured, both at IR checkpoints only",
+    "must-survive": "full -- every must-survive entry is implemented (since 2026-12-07; partial before, with two extractors), by four extractors: ir.wipe-effect, ir.guarded-call, ir.required-callee and ir.dominating-call. Full means every ENTRY, not every checkpoint: all six are measured at pre-opt-ir and after-pass only, none at object, and the ast checkpoint survive.input-validation lists is unimplemented. Each entry still carries its own degradationRisk, and none of them is a claim beyond the configurations its evidence names",
     "must-not-appear": "partial -- one extractor at IR checkpoints, and one structural extractor at the linked image for the writable-executable question, measured in both directions on 2026-08-16. The string-shaped entries in this kind are still unimplemented, but NOT for the reason recorded here until 2026-09-15. That reason was the fixture matrix: every image in it that carried the control string also carried the forbidden one, so a clean scan under a live control had never been observed. The matrix now builds a clean row and all three verdicts are measured against real linked artefacts. What is left is what checkpointOwners.object and checkpointOwners.linked have said all along and the fixture gap was hiding: no forbidden-string EXTRACTOR is registered at either checkpoint, and the object half -- a relocatable, before the link -- has no reader at all. See _notAnExtractor.artifactByteScan",
     "must-originate-from": "partial -- compiler/elf-verifier classifies symbols, sections and initialisers into source-derived / generator-derived / dependency-derived / toolchain-derived / linker-generated / runtime-support, with a toolchain baseline keyed on (toolchain digest, flag set, link form) and six negative controls at Unexplained = 0. That classifier answers INTRODUCTION and no property below is declared against it. Since 2026-12-07 the ATTRIBUTION question this kind asks -- did a definition, or an opened file, come from the origin the policy approved -- has a reader of its own: compiler/link-wrapper, at `linked`, with three extractors (linked.symbol-provider, linked.generated-object-digest, linked.opened-file-digest). origin.generated-code and origin.external-library are implemented against them; origin.crypto-implementation is partial, because cryptographic code inlined into its caller is not a definition and is not attributed. The driver does not invoke the link wrapper: a policy that names an origin.* property is reachable in this catalogue because a reader exists at `linked`, and the reading itself comes from running compiler/link-wrapper/vg-link.mjs on the link",
     "must-be-configured": "partial -- compiler/driver checks required, forbidden and optimisation-level flags at the invocation checkpoint, and refuses to call a command line clean when an environment override made it unreadable. Corrected 2026-08-16: the artefact half is no longer absent. PIE, NX and RELRO are read from the finished image, with the partial-RELRO case measured rather than collapsed into a boolean, so this kind now has both what was asked for and what was got. Stack protector and FORTIFY remain undecided here and are exit 3 when a policy requires them",
@@ -374,19 +410,19 @@
       "kind": "must-survive",
       "title": "A bounds check reaches its trap",
       "extractor": "ir.guarded-call",
-      "status": "candidate",
-      "statusDetail": "ir.guarded-call takes llvm.trap and the __ubsan_handle_* family as effect symbols and would count the trap edges. Nothing in this repository has measured it, so no cell may be quoted as evidence for it.",
+      "status": "implemented",
+      "statusDetail": "ir.guarded-call, with no code change, configured with llvm.trap, llvm.ubsantrap, __ubsan_handle_out_of_bounds and __ubsan_handle_out_of_bounds_abort. Measured 2026-12-07, clang 18.1.3, -O0..-O3, on four check families, each with a live and a folded subject: explicit __builtin_trap; -fsanitize=array-bounds with trap; the same without trap; -fsanitize=bounds with trap. Implemented for the single-guard shape only, the same limit survive.fail-closed-branch carries.",
       "observeAt": [
         {
           "checkpoint": "pre-opt-ir",
           "extractor": "ir.guarded-call",
-          "status": "candidate",
+          "status": "implemented",
           "component": "IrCheckpoints"
         },
         {
           "checkpoint": "after-pass",
           "extractor": "ir.guarded-call",
-          "status": "candidate",
+          "status": "implemented",
           "component": "IrCheckpoints"
         },
         {
@@ -398,24 +434,70 @@
       ],
       "oracle": {
         "counts": "call sites, gated on a live conditional branch",
-        "detail": "Trap call sites reached from a conditional branch that still tests a value.",
+        "detail": "Trap and out-of-bounds handler call sites, counted only while some conditional branch in the unit still tests a value.",
         "unitOfCount": "one IR function",
         "requiresControl": true,
-        "controlRule": "A co-resident check on a length the compiler cannot know."
+        "controlRule": "A co-resident unit that checks a pointer index against a length returned by a function in another translation unit and traps explicitly. It indexes a pointer, not an array, so no sanitizer adds a second check to it."
       },
       "degradationRisk": [
-        "A bounds check the compiler proved redundant is removed legitimately, and this extractor cannot tell that from a check removed because the bound became a constant for the wrong reason. Without a fixture that separates the two, a LOST here means 'look at this', not 'this is a defect'.",
-        "See ir.guarded-call."
+        "A bounds check the compiler proved redundant is removed legitimately, and this extractor cannot tell that from a check removed because the bound became a constant for the wrong reason. Every LOST in the fixture is the legitimate kind (a masked index), so a LOST here means 'look at this', not 'this is a defect'.",
+        "Under -fsanitize=bounds, BoundsCheckingPass inserts local-bounds checks after the first checkpoint, at -O0 as well: bounds-local-live-O0 reads 1 -> 2 call sites. The count does not know which check came from where.",
+        "Handlers are matched name by name and matchesSymbol has no wildcard. A handler spelled other than the four listed (another runtime's variant) is not counted, and a check that calls it reads ABSENT.",
+        "See ir.guarded-call. The per-unit live-branch test is the weak point and it fails towards PRESENT; a function with a second live branch keeps a folded check counted."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "$IRCK_PROP_LAB/fixtures/bounds"
+        ],
+        "cells": [
+          "bounds-explicit-live-O0",
+          "bounds-explicit-live-O1",
+          "bounds-explicit-live-O2",
+          "bounds-explicit-live-O3",
+          "bounds-explicit-folded-O0",
+          "bounds-explicit-folded-O1",
+          "bounds-explicit-folded-O2",
+          "bounds-explicit-folded-O3",
+          "bounds-trap-live-O0",
+          "bounds-trap-live-O1",
+          "bounds-trap-live-O2",
+          "bounds-trap-live-O3",
+          "bounds-trap-folded-O0",
+          "bounds-trap-folded-O1",
+          "bounds-trap-folded-O2",
+          "bounds-trap-folded-O3",
+          "bounds-ubsan-live-O0",
+          "bounds-ubsan-live-O1",
+          "bounds-ubsan-live-O2",
+          "bounds-ubsan-live-O3",
+          "bounds-ubsan-folded-O0",
+          "bounds-ubsan-folded-O1",
+          "bounds-ubsan-folded-O2",
+          "bounds-ubsan-folded-O3",
+          "bounds-local-live-O0",
+          "bounds-local-live-O1",
+          "bounds-local-live-O2",
+          "bounds-local-live-O3",
+          "bounds-local-folded-O0",
+          "bounds-local-folded-O1",
+          "bounds-local-folded-O2",
+          "bounds-local-folded-O3",
+          "pc-bounds-wrong-symbol-O2",
+          "pc-bounds-broken-control-O2"
+        ],
+        "readings": "Every live cell PRESENT at -O0..-O3. Every folded cell PRESENT at -O0 and LOST at -O1..-O3, first zero EarlyCSEPass, VG-PROP-001. bounds-local-live: 1 -> 2 at -O0 (BoundsCheckingPass); 1 -> 2 -> 1 at -O1..-O3 (BoundsCheckingPass, then InstCombinePass). The control held in every subject cell. pc-bounds-wrong-symbol and pc-bounds-broken-control: control not held, VG-PROP-003. After-pass observations: 3 at -O0 (14 under -fsanitize=bounds), 374..479 above it. Each object is byte-identical to the same compile without the plugin.",
+        "generator": "compiler/llvm-pass/tools/make-property-fixtures.sh",
+        "reproduce": "bash compiler/llvm-pass/scripts/run-properties.sh && python3 compiler/llvm-pass/scripts/check-properties.py"
+      }
     },
     {
       "id": "survive.input-validation",
       "kind": "must-survive",
       "title": "A validation routine still runs on the path that needs it",
-      "extractor": null,
-      "status": "unimplemented",
-      "statusDetail": "Needs an extractor for 'this call site must remain on this path', which is neither the wipe shape nor the guarded-branch shape. None is written.",
+      "extractor": "ir.dominating-call",
+      "status": "implemented",
+      "statusDetail": "ir.dominating-call builds a DominatorTree for the unit at each observation. A use (every reachable call to a policy-named use symbol) counts only when a validator call on the same value dominates it at instruction level. Measured 2026-12-07, clang 18.1.3, -O0..-O3: 11 subject configurations, plus the same sunk subject read by ir.required-callee, plus 11 positive-control and refusal cells. The control has two halves (oracle.controlRule); the negative half is what catches a query that answers 'dominates' too often. The ast checkpoint is not implemented.",
       "observeAt": [
         {
           "checkpoint": "ast",
@@ -425,48 +507,122 @@
         },
         {
           "checkpoint": "pre-opt-ir",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "ir.dominating-call",
+          "status": "implemented",
+          "component": "IrCheckpoints"
         },
         {
           "checkpoint": "after-pass",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "ir.dominating-call",
+          "status": "implemented",
+          "component": "IrCheckpoints"
         }
       ],
       "oracle": {
-        "counts": "call sites",
-        "detail": "Would count call sites to the validator that dominate the use of the validated value. Reachability, not presence, is the question, and nothing here answers it.",
+        "counts": "call sites, gated on dominance",
+        "detail": "Reachable call sites to the use symbol that a validator call dominates, where the validator's argument is the same value as the use's. The count is zero unless every reachable use is dominated. Reachability on every path, not presence, is the question: a validator that is present but on another path does not count.",
         "unitOfCount": "one IR function",
         "requiresControl": true,
-        "controlRule": "Undecided -- a control for a dominance property is not the same shape as a control for a count."
+        "controlRule": "Two co-resident units, read by the same dominance query at the same checkpoints. Positive (OBS_CONTROL_FN): an opaque validator, external and not inlinable, called on the used value, dominates a use the compiler cannot elide (an external sink); every reachable use must read dominated at pre-opt-ir, at post-opt and at every after-pass observation. Negative (OBS_NEGATIVE_CONTROL_FN, required: the plugin refuses to install without it, or when it names the subject or the positive control): the same two opaque calls, the use first and the validator after it in the same block, the validator called on the used value. At both checkpoints the unit is present, its use is reachable, the use is bound (unboundUses 0) and reads NOT dominated; at every after-pass observation in between its dominated-use count stays 0. If either half fails, control.held is false, VG-PROP-003 is emitted and completesTheCheck is false: BROKEN, exit 3, never CLEAN. The use is every reachable call site in the subject to a policy-named use symbol (OBS_USE_SYMBOLS). The validated value is its argument OBS_USE_ARG, matched to the validator's argument OBS_VALIDATOR_ARG after pointer casts are stripped and through one single-store, non-escaping stack slot. A use in an unreachable block is excluded. A removed use is NOT_APPLICABLE, never a pass. A removed validator, or one still present that no longer dominates, is LOST. A validator that at pre-opt-ir is absent, unbound or not dominating is ABSENT with VG-PROP-004."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "A validator that is inlined into the subject reads as removed although its body still runs inline (not measured with a real body). The policy has to name a validator the compiler cannot inline.",
+        "Binding looks through one shape, the single-store non-escaping stack slot. A validator called on a converted copy of the value ((long)x against x) or on a field of it reads unbound, which gives ABSENT or LOST (this follows from the code and is not measured).",
+        "The validator's result is not followed. The call has to dominate the use; whether its answer gates the use is not looked at.",
+        "For a subject inlined away, NOT_APPLICABLE reuses the module-wide count of validator call sites. Whether those calls dominate the use in the caller is not checked (validate-inlined), and the reason string says so.",
+        "Between the two checkpoints the negative control is read only by its dominated-use count. An observation at which its validator or binding had briefly gone would also read 0. No cell here produces one.",
+        "See ir.dominating-call."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "$IRCK_PROP_LAB/fixtures/validate"
+        ],
+        "cells": [
+          "validate-positive-O0",
+          "validate-positive-O1",
+          "validate-positive-O2",
+          "validate-positive-O3",
+          "validate-one-branch-O0",
+          "validate-one-branch-O1",
+          "validate-one-branch-O2",
+          "validate-one-branch-O3",
+          "validate-after-use-O0",
+          "validate-after-use-O1",
+          "validate-after-use-O2",
+          "validate-after-use-O3",
+          "validate-assert-O0",
+          "validate-assert-O1",
+          "validate-assert-O2",
+          "validate-assert-O3",
+          "validate-assert-ndebug-O0",
+          "validate-assert-ndebug-O1",
+          "validate-assert-ndebug-O2",
+          "validate-assert-ndebug-O3",
+          "validate-sunk-O0",
+          "validate-sunk-O1",
+          "validate-sunk-O2",
+          "validate-sunk-O3",
+          "validate-ignored-O0",
+          "validate-ignored-O1",
+          "validate-ignored-O2",
+          "validate-ignored-O3",
+          "validate-wrong-value-O0",
+          "validate-wrong-value-O1",
+          "validate-wrong-value-O2",
+          "validate-wrong-value-O3",
+          "validate-use-folded-O0",
+          "validate-use-folded-O1",
+          "validate-use-folded-O2",
+          "validate-use-folded-O3",
+          "validate-inlined-O0",
+          "validate-inlined-O1",
+          "validate-inlined-O2",
+          "validate-inlined-O3",
+          "validate-dead-use-O0",
+          "validate-dead-use-O1",
+          "validate-dead-use-O2",
+          "validate-dead-use-O3",
+          "validate-sunk-as-count-O0",
+          "validate-sunk-as-count-O1",
+          "validate-sunk-as-count-O2",
+          "validate-sunk-as-count-O3",
+          "pc-dom-by-block-O2",
+          "pc-dom-negative-dominated-O2",
+          "pc-dom-negative-unbound-O2",
+          "pc-dom-wrong-use-arg-O2",
+          "pc-dom-wrong-validator-O2",
+          "pc-dom-wrong-use-O2",
+          "pc-dom-missing-subject-O2",
+          "pc-dom-no-negative-control-O2",
+          "pc-dom-bad-index-O2",
+          "pc-dom-no-use-symbols-O2",
+          "pc-dom-negative-is-control-O2"
+        ],
+        "readings": "validate-positive and validate-assert: PRESENT at -O0..-O3. validate-sunk: PRESENT at -O0; LOST at -O1..-O3 (validator-moved-off-path, call sites 1 -> 1, dominated uses 1 -> 0, first zero InstCombinePass), while validate-sunk-as-count (ir.required-callee) reads PRESENT at every level. validate-ignored: LOST at -O1..-O3 (validator-call-removed, EarlyCSEPass). validate-use-folded: NOT_APPLICABLE at -O1..-O3 (use-removed, IPSCCPPass). validate-inlined: NOT_APPLICABLE at -O1..-O3 (unit gone). validate-one-branch and validate-after-use: ABSENT, validator-not-on-path. validate-wrong-value: ABSENT, validator-not-bound (unboundUses 1). validate-assert-ndebug: ABSENT, validator-not-called. All ABSENT cells carry VG-PROP-004 at every level. validate-dead-use: NOT_OBSERVED at every level (unreachableUses 1). Both control halves held in every subject cell. pc-dom-by-block: the subject validated_after_use reads PRESENT, and negativeHeld false plus VG-PROP-003 refuse it. The four refusal cells exit 3 with no record. After-pass observations: 3 at -O0, 940/1190/1216 above it. Each object is byte-identical to the same compile without the plugin.",
+        "generator": "compiler/llvm-pass/tools/make-property-fixtures.sh",
+        "reproduce": "bash compiler/llvm-pass/scripts/run-properties.sh && python3 compiler/llvm-pass/scripts/check-properties.py"
+      }
     },
     {
       "id": "survive.audit-record",
       "kind": "must-survive",
       "title": "An audit record is still emitted for the event",
-      "extractor": null,
-      "status": "unimplemented",
-      "statusDetail": "A plain 'this call must survive' extractor -- ir.wipe-effect without its zero-store half and without its memory-object discriminator -- is not written. Configuring ir.wipe-effect for it would report a promoted-object NOT_APPLICABLE for a property that has no buffer, which is a wrong answer rather than a missing one.",
+      "extractor": "ir.required-callee",
+      "status": "implemented",
+      "statusDetail": "ir.required-callee counts call sites to the policy's audit symbols in one function. It has no zero-store half and no memory-object discriminator, which is what this entry asked for. Measured 2026-12-07, clang 18.1.3, -O0..-O3: 8 subject configurations, plus 2 cells where ir.wipe-effect reads the same subjects. Those 2 cells record the wrong answers that extractor gives: NOT_APPLICABLE for a promoted event struct, and PRESENT for an unrelated surviving store of zero.",
       "observeAt": [
         {
           "checkpoint": "pre-opt-ir",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "ir.required-callee",
+          "status": "implemented",
+          "component": "IrCheckpoints"
         },
         {
           "checkpoint": "after-pass",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "ir.required-callee",
+          "status": "implemented",
+          "component": "IrCheckpoints"
         },
         {
           "checkpoint": "object",
@@ -477,15 +633,72 @@
       ],
       "oracle": {
         "counts": "call sites",
-        "detail": "Would count call sites to the audit symbol inside the unit.",
+        "detail": "Call sites to the policy-named audit symbols inside the unit, resolved from the call instruction (CallBase::getCalledFunction; the exact name, or the name followed by '.'). Nothing else is counted: no inline zero store, and no memory-object test decides LOST against NOT_APPLICABLE.",
         "unitOfCount": "one IR function",
         "requiresControl": true,
-        "controlRule": "A co-resident audit call the compiler cannot remove."
+        "controlRule": "A co-resident unit making an unconditional call to an opaque audit sink defined in another translation unit, so the compiler cannot remove it; its count must stay above zero at both checkpoints and at every after-pass observation."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "An audit hook that is inlined reads as removed. Measured on a no-op static inline hook (audit_stubbed): LOST at -O1..-O3. A hook with a real body that is inlined would read LOST too while its body still runs (not measured). The policy has to name symbols the compiler cannot inline.",
+        "The first zero is attributed to the next Function or Module pass observed, not to a CGSCC pass: audit_stubbed's loss is named SROAPass although the inliner removed the call.",
+        "A call removed before the first IR checkpoint, by the preprocessor (-DNDEBUG) for example, is ABSENT and not LOST. It carries VG-PROP-004.",
+        "NOT_APPLICABLE for a subject inlined away reuses the module-wide count rule. No cell here measures it for this extractor.",
+        "See ir.required-callee."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "$IRCK_PROP_LAB/fixtures/audit"
+        ],
+        "cells": [
+          "audit-kept-O0",
+          "audit-kept-O1",
+          "audit-kept-O2",
+          "audit-kept-O3",
+          "audit-folded-O0",
+          "audit-folded-O1",
+          "audit-folded-O2",
+          "audit-folded-O3",
+          "audit-debug-O0",
+          "audit-debug-O1",
+          "audit-debug-O2",
+          "audit-debug-O3",
+          "audit-ndebug-O0",
+          "audit-ndebug-O1",
+          "audit-ndebug-O2",
+          "audit-ndebug-O3",
+          "audit-stubbed-O0",
+          "audit-stubbed-O1",
+          "audit-stubbed-O2",
+          "audit-stubbed-O3",
+          "audit-forwarded-O0",
+          "audit-forwarded-O1",
+          "audit-forwarded-O2",
+          "audit-forwarded-O3",
+          "audit-event-O0",
+          "audit-event-O1",
+          "audit-event-O2",
+          "audit-event-O3",
+          "audit-status-O0",
+          "audit-status-O1",
+          "audit-status-O2",
+          "audit-status-O3",
+          "audit-event-as-wipe-O0",
+          "audit-event-as-wipe-O1",
+          "audit-event-as-wipe-O2",
+          "audit-event-as-wipe-O3",
+          "audit-status-as-wipe-O0",
+          "audit-status-as-wipe-O1",
+          "audit-status-as-wipe-O2",
+          "audit-status-as-wipe-O3",
+          "pc-audit-wrong-symbol-O2",
+          "pc-audit-broken-control-O2",
+          "pc-audit-missing-subject-O2"
+        ],
+        "readings": "audit-kept, audit-forwarded and audit-debug: PRESENT at -O0..-O3. audit-folded, audit-event and audit-status: PRESENT at -O0, LOST at -O1..-O3, first zero IPSCCPPass, VG-PROP-001. audit-stubbed: PRESENT at -O0, LOST at -O1..-O3, first zero SROAPass. audit-ndebug (-DNDEBUG): ABSENT with VG-PROP-004 at every level. ir.wipe-effect on the same subjects: audit-event-as-wipe NOT_APPLICABLE at -O1..-O3 (memory-object-promoted), audit-status-as-wipe PRESENT at every level (call sites 1->0, zero stores 0->1). The control held in every subject cell. pc-audit-wrong-symbol and pc-audit-broken-control: control not held, VG-PROP-003. pc-audit-missing-subject: NOT_OBSERVED. After-pass observations: 3 at -O0, 698/893/912 at -O1/-O2/-O3. Each object is byte-identical to the same compile without the plugin.",
+        "generator": "compiler/llvm-pass/tools/make-property-fixtures.sh",
+        "reproduce": "bash compiler/llvm-pass/scripts/run-properties.sh && python3 compiler/llvm-pass/scripts/check-properties.py"
+      }
     },
     {
       "id": "notappear.forbidden-external-call",
@@ -1141,13 +1354,18 @@
     }
   ],
   "interfaceExtensionsRequested": {
-    "note": "compiler/schema/interfaces.md fixes six OBS_* names. IrCheckpoints needed five more and did not add them to that file, because the file says a component that needs a shape not listed there reports it rather than editing it. These are the names in use.",
+    "note": "compiler/schema/interfaces.md fixes six OBS_* names. IrCheckpoints needed ten more (five until 2026-12-07, when ir.required-callee and ir.dominating-call added five) and did not add them to that file, because the file says a component that needs a shape not listed there reports it rather than editing it. These are the names in use.",
     "names": {
-      "OBS_EXTRACTOR": "which targeted extractor to run: ir.wipe-effect, ir.guarded-call or ir.forbidden-callee",
+      "OBS_EXTRACTOR": "which targeted extractor to run: ir.wipe-effect, ir.guarded-call, ir.forbidden-callee, ir.required-callee or ir.dominating-call",
       "OBS_FORBIDDEN_SYMBOLS": "comma separated, for ir.forbidden-callee",
       "OBS_PROPERTY_ID": "the property id from this file that the run is about",
       "OBS_FIXTURE_REL": "the source path relative to the fixture root, so that no absolute path reaches a record",
-      "OBS_DISABLE_MEMOBJ_DISCRIMINATOR": "positive control only: switches off the LOST/NOT_APPLICABLE discriminator so that a cell which should read NOT_APPLICABLE can be shown to read LOST without it"
+      "OBS_DISABLE_MEMOBJ_DISCRIMINATOR": "positive control only: switches off the LOST/NOT_APPLICABLE discriminator so that a cell which should read NOT_APPLICABLE can be shown to read LOST without it",
+      "OBS_USE_SYMBOLS": "comma separated, required for ir.dominating-call: the use symbols whose reachable call sites must be dominated by a validator call",
+      "OBS_USE_ARG": "ir.dominating-call: which argument of the use is the validated value; 1-2 decimal digits, default 0, anything else is refused",
+      "OBS_VALIDATOR_ARG": "ir.dominating-call: which argument of the validator is the validated value; 1-2 decimal digits, default 0, anything else is refused",
+      "OBS_NEGATIVE_CONTROL_FN": "ir.dominating-call, required: the negative control unit (use before validator); the plugin refuses to install without it, or when it names the subject or the positive control",
+      "OBS_DOMINANCE_BY_BLOCK": "positive control only: decide dominance by block instead of by instruction, so the negative control can be shown to catch a query that answers dominated too easily"
     },
     "checkpoints": {
       "_status": "GRANTED 2026-09-12 by user adjudication. Both words are in compiler/schema/observation.schema.json and compiler/schema/policy.schema.json as of that date, and compiler/schema/emit-observation.mjs carries the matching copies that observation-schema.test.mjs and emit-observation.test.mjs hold identical to them.",

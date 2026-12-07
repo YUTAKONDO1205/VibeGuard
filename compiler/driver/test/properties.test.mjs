@@ -116,18 +116,50 @@ test('a kind that disagrees with the catalogue is a finding, not a pass', () => 
   assert.equal(r.findings[0].id, 'VG-CFG-017');
 });
 
+// These two used real entries as their examples -- survive.input-validation as
+// "unimplemented" and survive.bounds-check as "candidate" -- and both were
+// promoted on 2026-12-07, which turned two tests of the refusal into two
+// failures that said nothing about it. MECHANISM, on synthetic catalogues, the
+// same way the status-vocabulary test below already is, so that promoting an
+// entry can never again make these stop testing what they are named for.
+function oneEntryCatalogue(status) {
+  const checkpoints = status === 'unimplemented'
+    ? [{ checkpoint: 'pre-opt-ir', extractor: null, status: 'unimplemented', component: null }]
+    : [{ checkpoint: 'pre-opt-ir', extractor: 'ir.synthetic', status, component: 'Synthetic' }];
+  return {
+    kindCoverage: { 'must-survive': 'partial -- one extractor, measured' },
+    byId: new Map([[`synth.${status}`, {
+      id: `synth.${status}`, kind: 'must-survive', status,
+      extractor: status === 'unimplemented' ? null : 'ir.synthetic', checkpoints,
+    }]]),
+  };
+}
+
 test('a property the catalogue marks unimplemented has no reachable checkpoint', () => {
-  const r = checkProperties([{ id: 'survive.input-validation', kind: 'must-survive' }], CATALOGUE);
+  const r = checkProperties([{ id: 'synth.unimplemented', kind: 'must-survive' }], oneEntryCatalogue('unimplemented'));
   assert.equal(r.complete, false);
   assert.equal(r.entries[0].verdict, 'property-unimplemented');
   assert.equal(r.findings[0].id, 'VG-CFG-018');
 });
 
 test('a candidate property is not usable — the catalogue says it must not be quoted as evidence', () => {
-  const r = checkProperties([{ id: 'survive.bounds-check', kind: 'must-survive' }], CATALOGUE);
+  const r = checkProperties([{ id: 'synth.candidate', kind: 'must-survive' }], oneEntryCatalogue('candidate'));
   assert.equal(r.complete, false);
   assert.equal(r.entries[0].verdict, 'property-candidate');
   assert.match(r.findings[0].detail, /candidate/);
+});
+
+test('the real catalogue still has at least one unimplemented entry, and each is refused', () => {
+  // FACT, kept beside the mechanism so the real file is still exercised: every
+  // entry the catalogue marks unimplemented must be refused as such. The count
+  // is not pinned -- promotions move it -- but zero is refused, because a loop
+  // over nothing would pass.
+  const unimplemented = [...CATALOGUE.byId.values()].filter((e) => e.status === 'unimplemented');
+  assert.ok(unimplemented.length > 0, 'no unimplemented entry left; rewrite this test rather than let it pass empty');
+  for (const e of unimplemented) {
+    const r = checkProperties([{ id: e.id, kind: e.kind }], CATALOGUE);
+    assert.equal(r.entries[0].verdict, 'property-unimplemented', `${e.id} was not refused as unimplemented`);
+  }
 });
 
 // Rewritten 2026-09-12, the same way and for the same reason as the block below:
@@ -186,15 +218,16 @@ test('a partial property is refused, and told it is half-measured rather than un
 
 test('declaring partial did not make any property reachable that was not', () => {
   // The danger a vocabulary change carries is that it turns a refusal into a
-  // pass. Measured over the whole catalogue rather than argued: exactly nine
+  // pass. Measured over the whole catalogue rather than argued: exactly twelve
   // entries are reachable, and none of them is a partial one. (Seven until
-  // 2026-12-07, when origin.generated-code and origin.external-library were
-  // promoted; origin.crypto-implementation became partial the same day and is
-  // NOT among the nine -- which is this test doing its job.)
+  // 2026-12-07. That day origin.generated-code and origin.external-library were
+  // promoted, and origin.crypto-implementation became partial and is NOT among
+  // them -- which is this test doing its job; then survive.audit-record,
+  // survive.bounds-check and survive.input-validation were measured.)
   const reachable = [...CATALOGUE.byId.values()]
     .filter((e) => checkProperties([{ id: e.id, kind: e.kind }], CATALOGUE).entries[0].verdict === 'reachable')
     .map((e) => e.id).sort();
-  assert.equal(reachable.length, 9, `reachable: ${reachable.join(', ')}`);
+  assert.equal(reachable.length, 12, `reachable: ${reachable.join(', ')}`);
   for (const id of reachable) {
     assert.equal(CATALOGUE.byId.get(id).status, 'implemented',
       `${id} is reachable but its status is not implemented`);
