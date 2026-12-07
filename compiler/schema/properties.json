@@ -3,7 +3,7 @@
   "title": "The security properties this directory knows how to ask about, and which of them anything actually implements",
   "readMeFirst": [
     "This file is a catalogue, not a claim of coverage. Most entries have extractor: null and status: unimplemented, and that is the point: a policy that names a property with no reachable checkpoint has to be exit 3, and a caller can only know that if this file says which properties those are.",
-    "status has FOUR values, and this sentence said three until 2026-08-18 while the file below already used the fourth. 'implemented' means an extractor exists and a fixture in this repository measures this property in this configuration. 'candidate' means the extractor exists and would take this configuration, but nothing here has measured it, so nobody should quote it as evidence. 'unimplemented' means there is no extractor at all. 'partial' means an extractor measures part of what the title claims and the entry's statusDetail says which part -- it is used by two entries (notappear.forbidden-external-call and, since 2026-09-12, unobservable.secret-buffer-residue), and it was used by exactly one when this paragraph was written, which is how a fourth value stayed unlisted: a reader checking the vocabulary against the catalogue would have to count all 24 entries to notice. Current distribution, recomputed rather than remembered: implemented 7, unimplemented 13, candidate 2, partial 2. It was implemented 7 / unimplemented 14 / candidate 2 / partial 1 until 2026-09-12, when unobservable.secret-buffer-residue became the second partial.",
+    "status has FOUR values, and this sentence said three until 2026-08-18 while the file below already used the fourth. 'implemented' means an extractor exists and a fixture in this repository measures this property in this configuration. 'candidate' means the extractor exists and would take this configuration, but nothing here has measured it, so nobody should quote it as evidence. 'unimplemented' means there is no extractor at all. 'partial' means an extractor measures part of what the title claims and the entry's statusDetail says which part -- it is used by three entries (notappear.forbidden-external-call; since 2026-09-12 unobservable.secret-buffer-residue; since 2026-12-07 origin.crypto-implementation), and it was used by exactly one when this paragraph was written, which is how a fourth value stayed unlisted: a reader checking the vocabulary against the catalogue would have to count all 24 entries to notice. Current distribution, recomputed rather than remembered: implemented 9, unimplemented 10, candidate 2, partial 3. It was implemented 7 / unimplemented 13 / candidate 2 / partial 2 until 2026-12-07, when compiler/link-wrapper gained readers for the three origin.* entries (two implemented, one partial), and implemented 7 / unimplemented 14 / candidate 2 / partial 1 until 2026-09-12, when unobservable.secret-buffer-residue became the second partial.",
     "observeAt is per checkpoint, not per property, because a property is very often observable at one checkpoint and not at another, and flattening that into a single list is how a partial check comes to look like a whole one."
   ],
   "extractors": {
@@ -123,6 +123,58 @@
         "Residue-after-erasure on real cryptographic code is not this lane's finding and must not be quoted as one: Simon, Chisnall and Anderson established it in 2018 with Valgrind-based taint tracking, including that most of what survives is short fragments from the ABI, calling conventions and register spills. What is new here is an external observer on a STOCK, unmodified binary at a defined stop, coupled per cell to a differential-compilation verdict, with co-resident controls that qualify the reader.",
         "Every cell is one WSL Ubuntu-24.04 box, one kernel, one libc, x86-64, and this lane's own fixture shapes. Nothing here transfers to a second machine without being measured there."
       ]
+    },
+    "linked.symbol-provider": {
+      "component": "LinkWrapper",
+      "path": "compiler/link-wrapper",
+      "checkpoints": [
+        "linked"
+      ],
+      "counts": "Definitions of each symbol a policy.link.symbolProviders rule names, read from the link map the wrapper itself made the linker write (a caller-supplied map is refused, VG-LINK-007), each attributed to the input that provided it -- an object, or an archive member as lib.a(member.o) -- and matched against the rule's providers with the matcher allowedObjects uses (exact, glob, or basename when the pattern has no slash), an archive member also matching through its archive. A definition from any other input is VG-LINK-012. Counted per definition, so a local copy beside an approved global one is one finding, not zero and not two.",
+      "whyItIsHere": "allowedObjects answers whether an input may be linked; it cannot answer whether a named symbol may come from that input. An application object authorised to be linked that defines aes_encrypt itself keeps the approved archive member from ever being extracted, and every check the link wrapper had before 2026-12-07 reported that link clean. This is the reader origin.crypto-implementation said was missing.",
+      "discriminates": "An unapproved provider from an attribution step that resolved nothing. Each rule names a control symbol whose provider is known; no definition of it in the map, or one attributed to another input, makes the rule BROKEN at exit 3, and any VG-LINK-012 read under a broken control is counted as unverified and not reported. Also ABSENT from APPROVED: a named symbol with no definition in the map is exit 3, never a pass.",
+      "degradationRisk": [
+        "A function the optimiser inlined away leaves no symbol in the map. Measured 2026-12-07: a static aes_encrypt beside the approved archive, kept out of line with noinline, is attributed and reported (org-crypto-twin, exit 2); the same source without noinline at -O2 is folded into main, the map carries only the archive's definition, and the link reads clean at exit 0 (org-crypto-inlined). The hand-rolled code is in the image and nothing here attributes it. This is the one risk in this list that errs towards a pass.",
+        "Definitions in a shared library are not in a map: a .so contributes no input section. A named symbol provided by one reads ABSENT and the rule is exit 3 (measured: org-crypto-shared, where the control lives in the same .so and is BROKEN too). The bytes of that library are linked.opened-file-digest's question, not this one's.",
+        "Only lld's map format is parsed. Under GNU ld the attribution resolves nothing and the control reads BROKEN, exit 3 (measured: org-crypto-bfd and the live bfd case). gold was not measured.",
+        "Providers are matched by name. Any archive called libapproved.a satisfies providers [\"libapproved.a\"], wherever the search found it; the bytes are pinned separately by linked.opened-file-digest, and a policy that means this code from these bytes names the archive in both.",
+        "The map does not record binding. A local and a global definition of one name are both attributed and both judged.",
+        "Symbol names are exact strings as the map prints them, with no globs. Only C symbols were measured; lld demangles C++ names in its map by default and nothing here has been run against one."
+      ]
+    },
+    "linked.generated-object-digest": {
+      "component": "LinkWrapper",
+      "path": "compiler/link-wrapper",
+      "checkpoints": [
+        "linked"
+      ],
+      "counts": "For each object policy.link.generatedObjects records, the sha256 of the file the linker's own input trace says it opened, against the digest recorded at generation time, together with the definitions the lld map attributes to that object. A mismatch is VG-LINK-013 and names those definitions.",
+      "whyItIsHere": "origin.generated-code had no reader. The permitted origin of a generated object's definitions is the recorded generator's output for the recorded input, and the one thing about that output visible at the link is its bytes.",
+      "discriminates": "A regenerated or hand-edited object from a digest step that returned nothing. The control is a symbol defined by one of the recorded objects whose digest is expected to match; no definition of it, or a definition from an object that was not digested or does not match, is BROKEN at exit 3. A recorded object the link never opened (NOT_LINKED) and one that could not be digested (NOT_DIGESTED) are each exit 3 by name.",
+      "degradationRisk": [
+        "generator and inputSha256 are carried into the record and NOT verified. What is compared is the object's bytes with the recorded digest; that the recorded generator, given the recorded input, produced those bytes is the generation record's claim, and checking it belongs to whatever wrote the record.",
+        "Only the object is compared. The generated source's own digest is not visible at the link.",
+        "The digest is read after the link, because the trace exists only then. A file replaced between the linker reading it and the wrapper reading it is digested as the replacement.",
+        "A generated object that arrives as an archive member is not digested (NOT_DIGESTED, exit 3).",
+        "Attribution needs lld's map. Under GNU ld the control is BROKEN and a mismatch that was read is held back as unverified rather than reported (measured: the live bfd case)."
+      ]
+    },
+    "linked.opened-file-digest": {
+      "component": "LinkWrapper",
+      "path": "compiler/link-wrapper",
+      "checkpoints": [
+        "linked"
+      ],
+      "counts": "Every file the linker's own input trace (-Wl,-t, read from the linker's stdout) names -- objects, shared libraries, and for an extracted archive member the archive it came out of -- digested with sha256 after the link and compared, by basename, with policy.link.pinnedLibraries. A file with a pinned basename and other bytes is VG-LINK-014, wherever the search found it. Every opened file's digest is in the record, pinned or not.",
+      "whyItIsHere": "A name match is not a library. allowedLibraries authorises by name, and a file with the authorised name and different bytes passed it; so did the same name resolved from a search directory the command line never mentions. The file list comes from the trace and not from the command line because the command line does not say where a search ended.",
+      "discriminates": "Same name, different bytes from a clean link -- measured for a shared library and for a static archive overwritten in place under the pinned name and path, and for a shared library resolved through LIBRARY_PATH from a directory the recorded command line never names. Also a digest step that returned nothing from a clean link: the control pin must be opened and MATCH, otherwise BROKEN at exit 3, and a pin no opened file matches is NOT_OPENED, exit 3.",
+      "degradationRisk": [
+        "lld's trace omits an archive from which no member was extracted, so a pin on it reads NOT_OPENED, exit 3. GNU ld's trace lists every archive it walks, once per pass (libgcc.a four times in the measured link).",
+        "The digest is read after the link, because the trace exists only then. A file replaced between the linker reading it and the wrapper reading it is digested as the replacement.",
+        "A pin is a basename. A library linked under another name is compared by no pin: the pin reads NOT_OPENED (exit 3) and the substitute is allowedLibraries' question.",
+        "Under GNU ld the pins are read from bfd's trace and work (measured clean and substituted), but every bfd link is exit 3 for an unrelated reason -- the entry point cannot be resolved without an lld map -- so a clean bfd pin reading arrives inside an exit 3. The record says which reason it was.",
+        "A redirecting linker script is not followed by this reader: what is compared is what the trace names. Measured: GNU ld's trace names both the libc.so script and libc.so.6; lld's names libc.so.6 only."
+      ]
     }
   },
   "checkpointOwners": {
@@ -131,7 +183,7 @@
     "pre-opt-ir": "IrCheckpoints (compiler/llvm-pass).",
     "after-pass": "PropertyObserver (compiler/pass-instrumentation/observer), which records (pass, IR unit) pairs and the whole state history.",
     "object": "Partially owned. compiler/elf-verifier reads objects and linked images for the INTRODUCTION question -- what appeared that no permitted origin explains. It does not yet answer the must-not-appear or must-remain-unobservable questions at THIS checkpoint, which need a forbidden-string extractor and an artefact-side secret-residue extractor, neither of which exists. Corrected 2026-09-12: a secret-residue extractor does now exist, but it reads a running process and is registered at `process`, not here -- it was registered at `linked` for part of that same day, before the word `process` existed; checkpointOwners.linked below carries that retraction -- so the object half of both questions is still unanswered.",
-    "linked": "compiler/elf-verifier, same scope and same limit as object. Corrected twice on 2026-09-12. The first correction said the linked image has a SECOND reader now, compiler/eval/residue-tracer, which runs it and looks for a known tracer in memory at a defined stop. The second withdraws that: running an image is not reading it, and the only reason that reader was filed here was that the checkpoint enum had no word for an observation taken from a running process. It has one now -- see `process` below -- and the reader has moved to it. So this checkpoint is owned by compiler/elf-verifier alone again, and NEITHER half of the must-remain-unobservable question is answered here: not the forbidden-string half, which still has no extractor, and not the residency half, which is answered one checkpoint further on. Recording the retraction rather than editing the first sentence away, because a reader of the old line would otherwise have no way to see that the answer moved.",
+    "linked": "compiler/elf-verifier, same scope and same limit as object. Corrected twice on 2026-09-12. The first correction said the linked image has a SECOND reader now, compiler/eval/residue-tracer, which runs it and looks for a known tracer in memory at a defined stop. The second withdraws that: running an image is not reading it, and the only reason that reader was filed here was that the checkpoint enum had no word for an observation taken from a running process. It has one now -- see `process` below -- and the reader has moved to it. So this checkpoint is owned by compiler/elf-verifier alone again, and NEITHER half of the must-remain-unobservable question is answered here: not the forbidden-string half, which still has no extractor, and not the residency half, which is answered one checkpoint further on. Recording the retraction rather than editing the first sentence away, because a reader of the old line would otherwise have no way to see that the answer moved. Added 2026-12-07: compiler/link-wrapper is a second reader at this checkpoint, for the must-originate-from kind only. It reads the link map it made lld write and the linker's own input trace, and answers where a named definition came from (linked.symbol-provider), whether a recorded generated object is the recorded bytes (linked.generated-object-digest), and whether an opened file with a pinned basename is the pinned bytes (linked.opened-file-digest). It answers neither half of the must-remain-unobservable question either.",
     "invocation": "compiler/driver normalises the command line, including the tokens behind -Xclang, -Wl, and a response file, and checks flags.required / flags.forbidden / flags.optLevels against the policy -- and the environment override that edits the line before clang sees it. That is the must-be-configured kind, at this checkpoint, implemented.",
     "artifact": "compiler/elf-verifier reads the finished binary structurally (Elf64_Ehdr / Elf64_Phdr / dynamic entries) rather than by parsing a tool's prose. Corrected 2026-08-16: this said policy.artifact.require has no consumer, and it now has one -- lib/artifact-policy.mjs decides PIE, NX, full RELRO and writable-executable sections, and artefact-require.mjs is its command line. Four of the names a policy may use are still not decided here (stack-protector, fortify, no-debug-path, build-id) and each is exit 3 when required rather than a pass, so the checkpoint is owned but not completely.",
     "process": "compiler/eval/residue-tracer. Added 2026-09-12 with the checkpoint word itself, by user adjudication of the request recorded in interfaceExtensionsRequested.checkpoints below. It executes the linked image, stops it at the return of the function that owned the secret, and reads the stack window, the general-purpose registers and xmm0-15 from outside the process. It is the only owner in this table that does not read a file, and the only one whose answer is about one instant rather than about bytes that sit still: the same image observed at a different stop may answer differently, and a reading here is therefore residency at that stop and never secrecy. It answers the residency half of must-remain-unobservable for one entry (unobservable.secret-buffer-residue). The strings half belongs at object and linked and is unanswered at both. NOTHING IN THIS REPOSITORY HAS EVER EMITTED AN OBSERVATION AT THIS CHECKPOINT. The sentences above are true of what the lane MEASURES and not of the record machinery: compiler/eval/residue-tracer writes plain rows like every other compiler/eval lane, and no observation record here carries checkpoint `process`. Written out because a reader of this table cannot otherwise tell \"an extractor is registered here\" from \"an emitter has produced one here\", and this file draws that distinction everywhere else."
@@ -139,7 +191,7 @@
   "kindCoverage": {
     "must-survive": "partial -- two extractors, both measured, both at IR checkpoints only",
     "must-not-appear": "partial -- one extractor at IR checkpoints, and one structural extractor at the linked image for the writable-executable question, measured in both directions on 2026-08-16. The string-shaped entries in this kind are still unimplemented, but NOT for the reason recorded here until 2026-09-15. That reason was the fixture matrix: every image in it that carried the control string also carried the forbidden one, so a clean scan under a live control had never been observed. The matrix now builds a clean row and all three verdicts are measured against real linked artefacts. What is left is what checkpointOwners.object and checkpointOwners.linked have said all along and the fixture gap was hiding: no forbidden-string EXTRACTOR is registered at either checkpoint, and the object half -- a relocatable, before the link -- has no reader at all. See _notAnExtractor.artifactByteScan",
-    "must-originate-from": "partial -- compiler/elf-verifier classifies symbols, sections and initialisers into source-derived / generator-derived / dependency-derived / toolchain-derived / linker-generated / runtime-support, with a toolchain baseline keyed on (toolchain digest, flag set, link form) and six negative controls at Unexplained = 0. No property below is yet declared against it in this catalogue",
+    "must-originate-from": "partial -- compiler/elf-verifier classifies symbols, sections and initialisers into source-derived / generator-derived / dependency-derived / toolchain-derived / linker-generated / runtime-support, with a toolchain baseline keyed on (toolchain digest, flag set, link form) and six negative controls at Unexplained = 0. That classifier answers INTRODUCTION and no property below is declared against it. Since 2026-12-07 the ATTRIBUTION question this kind asks -- did a definition, or an opened file, come from the origin the policy approved -- has a reader of its own: compiler/link-wrapper, at `linked`, with three extractors (linked.symbol-provider, linked.generated-object-digest, linked.opened-file-digest). origin.generated-code and origin.external-library are implemented against them; origin.crypto-implementation is partial, because cryptographic code inlined into its caller is not a definition and is not attributed. The driver does not invoke the link wrapper: a policy that names an origin.* property is reachable in this catalogue because a reader exists at `linked`, and the reading itself comes from running compiler/link-wrapper/vg-link.mjs on the link",
     "must-be-configured": "partial -- compiler/driver checks required, forbidden and optimisation-level flags at the invocation checkpoint, and refuses to call a command line clean when an environment override made it unreadable. Corrected 2026-08-16: the artefact half is no longer absent. PIE, NX and RELRO are read from the finished image, with the partial-RELRO case measured rather than collapsed into a boolean, so this kind now has both what was asked for and what was got. Stack protector and FORTIFY remain undecided here and are exit 3 when a policy requires them",
     "must-remain-unobservable": "partial -- one of the four entries (unobservable.secret-buffer-residue) has an extractor, and it measures the RESIDENCY half of that entry's oracle only: whether a known tracer is still readable in a running process at a defined stop, on a stock binary, with co-resident controls (compiler/eval/residue-tracer, measured 2026-09-12, recorded at the `process` checkpoint since the word for it was granted later the same day -- at `linked` before that, which is the same measurement under a checkpoint that did not describe it). The strings half -- whether a secret reaches the artefact at all -- has no extractor for any entry of this kind, and the other three entries have neither half. This line read none -- no extractor, no checkpoint, no measurement until 2026-09-12, and that is recorded here because a reader of the old line would otherwise have no way to see that the kind moved"
   },
@@ -641,80 +693,114 @@
       "id": "origin.crypto-implementation",
       "kind": "must-originate-from",
       "title": "Cryptographic code comes from the approved implementation",
-      "extractor": null,
-      "status": "unimplemented",
-      "statusDetail": "Corrected 2026-08-10. This said the whole kind has no implementation and that nothing here classifies where a definition came from; compiler/elf-verifier/classify.mjs does exactly that, sorting symbols, sections and initialisers into the six permitted origins against a toolchain baseline, and this file's own kindCoverage says so. The entry stays `unimplemented` because the QUESTION differs, not because the component is missing: the classifier answers introduction — what appeared that no permitted origin explains — while this property asks attribution, whether a definition came from the APPROVED implementation, and nothing compares an origin against policy.link.allowedObjects yet. That distinction is the reason to keep the status, and stating it is the reason not to keep the old sentence.",
+      "extractor": "linked.symbol-provider",
+      "status": "partial",
+      "statusDetail": "Partial since 2026-12-07; unimplemented before. The part that is measured: every out-of-line DEFINITION of a symbol named in policy.link.symbolProviders is attributed, from the map the wrapper made lld write, to the object or archive member that provided it, and compared with the rule's providers (VG-LINK-012, compiler/link-wrapper). It is deliberately not allowedObjects: in the measured shadow case shadow.o is an authorised object, defines its own aes_encrypt, keeps libapproved.a(aes.o) from ever being extracted, and passed every check the wrapper had before. Both directions and the control were measured against real clang-18 + LLD 18.1.3 links. The part that is NOT measured, and the reason this is partial rather than implemented: cryptographic code that is not a definition. The same hand-rolled static routine that is caught when kept out of line (org-crypto-twin, exit 2) is folded into its caller at -O2 without noinline, the map then carries only the approved archive's definition, and the link reads clean at exit 0 (org-crypto-inlined) -- the title claims the first case and the second, and only the first is answered. Also lld only: under GNU ld the control reads BROKEN and the run is exit 3 (measured); gold was not measured. Adjudicated by the main session on 2026-12-07 against this file's own definition of partial; lane C proposed implemented with this blind spot named, and said partial was the honest status if the blind spot is inside the title -- it is. The driver therefore keeps refusing this property with VG-CFG-018 at exit 3.",
       "observeAt": [
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "linked.symbol-provider",
+          "status": "partial",
+          "component": "LinkWrapper"
         }
       ],
       "oracle": {
         "counts": "defining inputs",
-        "detail": "Would attribute each definition in the linked image to the object or archive member that provided it, and compare that against policy.link.allowedObjects and allowedLibraries.",
+        "detail": "Attributes each definition in the linked image of a symbol named in policy.link.symbolProviders to the object or archive member that provided it, as the lld map records it, and compares that against the rule's providers. policy.link.allowedObjects and allowedLibraries still decide whether an input may be linked at all; they do not decide where a named symbol may come from.",
         "unitOfCount": "one symbol definition in the linked image",
         "requiresControl": true,
         "controlRule": "A symbol whose origin is known and expected, so that an attribution step that has stopped resolving anything is visible."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See linked.symbol-provider. The one that matters most here: a static crypto routine inlined at -O2 leaves no symbol and the link reads clean (measured, org-crypto-inlined, exit 0).",
+        "A provider is matched by name. Pair this entry with origin.external-library on the provider's archive when the bytes matter."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "org-crypto-ok",
+          "org-crypto-shadow",
+          "org-crypto-twin",
+          "org-crypto-inlined",
+          "org-crypto-shared",
+          "org-crypto-bfd"
+        ],
+        "readings": "org-crypto-ok: aes_encrypt APPROVED from vendor/libapproved.a(aes.o), control approved_selftest HELD, exit 0. org-crypto-shadow: aes_encrypt UNAPPROVED from shadow.o, VG-LINK-012, control HELD, exit 2. org-crypto-twin: two definitions, UNAPPROVED twin.o and APPROVED vendor/libapproved.a(aes.o), one VG-LINK-012, exit 2. org-crypto-inlined: one definition, APPROVED, exit 0 -- the blind spot. org-crypto-shared: aes_encrypt ABSENT, control BROKEN, exit 3. org-crypto-bfd: control BROKEN, exit 3. The live suite repeats ok/shadow/bfd through the CLI.",
+        "generator": "compiler/link-wrapper/tools/make-origin-fixtures.sh",
+        "liveSuite": "compiler/link-wrapper/test/live-origins.test.mjs"
+      }
     },
     {
       "id": "origin.generated-code",
       "kind": "must-originate-from",
       "title": "Generated code came from the recorded generator and input",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "linked.generated-object-digest",
+      "status": "implemented",
+      "statusDetail": "Promoted 2026-12-07. compiler/link-wrapper compares the digest of each generated object the link opened with the digest recorded at generation time (policy.link.generatedObjects) and names the definitions the map attributes to it when they differ (VG-LINK-013). Measured against real clang-18 + LLD 18.1.3 links with a real generator: the recorded output reads MATCH; the same object regenerated from a changed input, and the generated source edited by hand, each read MISMATCH with VG-LINK-013 naming gen_alpha and gen_beta. What is NOT claimed: that the recorded generator, given the recorded input, produced the recorded bytes -- generator and inputSha256 are carried into the record and not verified, because the link cannot see them. The entry asserts the linked object is the recorded one, which is what the title needs from the link and no more. lld only; under GNU ld the control is BROKEN, exit 3 (measured).",
       "observeAt": [
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "linked.generated-object-digest",
+          "status": "implemented",
+          "component": "LinkWrapper"
         }
       ],
       "oracle": {
         "counts": "defining inputs",
-        "detail": "As origin.crypto-implementation, with the generator's output as the permitted origin.",
+        "detail": "As origin.crypto-implementation, with the generator's output as the permitted origin: a definition attributed to a recorded generated object is explained only when that object's bytes equal the digest recorded at generation time.",
         "unitOfCount": "one symbol definition in the linked image",
         "requiresControl": true,
         "controlRule": "As origin.crypto-implementation."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See linked.generated-object-digest. The record's own truth -- that this generator and this input produced these bytes -- is not checked here."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "org-gen-ok"
+        ],
+        "readings": "Live, through the CLI: recorded output -- gen/gen_table.o MATCH (definitions=2), gen/gen_ctl.o MATCH, control gen_ctl HELD, exit 0. gen_table.o regenerated from table.def with beta 2 changed to 3 -- MISMATCH, VG-LINK-013 naming gen_alpha, gen_beta, control HELD, exit 2. gen_table.c edited by hand (return 1 to return 100) -- VG-LINK-013, exit 2. The edited object under GNU ld -- control BROKEN, the mismatch held back as unverified (unverified=1), exit 3. org-gen-ok is the real map and trace the pure tests read.",
+        "generator": "compiler/link-wrapper/tools/make-origin-fixtures.sh",
+        "liveSuite": "compiler/link-wrapper/test/live-origins.test.mjs"
+      }
     },
     {
       "id": "origin.external-library",
       "kind": "must-originate-from",
       "title": "An external library is the one the policy pinned",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "linked.opened-file-digest",
+      "status": "implemented",
+      "statusDetail": "Promoted 2026-12-07. compiler/link-wrapper digests every file the linker's own trace says it opened and compares each file whose basename is pinned in policy.link.pinnedLibraries with the pin (VG-LINK-014). The two cases this entry's oracle names were measured explicitly against real links: a file with the right name and different bytes (pinned/libfoo.so and pinned/libpin.a each overwritten in place, same name and path -- allowedLibraries authorised both by name, the pin did not), and a library resolved through a different search path than the command line suggests (LIBRARY_PATH=rogue, a command line naming only -Lpinned-nofoo, trace and finding on rogue/libfoo.so, the recorded command line not mentioning rogue at all). Measured under LLD 18.1.3 and GNU ld 2.42; gold not measured.",
       "observeAt": [
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "linked.opened-file-digest",
+          "status": "implemented",
+          "component": "LinkWrapper"
         }
       ],
       "oracle": {
         "counts": "defining inputs and their digests",
-        "detail": "Would compare the digest of each library actually opened by the link against the pin. A name match alone is not enough -- a file with the right name and different bytes is a different library.",
+        "detail": "Compares the digest of each library actually opened by the link -- read from the linker's own input trace, never from the command line -- against the pin, by basename. A name match alone is not enough: a file with the right name and different bytes is a different library.",
         "unitOfCount": "one link input",
         "requiresControl": true,
         "controlRule": "A pinned input whose digest is expected to match, so that a digest step returning nothing is distinguishable from a clean link."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See linked.opened-file-digest. In particular: the digest is taken after the link, and under lld an archive from which nothing was extracted is not in the trace."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "org-pins-ok",
+          "org-pins-libpath",
+          "org-pins-ok-bfd"
+        ],
+        "readings": "Live, through the CLI. lld, as built: libapproved.a MATCH vendor/libapproved.a, libpin.a MATCH pinned/libpin.a, libfoo.so MATCH pinned/libfoo.so, control HELD, exit 0. lld, pinned/libfoo.so overwritten: MISMATCH pinned/libfoo.so, VG-LINK-014, exit 2. lld, pinned/libpin.a overwritten by an archive with the same member name pin.o: MISMATCH pinned/libpin.a, VG-LINK-014, exit 2. lld, LIBRARY_PATH=rogue: libfoo.so MISMATCH rogue/libfoo.so, VG-LINK-014, libpin.a MATCH pinned-nofoo/libpin.a (a byte copy), exit 2. bfd, as built: all MATCH, control HELD, exit 3 for the unrelated entry-point reason. bfd, LIBRARY_PATH=rogue: MISMATCH rogue/libfoo.so, VG-LINK-014, exit 2.",
+        "generator": "compiler/link-wrapper/tools/make-origin-fixtures.sh",
+        "liveSuite": "compiler/link-wrapper/test/live-origins.test.mjs"
+      }
     },
     {
       "id": "configured.optimisation-level",

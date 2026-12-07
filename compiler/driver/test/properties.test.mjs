@@ -186,12 +186,15 @@ test('a partial property is refused, and told it is half-measured rather than un
 
 test('declaring partial did not make any property reachable that was not', () => {
   // The danger a vocabulary change carries is that it turns a refusal into a
-  // pass. Measured over the whole catalogue rather than argued: exactly seven
-  // entries are reachable, and none of them is a partial one.
+  // pass. Measured over the whole catalogue rather than argued: exactly nine
+  // entries are reachable, and none of them is a partial one. (Seven until
+  // 2026-12-07, when origin.generated-code and origin.external-library were
+  // promoted; origin.crypto-implementation became partial the same day and is
+  // NOT among the nine -- which is this test doing its job.)
   const reachable = [...CATALOGUE.byId.values()]
     .filter((e) => checkProperties([{ id: e.id, kind: e.kind }], CATALOGUE).entries[0].verdict === 'reachable')
     .map((e) => e.id).sort();
-  assert.equal(reachable.length, 7, `reachable: ${reachable.join(', ')}`);
+  assert.equal(reachable.length, 9, `reachable: ${reachable.join(', ')}`);
   for (const id of reachable) {
     assert.equal(CATALOGUE.byId.get(id).status, 'implemented',
       `${id} is reachable but its status is not implemented`);
