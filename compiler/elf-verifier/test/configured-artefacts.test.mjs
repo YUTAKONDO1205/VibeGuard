@@ -41,7 +41,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readElf, SHT, SHF } from '../lib/elf.mjs';
+import { readElf, SHT, SHF, DT } from '../lib/elf.mjs';
 import { applyArtifactPolicy, exitCodeFor, SUPPORTED_REQUIREMENTS, UNSUPPORTED_REQUIREMENTS } from '../lib/artifact-policy.mjs';
 import { buildCallIndex, callsIn, functionsNamed, readable } from '../lib/call-sites.mjs';
 import {
@@ -323,6 +323,24 @@ describe('SYNTH: sanitizer decider', () => {
     assert.ok(r.excludedRuntimeCallers >= 4);
     assert.ok(RUNTIME_CALLER.test('_ZN6__asanL23force_interface_symbolsEv'));
     assert.ok(!RUNTIME_CALLER.test('vg_san_control'));
+  });
+
+  test('forbidden, the runtime named only by DT_NEEDED -> ABSENT', () => {
+    // Added 2026-12-07 after a mutation that skipped the DT_NEEDED half of
+    // sanitizerRuntimeWitness left this whole suite green, the real rows
+    // included: every measured image that links a runtime also carries its init
+    // symbol, so the soname was never the witness that decided anything. An
+    // image whose only trace of the runtime is the soname (a runtime linked by
+    // name with no instrumented unit and no preinit object) was not built; this
+    // is the synthetic stand-in for it.
+    const { elf: e3 } = synthCalls({ guard: '__asan_report_load4', pltName: '__asan_x', gotName: '__asan_y', name: 'synth-san-needed' });
+    for (const s of e3.symtab) if (s.name.startsWith('vg_')) s.name = `__asan_${s.name}`;
+    assert.equal(decideSanitizers(e3, { forbid: ['address'] })[0].state, 'PRESENT',
+      'precondition: before the soname is added there is no witness at all');
+    e3.dynamic.push({ tag: DT.NEEDED, value: 0n, string: 'libasan.so.8' });
+    const [r] = decideSanitizers(e3, { forbid: ['address'] });
+    assert.equal(r.state, 'ABSENT');
+    assert.match(JSON.stringify(r.decidedBy), /DT_NEEDED=libasan\.so\.8/);
   });
 
   test('forbidden undefined with no runtime and no handler call -> NOT_OBSERVED (the trap-mode hole)', () => {
