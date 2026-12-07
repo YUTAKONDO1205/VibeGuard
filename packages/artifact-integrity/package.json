@@ -1,6 +1,6 @@
 {
   "name": "@vibeguard/artifact-integrity",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "type": "module",
   "description": "Artefact security verifier: hardening set, W+X, secret residue and build-path residue in a finished ELF",

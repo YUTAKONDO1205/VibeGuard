@@ -14,6 +14,151 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-07
+
+**The engine moves, and for the second time it is not additive — but in one direction
+only.** `ENGINE_VERSION` `0.3.3` → `0.3.4`; `engineVersions['analysis-graph']` stays at
+`0.3.0-beta.4`, since nothing under `packages/analysis-graph` changed. Four rules are added
+and two existing rules match more than they did, so a scan at `0.3.4` can report findings
+that `0.3.3` did not, and never the other way round. The catalogue goes to **78
+single-file rules and 11 cross-file rules (89 shipped)**; fixers are unchanged at 7, of
+which 1 is labelled safe.
+
+> **Which direction, measured.** The `0.3.6` build and this one were run side by side over
+> the same tree: `samples/`, `packages/`, `apps/`, `extensions/`, `scripts/`, `bench/`,
+> `site/src/` and `compiler/eval/ai-generated/`. No finding the old build reported is
+> missing from the new one, and no finding reported by both changes severity or
+> confidence. The four pinned corpus pairs are identical to `0.3.6` — `samples/vulnerable`
+> 51, `samples/safe` 0, `samples/embedded/vulnerable` 26, `samples/embedded/safe` 0,
+> `samples/design-smells` 23, `samples/design-safe` 0, `samples/proto-pollution` 2,
+> `samples/proto-safe` 0. What the new rules find is measured on a new corpus pair,
+> `samples/build-fragile/`: 9 findings on the vulnerable side where `0.3.6` gave 0, and 0
+> on the safe side under both builds.
+
+### Added
+
+- **Three rules for authorization that a build step removes.** Each is a check that holds
+  while you develop and is absent from what ships. All three are `high`, so they also run
+  in `fast` mode, which means VS Code's on-save scan reports them.
+  - `VG-AUTH-009` (JavaScript / TypeScript, confidence `medium`): an authorization check
+    placed inside a development-mode conditional. Production builds substitute the
+    condition with `false` and remove the branch. This is the opposite polarity to
+    `VG-AUTH-001`, which finds a development branch that *skips* a check. Measured with
+    esbuild and `--minify`: the specimen compiles to a function that never reads the
+    session parameter, and both that output and its source were reported clean before
+    this rule existed.
+  - `VG-AUTH-010` (JavaScript / TypeScript, confidence `high`): `console.assert` used as a
+    guard. It logs and carries on rather than throwing, and `--drop:console` removes it.
+  - `VG-AUTH-011` (Python, confidence `medium`): `assert` used as an authorization check.
+    `python -O` and `PYTHONOPTIMIZE` remove it. Written as its own rule, not by widening
+    `VG-AUTH-008` (the C/C++ `assert` rule) to Python, so `VG-AUTH-008`'s measured
+    baseline does not move.
+- **`VG-SEC-005`: a model-provider API key, recognised by its shape** (all languages,
+  `critical`, confidence `high`). Covers the documented formats of OpenAI (`sk-`,
+  `sk-proj-`), Anthropic (`sk-ant-`), Google AI Studio (`AIza`), Hugging Face (`hf_`) and
+  Groq (`gsk_`). `VG-SEC-003` finds a secret by the name it is bound to, and a minifier
+  removes that name; shape survives minification, so the two rules fail in different
+  places. Literals that look like documentation placeholders (`your`, `example`, `xxx`,
+  `...`) are not reported. No tracked file in this repository contains a provider-shaped
+  string, so this rule is exercised by tests that build the shapes at run time, not by a
+  corpus file.
+- **CLI `--after-build <dir>`: check the build output for protections the source
+  declares.** Five rules declare a protection that a build step can remove: `VG-AUTH-008`,
+  `VG-AUTH-009`, `VG-AUTH-010`, `VG-AUTH-011` and `VG-MEM-006`. Every scan now records
+  each of their findings as a *claim* in `ScanResponse.protectionClaims`, with the state
+  `NOT_OBSERVED`. `--after-build` reads the JavaScript bundles and their source maps in
+  `<dir>` and settles each claim as `PRESENT`, `LOST` or `REINTRODUCED`, or leaves it
+  `NOT_OBSERVED` when it cannot tell. It reads JavaScript build output only, so claims
+  from the C/C++ and Python rules always stay `NOT_OBSERVED`. It needs a source map that carries `sourcesContent`; without one, every claim stays
+  `NOT_OBSERVED` and the output says so. An artefact may settle a claim only if its source
+  map contains the source line the rule matched, and `PRESENT` additionally requires the
+  map to attribute the surviving token to that source. This stops an unrelated vendor
+  chunk, or another module in the same chunk, from reporting a protection as present.
+  **The whole channel is observability: it does not change `summary`, `findings` or the
+  exit code**, with or without `--after-build`.
+- **The claims reach every channel.** In the CLI they appear in human output and as a
+  field in JSON output; the Markdown format does not print them yet. SARIF
+  reports `LOST` and `REINTRODUCED` as warning-level tool notifications and
+  `NOT_OBSERVED` as notes; `PRESENT` is not emitted. In VS Code, the status bar tooltip
+  gives the count, the findings tree marks claim-bearing rows `declared protection,
+  UNVERIFIED`, and *Export Findings* now includes `protectionClaims`. Chrome's side panel
+  shows the same one-line count. In the editor and the browser every claim stays
+  `NOT_OBSERVED`, because neither can see build output. All surfaces use one shared
+  wording, so they cannot describe the same ledger differently.
+- **Fix ledger: `--fix --write` now writes `.vibeguard/fix-ledger.json` in the scanned
+  directory.** A fix that inserts a protection removes the finding that produced it, so
+  nothing could later check whether the inserted line survived the build. The ledger
+  records the inserted line, and the next scan reads it back as a claim that
+  `--after-build` can settle. An entry expires when its text is no longer in the source,
+  for example when the fix is reverted. ⚠ This is a new file written into your tree.
+  Whoever can write this file can make a well-formed false entry, so trust it exactly as
+  far as you trust the source tree being scanned. Entries with the wrong types, very
+  short probe text, paths outside the scanned root, or a file over 1 MB are refused.
+- **`ScanResponse.unexamined`: what a directory scan did not look at.** The admission
+  rules are unchanged: default-ignored directories (`dist`, `build`, `out`, `.next`,
+  `.turbo`, `node_modules`, …) are still skipped, and so are files over 1 MB. The change
+  is that these skips are now reported, and so are two that left no trace at all: a
+  directory that could not be read, and a symlink or Windows junction, which is still not
+  followed. The CLI prints build-output skips as `⚠` lines ("nothing above is a statement
+  about what this project ships") and the rest as `ℹ`. SARIF carries them as tool
+  notifications: warnings for build output, notes for the rest.
+- **`compileLossEvidence` (library API only; no CLI flag).** A consumer may pass, per
+  rule ID, a count from a compiler corpus on `ScanRequest.compileLossEvidence`. For
+  example: "113 of 133 files that wrote this idiom lost it under the toolchain you build
+  with". The analyser copies it onto matching findings and never derives it. Malformed
+  entries are dropped and listed in `compileLossEvidenceRejections`, and an entry for a
+  rule ID that did not load is reported rather than silently ignored. Findings are
+  byte-identical with and without a supplied entry.
+
+### Changed
+
+These two are why this engine bump is not additive.
+
+- **`VG-SEC-003` sees secrets whose names have a prefix.** The pattern began with `\b`,
+  and `_` is a word character, so no word boundary ever existed between a prefix and the
+  keyword. At `0.3.6`, `API_KEY = "…"` was reported and `OPENAI_API_KEY`, `MY_API_KEY`,
+  `STRIPE_SECRET` and `DB_PASSWORD` were not. The literal class also excluded the
+  punctuation that makes a password strong. Both are widened, with filters for the extra
+  shapes this admits. The rule is `high`, so this reaches VS Code's on-save scan too.
+  Expect new findings on test fixtures and on public values that happen to be named like
+  secrets. One example measured in this repository: a site-verification token bound to a
+  `*_TOKEN` constant. Silence these with a pragma or config entry that names the rule ID.
+- **`VG-MEM-006` recognises more secret names, and a cast.** On a corpus of 720 C/C++
+  generations, the rule caught 57.2% of the secret wipes a compiler could remove (91 of
+  159). The misses named their secrets with words the 14-word vocabulary lacked — `sk`,
+  `pin`, `seed`, `seed_phrase`, `premaster` — or passed the buffer through a cast. Those
+  words are now a second tier: each comes with sibling words that veto it inside the same
+  identifier (`relay_pin`, `xorshift_seed`), each match reports at confidence `low`, and
+  `sk` additionally requires the file to look like it handles secrets. A cast argument
+  (`memset((void *)password, 0, n)`) is now reported at the rule's own confidence. On
+  that corpus, recall went to 95.6%. That figure is in-sample: the vocabulary was mined
+  from the same corpus, so read it as "recovers 95.6% of the wipes this corpus contains",
+  not as a general recall. ⚠ `low` is a confidence, not a severity, so a second-tier
+  finding is still `medium` and **fails `--fail-on medium`**. Add `--min-confidence
+  medium` to get the first-tier-only behaviour back.
+- **The response schema grows**, which alone would also have moved the engine version
+  (the precedent is `D4`: values unchanged, schema not). `ScanResponse` gains
+  `unexamined`, `protectionClaims`, `afterBuild` and `compileLossEvidenceRejections`, and
+  `Finding` gains `compileLossEvidence`. All of them are optional, and each is absent when
+  it has nothing to say.
+
+### Fixed
+
+- **CLI: a zero-findings scan no longer prints an unqualified green tick when rules were
+  cut short.** The zero-findings branch of the human formatter reported rule errors and
+  suppressions but not degradations. A scan whose rules all hit the ReDoS time bound
+  therefore looked clean. That branch now prints degradations, `unexamined` paths and
+  claims, just as the branch with findings does.
+
+### Notes
+
+- **This engine bump is late.** The rule changes reached `main` on 2026-08-23 and
+  2026-08-30, and `ENGINE_VERSION` stayed at `0.3.3` until this release. For that period a
+  build from `main` announced the same engine as the shipped `0.3.6` while running
+  different rules. No published artefact carried that claim, because nothing was released
+  in between. If you compared a source build of `main` against `0.3.6` by engine version
+  during that window, the comparison was not valid.
+
 ## [0.3.6] - 2026-08-18
 
 **Two version axes move and no rule is added to either.** `ENGINE_VERSION` `0.3.2` →

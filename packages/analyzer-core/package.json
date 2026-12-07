@@ -1,6 +1,6 @@
 {
   "name": "@vibeguard/analyzer-core",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -24,9 +24,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vibeguard/findings-schema": "0.3.6",
-    "@vibeguard/rules": "0.3.6",
-    "@vibeguard/remediation-engine": "0.3.6"
+    "@vibeguard/findings-schema": "0.3.7",
+    "@vibeguard/rules": "0.3.7",
+    "@vibeguard/remediation-engine": "0.3.7"
   },
   "devDependencies": {
     "typescript": "^5.4.5",

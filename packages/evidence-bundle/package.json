@@ -1,6 +1,6 @@
 {
   "name": "@vibeguard/evidence-bundle",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "type": "module",
   "description": "Builds evidence-carrying artefact bundles: an artefact, the record that describes it, and a manifest that binds them.",
