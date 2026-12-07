@@ -259,6 +259,12 @@ fi
 
 # The cell table, projected to one line per cell. Only the measurement columns are
 # read; nothing in expected.json is opened by this script.
+#
+# The last two columns are empty except on the dominance shape: its negative
+# control unit and its use symbols. ir.dominating-call refuses to install without
+# both, so a cell of that shape with either column empty compiles, writes no record
+# and is stopped by the observer-wrote-no-record fence below, with the plugin's own
+# reason printed.
 CELL_LINES=$(python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -266,8 +272,10 @@ shapes = d["shapes"]
 for c in d["cells"]:
     shape = shapes[c["shape"]]
     syms = c.get("symbols") or shape["symbols"]
+    neg = c.get("negativeControlFn") or ""
+    use = shape.get("useSymbols") or ""
     print("|".join([c["fixtureId"], c["shape"], shape["extractor"],
-                    c["subjectFn"], c["controlFn"], syms, c["sourceRel"]]))
+                    c["subjectFn"], c["controlFn"], syms, c["sourceRel"], neg, use]))
 ' "$TABLE") || {
   echo "run-battery.sh: could not project the cell table out of $TABLE" >&2
   REFUSAL=table-unreadable
@@ -282,8 +290,13 @@ fi
 
 CELLS=$(printf '%s\n' "$CELL_LINES" | wc -l)
 
-while IFS='|' read -r ID SHAPE EXTRACTOR SUBJ CTL SYMS SRCREL; do
-  for fn in "$SUBJ" "$CTL"; do
+while IFS='|' read -r ID SHAPE EXTRACTOR SUBJ CTL SYMS SRCREL NEG USESYMS; do
+  # The negative control is checked like the other two. A name it does not resolve
+  # fails louder than a subject's would -- the negative half reads unit-absent, so
+  # control.held is false and the cell is BROKEN rather than silently clean -- but a
+  # cell table that names a function its specimen does not define is a table about
+  # some other specimen, and that is refused before anything is compiled.
+  for fn in "$SUBJ" "$CTL" ${NEG:+"$NEG"}; do
     case "$DEFINED_KEYED" in
       *" $ID:$fn "*) ;;
       *)
@@ -297,7 +310,7 @@ done <<< "$CELL_LINES"
 
 # --- one observation and one independent listing per cell --------------------
 
-while IFS='|' read -r ID SHAPE EXTRACTOR SUBJ CTL SYMS SRCREL; do
+while IFS='|' read -r ID SHAPE EXTRACTOR SUBJ CTL SYMS SRCREL NEG USESYMS; do
   RECORD="$RECORDS/$ID.json"
   LISTING="$ASM/$ID.s"
   ERRFILE="$LAB/stderr/$CONFIG-$ID.txt"
@@ -324,7 +337,8 @@ while IFS='|' read -r ID SHAPE EXTRACTOR SUBJ CTL SYMS SRCREL; do
   }
 
   # Exactly one symbol list is set: ir.forbidden-callee reads
-  # OBS_FORBIDDEN_SYMBOLS and the other two read OBS_EFFECT_SYMBOLS. Every other
+  # OBS_FORBIDDEN_SYMBOLS and the other three read OBS_EFFECT_SYMBOLS (for
+  # ir.dominating-call that list is the validator). Every other
   # knob is REMOVED rather than left alone -- an OBS_REQUIRE_LIVE_BRANCH exported
   # by whoever called this script would change the guarded cells, and an
   # OBS_SNAPSHOT_DIR would write this run's IR into another run's directory. A
@@ -341,10 +355,25 @@ while IFS='|' read -r ID SHAPE EXTRACTOR SUBJ CTL SYMS SRCREL; do
   else
     OBS+=(OBS_EFFECT_SYMBOLS="$SYMS")
   fi
+  # ir.dominating-call's own knobs, set only for it. The argument indices are
+  # written out rather than left to the plugin's default of 0, so that the record's
+  # `useArgument` and `validatorArgument` are what this table asked for rather than
+  # what a default happened to be. OBS_DOMINANCE_BY_BLOCK is among the removed
+  # names below: it is a deliberate breakage that only the observer's own
+  # positive-control cells set (pc-dom-by-block-O2 in compiler/llvm-pass), and one
+  # leaked in from a caller's shell would make every dominance cell lenient.
+  if [ "$EXTRACTOR" = "ir.dominating-call" ]; then
+    OBS+=(OBS_USE_SYMBOLS="$USESYMS"
+          OBS_NEGATIVE_CONTROL_FN="$NEG"
+          OBS_USE_ARG=0
+          OBS_VALIDATOR_ARG=0)
+  fi
 
   env -u OBS_EFFECT_SYMBOLS -u OBS_FORBIDDEN_SYMBOLS -u OBS_SNAPSHOT_DIR \
       -u OBS_REQUIRE_LIVE_BRANCH -u OBS_DISABLE_MEMOBJ_DISCRIMINATOR \
       -u OBS_ANNOTATION_PREFIX \
+      -u OBS_USE_SYMBOLS -u OBS_USE_ARG -u OBS_VALIDATOR_ARG \
+      -u OBS_NEGATIVE_CONTROL_FN -u OBS_DOMINANCE_BY_BLOCK \
       "${OBS[@]}" \
       "$CC" "$OPT" "${EXTRA[@]+"${EXTRA[@]}"}" -fpass-plugin="$PLUGIN" \
       -c "$SRCFILE" -o "$LAB/objects/$CONFIG-$ID.o" 2> "$ERRFILE"
