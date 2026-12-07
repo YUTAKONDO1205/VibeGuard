@@ -30,6 +30,7 @@
 // They are reported rather than added there unilaterally:
 //
 //   OBS_EXTRACTOR            ir.wipe-effect | ir.guarded-call | ir.forbidden-callee
+//                            | ir.required-callee | ir.dominating-call
 //   OBS_FORBIDDEN_SYMBOLS    comma separated, for ir.forbidden-callee
 //   OBS_PROPERTY_ID          id from compiler/schema/properties.json
 //   OBS_FIXTURE_REL          source path relative to the fixture root
@@ -48,6 +49,24 @@
 //                            "vg:property:". Setting it to a vocabulary
 //                            nothing carries is the metadata channel's own
 //                            wrong-symbol control.
+//
+// and five for ir.dominating-call, read only when that extractor is selected:
+//
+//   OBS_USE_SYMBOLS          comma separated: the calls that consume the
+//                            validated value (required)
+//   OBS_USE_ARG              which argument of the use call is the validated
+//                            value; default 0
+//   OBS_VALIDATOR_ARG        which argument of the validator call is the value
+//                            it validates; default 0
+//   OBS_NEGATIVE_CONTROL_FN  a co-resident unit whose validator is bound to the
+//                            use but certainly does NOT dominate it (required).
+//                            A count control shows the oracle can still see an
+//                            effect; a dominance query can also fail by saying
+//                            "dominates" too often, and only a unit that must
+//                            read undominated can show that it does not.
+//   OBS_DOMINANCE_BY_BLOCK   positive control only: decide dominance by basic
+//                            block, so the negative control can be shown to
+//                            catch a query that is too lenient
 
 #include "DualChannel.h"
 #include "Extractors.h"
@@ -104,6 +123,8 @@ std::vector<std::string> splitCommas(const std::string &S) {
 struct Config {
   std::string TargetFn;
   std::string ControlFn;
+  /// ir.dominating-call only; empty otherwise.
+  std::string NegativeControlFn;
   std::string OutPath;
   std::string SnapshotDir;
   std::string PropertyId;
@@ -151,6 +172,40 @@ Config loadConfig() {
     C.Rejected = NeedsEffect ? "OBS_EFFECT_SYMBOLS is not set"
                              : "OBS_FORBIDDEN_SYMBOLS is not set";
   else if (C.OutPath.empty()) C.Rejected = "OBS_OUT is not set";
+
+  if (C.Rejected.empty() && C.Which == Extractor::DominatingCall) {
+    C.Ext.Dominance = true;
+    C.Ext.UseSymbols = splitCommas(envOr("OBS_USE_SYMBOLS", ""));
+    C.NegativeControlFn = envOr("OBS_NEGATIVE_CONTROL_FN", "");
+    C.Ext.DominanceByBlock = envOr("OBS_DOMINANCE_BY_BLOCK", "0") == "1";
+    // An index that is not a plain small decimal is refused rather than read
+    // as 0: argument 0 is a real answer, and defaulting to it on a typo would
+    // be a configuration that measures something other than what was asked.
+    auto parseIndex = [&](const char *Name, unsigned &Out) {
+      const std::string S = envOr(Name, "0");
+      if (S.empty() || S.size() > 2 ||
+          S.find_first_not_of("0123456789") != std::string::npos) {
+        C.Rejected = std::string(Name) + "='" + S + "' is not an argument index";
+        return;
+      }
+      Out = static_cast<unsigned>(std::stoul(S));
+    };
+    parseIndex("OBS_USE_ARG", C.Ext.UseArg);
+    if (C.Rejected.empty()) parseIndex("OBS_VALIDATOR_ARG", C.Ext.ValidatorArg);
+    if (!C.Rejected.empty()) {
+      // already named
+    } else if (C.Ext.UseSymbols.empty()) {
+      C.Rejected = "OBS_USE_SYMBOLS is not set (ir.dominating-call needs the "
+                   "call whose argument is the validated value)";
+    } else if (C.NegativeControlFn.empty()) {
+      C.Rejected = "OBS_NEGATIVE_CONTROL_FN is not set (ir.dominating-call "
+                   "needs a unit that must read undominated, or a query that "
+                   "answers 'dominates' for everything would pass its control)";
+    } else if (C.NegativeControlFn == C.TargetFn ||
+               C.NegativeControlFn == C.ControlFn) {
+      C.Rejected = "OBS_NEGATIVE_CONTROL_FN names the subject or the control";
+    }
+  }
   C.Valid = C.Rejected.empty();
   return C;
 }
@@ -210,6 +265,86 @@ bool namedObjectSurvives(const irck::EffectTarget &Wanted,
   return false;
 }
 
+/// ir.dominating-call, with both units present.
+///
+/// The count compared is the number of dominated uses, and it is zero unless
+/// EVERY reachable use is dominated by a validator call bound to its value.
+/// Three things can then happen to a property that held at the first
+/// checkpoint, and they are three different answers:
+///
+///   the use is gone        NOT_APPLICABLE. There is no longer a path that
+///                          needs the validation, so "does it still run on the
+///                          path that needs it" has no referent. Not a pass:
+///                          completesTheCheck is false.
+///   the validator is gone  LOST.
+///   both are still there   LOST, and this is the case a count cannot see: the
+///   and it no longer       validator is still called, on some other path.
+///   dominates
+Verdict decideDominance(const UnitFacts &Pre, const UnitFacts &Post,
+                        bool SawZeroThenNonZero) {
+  Verdict V;
+  if (Pre.UseCallSites == 0) {
+    V.S = State::NotObserved;
+    V.Reason = "use-absent-at-pre-opt: the subject makes no reachable call to a "
+               "use symbol at the pre-optimisation checkpoint, so there is no "
+               "use whose path could be checked";
+    return V;
+  }
+
+  const int64_t PreE = Pre.effect(Extractor::DominatingCall);
+  const int64_t PostE = Post.effect(Extractor::DominatingCall);
+
+  if (PreE == 0) {
+    if (PostE > 0) {
+      V.S = State::Present;
+      V.Reason = "every use is dominated at the post-optimisation checkpoint "
+                 "and was not at the pre-optimisation one";
+      return V;
+    }
+    V.S = State::Absent;
+    if (Pre.EffectCallSites == 0)
+      V.Reason = "validator-not-called: the subject makes no call to the "
+                 "validator at the pre-optimisation checkpoint";
+    else if (Pre.UnboundUses == Pre.UseCallSites)
+      V.Reason = "validator-not-bound: the validator is called, but never on "
+                 "the value the use consumes";
+    else
+      V.Reason = "validator-not-on-path: a validator call takes the used value "
+                 "but does not dominate every use at the pre-optimisation "
+                 "checkpoint";
+    return V;
+  }
+
+  if (PostE > 0) {
+    V.S = SawZeroThenNonZero ? State::Reintroduced : State::Present;
+    V.Reason = SawZeroThenNonZero
+                   ? "every use was undominated at some after-pass observation "
+                     "and is dominated again at the post-optimisation "
+                     "checkpoint; the whole sequence is in passHistory"
+                   : "every use is still dominated by a validator call bound to "
+                     "its value at the post-optimisation checkpoint";
+    return V;
+  }
+
+  if (Post.UseCallSites == 0) {
+    V.S = State::NotApplicable;
+    V.Reason = "use-removed: no reachable call to a use symbol is left in the "
+               "unit, so there is no longer a path that needs the validation "
+               "and the question has no referent";
+    return V;
+  }
+
+  V.S = State::Lost;
+  if (Post.EffectCallSites == 0)
+    V.Reason = "validator-call-removed: the use is still in the unit and no "
+               "validator call is left to dominate it";
+  else
+    V.Reason = "validator-moved-off-path: the use is still in the unit and a "
+               "validator call is still in the unit, but no bound validator "
+               "call dominates every use any more";
+  return V;
+}
+
 /// The whole point of this file.
 ///
 /// Reached only with the pre-optimisation and post-optimisation readings of the
@@ -249,7 +384,13 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
   // between, this checkpoint pair does not carry enough to attribute -- and
   // saying so is the third answer, not a rounding of the other two.
   if (!Post.UnitPresent) {
-    const int64_t SubjectPre = Pre.effect(C.Which);
+    // For ir.dominating-call the module-wide count is of validator call SITES,
+    // so it is compared with the subject's validator call sites -- not with its
+    // dominated-use number, which is a different unit and would make the
+    // comparison meaningless.
+    const int64_t SubjectPre = C.Which == Extractor::DominatingCall
+                                   ? Pre.EffectCallSites
+                                   : Pre.effect(C.Which);
     if (!HaveModuleCounts) {
       V.S = State::NotObserved;
       V.Reason = "unit-absent: the subject function is no longer a definition, and "
@@ -259,10 +400,17 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
     }
     if (InheritedPost >= SubjectPre) {
       V.S = State::NotApplicable;
-      V.Reason = "unit-absent-effect-carried: the subject function is no longer a "
-                 "definition (inlined and deleted), and the module still holds at "
-                 "least as many effect sites outside the control as the subject "
-                 "contributed";
+      V.Reason = C.Which == Extractor::DominatingCall
+          ? "unit-absent-effect-carried: the subject function is no longer a "
+            "definition (inlined and deleted), and the module still holds at "
+            "least as many validator call sites outside the controls as the "
+            "subject contributed. Whether they dominate the use in the caller "
+            "was NOT checked: that is a different unit, and the property has "
+            "to be re-scoped to it"
+          : "unit-absent-effect-carried: the subject function is no longer a "
+            "definition (inlined and deleted), and the module still holds at "
+            "least as many effect sites outside the control as the subject "
+            "contributed";
       return V;
     }
     if (InheritedPost == 0 && SubjectPre > 0) {
@@ -279,6 +427,9 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
                "attribute the difference";
     return V;
   }
+
+  if (C.Which == Extractor::DominatingCall)
+    return decideDominance(Pre, Post, SawZeroThenNonZero);
 
   const int64_t PreE = Pre.effect(C.Which);
   const int64_t PostE = Post.effect(C.Which);
@@ -305,7 +456,12 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
 
   // PreE > 0 and PostE == 0. This is the branch that decides whether a build
   // gets a finding or a shrug, and the count alone cannot decide it.
-  if (!C.DisableMemObjDiscriminator) {
+  //
+  // ir.required-callee skips the memory-object test. The property has no
+  // buffer, so "the object the effect acted on was promoted" is not a reason
+  // the question lost its referent -- it is what happens to an audit call's
+  // stack event struct when the call itself is deleted.
+  if (!C.DisableMemObjDiscriminator && C.Which != Extractor::RequiredCallee) {
     std::vector<irck::EffectTarget> AllocaTargets;
     bool AllNamed = true;
     for (const irck::EffectTarget &T : Pre.Targets) {
@@ -363,7 +519,7 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
   }
 
   V.S = State::Lost;
-  if (C.DisableMemObjDiscriminator) {
+  if (C.DisableMemObjDiscriminator && C.Which != Extractor::RequiredCallee) {
     V.Reason = "effect removed; the memory-object discriminator was switched "
                "off by OBS_DISABLE_MEMOBJ_DISCRIMINATOR, so this verdict is "
                "the one a checker without it would reach (positive control)";
@@ -371,6 +527,10 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
     V.Reason = "guarded call removed and no conditional branch in the unit "
                "still tests a value: the check was decided at compile time "
                "rather than represented differently";
+  } else if (C.Which == Extractor::RequiredCallee) {
+    V.Reason = "required call removed while the unit is still a definition: "
+               "this function no longer makes the call at the "
+               "post-optimisation checkpoint";
   } else {
     V.Reason = "effect removed while the object it acted on is still in memory "
                "at the post-optimisation checkpoint";
@@ -420,9 +580,13 @@ public:
       const char *EnvVar;
       const std::string *Name;
     };
-    const RoleSpec Roles[2] = {{"subject", "OBS_TARGET_FN", &C.TargetFn},
-                               {"control", "OBS_CONTROL_FN", &C.ControlFn}};
+    const RoleSpec Roles[3] = {
+        {"subject", "OBS_TARGET_FN", &C.TargetFn},
+        {"control", "OBS_CONTROL_FN", &C.ControlFn},
+        {"negative control", "OBS_NEGATIVE_CONTROL_FN", &C.NegativeControlFn}};
     for (const RoleSpec &R : Roles) {
+      if (R.Name->empty()) continue; // only ir.dominating-call names the third
+
       const Function *F = M.getFunction(*R.Name);
       if (F && !F->isDeclaration()) continue;
       errs() << "IrCheckpoints: " << R.Role << " name '" << *R.Name << "' ("
@@ -443,6 +607,9 @@ public:
     ModuleName = sys::path::filename(M.getModuleIdentifier()).str();
     if (const Function *F = M.getFunction(C.TargetFn)) Pre = irck::collectFacts(*F, C.Ext);
     if (const Function *F = M.getFunction(C.ControlFn)) PreCtl = irck::collectFacts(*F, C.Ext);
+    if (hasNegative())
+      if (const Function *F = M.getFunction(C.NegativeControlFn))
+        PreNeg = irck::collectFacts(*F, C.Ext);
     // The metadata channel, read at the same checkpoint from the same module,
     // so the two channels cannot differ because they looked at different
     // moments. A unit that is not there leaves its UnitMetadata at the default,
@@ -497,6 +664,21 @@ public:
     if (!SawPre) return;
     const bool IsTarget = F.getName() == C.TargetFn;
     const bool IsControl = F.getName() == C.ControlFn;
+    const bool IsNegative = hasNegative() && F.getName() == C.NegativeControlFn;
+    if (IsNegative) {
+      // The negative control has to stay at zero at EVERY observation, not
+      // only at the endpoints: one pass at which the query called its
+      // undominated use dominated is one pass at which it was too lenient.
+      UnitFacts U = irck::collectFacts(F, C.Ext);
+      const int64_t N = U.effect(C.Which);
+      if (N > NegMax) NegMax = N;
+      if (N != LastNegative) {
+        History.push_back(Transition{PassID.str(), F.getName().str(),
+                                     "negative-control", LastNegative, N});
+        LastNegative = N;
+      }
+      return;
+    }
     if (!IsTarget && !IsControl) return;
 
     UnitFacts U = irck::collectFacts(F, C.Ext);
@@ -542,6 +724,9 @@ public:
     Emitted = true;
     if (const Function *F = M.getFunction(C.TargetFn)) Post = irck::collectFacts(*F, C.Ext);
     if (const Function *F = M.getFunction(C.ControlFn)) PostCtl = irck::collectFacts(*F, C.Ext);
+    if (hasNegative())
+      if (const Function *F = M.getFunction(C.NegativeControlFn))
+        PostNeg = irck::collectFacts(*F, C.Ext);
     if (const Function *F = M.getFunction(C.TargetFn))
       PostMeta = irck::collectUnitMetadata(*F, C.Meta);
     if (const Function *F = M.getFunction(C.ControlFn))
@@ -561,6 +746,8 @@ private:
                                                  : C.Ext.EffectSymbols;
   }
 
+  bool hasNegative() const { return !C.NegativeControlFn.empty(); }
+
   void seedHistory() {
     NaiveWasPresent = NaivePre;
     if (Pre.UnitPresent) { HaveTarget = true; LastTarget = Pre.effect(C.Which); }
@@ -569,6 +756,10 @@ private:
       LastControl = PreCtl.effect(C.Which);
       CtlMin = LastControl;
       HaveCtlMin = true;
+    }
+    if (PreNeg.UnitPresent) {
+      LastNegative = PreNeg.effect(C.Which);
+      NegMax = LastNegative;
     }
   }
 
@@ -579,6 +770,11 @@ private:
     if (EC) return;
     if (const Function *F = M.getFunction(C.TargetFn)) F->print(Out);
     if (const Function *F = M.getFunction(C.ControlFn)) { Out << "\n"; F->print(Out); }
+    if (hasNegative())
+      if (const Function *F = M.getFunction(C.NegativeControlFn)) {
+        Out << "\n";
+        F->print(Out);
+      }
   }
 
   void snapshotModule(Module &M, StringRef Tag) {
@@ -630,10 +826,17 @@ private:
     // looked for elsewhere in the module: leaving them in would let a control
     // that by construction cannot be optimised away vouch for a subject that
     // was.
+    //
+    // For ir.dominating-call the module count is of validator call sites, so
+    // what is subtracted is the controls' validator call sites -- both of
+    // them, since the negative control calls the validator too.
+    const bool IsDom = C.Which == Extractor::DominatingCall;
     const int64_t InheritedPost =
-        ModuleCallsPost - (PostCtl.UnitPresent && !SubjectIsControlToo
-                               ? PostCtl.effect(C.Which)
-                               : 0);
+        ModuleCallsPost -
+        (PostCtl.UnitPresent && !SubjectIsControlToo
+             ? (IsDom ? PostCtl.EffectCallSites : PostCtl.effect(C.Which))
+             : 0) -
+        (IsDom && PostNeg.UnitPresent ? PostNeg.EffectCallSites : 0);
     Verdict V = decide(Pre, Post, C, SawZeroThenNonZero,
                        InheritedPost < 0 ? 0 : InheritedPost, true);
 
@@ -643,9 +846,23 @@ private:
     // interfaces.md section 4: a run in which the control's count also reached
     // zero is a broken measurement, not a finding. This is recorded as a fact
     // in the record rather than left for a reader to notice.
-    const bool ControlHeld = PreCtl.UnitPresent && PostCtl.UnitPresent &&
-                             CtlPre > 0 && CtlPost > 0 && CtlFloor > 0 &&
-                             !SubjectIsControlToo;
+    const bool PositiveHeld = PreCtl.UnitPresent && PostCtl.UnitPresent &&
+                              CtlPre > 0 && CtlPost > 0 && CtlFloor > 0 &&
+                              !SubjectIsControlToo;
+    // ir.dominating-call's second control. It holds only when, at both
+    // checkpoints and at every after-pass observation, the unit is there, its
+    // use is reachable, its validator is called ON THE SAME VALUE (so a "not
+    // dominated" answer is about position and not about binding), and the
+    // query still says not dominated.
+    const bool NegativeHeld =
+        IsDom && PreNeg.UnitPresent && PostNeg.UnitPresent &&
+        PreNeg.UseCallSites > 0 && PostNeg.UseCallSites > 0 &&
+        PreNeg.EffectCallSites > 0 && PostNeg.EffectCallSites > 0 &&
+        PreNeg.UnboundUses == 0 && PostNeg.UnboundUses == 0 &&
+        PreNeg.UndominatedUses > 0 && PostNeg.UndominatedUses > 0 &&
+        PreNeg.effect(C.Which) == 0 && PostNeg.effect(C.Which) == 0 &&
+        NegMax == 0;
+    const bool ControlHeld = IsDom ? (PositiveHeld && NegativeHeld) : PositiveHeld;
 
     Json R = Json::object();
     R.set("schemaVersion", Json::str("ir-checkpoints-v0"));
@@ -662,19 +879,41 @@ private:
     for (const std::string &S : effectiveSymbols()) Sym.push(Json::str(S));
 
     Json Or = Json::object();
-    Or.set("counts", Json::str(C.Which == Extractor::ForbiddenCallee
-                                   ? "call sites to a forbidden callee, resolved "
-                                     "from the call instruction"
-                                   : "call sites to an effect symbol, resolved "
-                                     "from the call instruction, plus inline "
-                                     "zero stores into a stack object or "
-                                     "pointer parameter"));
+    const char *Counts =
+        C.Which == Extractor::ForbiddenCallee
+            ? "call sites to a forbidden callee, resolved from the call "
+              "instruction"
+        : C.Which == Extractor::RequiredCallee
+            ? "call sites to a required symbol, resolved from the call "
+              "instruction; no zero-store half and no memory-object "
+              "discriminator"
+        : IsDom
+            ? "reachable call sites to a use symbol that a validator call "
+              "dominates, the validator's argument being the same value as the "
+              "use's; zero unless every reachable use is dominated"
+            : "call sites to an effect symbol, resolved from the call "
+              "instruction, plus inline zero stores into a stack object or "
+              "pointer parameter";
+    Or.set("counts", Json::str(Counts));
     Or.set("unitOfCount", Json::str("one IR function"));
     Or.set("symbols", std::move(Sym));
     Or.set("requiresLiveBranch",
            Json::boolean(C.Which == Extractor::GuardedCall || C.RequireLiveBranch));
     Or.set("findingWhenPresent",
            Json::boolean(C.Which == Extractor::ForbiddenCallee));
+    if (IsDom) {
+      Json US = Json::array();
+      for (const std::string &S : C.Ext.UseSymbols) US.push(Json::str(S));
+      Or.set("useSymbols", std::move(US));
+      Or.set("useArgument", Json::integer(C.Ext.UseArg));
+      Or.set("validatorArgument", Json::integer(C.Ext.ValidatorArg));
+      Or.set("dominance",
+             Json::str(C.Ext.DominanceByBlock
+                           ? "basic-block (positive control only: a validator "
+                             "after the use in the same block reads as "
+                             "dominating it)"
+                           : "instruction"));
+    }
     R.set("oracle", std::move(Or));
 
     Json CP = Json::object();
@@ -687,7 +926,27 @@ private:
     CC.set("postOptIr", PostCtl.toJson(C.Which));
     CC.set("minEffectObserved", Json::integer(CtlFloor));
     CC.set("held", Json::boolean(ControlHeld));
+    if (IsDom) {
+      // `held` above is the conjunction a consumer acts on; these say which
+      // half of it failed.
+      CC.set("positiveHeld", Json::boolean(PositiveHeld));
+      CC.set("negativeHeld", Json::boolean(NegativeHeld));
+    }
     R.set("control", std::move(CC));
+
+    if (IsDom) {
+      Json NC = Json::object();
+      NC.set("unit", Json::str(C.NegativeControlFn));
+      NC.set("preOptIr", PreNeg.toJson(C.Which));
+      NC.set("postOptIr", PostNeg.toJson(C.Which));
+      NC.set("maxEffectObserved", Json::integer(NegMax));
+      NC.set("held", Json::boolean(NegativeHeld));
+      NC.set("rule",
+             Json::str("the validator is called on the used value and does "
+                       "not dominate the use; the query must say so at both "
+                       "checkpoints and at every after-pass observation"));
+      R.set("negativeControl", std::move(NC));
+    }
 
     // The naive oracle's answer, recorded so the disagreement is a datum in the
     // record rather than a claim in a commit message.
@@ -786,8 +1045,11 @@ private:
     Json St = Json::object();
     St.set("state", Json::str(stateName(V.S)));
     St.set("reason", Json::str(V.Reason));
+    // True only where the discriminator can run. The two extractors that skip
+    // it -- no buffer in the property -- say so instead of inheriting "on".
     St.set("memoryObjectDiscriminatorEnabled",
-           Json::boolean(!C.DisableMemObjDiscriminator));
+           Json::boolean(!C.DisableMemObjDiscriminator && !IsDom &&
+                         C.Which != Extractor::RequiredCallee));
     // NOT_APPLICABLE is not a pass. The question stopped having a referent, so
     // nothing was verified, and a caller that treats it as clean has swapped
     // "we did not look" for "it is fine" -- the substitution exit code 3 exists
@@ -803,15 +1065,25 @@ private:
       F.set("id", Json::str("VG-PROP-003"));
       F.set("severity", Json::str("high"));
       F.set("title", Json::str("The measurement's control did not hold"));
+      const bool OnlyNegativeFailed = IsDom && PositiveHeld && !NegativeHeld;
       F.set("detail",
-            Json::str("The control unit's effect count did not stay above zero "
-                      "across the pipeline, so this run cannot distinguish a "
-                      "removed effect from an oracle that stopped working. "
-                      "Reported as an incomplete check, never as a clean pass."));
+            Json::str(OnlyNegativeFailed
+                          ? "The negative control's use did not read as "
+                            "undominated at every observation (or its "
+                            "validator or use was not there to ask about), so "
+                            "this run cannot distinguish a dominated use from "
+                            "a dominance query that says 'dominates' too "
+                            "often. Reported as an incomplete check, never as "
+                            "a clean pass."
+                          : "The control unit's effect count did not stay "
+                            "above zero across the pipeline, so this run "
+                            "cannot distinguish a removed effect from an "
+                            "oracle that stopped working. Reported as an "
+                            "incomplete check, never as a clean pass."));
       Json W = Json::object();
       W.set("kind", Json::str("ir"));
       W.set("path", Json::str(C.FixtureRel));
-      W.set("unit", Json::str(C.ControlFn));
+      W.set("unit", Json::str(OnlyNegativeFailed ? C.NegativeControlFn : C.ControlFn));
       W.set("pass", Json::null());
       F.set("where", std::move(W));
       Fs.push(std::move(F));
@@ -834,6 +1106,24 @@ private:
       F.set("id", Json::str("VG-PROP-002"));
       F.set("severity", Json::str("high"));
       F.set("title", Json::str("A forbidden callee is still called"));
+      F.set("detail", Json::str(V.Reason));
+      Json W = Json::object();
+      W.set("kind", Json::str("ir"));
+      W.set("path", Json::str(C.FixtureRel));
+      W.set("unit", Json::str(C.TargetFn));
+      W.set("pass", Json::null());
+      F.set("where", std::move(W));
+      Fs.push(std::move(F));
+    } else if (V.S == State::Absent && (C.Which == Extractor::RequiredCallee ||
+                                        IsDom)) {
+      // A must-survive property that was never there is not a clean build. The
+      // other three extractors emit nothing here, and their records are left
+      // exactly as they were; these two are new and start out saying it.
+      Json F = Json::object();
+      F.set("id", Json::str("VG-PROP-004"));
+      F.set("severity", Json::str("high"));
+      F.set("title", Json::str("A declared security property was not established "
+                               "at the first IR checkpoint"));
       F.set("detail", Json::str(V.Reason));
       Json W = Json::object();
       W.set("kind", Json::str("ir"));
@@ -965,6 +1255,10 @@ private:
   Config C;
   std::string ModuleName;
   UnitFacts Pre, Post, PreCtl, PostCtl;
+  // ir.dominating-call's negative control. Default (UnitPresent false) for
+  // every other extractor, and never written into their records.
+  UnitFacts PreNeg, PostNeg;
+  int64_t LastNegative = 0, NegMax = 0;
   irck::UnitMetadata PreMeta, PostMeta, PreCtlMeta, PostCtlMeta;
   irck::ModuleMetadata PreModMeta, PostModMeta;
   std::vector<Transition> History;

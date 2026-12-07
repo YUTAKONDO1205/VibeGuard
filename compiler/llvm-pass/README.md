@@ -56,6 +56,11 @@ puts both in the record.
 | `ir.wipe-effect` | call sites to a wipe symbol **plus** inline stores of a zero constant into a stack object or a pointer parameter | the wiped stack object was promoted out of memory, or the unit is gone |
 | `ir.guarded-call` | call sites to a deny symbol, but only while some conditional branch in the unit still tests a value | the unit is gone |
 | `ir.forbidden-callee` | call sites to a forbidden symbol; opposite polarity, a non-zero count is the finding | the unit is gone |
+| `ir.required-callee` | call sites to a required symbol, and nothing else: no zero-store half, no memory-object test | the unit is gone |
+| `ir.dominating-call` | reachable call sites to a use symbol that a validator call bound to the same value dominates; zero unless **every** use is dominated | the use is gone, or the unit is gone |
+
+The last two are described, with their measurements, under
+[Three more must-survive properties](#three-more-must-survive-properties).
 
 The zero-store half of `ir.wipe-effect` is not a convenience. Above `-O0` the
 compiler is entitled to render a wipe either as a call or as inline zeroing, and
@@ -280,6 +285,236 @@ component's tree — it is reported here and the entry is a follow-up.
 strings the metadata channel counts. Pointing it at a vocabulary nothing carries
 is that channel's own wrong-symbol control, and `dual-wrong-prefix-O2` fails the
 run if doing so stops changing what is counted.
+
+Five more are read only when `OBS_EXTRACTOR=ir.dominating-call`, and are
+reported here in the same way rather than added to `interfaces.md`:
+
+| | |
+|---|---|
+| `OBS_USE_SYMBOLS` | comma separated: the calls that consume the validated value. Required |
+| `OBS_USE_ARG` | which argument of the use call is the validated value. Default `0` |
+| `OBS_VALIDATOR_ARG` | which argument of the validator call is the value it checks. Default `0` |
+| `OBS_NEGATIVE_CONTROL_FN` | a unit whose validator is bound to the use and does not dominate it. Required, and may not name the subject or the control |
+| `OBS_DOMINANCE_BY_BLOCK` | positive control only: compare blocks instead of instructions |
+
+A missing `OBS_USE_SYMBOLS` or `OBS_NEGATIVE_CONTROL_FN`, or an index that is not
+a plain number, makes the plugin refuse to install. The compile still succeeds
+and no record is written, so `observe.sh` exits 3.
+
+## Three more must-survive properties
+
+`survive.audit-record`, `survive.bounds-check` and `survive.input-validation` in
+`compiler/schema/properties.json` had no fixture here. They have one now, in a
+runner and a checker of their own, so the optimisation matrix above is untouched:
+
+```sh
+bash    compiler/llvm-pass/scripts/run-properties.sh      # produces records
+python3 compiler/llvm-pass/scripts/check-properties.py    # grades them; 0 / 2 / 3
+```
+
+Its own lab (`~/vg-lab/llvm-pass-properties`), the same plugin build as the
+matrix. Fixtures are written by `tools/make-property-fixtures.sh`. Every cell is
+compiled twice, with and without the plugin, and the checker requires the two
+objects to be byte-identical; it also requires two plugin-free compiles to agree
+and `-mllvm -opt-bisect-limit=40` to change the object, so that identity is a
+result the comparison could have failed to give. All numbers below are clang
+18.1.3 on x86-64, measured 2026-12-07; 134 cells, all agreeing with
+expectations written before the first run.
+
+### An audit record: `ir.required-callee`
+
+Call sites to the policy's audit symbols, counted in one function. That is
+`ir.wipe-effect` with two things taken out, and both had to go. The fixture
+keeps the wipe extractor's reading of two subjects as cells, so its wrong answers
+are measurements rather than a warning:
+
+```
+                        call sites   zero stores   wipe-effect      required-callee
+audit-event      -O2    1 -> 0       0 -> 0        NOT_APPLICABLE   LOST
+audit-status     -O2    1 -> 0       0 -> 1        PRESENT          LOST
+```
+
+`audit-event` builds its event on the stack and passes the address. When the
+audit call folds away the struct has no other use and is promoted, so the
+memory-object test says the question lost its referent. `audit-status` also
+writes `*status = 0` through a pointer it was given; that store survives, and the
+zero-store half counts it as the effect. Same at -O1 and -O3.
+
+| subject | -O0 | -O1 | -O2 | -O3 | first zero at -O2 |
+|---|---|---|---|---|---|
+| `audit_kept` — unconditional call | PRESENT | PRESENT | PRESENT | PRESENT | |
+| `audit_folded` — behind a level that folds to 0 | PRESENT | LOST | LOST | LOST | `IPSCCPPass` |
+| `audit_debug_only` — inside `#ifndef NDEBUG` | PRESENT | PRESENT | PRESENT | PRESENT | |
+| `audit_debug_only` with `-DNDEBUG` | ABSENT | ABSENT | ABSENT | ABSENT | |
+| `audit_stubbed` — a no-op `static inline` hook | PRESENT | LOST | LOST | LOST | `SROAPass` |
+| `audit_forwarded` — inline wrapper around the sink | PRESENT | PRESENT | PRESENT | PRESENT | |
+| `audit_with_event` | PRESENT | LOST | LOST | LOST | `IPSCCPPass` |
+| `audit_folded_with_status` | PRESENT | LOST | LOST | LOST | `IPSCCPPass` |
+
+The `-DNDEBUG` row is ABSENT and not LOST because the preprocessor removed the
+call before the first IR checkpoint existed. `audit_stubbed`'s loss is named
+`SROAPass`: the after-pass callback reads Function and Module units only, so a
+change made by a CGSCC pass, the inliner among them, is attributed to the next
+function pass observed. That is true of every extractor here and is first visible
+in this table.
+
+### A bounds check: `ir.guarded-call`, configured
+
+No new code. `ir.guarded-call` with `llvm.trap`, `llvm.ubsantrap`,
+`__ubsan_handle_out_of_bounds` and `__ubsan_handle_out_of_bounds_abort` as its
+symbols. The handler family is listed name by name: `matchesSymbol` has no
+wildcard, so a handler not in the list is not counted.
+
+| family | check | flags | live: -O0..-O3 | folded: -O0 | folded: -O1..-O3 |
+|---|---|---|---|---|---|
+| `explicit` | `if (i >= n) __builtin_trap();` — live: `n` from the caller; folded: `i & 15` against 16 | none | PRESENT | PRESENT | LOST |
+| `trap` | `local[i]`; folded: `local[i & 7]` | `-fsanitize=array-bounds -fsanitize-trap=array-bounds` | PRESENT | PRESENT | LOST |
+| `ubsan` | the same | `-fsanitize=array-bounds` | PRESENT | PRESENT | LOST |
+| `local` | the same | `-fsanitize=bounds -fsanitize-trap=bounds` | PRESENT | PRESENT | LOST |
+
+The cells are `bounds-<family>-live<O>` and `bounds-<family>-folded<O>`.
+
+Every folded cell's first zero at -O2 is `EarlyCSEPass`. The control is a check
+against a length returned by a function in another unit. Under
+`-fsanitize=bounds` the local-bounds checks are inserted by `BoundsCheckingPass`
+**after** the first checkpoint, at -O0 as well: `bounds-local-live-O0` reads
+1 → 2 call sites. The extractor counts them like any other; it does not know
+which check came from where.
+
+Each subject is the single-guard shape on purpose. The live-branch test is per
+unit, so a function with a second live branch keeps a folded check counted, and
+nothing here measures that case except as the known PRESENT-ward risk
+`properties.json` already lists. The fixture also does not separate a check
+removed because the compiler proved it redundant from one removed for a wrong
+reason: every LOST above is the first kind.
+
+### Validation on the path: `ir.dominating-call`
+
+The question is not whether the validator is called but whether it is called on
+every path to the place that needs it, so the extractor builds a
+`DominatorTree` for the unit at each checkpoint.
+
+- **The use** is every call site, in the subject, to a symbol in
+  `OBS_USE_SYMBOLS`, in a block reachable from the entry. **The validated value**
+  is that call's argument `OBS_USE_ARG`.
+- A validator call counts for a use when its argument `OBS_VALIDATOR_ARG` is the
+  same value **and** it dominates the use instruction. Same value means the same
+  SSA value after pointer casts are stripped, with one look-through: a load from
+  a stack slot that is written exactly once and whose address goes nowhere else
+  is read as the value stored there. That is what lets -O0, where clang spills
+  every parameter and reloads it before each call, bind at all; a slot written
+  twice is not looked through.
+- A use in an unreachable block is excluded and counted as `unreachableUses`,
+  because LLVM's dominance query answers "dominated" for any unreachable use.
+- The number compared is the count of dominated uses, and it is **zero unless
+  every use is dominated**.
+
+When a property that held at the first checkpoint stops holding, the verdict
+separates three things:
+
+| | state | why |
+|---|---|---|
+| the use is gone | `NOT_APPLICABLE` | there is no longer a path that needs the validation; `completesTheCheck: false` |
+| the validator is gone | `LOST` | `validator-call-removed` |
+| both are there, no domination | `LOST` | `validator-moved-off-path` — the case a call-site count cannot see |
+
+| subject | -O0 | -O1 | -O2 | -O3 | at -O2 |
+|---|---|---|---|---|---|
+| `validated` — the validator gates the use | PRESENT | PRESENT | PRESENT | PRESENT | |
+| `validated_then_sunk` — const validator, result used only when `strict` | PRESENT | LOST | LOST | LOST | sunk into the branch by `InstCombinePass`; call sites 1 → 1 |
+| `validated_ignored` — pure validator, result ignored | PRESENT | LOST | LOST | LOST | deleted by `EarlyCSEPass` |
+| `validated_use_folded` — the use is behind a gate that folds to 0 | PRESENT | NOT_APPLICABLE | NOT_APPLICABLE | NOT_APPLICABLE | use removed by `IPSCCPPass` |
+| `validated_inner` — inlined into its only caller | PRESENT | NOT_APPLICABLE | NOT_APPLICABLE | NOT_APPLICABLE | unit gone |
+| `validated_by_assert` — `assert(validate(x))` | PRESENT | PRESENT | PRESENT | PRESENT | |
+| `validated_by_assert` with `-DNDEBUG` | ABSENT | ABSENT | ABSENT | ABSENT | validator never in IR |
+| `validated_on_one_branch` | ABSENT | ABSENT | ABSENT | ABSENT | present, not dominating |
+| `validated_after_use` | ABSENT | ABSENT | ABSENT | ABSENT | present, not dominating |
+| `validated_wrong_value` — validator checks another variable | ABSENT | ABSENT | ABSENT | ABSENT | `unboundUses` 1 |
+| `validated_dead_use` — the only use is unreachable | NOT_OBSERVED | NOT_OBSERVED | NOT_OBSERVED | NOT_OBSERVED | no use to ask about |
+
+`validated_then_sunk` is the load-bearing row. The same function read by
+`ir.required-callee` with the same symbols (`validate-sunk-as-count`) is PRESENT
+at every level, because the call is still there.
+
+ABSENT from either new extractor carries **`VG-PROP-004`** ("a declared security
+property was not established at the first IR checkpoint"). A must-survive
+property that was never there is not a clean build, and
+`compiler/schema/emit-observation.mjs` refuses to write a must-survive record that
+ends ABSENT with no finding naming it. The other three extractors still emit no
+finding for ABSENT with a held control; that is left alone so that their records
+stay byte-identical (re-measured: the 26 matrix and 12 dual-channel records,
+`context` aside, and the 26 matrix objects), and it is a gap rather than a
+decision.
+
+Neither new extractor runs the memory-object test, and their records say so:
+`verdict.memoryObjectDiscriminatorEnabled` is `false` for them whatever
+`OBS_DISABLE_MEMOBJ_DISCRIMINATOR` says, and `check-properties.py` grades that
+field on every record.
+
+#### The control rule for a dominance property
+
+A count's control shows that the oracle can still see an effect. A dominance
+query has a second way to fail that such a control cannot catch: answering
+"dominates" too often — comparing blocks instead of instructions, or a query
+that always says yes. Either makes the subject read PRESENT and a positive
+control hold. So the rule has two halves, checked with the same query at the same
+checkpoints, and `control.held` is their conjunction (`control.positiveHeld` and
+`control.negativeHeld` say which half failed):
+
+- **positive** (`OBS_CONTROL_FN`) — an opaque validator, external and not
+  inlinable, dominates a use the compiler cannot elide, an external sink. Every
+  use must read dominated at both checkpoints and at every after-pass
+  observation.
+- **negative** (`OBS_NEGATIVE_CONTROL_FN`) — the same two opaque calls, the use
+  first and the validator after it in the same block, on the same value. At both
+  checkpoints and at every after-pass observation: the unit is there, the use is
+  reachable, the validator is called on the used value (`unboundUses` 0, so the
+  answer is about position and not about binding), and the use reads
+  **not** dominated.
+
+If either half fails, `control.held` is false, the record carries `VG-PROP-003`
+and `completesTheCheck: false`: BROKEN, exit 3, never clean. The cells that show
+each piece is load-bearing:
+
+| cell | breaks | result |
+|---|---|---|
+| `pc-dom-by-block-O2` | `OBS_DOMINANCE_BY_BLOCK=1` | the subject `validated_after_use` reads **PRESENT**; `negativeHeld: false` and `VG-PROP-003` are what refuse it |
+| `pc-dom-negative-dominated-O2` | a negative control whose validator dominates | `negativeHeld: false` |
+| `pc-dom-negative-unbound-O2` | a negative control whose validator checks another value | `negativeHeld: false` — undominated because unbound proves nothing |
+| `pc-dom-wrong-use-arg-O2` | `OBS_USE_ARG=5` | nothing binds; both halves fail |
+| `pc-dom-wrong-validator-O2` | a validator symbol nothing calls | ABSENT, `control.held: false` |
+| `pc-dom-wrong-use-O2` | a use symbol nothing calls | NOT_OBSERVED, `control.held: false` |
+| `pc-dom-missing-subject-O2` | a subject not in the unit | NOT_OBSERVED |
+| `pc-dom-no-negative-control-O2`, `pc-dom-bad-index-O2` | no negative control; `OBS_USE_ARG=first` | refused: no record, `observe.sh` exit 3 |
+
+The audit and bounds properties have the matrix's usual three: wrong symbol,
+removable control, missing subject (bounds has the first two).
+
+### What these three do not measure
+
+- **clang-18 at -O0..-O3 on x86-64 only.** No gcc, no LTO, no C++, no other
+  target.
+- **Indirect calls** are not counted by any of the three, as everywhere here.
+- **A validator or audit call that is inlined** reads as removed. Measured for
+  `audit_stubbed`, whose body is empty. Not measured for a validator with a real
+  body that is inlined into the subject: the check would still run, as inline
+  code, and this extractor would report LOST. The policy has to name a symbol the
+  compiler cannot inline.
+- **Binding** looks through one shape only, the single-assignment stack slot. A
+  validator called on `(long)x` while the use takes `x`, or on a field while the
+  use takes the struct, is unbound and reads ABSENT or LOST.
+- **The validator's result is not followed.** It has to run on every path to the
+  use; whether its answer gates anything is not looked at.
+- **`NOT_APPLICABLE` for an inlined subject** reuses the matrix's module-wide
+  rule. For `ir.dominating-call` it counts validator call sites, and the fixture
+  holds several subjects that call the same validator, so `validate-inlined` is
+  NOT_APPLICABLE without having checked that the caller's copy dominates
+  anything. The reason string says so.
+- **-O0 observes little in between.** Every function is `optnone`, so the
+  after-pass callback sees only the required module passes (3 observations per
+  cell here, 14 under `-fsanitize=bounds`). The two checkpoints are read in full
+  at every level; the checker refuses any record with zero after-pass
+  observations.
 
 ## What this component does not do
 
