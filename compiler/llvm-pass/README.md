@@ -467,10 +467,12 @@ checkpoints, and `control.held` is their conjunction (`control.positiveHeld` and
   observation.
 - **negative** (`OBS_NEGATIVE_CONTROL_FN`) — the same two opaque calls, the use
   first and the validator after it in the same block, on the same value. At both
-  checkpoints and at every after-pass observation: the unit is there, the use is
-  reachable, the validator is called on the used value (`unboundUses` 0, so the
-  answer is about position and not about binding), and the use reads
-  **not** dominated.
+  checkpoints the unit is there, the use is reachable, the validator is called
+  on the used value (`unboundUses` 0, so the answer is about position and not
+  about binding), and the use reads **not** dominated. At every after-pass
+  observation in between, the unit's dominated-use count must stay 0. Only that
+  count is read there, so an observation at which the validator or the binding
+  had briefly gone would also read 0. No cell here produces one.
 
 If either half fails, `control.held` is false, the record carries `VG-PROP-003`
 and `completesTheCheck: false`: BROKEN, exit 3, never clean. The cells that show

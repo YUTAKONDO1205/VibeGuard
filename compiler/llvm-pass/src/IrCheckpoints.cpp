@@ -850,10 +850,12 @@ private:
                               CtlPre > 0 && CtlPost > 0 && CtlFloor > 0 &&
                               !SubjectIsControlToo;
     // ir.dominating-call's second control. It holds only when, at both
-    // checkpoints and at every after-pass observation, the unit is there, its
-    // use is reachable, its validator is called ON THE SAME VALUE (so a "not
-    // dominated" answer is about position and not about binding), and the
-    // query still says not dominated.
+    // checkpoints, the unit is there, its use is reachable, its validator is
+    // called ON THE SAME VALUE (so a "not dominated" answer is about position
+    // and not about binding) and the query says not dominated -- and when no
+    // after-pass observation in between read its dominated-use count above 0.
+    // In between, only that count is read: an observation at which the
+    // validator or the binding were momentarily missing would also read 0.
     const bool NegativeHeld =
         IsDom && PreNeg.UnitPresent && PostNeg.UnitPresent &&
         PreNeg.UseCallSites > 0 && PostNeg.UseCallSites > 0 &&
@@ -942,9 +944,10 @@ private:
       NC.set("maxEffectObserved", Json::integer(NegMax));
       NC.set("held", Json::boolean(NegativeHeld));
       NC.set("rule",
-             Json::str("the validator is called on the used value and does "
-                       "not dominate the use; the query must say so at both "
-                       "checkpoints and at every after-pass observation"));
+             Json::str("at both checkpoints the validator is called on the "
+                       "used value and the query says it does not dominate "
+                       "the use; at every after-pass observation in between "
+                       "the unit's dominated-use count stays 0"));
       R.set("negativeControl", std::move(NC));
     }
 
