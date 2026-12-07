@@ -321,7 +321,7 @@ void cw_samesize_control(void) {
 
 # Instrument-limit probe for a degradation compiler/schema/properties.json does
 # NOT record, found by running this battery on 2026-08-17 and confirmed at
-# src/Extractors.cpp:237-246.
+# the null-constant store branch of collectFacts in src/Extractors.cpp.
 #
 # The zero-store half of ir.wipe-effect counts ANY store of a null constant whose
 # underlying object is an alloca or a pointer argument. There is no requirement

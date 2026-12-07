@@ -152,11 +152,23 @@ for subj in erasure authz-folded ndebug-guard; do
     # check-envelope.py fails the run if one of these ever succeeds, which is
     # what would happen the day the plugin registers its checkpoints somewhere
     # the backend reaches.
-    for L in full-backend thin-backend; do
-      cell "$subj" "$O" 0 "$L" host 0 - \
+    #
+    # 2026-12-07: the observer reaches the backend now (IrCheckpoints registers
+    # the full-LTO extension points, and a ThinLTO-backend-only pre-opt
+    # checkpoint), and check-envelope.py refused the old declaration on nine of
+    # these twelve cells -- "the declaration was hiding a cell that works". What
+    # remains declared is the ThinLTO backend at -O0, for a narrower reason:
+    # buildThinLTODefaultPipeline returns at -O0 before invoking any extension
+    # point, so there is nowhere for the observer to stand. If that ever stops
+    # being true, check-envelope.py fails this declaration the same way.
+    cell "$subj" "$O" 0 full-backend host 0 -
+    if [ "$O" = "-O0" ]; then
+      cell "$subj" "$O" 0 thin-backend host 0 - \
            CELL_EXPECTED_BROKEN=1 \
-           CELL_EXPECTED_BROKEN_REASON="observer-not-reached-in-lto-backend"
-    done
+           CELL_EXPECTED_BROKEN_REASON="thin-backend-O0-invokes-no-extension-point"
+    else
+      cell "$subj" "$O" 0 thin-backend host 0 -
+    fi
   done
 done
 

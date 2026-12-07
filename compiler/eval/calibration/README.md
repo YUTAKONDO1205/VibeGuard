@@ -223,7 +223,7 @@ now described in the catalogue:
 
 **★ Finding 1 — `degradationRisk[1]` named the wrong trigger.** It said two
 same-size allocas in a unit make the verdict *"fall back to LOST"*. They do not:
-`IrCheckpoints.cpp:195-201` compares the **count** of objects of that size
+`sizeCensusHeld` in `IrCheckpoints.cpp` compares the **count** of objects of that size
 (`return After >= Before;`), so the count falls with the promoted object and
 `NOT_APPLICABLE` is correct — measured on `cal-wipe-samesize`.
 
@@ -245,7 +245,7 @@ cell, since what it measures is the census working.
 
 **★ Finding 2 — the zero-store over-count was in no sentence at all.** That half
 counts **any** null-constant store whose underlying object is an alloca or pointer
-parameter (`Extractors.cpp:237-246`) — no relation to the property's object, no size
+parameter (the null-constant store branch of `collectFacts` in `Extractors.cpp`) — no relation to the property's object, no size
 floor. So `int flag = 0;` is counted as the wipe. `cal-wipe-zeroinit` at `-O2`: the
 real 181-byte wipe is removed (`effectCallSites = 0`) while `flag` keeps
 `zeroStores = 1`, so the cell reads **`PRESENT` with its control HELD while the

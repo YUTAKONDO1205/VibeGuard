@@ -55,7 +55,11 @@ import { ENVELOPES } from './fallback-table-envelopes.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TOOL = join(HERE, '..', 'tools', 'derive-fallback-table.mjs');
 const SCHEMA_PATH = join(HERE, '..', '..', 'schema', 'fallback-table.schema.json');
-const REAL_ENVELOPE = join(HERE, '..', '..', 'llvm-pass', '_results', 'envelope', 'envelope.json');
+// The measured envelope, TRACKED since 2026-12-07 (compiler/llvm-pass/data/).
+// Until then this read compiler/llvm-pass/_results/envelope/envelope.json, which is
+// gitignored, so the test below skipped in every fresh checkout and in CI -- the one
+// test of the derivation on real data had never run anywhere but the author's lab.
+const REAL_ENVELOPE = join(HERE, '..', '..', 'llvm-pass', 'data', 'envelope.json');
 
 const SCHEMA = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8'));
 
@@ -594,14 +598,10 @@ test('all three resolution words are reached by the fixture set', () => {
 
 // ── the real envelope, when this machine happens to have one ────────────────
 
-test('the measured envelope, if it is on this machine', (t) => {
-  if (!existsSync(REAL_ENVELOPE)) {
-    // _results/ is gitignored, so most checkouts do not have it. Skipping is
-    // stated, never implied, and the assertions below are never weakened to
-    // make an absent file look like a pass.
-    t.skip('compiler/llvm-pass/_results/envelope/envelope.json is untracked and absent here');
-    return;
-  }
+test('the measured envelope', () => {
+  // No skip: the file is tracked. An absent file is a failure here, because a
+  // missing record is exactly what the old skip let pass unseen.
+  assert.ok(existsSync(REAL_ENVELOPE), 'compiler/llvm-pass/data/envelope.json is missing from the checkout');
   const { status, table, stderr } = derive(REAL_ENVELOPE);
   assert.equal(status, 0, stderr);
   assert.deepEqual(validateTable(table), []);

@@ -80,7 +80,10 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1700000000}
 
 # Paths that leave this script are relative or tilde-shortened; the lab lives
 # under a home directory whose name is not this repository's business.
-sanitise() { sed -e "s#$HOME#~#g" -e "s#$LAB#<lab>#g"; }
+# The lab is replaced first (2026-12-07): with $HOME first, a lab under the home
+# had already become ~/... and <lab> was never written. Same fix as
+# observe-config.sh.
+sanitise() { sed -e "s#$LAB#<lab>#g" -e "s#$HOME#~#g"; }
 
 LADDER_SHA=absent
 GENERATOR_SHA=$(sha256sum "$HERE/../tools/make-ladder.sh" | cut -d' ' -f1)
@@ -175,6 +178,14 @@ RUNGS=(
 # exposure would be a false attribution: it would answer for a pipeline nothing
 # looked at. Refusing is the honest reading, and it is a 3 because the check
 # could not be made, not a 0 because nothing went wrong.
+#
+# 2026-12-07: the plugin now also registers where the LTO backend stands, and
+# the envelope's backend cells are measured (llvm-pass README, "The LTO
+# backend"). The refusal stays, for a narrower reason. This runner compiles the
+# specimen with -c and never links, so a -flto rung still stops at the prelink
+# stage, and a prelink reading is still not this build's exposure. Measuring an
+# LTO exposure here would need the link step observe-config.sh makes for its
+# backend cells. That has not been built.
 for arg in "$OPT" "${EXTRA[@]+"${EXTRA[@]}"}"; do
   case "$arg" in
     -flto*)
@@ -329,7 +340,7 @@ for r in "${RUNGS[@]}"; do
   #
   # The captured stderr is emitted here too, though the compiler exited 0. The
   # plugin writes its reason for not installing to stderr and lets the compile
-  # succeed (IrCheckpoints.cpp:1319, "refusing to install: ..."), so the one line
+  # succeed (IrCheckpoints.cpp, "refusing to install: ..."), so the one line
   # that says which OBS_* was rejected is in the file this rung just filled --
   # and a refusal whose stated cause is sitting in a file the caller was only
   # given the name of is a refusal reported worse than it was diagnosed.

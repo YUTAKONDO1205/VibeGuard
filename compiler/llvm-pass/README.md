@@ -518,6 +518,70 @@ removable control, missing subject (bounds has the first two).
   at every level; the checker refuses any record with zero after-pass
   observations.
 
+## The LTO backend (2026-12-07)
+
+Until 2026-12-07 the two checkpoints were the `PipelineStart` and
+`OptimizerLast` extension points, and the LTO backend pipelines invoke neither,
+so every envelope cell with `lto=full-backend` or `lto=thin-backend` was
+declared broken in advance. The observer now also registers where the backend
+does stand, measured on LLVM 18.1.3:
+
+| Pipeline | pre-opt checkpoint | post-opt checkpoint |
+|---|---|---|
+| compile (unchanged) | `PipelineStart` | `OptimizerLast` |
+| full LTO backend, every level | `FullLinkTimeOptimizationEarly` | `FullLinkTimeOptimizationLast` |
+| ThinLTO backend, `-O1` and up | `PipelineEarlySimplification`, only when `PipelineStart` did not fire, and only in the module that defines the subject | `OptimizerLast` |
+| ThinLTO backend, `-O0` | none | none |
+
+`buildThinLTODefaultPipeline` returns at `-O0` before invoking any extension
+point, so there is nowhere to stand. Those three cells stay declared broken, now
+with the reason `thin-backend-O0-invokes-no-extension-point`, and
+`check-envelope.py` fails the declaration the day one of them produces a record.
+
+lld runs the plugin's registration once per backend, so a ThinLTO link gives
+every module a session of its own writing to one `OBS_OUT`. The pre-opt
+checkpoint selects the module holding the subject's definition and the other
+sessions write nothing. The record's `module` is that object's name (`target.o`)
+under ThinLTO and `ld-temp.o` under full LTO, and `build-envelope.py` and
+`check-envelope.py` both refuse a backend record whose module is not the one its
+mode implies.
+
+Three harness decisions in `observe-config.sh`, each forced by a measured
+failure:
+
+- **`opaque.c` is compiled native, not as bitcode.** As bitcode the backend
+  inlined `deny_and_abort`, and the authz control read 0 effect sites under thin
+  `-O2`. That measured LTO dissolving the fixture, not LTO acting on the
+  property.
+- **The control function is exported** (`--export-dynamic-symbol`). Without it
+  whole-program LTO internalised the control, inlined it into `main` and deleted
+  it, and every full-backend `-O2` cell failed its control. The subject is not
+  exported, because its disappearance is the effect being measured.
+- **The subject's object is linked first.** With the glob order the subject's
+  module was linked last. A mutant with the module gate removed then left the
+  subject's record behind anyway and passed `check-envelope.py`. Linked first, a
+  broken gate leaves a record about `main.o`, and that is refused (measured:
+  `check-envelope.py` exit 2 on the same mutant).
+
+Result of the full envelope run on 2026-12-07 (`node
+compiler/envelope/envelope-pipeline.mjs`, exit 0): 74 cells, 67 graded,
+3 unsupported, 4 broken. Before the change it was 58 / 3 / 13. The 58 cells that
+were already graded read the same as with the old plugin, digests aside.
+Fragility is 0.293, 17 of 58 eligible cells. What the backend adds:
+
+- `-O0`, full backend: PRESENT for all three subjects.
+- `-O2`, full backend: NOT_APPLICABLE for all three subjects. The subject is
+  inlined into `main` and has no unit of its own. Not one of these cells is
+  eligible, so they move no fragility number.
+- `-O2`, ThinLTO backend: `ndebug-guard` PRESENT. `erasure` and `authz-folded`
+  are ABSENT, because the prelink compile had already removed the effect
+  (LOST at `IPSCCPPass` / `DSEPass` in the prelink cells). The backend had
+  nothing left to remove.
+
+The graded envelope, its grade table and the fragility text are kept in
+[`data/`](data/), so `compiler/driver/test/derive-fallback-table.test.mjs` reads
+a real measured envelope without the lab. Re-measuring replaces them.
+
 ## What this component does not do
 
 - It stops at the end of the IR optimiser. At `-O1` this fixture's wipe survives
@@ -575,4 +639,6 @@ else. Measured limits, clang 18.1.3 on 2026-08-17: `-O2`, `-O3` and `-Os` are
 indistinguishable to these rungs, and so are `_FORTIFY_SOURCE=2` and `=3` — what
 is separated is fortification on from off. A command line carrying an LTO token
 is refused at measurement time rather than measured, because the observer does
-not reach the LTO backend.
+not reach the LTO backend. (2026-12-07: the observer now reaches the backend in
+the envelope (see "The LTO backend" above). The ladder's runner was not changed
+and still refuses an LTO token, so this sentence still describes the ladder.)

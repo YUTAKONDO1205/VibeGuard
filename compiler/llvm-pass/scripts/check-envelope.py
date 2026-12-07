@@ -251,14 +251,27 @@ def main():
                                     "still runs an optimisation pipeline, so it is "
                                     "observable or the observer has stopped working." %
                                     (subj, opt, lto))
+            # Per mode, written out rather than loosened (2026-12-07, the first
+            # day the observer reached the backend): full LTO merges every
+            # module into ld-temp.o; a ThinLTO backend keeps one module per
+            # input, named after the bitcode OBJECT (target.o). A compile-stage
+            # record names the source (target.c) and fails both rules, and a
+            # merged module under a thin label fails the second.
             for lto in ("full-backend", "thin-backend"):
                 c = find(subj, opt, lto=lto)
                 if c is None:
                     problems.append("%s %s %s: missing" % (subj, opt, lto))
-                elif c["handshake"]["ok"] and c["handshake"]["moduleId"] != "ld-temp.o":
+                    continue
+                mid = c["handshake"]["moduleId"]
+                if lto == "full-backend":
+                    backend_module = mid == "ld-temp.o"
+                else:
+                    backend_module = (isinstance(mid, str) and mid.endswith(".o")
+                                      and "/" not in mid and mid != "ld-temp.o")
+                if c["handshake"]["ok"] and not backend_module:
                     problems.append("%s %s %s: a link-stage cell reported module %r; "
                                     "that is a pre-link reading under a backend label" %
-                                    (subj, opt, lto, c["handshake"]["moduleId"]))
+                                    (subj, opt, lto, mid))
 
     # --- the target axis, and the confound that would spoil it ---------------
     # A cross-target cell is only worth reading next to a native cell that
