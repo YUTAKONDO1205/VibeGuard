@@ -404,6 +404,24 @@ jobs:
       # they would also run in the main job; they are in this one because this is
       # where every other `compiler/` suite already lives, and one list is easier
       # to keep honest than two.
+      # The elf-verifier suite's real-binary cases read a 24-row hardening matrix
+      # that artefact-fixtures.sh builds (gcc, readelf, objcopy, python3 and a
+      # static libc, all on ubuntu-latest). Without it 29 cases skipped here --
+      # skipped, not failed, which is the convention those two files chose -- so
+      # the suite went green on a runner without ever reading a real artefact.
+      # Built here and named with VG_ART_MATRIX_REQUIRED=1 (2026-12-07), which
+      # turns "no matrix found" into a failure. Measured under WSL (gcc-13 13.3.0,
+      # binutils 2.42): elf-verifier 284 cases, 0 skipped, with the matrix.
+      - name: Build the elf-verifier fixture matrix
+        run: |
+          set -eu
+          bash compiler/elf-verifier/artefact-fixtures.sh "$RUNNER_TEMP/artefact-matrix" > "$RUNNER_TEMP/artefact-matrix.log"
+          n=$(ls "$RUNNER_TEMP/artefact-matrix/bin" | wc -l)
+          echo "artefact matrix: $n file(s) in bin/"
+          [ "$n" -gt 0 ] || { echo "::error::artefact-fixtures.sh built nothing"; exit 1; }
+          echo "VG_ART_MATRIX=$RUNNER_TEMP/artefact-matrix/bin" >> "$GITHUB_ENV"
+          echo "VG_ART_MATRIX_REQUIRED=1" >> "$GITHUB_ENV"
+
       - name: compiler/ suites that reach no other runner
         run: |
           set -eu
