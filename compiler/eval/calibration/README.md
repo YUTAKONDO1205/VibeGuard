@@ -418,6 +418,12 @@ measured:
   that a different reading would be a finding about the extractor. It read
   `NOT_APPLICABLE`.
 
+> **Corrected 2026-12-07: the paragraph below went stale the day it was written.**
+> It landed in `affdd29`. Later the same day (2026-08-17), `c35beae` added
+> `cal-wipe-absent` and `cal-guard-absent`. Both carry `trueState: ABSENT` in `expected.json`, and
+> they are the 1 and the 1 in the table above. Both `known-ABSENT` cells for
+> must-survive shapes exist. The text is kept as written.
+
 **`wipe x known-ABSENT` and `guarded x known-ABSENT` are still empty**, and that is a
 real gap rather than an oversight: `expected.json` makes the `LOST`/`ABSENT`
 separation load-bearing — §3 separates them by whether the property was previously
