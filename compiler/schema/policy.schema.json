@@ -117,7 +117,40 @@
         "allowedObjects": { "type": "array", "items": { "type": "string" } },
         "allowedLibraries": { "type": "array", "items": { "type": "string" } },
         "allowedLinkers": { "type": "array", "items": { "type": "string" } },
-        "forbidLinkerScripts": { "type": "boolean", "default": true }
+        "forbidLinkerScripts": { "type": "boolean", "default": true },
+        "symbolProviders": {
+          "description": "Which input may define a named symbol. Each rule names symbols and the inputs approved to provide them; every definition of a named symbol in the link map is attributed to the object or archive member that provided it and compared with `providers`, by the same exact / glob / basename match allowedObjects uses, an archive member also matching through its archive. A definition from any other input is VG-LINK-012, even when that input is itself authorised by allowedObjects -- an object may be linked in and still not be the place a cryptographic routine is allowed to come from. `control` is a symbol whose provider is known: when the map attributes no definition of it, or attributes one to another input, the rule is BROKEN and exits 3 rather than reporting the link clean. Added for origin.crypto-implementation (compiler/link-wrapper).",
+          "type": "array",
+          "items": { "$ref": "#/definitions/symbolProviderRule" }
+        },
+        "generatedObjects": {
+          "description": "Objects built from generated source, each with the digest recorded when it was generated, the generator that produced it and the digest of the input it was produced from. The link wrapper compares the digest of the object the link opened with the recorded one; a mismatch is VG-LINK-013 and names the definitions the map attributes to that object. `generator` and `inputSha256` are carried into the record and NOT verified here: that the recorded generator, given the recorded input, produced these bytes is the record's claim, and checking it belongs to whatever wrote the record. `control` is a symbol defined by one of the recorded objects, whose digest is expected to match. Added for origin.generated-code (compiler/link-wrapper).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["objects", "control"],
+          "properties": {
+            "objects": { "type": "array", "items": { "$ref": "#/definitions/generatedObject" } },
+            "control": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["symbol", "object"],
+              "properties": {
+                "symbol": { "type": "string" },
+                "object": { "type": "string", "description": "Must equal the `object` of one entry in `objects`." }
+              }
+            }
+          }
+        },
+        "pinnedLibraries": {
+          "description": "Digests of files the link opens, keyed by basename. Every file the linker's own input trace names -- an object, a shared library, or the archive an extracted member came out of -- whose basename equals a pin's `name` is digested and compared, wherever it was found: a file with the pinned name and different bytes is VG-LINK-014, and so is the same name resolved from a search directory the command line does not mention. A pin that no opened file matches is exit 3, not a pass. `control` names one pin whose digest is expected to match, so a digest step that returned nothing reads BROKEN rather than clean. Added for origin.external-library (compiler/link-wrapper).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pins", "control"],
+          "properties": {
+            "pins": { "type": "array", "items": { "$ref": "#/definitions/libraryPin" } },
+            "control": { "type": "string", "description": "Must equal the `name` of one entry in `pins`." }
+          }
+        }
       }
     },
 
@@ -194,6 +227,60 @@
         "name": {
           "type": "string",
           "description": "Basename as loaded. Matching on the name alone is not enough — a file with this name and different bytes is a different plugin, which is why the digest is required rather than optional."
+        },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "symbolProviderRule": {
+      "type": "object",
+      "required": ["symbols", "providers", "control"],
+      "additionalProperties": false,
+      "properties": {
+        "symbols": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Exact symbol names as the link map prints them. No globs. An empty list is refused: a rule that names no symbol cannot fail."
+        },
+        "providers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Input refs (compiler/link-wrapper/README.md, Paths in the record) approved to define the symbols. An empty list is an explicit decision that no input is approved."
+        },
+        "control": {
+          "type": "object",
+          "required": ["symbol", "provider"],
+          "additionalProperties": false,
+          "properties": {
+            "symbol": { "type": "string" },
+            "provider": { "type": "string" }
+          }
+        }
+      }
+    },
+    "generatedObject": {
+      "type": "object",
+      "required": ["object", "sha256", "generator", "inputSha256"],
+      "additionalProperties": false,
+      "properties": {
+        "object": {
+          "type": "string",
+          "pattern": "^[^*?]+$",
+          "description": "The object's ref, relative to the link root. No globs: one recorded digest describes one file."
+        },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "generator": { "type": "string" },
+        "inputSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "libraryPin": {
+      "type": "object",
+      "required": ["name", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[^/\\\\]+$",
+          "description": "Basename of a file the link opens, never a path. A path would let a file with the same name in another directory fall outside the comparison; a basename takes every file of that name, wherever the search found it. Two pins may share a name, and then either digest is accepted."
         },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
       }

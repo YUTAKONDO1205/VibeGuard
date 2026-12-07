@@ -30,9 +30,23 @@
 //                            build it never examined.
 //   link absent entirely     nothing about the link can be checked at all.
 
+//
+// THE THREE ORIGIN KEYS, AND WHY THEY ARE VALIDATED BY THE DRIVER'S VALIDATOR
+//
+// symbolProviders, generatedObjects and pinnedLibraries were added to the
+// schema's link section for the three origin.* catalogue entries. They are
+// objects and arrays of objects, which the hand check below — arrays of
+// strings, booleans — was never written to read. Rather than grow a second
+// partial validator here, the whole link subtree is also run through
+// compiler/driver/lib/jsonschema.mjs, the validator the driver applies to the
+// same file: one policy, one opinion about whether it is well formed. Three
+// rules the schema cannot express are checked after it (see originSemantics).
+
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { validate as validateSchema, formatErrors } from '../../driver/lib/jsonschema.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const SCHEMA_PATH = resolve(HERE, '..', '..', 'schema', 'policy.schema.json');
@@ -48,7 +62,49 @@ export function readLinkSchema(schemaPath = SCHEMA_PATH) {
   for (const [k, v] of Object.entries(link.properties)) {
     fields[k] = { type: v.type, itemType: v.items?.type ?? null, default: v.default };
   }
-  return { fields, additionalProperties: link.additionalProperties !== false ? true : false };
+  return {
+    fields,
+    additionalProperties: link.additionalProperties !== false ? true : false,
+    // The link node with the schema's definitions beside it, so that a $ref
+    // inside it resolves when the subtree is validated on its own.
+    subschema: { ...link, definitions: schema.definitions ?? {} },
+  };
+}
+
+/**
+ * What the schema cannot say. Returns a reason string, or null.
+ *
+ *  - a symbolProviders rule with no symbols asks nothing and cannot fail;
+ *  - a control that names no pin, or no recorded object, is a control that can
+ *    never hold, so every run would be exit 3 for a reason that is the
+ *    policy's, not the build's;
+ *  - two records for one generated object give two answers to one question.
+ */
+function originSemantics(link) {
+  if (Array.isArray(link.symbolProviders)) {
+    for (const [i, rule] of link.symbolProviders.entries()) {
+      if (rule.symbols.length === 0) {
+        return `policy.link.symbolProviders[${i}].symbols is empty: a rule that names no symbol cannot fail, so it is refused rather than reported clean`;
+      }
+    }
+  }
+  if (link.generatedObjects) {
+    const objects = link.generatedObjects.objects.map((o) => o.object);
+    const dup = objects.find((o, i) => objects.indexOf(o) !== i);
+    if (dup !== undefined) {
+      return `policy.link.generatedObjects records ${JSON.stringify(dup)} more than once; one object has one recorded digest`;
+    }
+    if (!objects.includes(link.generatedObjects.control.object)) {
+      return `policy.link.generatedObjects.control.object ${JSON.stringify(link.generatedObjects.control.object)} is not one of the recorded objects, so the control could never hold`;
+    }
+  }
+  if (link.pinnedLibraries) {
+    const names = link.pinnedLibraries.pins.map((p) => p.name);
+    if (!names.includes(link.pinnedLibraries.control)) {
+      return `policy.link.pinnedLibraries.control ${JSON.stringify(link.pinnedLibraries.control)} is not the name of any pin, so the control could never hold`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -78,7 +134,12 @@ export function readLinkPolicy(policy, { schemaPath = SCHEMA_PATH } = {}) {
 
   const link = policy.link;
   if (link === undefined) {
-    return { ok: true, link: null, failOn, constrained: { objects: false, libraries: false, linkers: false, scripts: false } };
+    return {
+      ok: true,
+      link: null,
+      failOn,
+      constrained: { objects: false, libraries: false, linkers: false, scripts: false, symbolProviders: false, generatedObjects: false, pinnedLibraries: false },
+    };
   }
   if (link === null || typeof link !== 'object' || Array.isArray(link)) {
     return { ok: false, detail: 'policy.link is present but is not an object' };
@@ -102,6 +163,14 @@ export function readLinkPolicy(policy, { schemaPath = SCHEMA_PATH } = {}) {
     }
   }
 
+  const schemaErrors = validateSchema(spec.subschema, link);
+  if (schemaErrors.length > 0) {
+    const located = schemaErrors.map((e) => ({ ...e, pointer: `/link${e.pointer}` }));
+    return { ok: false, detail: `policy.link does not match policy.schema.json: ${formatErrors(located).replace(/\n/g, '; ')}` };
+  }
+  const semantic = originSemantics(link);
+  if (semantic !== null) return { ok: false, detail: semantic };
+
   return {
     ok: true,
     link,
@@ -113,6 +182,9 @@ export function readLinkPolicy(policy, { schemaPath = SCHEMA_PATH } = {}) {
       // The only field with a default. A policy that carries a `link` section
       // at all has, by the schema's own default, forbidden linker scripts.
       scripts: true,
+      symbolProviders: Array.isArray(link.symbolProviders),
+      generatedObjects: link.generatedObjects !== undefined,
+      pinnedLibraries: link.pinnedLibraries !== undefined,
     },
   };
 }

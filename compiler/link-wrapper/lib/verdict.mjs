@@ -24,6 +24,7 @@ import { LINK, makeFinding, atOrAboveThreshold } from './findings.mjs';
 import { matchRef } from './refs.mjs';
 import { forbidLinkerScripts } from './policy-link.mjs';
 import { PRODUCED_BY_WRAPPER } from './observe.mjs';
+import { judgeOrigins } from './origins.mjs';
 
 function authorise(input, link) {
   const objects = link?.allowedObjects;
@@ -266,12 +267,21 @@ export function verdict({ observation, policyResult, options = {} }) {
     incomplete.push({ what: 'entry-point', why: `the entry point was ${entry.resolved}: no symbol in the map sits at the artefact's entry address` });
   }
 
-  // ---- 9. counting -----------------------------------------------------------
+  // ---- 9. origins: where a definition, or a file's bytes, came from -----------
+  // Only the questions the policy asks (symbolProviders, generatedObjects,
+  // pinnedLibraries). See origins.mjs: each carries a control, and a broken
+  // control is exit 3 with its mismatches counted as unverified.
+  const judged = judgeOrigins(observation, link);
+  findings.push(...judged.findings);
+  incomplete.push(...judged.incomplete);
+  const origins = judged.origins;
+
+  // ---- 10. counting ----------------------------------------------------------
   const counts = { inputs: inputs.length, checked, skipped: skippedNames.length };
 
   if (inputs.length === 0 && !allowEmpty) {
     incomplete.push({ what: 'inputs', why: 'no link inputs were observed. A link with no inputs is a broken observation, not a clean link; pass --allow-empty to say otherwise deliberately.' });
-    return { exitCode: EXIT_INCOMPLETE, findings, incomplete, decisions, counts, skipped: skippedNames };
+    return { exitCode: EXIT_INCOMPLETE, findings, incomplete, decisions, counts, skipped: skippedNames, origins };
   }
 
   const firing = atOrAboveThreshold(findings, failOn);
@@ -279,7 +289,7 @@ export function verdict({ observation, policyResult, options = {} }) {
   if (firing.length > 0) exitCode = EXIT_FINDINGS;
   else if (incomplete.length > 0 && failOnIncomplete) exitCode = EXIT_INCOMPLETE;
 
-  return { exitCode, findings, firing, incomplete, decisions, counts, skipped: skippedNames };
+  return { exitCode, findings, firing, incomplete, decisions, counts, skipped: skippedNames, origins };
 }
 
 /**

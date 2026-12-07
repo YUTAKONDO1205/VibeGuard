@@ -46,6 +46,8 @@ import { findAbsolutePaths, scrubText } from './lib/hygiene.mjs';
 import { normalisePath } from './lib/refs.mjs';
 import { parseLinkCommand, screenLinkCommand } from './lib/cmdline.mjs';
 import { LINK, makeFinding, atOrAboveThreshold } from './lib/findings.mjs';
+import { openedFiles, digestFiles } from './lib/opened-files.mjs';
+import { describeOrigins } from './lib/origins.mjs';
 
 const USAGE = `vg-link — link-integrity wrapper (VG-LINK-0NN)
 
@@ -98,7 +100,8 @@ function countLine(counts) {
   return `inputs=${counts.inputs} checked=${counts.checked} skipped=${counts.skipped}`;
 }
 
-function report({ counts, skipped, findings, incomplete, exitCode, allowEmpty }) {
+function report({ counts, skipped, findings, incomplete, exitCode, allowEmpty, origins = null }) {
+  for (const line of describeOrigins(origins)) console.log(line);
   for (const f of findings ?? []) {
     console.log(`${f.id}  ${f.severity.padEnd(8)} ${f.title}`);
     console.log(`          ${f.detail}`);
@@ -219,6 +222,11 @@ function cmdLink(own, linkArgv) {
     artifactBytes = readFileSync(artifactAbs);
   } catch { /* recorded as a problem by buildObservation */ }
 
+  // The bytes of every file the linker says it opened — from its trace, never
+  // from the command line, which does not say where a search ended up. Read
+  // after the link, because the trace exists only then (opened-files.mjs).
+  const fileDigests = digestFiles(openedFiles(stdoutText), { linkRoot: root, readFile: (p) => readFileSync(p) });
+
   const observation = buildObservation({
     linkRoot: root,
     argv: linkArgv,
@@ -227,6 +235,7 @@ function cmdLink(own, linkArgv) {
     traceText: stdoutText,
     artifactPath: artifactAbs,
     artifactBytes,
+    fileDigests,
   });
   observation.command.options = observation.command.options.map((o) => scrubText(o, root));
   observation.problems = observation.problems.map((p) => ({ ...p, why: scrubText(p.why, root), ...(p.text ? { text: scrubText(p.text, root) } : {}) }));
@@ -253,6 +262,7 @@ function cmdLink(own, linkArgv) {
       decisions: v.decisions,
       counts: v.counts,
       skipped: v.skipped,
+      origins: v.origins ?? {},
     },
   };
 
@@ -268,7 +278,7 @@ function cmdLink(own, linkArgv) {
   mkdirSync(dirname(recordPath), { recursive: true });
   writeFileSync(recordPath, `${JSON.stringify(sealed, null, 2)}\n`, 'utf8');
 
-  report({ counts: v.counts, skipped: v.skipped, findings: v.findings, incomplete: v.incomplete, exitCode: v.exitCode, allowEmpty });
+  report({ counts: v.counts, skipped: v.skipped, findings: v.findings, incomplete: v.incomplete, exitCode: v.exitCode, allowEmpty, origins: v.origins });
   console.log(`record        ${basename(recordPath)} (evidenceDigest ${sealed.evidenceDigest.slice(0, 16)}…)`);
   return v.exitCode;
 }
