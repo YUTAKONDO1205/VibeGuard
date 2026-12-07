@@ -431,10 +431,25 @@ describe('PIE / NX / RELRO', () => {
 describe('applyArtifactPolicy', () => {
   test('SYNTH: a requirement this component cannot decide is exit 3, never a pass', () => {
     const elf = synth(cleanPie(), 'unsupported-req');
-    const r = applyArtifactPolicy(elf, { require: ['pie', 'stack-protector', 'fortify'] });
+    const r = applyArtifactPolicy(elf, { require: ['pie', 'fortify', 'build-id'] });
     assert.equal(r.findings.length, 0);
     assert.equal(r.unsupported.length, 2);
-    assert.deepEqual(r.unsupported.map((u) => u.property).sort(), ['fortify', 'stack-protector']);
+    assert.deepEqual(r.unsupported.map((u) => u.property).sort(), ['build-id', 'fortify']);
+    assert.equal(exitCodeFor(r), 3);
+  });
+
+  // stack-protector moved from the list above to the supported list on
+  // 2026-12-07 (./lib/configured.mjs). Supported is not the same as decidable:
+  // with no control function named it is still exit 3, through notObserved
+  // rather than unsupported. The per-function readings on real links are in
+  // ./configured-artefacts.test.mjs.
+  test('SYNTH: stack-protector with no control named is NOT_OBSERVED, exit 3, and not "unsupported"', () => {
+    const elf = synth(cleanPie(), 'sp-nocontrol');
+    const r = applyArtifactPolicy(elf, { require: ['pie', 'stack-protector'] });
+    assert.equal(r.findings.length, 0);
+    assert.equal(r.unsupported.length, 0);
+    assert.deepEqual(r.notObserved.map((n) => n.property), ['stack-protector']);
+    assert.match(r.incomplete.join(' '), /stack-protector: NOT_OBSERVED — No control function was named/);
     assert.equal(exitCodeFor(r), 3);
   });
 
@@ -590,7 +605,10 @@ describe('artefact-require CLI', () => {
       'one control, not one per character');
   });
 
-  test('REAL: a policy file naming stack-protector -> exit 3 with a reason', { skip: skipReal }, () => {
+  // Until 2026-12-07 this asserted "NOT CHECKED here". stack-protector is now
+  // decided per function, and a policy that names no control function still
+  // cannot be decided -- so the exit code stays 3 and only the reason moves.
+  test('REAL: a policy file naming stack-protector without a control -> exit 3 with a reason', { skip: skipReal }, () => {
     const p = join(TMP, 'policy.json');
     writeFileSync(p, JSON.stringify({
       policyVersion: 'policy-v0', failOn: 'medium',
@@ -598,7 +616,19 @@ describe('artefact-require CLI', () => {
     }));
     const r = runCli(['--artifact', join(MATRIX, 'hardened'), '--policy', p]);
     assert.equal(r.code, 3, r.stdout);
-    assert.match(r.stdout, /stack-protector: required by the policy and NOT CHECKED here/);
+    assert.match(r.stdout, /stack-protector: NOT_OBSERVED — No control function was named/);
+    assert.doesNotMatch(r.stdout, /stack-protector: required by the policy and NOT CHECKED here/);
+  });
+
+  test('REAL: a policy file naming fortify -> exit 3 with a reason', { skip: skipReal }, () => {
+    const p = join(TMP, 'policy-fortify.json');
+    writeFileSync(p, JSON.stringify({
+      policyVersion: 'policy-v0', failOn: 'medium',
+      artifact: { require: ['pie', 'fortify'], forbidStrings: [], expectStrings: [CONTROL] },
+    }));
+    const r = runCli(['--artifact', join(MATRIX, 'hardened'), '--policy', p]);
+    assert.equal(r.code, 3, r.stdout);
+    assert.match(r.stdout, /fortify: required by the policy and NOT CHECKED here/);
   });
 
   test('REAL: wx-on -> exit 2 with VG-ART-004 naming the section', { skip: skipReal }, () => {

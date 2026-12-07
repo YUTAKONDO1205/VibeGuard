@@ -381,14 +381,17 @@ describe('run-artefact-policy: the fixture matrix', () => {
 
   test('REAL: a requirement compiler/ cannot decide is exit 3 for the run, not a pass',
     { skip: skipReal }, () => {
+      // `fortify`, not `stack-protector`: the latter has been decided per
+      // function since 2026-12-07 (../lib/configured.mjs) and is exit 3 here
+      // only for want of a control, which is a different sentence.
       const p = policyFile('unsupported.json', {
-        require: ['pie', 'stack-protector'],
+        require: ['pie', 'fortify'],
         forbidStrings: [],
         expectStrings: [CONTROL],
       });
       const r = run(['--policy', p, '--artifact', join(MATRIX, 'hardened')]);
       assert.equal(r.code, 3, r.stdout);
-      assert.match(r.stdout, /stack-protector: required by the policy and NOT CHECKED here/);
+      assert.match(r.stdout, /fortify: required by the policy and NOT CHECKED here/);
     });
 
   test('REAL: a malformed policy stops the run at the first artefact — exit 4, inspected=0',
