@@ -18,9 +18,14 @@
 // literal, a const byte array indexed at run time, a credential in a struct
 // initialiser (by pointer and inline), a wide literal in both widths, a stack
 // array initialised from a literal -- and the clean readings are produced by
-// the COMPILER removing something (an unused internal const, a dead branch, a
-// branch on a compile-time constant), or by the LINKER doing so under
-// --gc-sections, rather than by deleting a line from the source.
+// the build rather than by deleting a line from the source: by the COMPILER
+// removing something (an unused internal const, a dead branch, a branch on a
+// compile-time constant), by the LINKER doing so under --gc-sections, or, for
+// the test credential and the withdrawn value, by the PREPROCESSOR, because
+// both sit under `#if VG_DEV` and the release build is -DVG_DEV=0. That last
+// pair is the shape such code takes in a real tree; its clean reading shows
+// the reader reports CLEAN on a real build with the control live and the
+// needle configured, and says nothing about the optimiser.
 //
 // It is still a fixture. The needles are known in advance because they are
 // in the source; what is measured is where the compiler and linker put them

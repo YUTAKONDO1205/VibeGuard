@@ -169,10 +169,14 @@ directory. If neither compiler (or `strip`) can run, they fail.
 These are the readings in `data/scan-matrix.readings.json`. Each catalogue
 entry the byte rows are for has both a HITS and a CLEAN reading, for both
 compilers at both levels, at both checkpoints, and the test asserts it. Each
-CLEAN reading of a secret needle comes from the compiler or linker removing
-something, not from deleting a line of source:
+CLEAN reading of a secret needle comes from the build, not from editing the
+source:
 
-- a dead branch, and a ternary on a compile-time constant, are gone even at -O0;
+- the test credential and the withdrawn value sit under `#if VG_DEV`, so the
+  release build (`-DVG_DEV=0`) never compiles them. That is the preprocessor,
+  not the optimiser;
+- a dead branch, and a ternary on a compile-time constant (the internal URL),
+  are gone even at -O0;
 - an unused internal const is gone on clang in every row. gcc-13 keeps it in
   `.rodata` at -O0; at -O2 it is gone from `.rodata` but kept in `.debug_str`
   when built with `-g`;
