@@ -11,6 +11,7 @@
 #include "llvm/IR/Function.h"
 #include "llvm/IR/Module.h"
 #include "llvm/Support/FileSystem.h"
+#include "llvm/Support/Process.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include <atomic>
@@ -114,11 +115,97 @@ static std::atomic<unsigned> &trackerOpenCount() {
   return C;
 }
 
+/// `path` with `.<K>` put in front of a final `.tsv`, or after it when there is
+/// none, so that a `*.tsv` glob over a template's directory still finds it.
+static std::string withCollisionCounter(const std::string &Path, unsigned K) {
+  static const std::string Ext = ".tsv";
+  if (Path.size() > Ext.size() &&
+      Path.compare(Path.size() - Ext.size(), Ext.size(), Ext) == 0)
+    return Path.substr(0, Path.size() - Ext.size()) + "." + std::to_string(K) +
+           Ext;
+  return Path + "." + std::to_string(K);
+}
+
+/// Note 3b: OBS_OUT as a template. Every tracker of every process that shares
+/// the template expands it for itself, opens its log with create-new so that
+/// nothing that is already on disk is ever truncated, and appends -- never
+/// truncates -- one line to the shared manifest.
+///
+/// Create-new is the part that makes "without clobbering" true rather than
+/// likely. `%p` alone collides when a pid is reused inside one long build, and
+/// `%m` alone collides on purpose in every libtool build, which compiles the
+/// same source twice (once for the shared library, once for the static one)
+/// under the same module id. In both cases the second open fails with "file
+/// exists" and the tracker takes the next free `.<K>` instead; the first log is
+/// untouched. The open happens under the manifest lock, so two trackers of one
+/// process (ThinLTO) cannot both find the same name free.
+void Tracker::openTemplated(StringRef ModuleId, unsigned Index) {
+  const std::string Base = expandOutTemplate(
+      Cfg.OutPath, sanitiseForFilename(ModuleId, Index),
+      static_cast<unsigned long long>(sys::Process::getProcessId()));
+
+  std::error_code EC;
+  std::unique_ptr<raw_fd_ostream> F;
+  std::string Path = Base;
+  for (unsigned K = 1; K <= 10000; ++K) {
+    F = std::make_unique<raw_fd_ostream>(Path, EC, sys::fs::CD_CreateNew,
+                                         sys::fs::FA_Write, sys::fs::OF_Text);
+    if (EC != std::errc::file_exists)
+      break;
+    F.reset();
+    Path = withCollisionCounter(Base, K);
+  }
+  LogPath = Path;
+
+  // The manifest is named after the template AS WRITTEN, before expansion: it
+  // is the one path every process sharing the template agrees on. Appended,
+  // never truncated, because there is no "first tracker of the run" across
+  // processes to own the truncation -- so a template is meant to be pointed
+  // at a fresh directory per run, and README says so. The line is written
+  // whether or not the open succeeded, for the reason the stem form gives: a
+  // manifest line with no log beside it is the signal that a history was lost.
+  {
+    std::error_code MEC;
+    raw_fd_ostream Man(Cfg.OutPath + ".modules", MEC,
+                       sys::fs::OF_Append | sys::fs::OF_Text);
+    if (!MEC)
+      Man << ModuleId << "\t" << LogPath << "\n";
+  }
+
+  if (EC) {
+    const std::string Msg =
+        "property-observer: cannot open OBS_OUT (" + LogPath + ")\n";
+    errs() << Msg;
+    LogSt = LogState::Failed;
+    PreOpen.clear();
+    return;
+  }
+  Out = std::move(F);
+}
+
 void Tracker::openFor(StringRef ModuleId) {
   if (LogSt != LogState::Pending)
     return;
 
   unsigned Index = 0;
+  if (Cfg.OutTemplate) {
+    {
+      std::lock_guard<std::mutex> G(manifestMutex());
+      Index = trackerOpenCount().fetch_add(1);
+      openTemplated(ModuleId, Index);
+    }
+    if (LogSt == LogState::Failed)
+      return;
+    SummaryPath = LogPath + ".summary.tsv";
+    LogSt = LogState::Open;
+    if (!PreOpen.empty()) {
+      *Out << PreOpen;
+      PreOpen.clear();
+    }
+    Out->flush();
+    return;
+  }
+
   {
     std::lock_guard<std::mutex> G(manifestMutex());
     Index = trackerOpenCount().fetch_add(1);
@@ -189,6 +276,14 @@ void Tracker::handshake(const Module &M) {
        << Cfg.ControlFn << "\t";
   for (size_t I = 0; I < Cfg.EffectSymbols.size(); ++I)
     out() << (I ? "," : "") << Cfg.EffectSymbols[I];
+  // Only reachable when OBS_EFFECT_POINTERS or OBS_EFFECT_ASM carries the
+  // whole effect; before they existed an empty symbol list was refused. `-`
+  // rather than an empty field, so the field says "none" instead of looking
+  // like a writer that lost its value. The opt-in vocabulary itself is not
+  // here: it is in the SUBJECTRES rows below, one per configured name, which is
+  // where a reader also learns whether each one had a referent.
+  if (Cfg.EffectSymbols.empty())
+    out() << "-";
   out() << "\t" << modeName(Cfg.ObsMode) << "\t" << (Cfg.RequireLiveBranch ? 1 : 0)
        << "\n";
   out().flush();
@@ -206,6 +301,11 @@ static const char *const kResolved = "resolved";
 static const char *const kDeclarationOnly = "declaration-only";
 static const char *const kNotInModule = "not-in-module";
 static const char *const kNotScanned = "not-scanned";
+
+/// The role column's two opt-in values. lib/subject-resolution.mjs carries the
+/// same two strings as EFFECT_ROLES.
+static const char *const kRoleEffectPointer = "effect-pointer";
+static const char *const kRoleEffectAsm = "effect-asm";
 
 void Tracker::resolution(uint64_t S, const Module &M) {
   if (!ok())
@@ -272,7 +372,76 @@ void Tracker::resolution(uint64_t S, const Module &M) {
         R.Role + " -- check the whole run, not this log alone.\n";
     errs() << Msg;
   }
+
+  effectResolution(S, M);
   out().flush();
+}
+
+/// The opt-in effect forms get the same treatment as the two function names,
+/// for the same reason, and in the same record.
+///
+/// A misspelt `OBS_EFFECT_POINTERS` entry does not produce an error anywhere: it
+/// produces a count of zero, so the subject reads ABSENT -- and so does the
+/// control, which is the one invariant that would have noticed, except that a
+/// reader now has two plausible stories ("the control broke", "the effect is
+/// not there") and no record saying which. That is the SUBJECTRES lie again,
+/// one variable over. So each configured pointer and the asm pattern get a row:
+///
+///   SUBJECTRES  seq  moduleId  effect-pointer  <global>   resolved|not-in-module
+///   SUBJECTRES  seq  moduleId  effect-asm      <pattern>  resolved|not-in-module
+///
+/// Same six fields, same four words, two new role values -- so no record shape
+/// changed, and every existing reader, which filters SUBJECTRES on role
+/// `subject` or `control`, skips these rows. `resolved` means: for a pointer, a
+/// global variable of that name (a declaration is enough) is in the module; for
+/// the pattern, at least one inline-asm call in a defined function contains it.
+/// `declaration-only` is never written for either: an `extern` pointer is what a
+/// translation unit that calls through it normally holds.
+///
+/// As with the function names, a module-level `not-in-module` is innocent on
+/// its own and the verdict over the run belongs to
+/// lib/subject-resolution.mjs. Written only when the variable is set, so a log
+/// from a configuration without them is unchanged.
+void Tracker::effectResolution(uint64_t S, const Module &M) {
+  const std::string Id = M.getModuleIdentifier();
+  for (const std::string &P : Cfg.EffectPointers) {
+    const bool Have = moduleHasPointerGlobal(M, P);
+    const char *Res = Have ? kResolved : kNotInModule;
+    out() << "SUBJECTRES\t" << S << "\t" << Id << "\t" << kRoleEffectPointer
+          << "\t" << P << "\t" << Res << "\n";
+    if (Have)
+      continue;
+    // A name filed under the wrong variable is the likeliest mistake, and the
+    // one a reader can act on at once, so the message says so when it is one.
+    const std::string Why =
+        moduleHasFunctionNamed(M, P)
+            ? " -- it names a FUNCTION here, not a variable; a direct call to "
+              "it belongs in OBS_EFFECT_SYMBOLS"
+            : "";
+    const std::string Msg =
+        "property-observer: effect pointer '" + P +
+        "' (OBS_EFFECT_POINTERS) did not resolve to a global variable in "
+        "module " +
+        Id + "; recorded as " + Res + Why +
+        ". If no module in this run resolves it, no call through it was ever "
+        "counted -- check the whole run, not this log alone.\n";
+    errs() << Msg;
+  }
+  if (Cfg.HaveEffectAsm) {
+    const unsigned Hits = moduleAsmMatches(M, Cfg.EffectAsm);
+    const char *Res = Hits ? kResolved : kNotInModule;
+    out() << "SUBJECTRES\t" << S << "\t" << Id << "\t" << kRoleEffectAsm << "\t"
+          << Cfg.EffectAsm << "\t" << Res << "\n";
+    if (!Hits) {
+      const std::string Msg =
+          "property-observer: effect asm pattern '" + Cfg.EffectAsm +
+          "' (OBS_EFFECT_ASM) matched no inline asm in module " + Id +
+          "; recorded as " + Res +
+          ". If no module in this run matches it, no asm statement was ever "
+          "counted -- check the whole run, not this log alone.\n";
+      errs() << Msg;
+    }
+  }
 }
 
 void Tracker::passRecord(uint64_t S, StringRef Phase, StringRef PassID,
@@ -434,7 +603,9 @@ void Tracker::observe(uint64_t S, StringRef Phase, StringRef PassID,
   UnitRecord &U = *UP;
   U.HadBody = true;
 
-  const unsigned N = countEffect(F, Cfg.EffectSymbols, Cfg.RequireLiveBranch);
+  const unsigned N = countEffect(F, Cfg.EffectSymbols, Cfg.EffectPointers,
+                                 Cfg.HaveEffectAsm ? Cfg.EffectAsm : std::string(),
+                                 Cfg.RequireLiveBranch);
   const bool IsFnAfter = (Phase == "after" && UnitKind == "function");
   const long Idx = IsFnAfter ? static_cast<long>(U.FnAfterObs) : -1;
 
@@ -588,6 +759,14 @@ void Tracker::finish() {
          << "\n"
          << "SUBJECTRES\t0\t-\tcontrol\t" << Cfg.ControlFn << "\t"
          << kNotScanned << "\n";
+    // The opt-in names were never put to a module either, and saying so keeps
+    // the configured vocabulary on record even in a log that observed nothing.
+    for (const std::string &P : Cfg.EffectPointers)
+      out() << "SUBJECTRES\t0\t-\t" << kRoleEffectPointer << "\t" << P << "\t"
+            << kNotScanned << "\n";
+    if (Cfg.HaveEffectAsm)
+      out() << "SUBJECTRES\t0\t-\t" << kRoleEffectAsm << "\t" << Cfg.EffectAsm
+            << "\t" << kNotScanned << "\n";
     // One write, for the reason given in `resolution` above.
     const std::string Msg =
         "property-observer: no module boundary was reached, so whether "

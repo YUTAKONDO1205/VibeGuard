@@ -30,10 +30,15 @@
 // The log is line-oriented TSV. Field one is the record type:
 //
 //   HANDSHAKE schema moduleId target control effectSymbols mode reqLiveBranch
+//             (effectSymbols is `-` when OBS_EFFECT_SYMBOLS is empty, which
+//              only a configuration using OBS_EFFECT_POINTERS / OBS_EFFECT_ASM
+//              can be)
 //   SUBJECTRES seq moduleId role name resolution          (resolved|
 //                                                          declaration-only|
 //                                                          not-in-module|
 //                                                          not-scanned)
+//             role is subject|control, plus effect-pointer|effect-asm when the
+//             opt-in effect forms are configured (note 4b)
 //   PASS      seq phase passID passUnitKind passUnitName  (trace/forensic)
 //   EV        seq phase passID passUnitKind unit lineage role count state
 //             changed
@@ -94,6 +99,18 @@
 //    knows a backend's history was lost -- which is the fact that used to be
 //    silent.
 //
+// 3b. The stem form above is per PROCESS. A whole-project build runs one
+//    compiler process per translation unit, every one of them is "the first
+//    tracker in the process", and every one of them truncates the same
+//    `OBS_OUT` -- the last compile's log is all that survives. So OBS_OUT may
+//    also be a TEMPLATE, opt-in by containing `%m` (the sanitised module id) or
+//    `%p` (the process id) in its file name. Each tracker expands it, opens the
+//    result create-new -- on "file exists" it takes `<name>.<K>.tsv` instead,
+//    so nothing on disk is ever truncated -- and appends one line to
+//    `<OBS_OUT as written>.modules`, which is shared by every process using the
+//    template and never truncated. A value with neither token is the stem form,
+//    byte for byte.
+//
 // 4. A name that resolves to nothing is not an absence of the property.
 //    `OBS_TARGET_FN` is a string, and a misspelt string produces a log in which
 //    the control is PRESENT and the subject simply never appears -- the same
@@ -111,6 +128,16 @@
 //    verdict -- "no module in this run resolved the subject" -- belongs to
 //    whatever reads the logs of the whole run, and lives in
 //    lib/subject-resolution.mjs.
+//
+// 4b. The opt-in effect forms (OBS_EFFECT_POINTERS, OBS_EFFECT_ASM) are names
+//    too, and a misspelt one fails the same way: a count of zero, so subject
+//    and control both read ABSENT, which looks like a broken control or a
+//    missing effect and is neither. Each configured pointer and the asm pattern
+//    therefore gets its own SUBJECTRES row per module, under role
+//    `effect-pointer` / `effect-asm`, and a loud line on stderr when it does
+//    not resolve. Same record, same six fields, same four words; only the role
+//    column has two more values, and readers that filter on `subject` /
+//    `control` skip them.
 //
 //===----------------------------------------------------------------------===//
 
@@ -292,6 +319,13 @@ private:
   /// the log. Called once, from the first module boundary -- or, for a tracker
   /// that never reaches one, from `finish()` with an empty id.
   void openFor(llvm::StringRef ModuleId);
+
+  /// The template form of `openFor` (note 3b). Called under the manifest lock.
+  void openTemplated(llvm::StringRef ModuleId, unsigned Index);
+
+  /// SUBJECTRES rows for OBS_EFFECT_POINTERS and OBS_EFFECT_ASM (note 4b).
+  /// Writes nothing when neither is set.
+  void effectResolution(uint64_t S, const llvm::Module &M);
 
   /// Where a record goes right now: the file once it is open, the pre-open
   /// buffer before that.

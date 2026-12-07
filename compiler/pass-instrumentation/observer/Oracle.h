@@ -23,6 +23,7 @@
 
 namespace llvm {
 class Function;
+class Module;
 } // namespace llvm
 
 namespace propobs {
@@ -42,6 +43,38 @@ bool hasLiveConditionalBranch(const llvm::Function &F);
 unsigned countEffect(const llvm::Function &F,
                      const std::vector<std::string> &Symbols,
                      bool RequireLiveBranch);
+
+/// The same count, with the two opt-in effect forms added. Still call sites
+/// inside one function, never a name search:
+///
+///   * `Pointers` -- a call whose callee is not a function but whose callee
+///     operand is a `load` of a global variable named in this list (by exact
+///     name or by lineage, so a ThinLTO-promoted `p.llvm.123` still matches
+///     `p`). One call site, one count. The global is identified by name; what
+///     is counted is the call, so a declaration of the pointer with no call
+///     through it counts nothing.
+///   * `AsmPattern` -- an inline-asm call whose asm text contains this
+///     substring. Empty means "not configured" and matches nothing.
+///
+/// With both empty this returns exactly what the three-argument form returns:
+/// the new forms are only consulted where the old code skipped the call.
+unsigned countEffect(const llvm::Function &F,
+                     const std::vector<std::string> &Symbols,
+                     const std::vector<std::string> &Pointers,
+                     const std::string &AsmPattern, bool RequireLiveBranch);
+
+/// Does the module hold a global variable named (or of the lineage of) `Name`?
+/// A declaration counts: `extern void (*volatile p)(...)` is what every
+/// translation unit that calls through `p` holds, and only one defines it.
+bool moduleHasPointerGlobal(const llvm::Module &M, llvm::StringRef Name);
+
+/// Is `Name` a function in the module rather than a variable? Only used to make
+/// the diagnostic for a mis-filed name say what the name actually is.
+bool moduleHasFunctionNamed(const llvm::Module &M, llvm::StringRef Name);
+
+/// Inline-asm call sites, anywhere in a defined function of the module, whose
+/// asm text contains `Pattern`.
+unsigned moduleAsmMatches(const llvm::Module &M, const std::string &Pattern);
 
 /// The lineage a function name belongs to.
 ///

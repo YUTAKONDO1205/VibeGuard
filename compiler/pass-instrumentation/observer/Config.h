@@ -43,7 +43,32 @@ struct Config {
   std::string TargetFn;
   std::string ControlFn;
   std::vector<std::string> EffectSymbols;
+
+  /// OBS_EFFECT_POINTERS, opt-in. Global variables that hold a function
+  /// pointer: a call whose callee operand is a `load` of one of them counts as
+  /// the effect. Empty when the variable is unset, and then nothing that was
+  /// counted before is counted differently -- an indirect call is still
+  /// skipped exactly as it always was.
+  ///
+  /// This exists because a wipe routed through `void (*volatile p)(...)` is a
+  /// deliberate idiom (it is what stops the compiler from proving the call
+  /// dead), and `getCalledFunction()` is null for every such call, so
+  /// OBS_EFFECT_SYMBOLS cannot name it at all.
+  std::vector<std::string> EffectPointers;
+
+  /// OBS_EFFECT_ASM, opt-in. One substring of an inline-asm template: an
+  /// inline-asm call whose asm text contains it counts as the effect. One
+  /// pattern and not a list on purpose -- asm text contains commas, so the
+  /// separator every other list here uses would split it.
+  std::string EffectAsm;
+  bool HaveEffectAsm = false;
+
   std::string OutPath;
+
+  /// OBS_OUT contains `%m` or `%p`, so it is a template expanded per tracker
+  /// rather than a stem. See History.h note 3b.
+  bool OutTemplate = false;
+
   std::string SnapshotDir;
 
   /// For properties whose protection is a branch: the reporting call only
@@ -67,6 +92,22 @@ Config loadConfig();
 const char *modeName(Mode M);
 
 std::vector<std::string> splitCommas(const std::string &S);
+
+/// Does this OBS_OUT value ask for per-tracker expansion? True when it holds
+/// `%m` or `%p` (a `%%` before either is a literal percent sign, not a token).
+bool isOutTemplate(const std::string &Out);
+
+/// Why a template OBS_OUT cannot be used, or empty when it can. Tokens are
+/// expanded only in the last path component -- a token in a directory would
+/// name a directory nobody created, and the open would fail one compile at a
+/// time -- and the only tokens are `%m`, `%p` and `%%`.
+std::string checkOutTemplate(const std::string &Out);
+
+/// Expand a template OBS_OUT. `%m` becomes `ModuleToken`, `%p` the process id,
+/// `%%` a percent sign.
+std::string expandOutTemplate(const std::string &Out,
+                              const std::string &ModuleToken,
+                              unsigned long long Pid);
 
 } // namespace propobs
 
