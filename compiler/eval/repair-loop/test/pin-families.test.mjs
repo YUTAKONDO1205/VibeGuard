@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import {
   STATUSES, NOT_REPAIRABLE_BASES, APPLIES, CLAIM_IDS, CLAIMS, PROVENANCES,
   recompute, validateTable, interventionVerdict, shapeVerdicts, byShape,
-  rowProvenance, tableCensus,
+  rowProvenance, tableCensus, fdisableDataPoints,
   parsePipeline, renderPipeline, leaves, withoutLeaf, prefixLeaves,
 } from '../lib/pin-families.mjs';
 import { absolutePathHits } from '../lib/provenance.mjs';
@@ -58,7 +58,12 @@ const rowsByCc = {
 const find = JSON.parse(readFileSync(path.resolve(LANE, '..', 'ai-generated', 'data', 'r2-build-rows.json'), 'utf8'));
 const sources = readdirSync(CORPUS).filter((f) => f.endsWith('.c'))
   .map((f) => ({ id: f.replace(/\.c$/, ''), src: readFileSync(path.join(CORPUS, f), 'utf8') }));
-const DATA = { rowsByCc, find, sources };
+// The gcc -fdisable-tree channel over the corpus (tools/intervene-batch.mjs,
+// 2026-12-07). Its row's ratio is recomputed from this file like every other.
+const sweepsByCc = {
+  'gcc-13': JSON.parse(readFileSync(path.join(LANE, 'data', 'r2-fdisable-tree-gcc-13.json'), 'utf8')),
+};
+const DATA = { rowsByCc, find, sources, sweepsByCc };
 
 /** Comment leaders and line wrapping are formatting; a quote is checked through them. */
 const norm = (s) => String(s).replace(/^[ \t]*(?:\/\/|\*)[ \t]?/gm, '').replace(/\s+/g, ' ').trim();
@@ -234,14 +239,57 @@ test('PIN-FAMILIES.md prints the ratios the table holds', () => {
   // `unmeasured`, because writing an instrument is not measuring with it and no
   // run of this channel exists. When a run lands, this goes red and the row, the
   // prose and this assertion move in the same change.
+  //
+  // 2026-12-07: the run landed -- the corpus sweep, tools/intervene-batch.mjs,
+  // data/r2-fdisable-tree-gcc-13.json -- and the row moved to
+  // measured-not-retained with a tracked cite, so the assertion moved with it.
+  // The ratio itself is recomputed by the drift test above like every other; what
+  // is pinned here is that the row carries no channel block any more (a measured
+  // row with one would hold two answers to one question), cites the sweep's
+  // claim, and that the prose names the tool and the file the number comes from.
   const gccChannel = TABLE.rows.find((r) => r.candidate === 'gcc/fdisable-tree-pass');
-  assert.ok(gccChannel?.channel, 'the gcc -fdisable-tree row no longer carries a channel block saying where that channel stands');
-  assert.equal(gccChannel.status, 'unmeasured',
-    'the gcc -fdisable-tree row is no longer unmeasured: promote it with its {num, den} and replace this assertion with one that recomputes the claim');
-  assert.ok(flat.includes(norm(gccChannel.channel.state)),
-    `PIN-FAMILIES.md does not print the gcc channel's state, which the table gives as "${gccChannel.channel.state}"`);
-  assert.ok(flat.includes(norm(gccChannel.channel.driver)),
-    `PIN-FAMILIES.md does not name what drives the gcc channel, which the table gives as "${gccChannel.channel.driver}"`);
+  assert.equal(gccChannel.status, 'measured-not-retained');
+  assert.ok(!gccChannel.channel, 'a measured row carries no channel block');
+  assert.equal(gccChannel.evidence.cite.claim, 'fdisable-tree-came-back');
+  assert.equal(gccChannel.evidence.cite.cc, 'gcc-13');
+  assert.deepEqual(recompute(gccChannel.evidence.cite, DATA), gccChannel.evidence.value);
+  for (const s of ['tools/intervene-batch.mjs', 'data/r2-fdisable-tree-gcc-13.json']) {
+    assert.ok(flat.includes(s), `PIN-FAMILIES.md does not name ${s}, where the gcc row's number comes from`);
+  }
+});
+
+test('the -fdisable-tree claims re-derive the verdict from the gate and the denominator from the find step', () => {
+  // Synthetic sweep rows, so that each half of the definition has a case that
+  // goes red without it. The tracked numbers are recomputed by the drift test.
+  const ev = (over = {}) => ({ positionsTried: 2, asmChannelRead: true, irChannelRead: true, cameBackAt: [], replayReproducedLoss: true, controlHeld: true, ...over });
+  const f = (id, opt, verdict) => ({ kind: 'erasure', id, cc: 'gcc-13', opt, verdict });
+  const findRows = [f('a', '-O2', 'WIPE_ELIMINATED'), f('b', '-O2', 'WIPE_ELIMINATED'), f('c', '-O2', 'WIPE_SURVIVED'),
+    f('d', '-O2', 'WIPE_ELIMINATED'), f('e', '-O2', 'WIPE_ELIMINATED'), f('g', '-O1', 'WIPE_ELIMINATED')];
+  const c = (id, opt, stock, gateEvidence, verdict) => ({ id, opt, stock, gateEvidence, verdict });
+  const sweep = { cells: [
+    // the verdict WORD says NEVER_CAME_BACK; the evidence says it came back. The gate decides.
+    c('a', '-O2', 'WIPE_ELIMINATED', ev({ cameBackAt: ['p1'] }), 'NEVER_CAME_BACK'),
+    c('b', '-O2', 'WIPE_ELIMINATED', ev(), 'NEVER_CAME_BACK'),
+    // a loss the find step did not see is not a tracked cell
+    c('c', '-O2', 'WIPE_ELIMINATED', ev(), 'NEVER_CAME_BACK'),
+    // the stock compile disagrees with the find step: not a data point
+    c('d', '-O2', 'WIPE_SURVIVED', ev(), 'NEVER_CAME_BACK'),
+    // a control that did not hold: BROKEN_MEASUREMENT, not a data point, and not held
+    c('e', '-O2', 'WIPE_ELIMINATED', ev({ controlHeld: false }), 'NEVER_CAME_BACK'),
+    c('g', '-O1', 'WIPE_ELIMINATED', ev({ positionsTried: 0, asmChannelRead: false }), 'NOT_ENOUGH_EVIDENCE'),
+  ] };
+  const got = (claim, opt) => recompute({ claim, cc: 'gcc-13', ...(opt ? { opt } : {}) }, { rowsByCc: { 'gcc-13': [] }, find: findRows, sweepsByCc: { 'gcc-13': sweep } });
+  assert.deepEqual(got('fdisable-tree-came-back'), { num: 1, den: 2 });
+  assert.deepEqual(got('fdisable-tree-came-back', '-O1'), { num: 0, den: 0 }, 'NOT_ENOUGH_EVIDENCE is not a data point');
+  assert.deepEqual(fdisableDataPoints({ sweep, find: findRows, cc: 'gcc-13' }).map((p) => [p.id, p.gate]),
+    [['a', 'CAME_BACK'], ['b', 'NEVER_CAME_BACK']]);
+  // controls: the denominator is the find step's eliminations, so a dropped cell shrinks only the numerator
+  assert.deepEqual(got('fdisable-tree-controls-held'), { num: 3, den: 5 });
+  const dropped = { cells: sweep.cells.filter((x) => x.id !== 'b') };
+  assert.deepEqual(recompute({ claim: 'fdisable-tree-controls-held', cc: 'gcc-13' }, { rowsByCc: { 'gcc-13': [] }, find: findRows, sweepsByCc: { 'gcc-13': dropped } }),
+    { num: 2, den: 5 });
+  assert.throws(() => recompute({ claim: 'fdisable-tree-came-back', cc: 'gcc-13' }, { rowsByCc: { 'gcc-13': [] }, find: findRows }),
+    /need the tracked sweep/, 'a sweep claim with no sweep is an error, never 0/0');
 });
 
 // ---------------------------------------------------------------------------
@@ -446,7 +494,7 @@ test('the claim definitions are the ones the table may cite, and each one is exe
   for (const c of cited) assert.ok(CLAIM_IDS.includes(c), `${c} is not a claim`);
   for (const c of ['cell-eliminations-reversed', 'hidden-span-eliminations-retained', 'configguard-default-equals-enabled',
     'authz-ndebug-changed-body', 'unhandled-shape-occurrences', 'plain-bzero-calls-in-corpus',
-    'positive-control-present-plugin-on']) {
+    'positive-control-present-plugin-on', 'fdisable-tree-came-back', 'fdisable-tree-controls-held']) {
     assert.ok(cited.has(c), `no row cites ${c}`);
   }
 });

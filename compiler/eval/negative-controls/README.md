@@ -96,8 +96,10 @@ report. The trade belongs in the record.
 node compiler/eval/negative-controls/run-negative-controls.mjs [--crosscheck]
 ```
 
-Results are written to `$LAB/_results-wave2/negative-controls/`
-(`--results` to change it, `--no-write` to suppress). Builds and intermediates go
+Results are written to `$LAB/_results-wave2/negative-controls/`, where `$LAB` is
+the `LAB` environment variable (`--results` to change it, `--no-write` to
+suppress). With neither `--results`, `--no-write` nor `LAB`, the run is refused
+with exit 4 before any tool is touched (`../lib/lab.mjs`). Builds and intermediates go
 to `$INTRO_LAB_DIR/negative-controls`; never under `compiler/` — interfaces.md §1.
 
 `--crosscheck` additionally runs the shipped `cli/intro-scan.mjs` on every case

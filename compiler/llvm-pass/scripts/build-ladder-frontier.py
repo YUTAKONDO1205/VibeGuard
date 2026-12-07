@@ -178,7 +178,7 @@ WIPE_SYMS = ("llvm.memset", "memset", "explicit_bzero", "bzero",
 # frontier if "a1" names the same measurement in both, so a record whose
 # extractor, subject, control or symbol list is not the one this rung declares is
 # a mis-wired run and its rung is marked BROKEN rather than read. The three
-# spelling lists are disjoint under matchesSymbol (Extractors.cpp:91-98), which is
+# spelling lists are disjoint under matchesSymbol (in Extractors.cpp), which is
 # what makes b1-intr/b1-lib/b1-chk three readings of one subject.
 RUNG_SPEC = (
     ("a0",        "ir.wipe-effect",      "vgl_a0", "vgl_a1_twin",        WIPE_SYMS),

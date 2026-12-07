@@ -115,4 +115,7 @@ export const CFG = {
   PROPERTY_LOST: 'VG-CFG-020',
   FALLBACK_DID_NOT_RESTORE: 'VG-CFG-021',
   FALLBACK_UNSUPPORTED: 'VG-CFG-022',
+  // policy.link.allowedLinkers against the -fuse-ld= / --ld-path= of a link
+  // line, read in order by ./configured.mjs (2026-12-07).
+  LINKER_NOT_ALLOWED: 'VG-CFG-023',
 };

@@ -388,19 +388,53 @@ export function readingStatus(r) {
 }
 
 /**
+ * What the fixture-own control reads in a run that declared none.
+ *
+ * The hand-written fixture carries a read-after-wipe function (`wipe_kept`) and
+ * the channel reads it beside the co-resident control. A corpus file carries no
+ * such function -- the find step that scored those files reads the co-resident
+ * control alone -- so a corpus run is started with `--fixture-control none`, and
+ * every reading of it says so in this word rather than in `PRESENT`. A control
+ * that was never read is not a control that held, and the word keeps the two
+ * apart in every report the run writes (added 2026-12-07, for the corpus sweep
+ * of `../tools/intervene-batch.mjs`).
+ */
+export const FIXTURE_CONTROL_NOT_DECLARED = 'NOT_DECLARED';
+
+/**
+ * Did the fixture-own control hold, given whether the run declared one?
+ *
+ * Declared: it must read `PRESENT`, exactly as before. Not declared: it must read
+ * `NOT_DECLARED` -- so a declared control that came back unread fails, and so
+ * does a reading that claims a fixture control in a run that named none. Both
+ * mismatches fail closed. The co-resident control is NOT this function's
+ * question and is required on every path regardless (`cameBack`, and the
+ * driver's `controlHeld`).
+ *
+ * @param {{verdict: string}|undefined} fc  a reading's `fixtureControl`
+ * @param {boolean} declared  whether the run named a fixture-own control
+ */
+export function fixtureControlHeld(fc, declared) {
+  return declared ? fc?.verdict === 'PRESENT' : fc?.verdict === FIXTURE_CONTROL_NOT_DECLARED;
+}
+
+/**
  * Did the property come back in this reading?
  *
  * Four conditions, and dropping any of them is a way to report a repair that was
  * not one: the intervention has to have happened (`intervened`), the ASSEMBLY --
  * not the dump -- has to read `WIPE_SURVIVED` differentially, and both controls
- * have to have been PRESENT in the compile that says so. A survival read in a
- * unit where the control went missing is a blind oracle, not a repair.
+ * have to have held in the compile that says so. A survival read in a unit where
+ * the control went missing is a blind oracle, not a repair.
+ *
+ * `fixtureDeclared` defaults to true, which is the strict reading: a caller that
+ * does not say a run declared no fixture-own control is held to `PRESENT`.
  */
-export function cameBack(r) {
+export function cameBack(r, { fixtureDeclared = true } = {}) {
   return readingStatus(r) === 'intervened'
     && r.asm?.verdict === 'WIPE_SURVIVED'
     && r.asm?.control === 'PRESENT'
-    && r.fixtureControl?.verdict === 'PRESENT';
+    && fixtureControlHeld(r.fixtureControl, fixtureDeclared);
 }
 
 /**

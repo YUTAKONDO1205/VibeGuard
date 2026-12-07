@@ -28,6 +28,7 @@ import { parseLinkCommand, screenLinkCommand } from './cmdline.mjs';
 import { makeRef, normalisePath } from './refs.mjs';
 import { readElfHeader } from './elf.mjs';
 import { sha256Hex } from './canonical.mjs';
+import { openedFiles } from './opened-files.mjs';
 
 /** The only provenance a verdict will accept. Constructed by the runner, nowhere else. */
 export const PRODUCED_BY_WRAPPER = 'wrapper';
@@ -41,6 +42,9 @@ export const PRODUCED_BY_WRAPPER = 'wrapper';
  * @param {string} a.traceText
  * @param {string|null} a.artifactPath
  * @param {Buffer|null} a.artifactBytes
+ * @param {Record<string, {sha256: string|null, size: number|null, error: string|null}>|null} a.fileDigests
+ *        keyed by the path the trace printed, from opened-files.mjs digestFiles().
+ *        null means no digest step ran, which every file then says.
  */
 export function buildObservation({
   linkRoot,
@@ -50,6 +54,7 @@ export function buildObservation({
   traceText,
   artifactPath = null,
   artifactBytes = null,
+  fileDigests = null,
 }) {
   const root = normalisePath(linkRoot);
   const problems = [];
@@ -121,6 +126,36 @@ export function buildObservation({
     input: refOf(s.input),
   }));
 
+  // ---- the files the link opened, and their bytes ----------------------------
+  // One entry per FILE, not per input: an archive member is an input, and its
+  // archive is the file. Kept beside `inputs` rather than folded into it so
+  // that neither list changes meaning. `digest` says whether the bytes were
+  // read: TAKEN, UNREADABLE (with the error code), or NOT_TAKEN when no digest
+  // step ran at all — three states, because "no digest" and "a digest that
+  // could not be taken" are different reasons for a comparison not to happen.
+  const filesByRef = new Map();
+  for (const f of openedFiles(traceText ?? '')) {
+    const r = makeRef(f.raw, root);
+    let e = filesByRef.get(r.ref);
+    if (!e) {
+      const d = fileDigests ? fileDigests[f.raw] ?? null : null;
+      e = {
+        ref: r.ref,
+        base: r.base,
+        kind: f.kind,
+        pathWithheld: r.pathWithheld,
+        times: 0,
+        sha256: d?.sha256 ?? null,
+        size: d?.size ?? null,
+        digest: d === null ? 'NOT_TAKEN' : d.sha256 ? 'TAKEN' : 'UNREADABLE',
+        digestError: d?.error ?? null,
+      };
+      filesByRef.set(r.ref, e);
+    }
+    e.times += f.times;
+  }
+  const files = [...filesByRef.values()].sort((a, b) => (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
+
   const initArray = {
     present: map.initArray.present,
     entriesBytes: map.initArray.entriesBytes,
@@ -177,6 +212,7 @@ export function buildObservation({
     command: {
       program: basename(command.program),
       linker: command.linker,
+      linkerUndecided: command.linkerUndecided,
       output: command.output ? makeRef(command.output, root).ref : null,
       options: command.linkerOptions,
       scripts,
@@ -185,6 +221,7 @@ export function buildObservation({
       opaque: screen.opaque,
     },
     inputs,
+    files,
     symbols,
     initArray,
     entry,
@@ -196,6 +233,8 @@ export function buildObservation({
       traceEntries: trace.entries.length,
       symbols: symbols.length,
       sections: map.sections.length,
+      files: files.length,
+      filesDigested: files.filter((f) => f.digest === 'TAKEN').length,
     },
   };
 }

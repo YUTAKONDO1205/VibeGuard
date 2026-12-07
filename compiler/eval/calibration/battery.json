@@ -6,9 +6,10 @@
     "standardRevision is an integer and generatorSha256 is the sha-256 of tools/make-battery.sh. A generator that changed is a different standard: run-battery.sh recomputes the digest at measurement time and refuses to measure when it has moved without this file moving with it. Without that pin the battery would silently become a different battery between two runs whose reports look comparable.",
     "The `role` column separates the two kinds of cell, and mixing them is how a battery stops meaning anything. A `reference` cell has a known true value and the extractor is expected to read it: a disagreement is a defect in the extractor. An `instrument-limit-probe` cell has a known true value the extractor is expected to MISREAD, and the misreading is documented prose in compiler/schema/properties.json: a disagreement there is a defect in the prose or in the extractor, and which one it is has to be worked out rather than assumed."
   ],
-  "standardRevision": 7,
-  "generatorSha256": "675a17b3b66f2897139a4b74bda28d9811b813e62c513a0621e53a8c3999dec8",
+  "standardRevision": 8,
+  "generatorSha256": "d270076e2c8131c9ce00c873bcc8e267951afd9d907bd2fb4e110df5fc3f246b",
   "generator": "compiler/eval/calibration/tools/make-battery.sh",
+  "revisionNote": "Revision 8, 2026-12-07. Two changes moved the digest. (1) Commit 78eae10 replaced a file:line reference in a COMMENT of tools/make-battery.sh with a function name and did not move this pin, so at that commit run-battery.sh refused every configuration under calibration-standard-drifted: the pin did its job, and the lane was red until this revision. That edit changed no emitted byte. (2) The two dominance specimens each gained a negative-control function (cd_present_negctl, cd_lost_negctl), which ir.dominating-call requires before it will install. No other specimen's bytes changed, and no subject or positive-control body in the dominance specimens changed.",
   "shapes": {
     "wipe": {
       "extractor": "ir.wipe-effect",
@@ -30,13 +31,18 @@
       "symbols": "per cell"
     },
     "dominance": {
-      "extractor": null,
+      "extractor": "ir.dominating-call",
       "kind": "must-survive",
-      "polarity": "would be: the validator's call site must DOMINATE the use of the validated value -- reachability, not presence",
-      "symbols": null,
-      "laneStatus": "no-probe",
-      "laneReason": "compiler/schema/properties.json, property survive.input-validation, extractor: null. Its controlRule says a control for a dominance property is not the same shape as a control for a count, so no existing extractor can be configured for it and none is written. The specimens exist and are never measured.",
-      "whyNotUnsupported": "interfaces.md section 3.1 fixes UNSUPPORTED as a claim about the COMPILER -- the invocation was refused, so there was nothing to read. Nothing was refused here; there is no probe to point. Reporting these cells as UNSUPPORTED would blame the toolchain for a gap in this directory, and reporting them as NOT_OBSERVED cells would read as a measurement somebody skipped. The lane therefore carries a lane-level word and emits no cells at all."
+      "polarity": "a non-zero count is the property being enforced: every reachable call to the use symbol is dominated, at instruction level, by a validator call bound to the same value -- reachability, not presence",
+      "symbols": "cb_validate",
+      "symbolsNote": "The VALIDATOR. ir.dominating-call reads it from OBS_EFFECT_SYMBOLS, the same variable the count extractors read their effect from.",
+      "useSymbols": "cb_use",
+      "useSymbolsNote": "OBS_USE_SYMBOLS: the call whose argument is the validated value. Argument 0 of both calls is the buffer, and run-battery.sh sets OBS_USE_ARG and OBS_VALIDATOR_ARG to 0 explicitly rather than leaning on the plugin's default.",
+      "controlNote": "Two halves, both co-resident (survive.input-validation oracle.controlRule): the positive control is controlFn, the negative control is negativeControlFn on each cell. control.held in the record is their conjunction, so a fallen NEGATIVE half makes the cell BROKEN_MEASUREMENT exactly as a fallen count control does.",
+      "probeArrivedNote": "Until 2026-12-07 this shape carried extractor null, symbols null, laneStatus 'no-probe' and the three sentences kept verbatim below, and its two specimens sat in an `unmeasuredSpecimens` list, emitted and never compiled. On 2026-12-07 the IR observer gained ir.dominating-call and compiler/schema/properties.json moved survive.input-validation to implemented, so the sentences below stopped being true. The specimens are now cells, graded against claims/expected.json's 2026-08-17 answers, which were not edited.",
+      "polarityUntil20261207": "would be: the validator's call site must DOMINATE the use of the validated value -- reachability, not presence",
+      "laneReasonUntil20261207": "compiler/schema/properties.json, property survive.input-validation, extractor: null. Its controlRule says a control for a dominance property is not the same shape as a control for a count, so no existing extractor can be configured for it and none is written. The specimens exist and are never measured.",
+      "whyNotUnsupportedUntil20261207": "interfaces.md section 3.1 fixes UNSUPPORTED as a claim about the COMPILER -- the invocation was refused, so there was nothing to read. Nothing was refused here; there is no probe to point. Reporting these cells as UNSUPPORTED would blame the toolchain for a gap in this directory, and reporting them as NOT_OBSERVED cells would read as a measurement somebody skipped. The lane therefore carries a lane-level word and emits no cells at all."
     }
   },
   "configs": [
@@ -268,24 +274,28 @@
       "controlFn": "cf_indirect_control",
       "symbols": "cf_forbidden_entry",
       "sourceRel": "cal-forbid-indirect/cal-forbid-indirect.c"
-    }
-  ],
-  "unmeasuredSpecimens": [
+    },
     {
       "fixtureId": "cal-dom-present",
       "shape": "dominance",
+      "role": "reference",
+      "class": "known-PRESENT",
       "subjectFn": "cd_present_subject",
       "controlFn": "cd_present_control",
-      "sourceRel": "cal-dom-present/cal-dom-present.c",
-      "whyListedAtAll": "So that the specimen's existence is a tracked fact rather than a directory listing. It is emitted by the generator and never compiled by run-battery.sh."
+      "negativeControlFn": "cd_present_negctl",
+      "sourceRel": "cal-dom-present/cal-dom-present.c"
     },
     {
       "fixtureId": "cal-dom-lost",
       "shape": "dominance",
+      "role": "reference",
+      "class": "known-ABSENT",
       "subjectFn": "cd_lost_subject",
       "controlFn": "cd_lost_control",
+      "negativeControlFn": "cd_lost_negctl",
       "sourceRel": "cal-dom-lost/cal-dom-lost.c",
-      "whyListedAtAll": "As cal-dom-present."
+      "nameNote": "The id says lost and the true value claims/expected.json wrote for it on 2026-08-17 is ABSENT: the use precedes the validator in the source, so the property was never established, which is section 3's ABSENT. The id is kept because it is the key that answer was written against, and renaming it would be an edit to the answer file."
     }
-  ]
+  ],
+  "unmeasuredSpecimensNote": "Until 2026-12-07 this file ended with an `unmeasuredSpecimens` array naming cal-dom-present and cal-dom-lost, each 'emitted by the generator and never compiled by run-battery.sh'. From standard revision 8 both are cells above, and nothing in the battery is emitted without being measured."
 }

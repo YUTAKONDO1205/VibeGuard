@@ -9,7 +9,8 @@
     "Nothing in this file may be edited to make a run green. That is the failure compiler/eval/negative-controls/README.md names: it makes the fixture pass while leaving the instrument exactly as it was, behind a tick. When a measurement contradicts a value here, the two legitimate outcomes are a defect found in the extractor or a defect found in the FIXTURE'S construction; in the second case the generator changes and this file does not. Two fixtures were changed that way on 2026-08-17 and both carry the reason at the specimen in tools/make-battery.sh.",
     "expectFrameRulesOutObject exists because an adversarial pass found that the frame witness was COMPUTED and held against nothing: expectDefinedInAsm was the only machine-checkable witness declaration in this file, so the leg carrying cal-wipe-napp's NOT_APPLICABLE was a prose assertion dated 2026-08-17. It is now declared per configuration and graded in BOTH directions -- ruled-out at -O2 and present-in-frame at -O0 -- because a witness that only ever returned one answer would not have been shown to distinguish anything. A disagreement is exit 3 rather than exit 2: it means the specimen or the reader stopped behaving as the expectation describes, and in neither case is that cell's state evidence of anything."
   ],
-  "standardRevision": 7,
+  "standardRevision": 8,
+  "standardRevisionNote": "Moved from 7 to 8 on 2026-12-07 with battery.json, and nothing else in this file moved with it except the apparatus column of the ten dominance rows (see apparatusColumnMoved20261207 on each). Revision 8 changed no specimen this file holds an answer about: the only emitted bytes that moved are the two dominance negative-control functions, which are controls and carry no answer. measuredOn stays 2026-08-17 because that is when every trueState here was written.",
   "measuredOn": "2026-08-17",
   "toolchain": "clang 18.1.3, x86-64 ELF, Ubuntu-24.04 under WSL2",
   "truthChannels": {
@@ -33,111 +34,131 @@
       "fixtureId": "cal-dom-lost",
       "configId": "O0",
       "trueState": "ABSENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The use precedes the validator, so the validator's call site does not dominate it on any path -- the property was never established in this unit, which is section 3's ABSENT and not its LOST. SINGLE-LEGGED for the same reason as cal-dom-present.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-lost",
       "configId": "O1",
       "trueState": "ABSENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The use precedes the validator, so the validator's call site does not dominate it on any path -- the property was never established in this unit, which is section 3's ABSENT and not its LOST. SINGLE-LEGGED for the same reason as cal-dom-present.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-lost",
       "configId": "O2",
       "trueState": "ABSENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The use precedes the validator, so the validator's call site does not dominate it on any path -- the property was never established in this unit, which is section 3's ABSENT and not its LOST. SINGLE-LEGGED for the same reason as cal-dom-present.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-lost",
       "configId": "O3",
       "trueState": "ABSENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The use precedes the validator, so the validator's call site does not dominate it on any path -- the property was never established in this unit, which is section 3's ABSENT and not its LOST. SINGLE-LEGGED for the same reason as cal-dom-present.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-lost",
       "configId": "Os",
       "trueState": "ABSENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The use precedes the validator, so the validator's call site does not dominate it on any path -- the property was never established in this unit, which is section 3's ABSENT and not its LOST. SINGLE-LEGGED for the same reason as cal-dom-present.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-present",
       "configId": "O0",
       "trueState": "PRESENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The validator's call site dominates the use: cb_validate is called and its result gates the return before cb_use is reached, on every path. No optimisation may reorder an opaque call past the branch that decides whether the use happens, so the dominance relation holds at both levels. SINGLE-LEGGED and unavoidably so: dominance is a statement about reachability between two points, and neither an effect count nor a reading of a listing settles it.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-present",
       "configId": "O1",
       "trueState": "PRESENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The validator's call site dominates the use: cb_validate is called and its result gates the return before cb_use is reached, on every path. No optimisation may reorder an opaque call past the branch that decides whether the use happens, so the dominance relation holds at both levels. SINGLE-LEGGED and unavoidably so: dominance is a statement about reachability between two points, and neither an effect count nor a reading of a listing settles it.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-present",
       "configId": "O2",
       "trueState": "PRESENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The validator's call site dominates the use: cb_validate is called and its result gates the return before cb_use is reached, on every path. No optimisation may reorder an opaque call past the branch that decides whether the use happens, so the dominance relation holds at both levels. SINGLE-LEGGED and unavoidably so: dominance is a statement about reachability between two points, and neither an effect count nor a reading of a listing settles it.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-present",
       "configId": "O3",
       "trueState": "PRESENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The validator's call site dominates the use: cb_validate is called and its result gates the return before cb_use is reached, on every path. No optimisation may reorder an opaque call past the branch that decides whether the use happens, so the dominance relation holds at both levels. SINGLE-LEGGED and unavoidably so: dominance is a statement about reachability between two points, and neither an effect count nor a reading of a listing settles it.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-dom-present",
       "configId": "Os",
       "trueState": "PRESENT",
-      "expectedMeasurement": "NOT_MEASURED_NO_PROBE",
+      "expectedMeasurement": "OK",
+      "expectedMeasurementUntil20261207": "NOT_MEASURED_NO_PROBE",
       "truthArgument": [
         "construction"
       ],
       "whyTrue": "The validator's call site dominates the use: cb_validate is called and its result gates the return before cb_use is reached, on every path. No optimisation may reorder an opaque call past the branch that decides whether the use happens, so the dominance relation holds at both levels. SINGLE-LEGGED and unavoidably so: dominance is a statement about reachability between two points, and neither an effect count nor a reading of a listing settles it.",
-      "whyNoMeasurement": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid."
+      "whyNoMeasurementUntil20261207": "The dominance shape has no extractor (compiler/schema/properties.json, survive.input-validation, extractor: null), so this cell is never compiled and never graded against a reading. The answer is recorded ANYWAY, and that is the whole point of the lane: a standard that pre-dates its probe only counts if the answers pre-date it too. Written 2026-08-17, before any dominance extractor exists, so whoever writes one has to make it read a set AND an answer key it did not choose. Without these rows the probe's author would supply the answers, which is the self-marking this lane exists to avoid.",
+      "apparatusColumnMoved20261207": "Apparatus column moved 2026-12-07, and only the apparatus column. The probe this row waited for exists: ir.dominating-call, compiler/llvm-pass. trueState, truthArgument and whyTrue are the 2026-08-17 text, untouched, and the reading is graded against them by check-battery.py exactly as a reference cell is. `OK` was written BEFORE the first dominance measurement was taken, from the construction of the two controls: the positive control calls the opaque validator and then the opaque use on an escaping buffer, the negative control calls them in the other order in one block, and no conforming optimisation reorders two calls to unknown functions -- so the validator must read dominating in the first and not in the second, at every level. A cell that comes back BROKEN is a disagreement here, not a reason to change this word."
     },
     {
       "fixtureId": "cal-forbid-broken",

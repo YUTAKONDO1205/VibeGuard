@@ -53,12 +53,22 @@
  * that cannot run exits non-zero naming why, and never quietly returns 0:
  *
  *   0   every gate passed
+ *   2   THE MEASUREMENT RAN AND DISAGREED (a gate failed, or the numbers moved)
  *   3   a build or a read failed (the measurement could not be made)
  *   4   the arguments, the fixture or the cut are not usable
- *   5   THE MEASUREMENT RAN AND DISAGREED (a gate failed, or the numbers moved)
- *   69  THIS ENVIRONMENT HAS NO TOOLCHAIN -- a refusal, not a pass and not a
- *       disagreement. Distinct from 5 on purpose: "no compiler here" and "the
- *       compiler said something else" are not the same news.
+ *   5   THIS ENVIRONMENT HAS NO TOOLCHAIN -- a refusal, not a pass and not a
+ *       disagreement. "No compiler here" and "the compiler said something
+ *       else" are not the same news, and they still do not share a code.
+ *
+ *   Until 2026-12-07 a disagreement was 5 and a missing toolchain was 69
+ *   (sysexits.h EX_UNAVAILABLE). 69 is a number interfaces.md section 7 does
+ *   not define, and it reached the exit through a variable, so the section 7
+ *   fence could see it only as an unresolved site
+ *   (compiler/schema/exit-codes.test.mjs recorded it there and left it open).
+ *   Both answers now use the table's own words: 2 is findings, and 5 is the
+ *   harness that could not be set up because a preflight of its instrument --
+ *   here, the toolchain -- failed. The distinction this file argues for
+ *   survives intact: 2, 3 and 5 are three different numbers.
  *   1   (no envelope, a stack trace) THIS CHECK ITSELF IS BROKEN. Not one of its
  *       answers. Anything that is not a BuildFailure comes out here rather than
  *       being reported as 3, because "the measurement could not be made" is a
@@ -78,7 +88,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const GENERATOR = join(HERE, 'make-lto-fixtures.sh');
 const TABLE = join(HERE, '..', 'data', 'which-wipe-survived.json');
 
-export const EXIT = Object.freeze({ OK: 0, BUILD: 3, USAGE: 4, DISAGREED: 5, NO_TOOLCHAIN: 69 });
+export const EXIT = Object.freeze({ OK: 0, DISAGREED: 2, BUILD: 3, USAGE: 4, NO_TOOLCHAIN: 5 });
 
 /**
  * Which exit code an exception out of the measurement deserves, or null for

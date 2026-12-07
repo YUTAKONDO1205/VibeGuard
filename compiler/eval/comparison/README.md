@@ -32,6 +32,11 @@ Defaults, all overridable (`--fixtures`, `--out`, `--repo`, `--observer`,
 | observer plugin | `~/vg-build/observer-mainverify/libPropertyObserver.so` |
 | scratch | `$LAB/_work/cmp-run` (wiped each run) |
 
+`$LAB` is the `LAB` environment variable. With neither the flag nor `LAB` set,
+the run is refused with exit 4 before anything is written; until 2026-12-07 the
+default was the literal string `$LAB/...` and a run without the flags created a
+directory named `$LAB` wherever it was started (`../lib/lab.mjs`).
+
 Linux only: it drives `clang-18`, `scan-build-18`, `checksec`, `strings` and
 the LLVM pass plugin.
 

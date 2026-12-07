@@ -266,6 +266,15 @@ test('the set of exit sites this fence cannot resolve has not silently grown', (
   //     tool answer in the table's vocabulary and lose the distinction it argues
   //     for. Raising the baseline records the site; it does not bless the code.
   //
+  //     RESOLVED 2026-12-07, the second way, and the distinction was not lost:
+  //     the tool's EXIT is now { OK 0, DISAGREED 2, BUILD 3, USAGE 4,
+  //     NO_TOOLCHAIN 5 }. A disagreement is findings (2) and a missing toolchain
+  //     is a harness whose instrument failed its preflight (5), so "no compiler
+  //     here", "could not measure" and "measured and you are wrong" are still
+  //     three numbers. Its test pins the values, not only their distinctness.
+  //     The site is still a `die(code)` this file cannot resolve, so the count
+  //     below does not move; what moved is what the site can emit.
+  //
   // 138 -> 143 on 2026-11-10, read rather than bumped. The five arrived in files
   // that were not yet tracked, so this count did not see them until they were
   // added; a refuter counted them with this file's three regexes over the tree
@@ -318,7 +327,22 @@ test('the set of exit sites this fence cannot resolve has not silently grown', (
   //
   // Every number is in section 7; the meanings of 1 and 2 are not section 7's, and
   // compiler/claude-code/README.md says so. Recorded, not blessed.
-  const BASELINE = 148;
+  //
+  // 148 -> 150 on 2026-12-07, read rather than bumped. Both arrived with the
+  // three-property measurement in compiler/llvm-pass:
+  //
+  //   compiler/llvm-pass/scripts/run-properties.sh  `exit $fail`: `fail` starts
+  //     at 0 and is only ever set to 1, when a compile that should have written
+  //     a record or an object failed. It is the same shape as run-matrix.sh's
+  //     last line.
+  //   compiler/llvm-pass/scripts/check-properties.py  `sys.exit(main(...))`:
+  //     `main()` returns 0 (every cell agrees), 2 (a graded expectation was not
+  //     met), 3 (a record or refusal transcript is missing) or 4 (`--only`
+  //     named no known cell). Its only other exit is a literal 4 for an unknown
+  //     argument; it parses argv itself, so argparse's 2 cannot occur.
+  //
+  // Every code either one can produce is in section 7, with section 7's meaning.
+  const BASELINE = 150;
   const files = execFileSync('git', ['ls-files', 'compiler'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 28 })
     .split('\n')
     .filter((f) => /\.(mjs|js|cjs|ts|py|sh|c|cc|cpp)$/.test(f))

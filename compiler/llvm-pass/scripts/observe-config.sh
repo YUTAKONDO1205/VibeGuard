@@ -57,7 +57,12 @@ rm -f "$RECORD" "$ERRFILE"
 # Paths that leave this script are relative or tilde-shortened. The lab lives
 # under a home directory whose name is not this repository's business, and
 # check-matrix.py already fails a record that carries an absolute path.
-sanitise() { sed -e "s#$HOME#~#g" -e "s#$LAB#<lab>#g"; }
+#
+# The lab is replaced FIRST (2026-12-07). The lab normally lives under $HOME, and
+# with the home replacement first the lab's own path had already become ~/... by
+# the time the second expression looked for it, so <lab> was never written and the
+# lab's directory name leaked into every stderr excerpt.
+sanitise() { sed -e "s#$LAB#<lab>#g" -e "s#$HOME#~#g"; }
 
 # --- turn the configuration into command-line arguments ----------------------
 EXTRA=()
@@ -105,6 +110,7 @@ emit_manifest() { # rc
     echo "opt=$OPT"
     echo "ndebug=$NDEBUG"
     echo "lto=$LTO"
+    echo "source=$SRC"
     echo "target=$TARGET"
     echo "freestanding=$FREESTANDING"
     echo "stage=$STAGE"
@@ -152,14 +158,39 @@ BC="$LAB/objects/$CELL.d"
 rm -rf "$BC"; mkdir -p "$BC"
 : > "$ERRFILE"
 
+# opaque.c is compiled WITHOUT the LTO flags, into a native object (2026-12-07).
+# Its whole job is in its name: it holds the effect functions (deny_and_abort,
+# get_secret, consume ...) in a translation unit the optimiser cannot see into,
+# so that a call to them is a call and a buffer handed to them is materialised.
+# Handed to the linker as bitcode it stops being opaque -- the backend imports and
+# inlines deny_and_abort, the effect is still executed but no longer a CALL, and
+# the reading measures LTO dissolving the fixture's precondition instead of LTO
+# acting on the property. That is what the first backend run after the observer
+# began reaching the backend showed: the control read 0 effect sites under thin
+# -O2. main.c and the subject stay bitcode, so cross-module inlining of the
+# subject into main -- the thing the LTO axis exists to see -- still happens.
 for unit in main.c opaque.c "$SRC"; do
   [ -f "$FIXTURE/$unit" ] || continue
-  "$CC" "$OPT" -c "$FIXTURE/$unit" -o "$BC/${unit%.c}.o" \
-        "${EXTRA[@]+"${EXTRA[@]}"}" >> "$ERRFILE" 2>&1 || finish 1
+  if [ "$unit" = "opaque.c" ]; then
+    "$CC" "$OPT" -c "$FIXTURE/$unit" -o "$BC/${unit%.c}.o" \
+          $( [ "$NDEBUG" = "1" ] && echo -DNDEBUG ) >> "$ERRFILE" 2>&1 || finish 1
+  else
+    "$CC" "$OPT" -c "$FIXTURE/$unit" -o "$BC/${unit%.c}.o" \
+          "${EXTRA[@]+"${EXTRA[@]}"}" >> "$ERRFILE" 2>&1 || finish 1
+  fi
 done
 
+# The control is exported (2026-12-07). Whole-program LTO internalises every
+# symbol nothing outside the link needs, inlines the control into main and
+# deletes it, and a control whose unit is gone cannot hold -- check-envelope.py
+# reported exactly that for every full-backend -O2 cell. Exporting it keeps its
+# definition, which is what the control has in every compile-stage cell, where
+# it has external linkage. The SUBJECT is not exported: its being inlined away is
+# the LTO effect under measurement, and the verdict logic has words for it
+# (unit-absent-effect-carried / unit-absent-effect-gone).
 LINK_ARGS=("$OPT" "${EXTRA[@]+"${EXTRA[@]}"}" -fuse-ld=lld
            "-Wl,--load-pass-plugin=$PLUGIN")
+[ -n "${OBS_CONTROL_FN:-}" ] && LINK_ARGS+=("-Wl,--export-dynamic-symbol=$OBS_CONTROL_FN")
 # The observer keeps one recorder per process. A parallel ThinLTO backend would
 # have several modules writing into it at once, so the job count is pinned to
 # one; a cell that cannot pin it is not measured at all.
@@ -170,7 +201,20 @@ mkdir -p "$LAB/snapshots/$CELL"
 export OBS_OUT="$RECORD"
 export OBS_SNAPSHOT_DIR="$LAB/snapshots/$CELL"
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1700000000}
-"$CC" "${LINK_ARGS[@]}" "$BC"/*.o -o "$BC/a.out" >> "$ERRFILE" 2>&1
+# The subject's object is linked FIRST, on purpose (2026-12-07). The linker runs a
+# ThinLTO backend per module, the plugin's registration runs once per backend,
+# and every module therefore gets a session of its own writing to the one
+# OBS_OUT. Only the module that holds the subject's definition may write (the
+# backend pre-opt checkpoint selects it); if that gate ever stopped working, every
+# module would write and the LAST one linked would be the record left behind.
+# With the glob order (main.o, opaque.o, target.o) the last one was the subject's,
+# so a broken gate produced a correct-looking record -- measured: a mutant with the
+# gate removed passed check-envelope.py. Subject first means a broken gate leaves
+# a record about main.o, which build-envelope.py refuses by module identifier.
+SUBJ_OBJ="$BC/${SRC%.c}.o"
+OTHER_OBJS=()
+for o in "$BC"/*.o; do [ "$o" = "$SUBJ_OBJ" ] || OTHER_OBJS+=("$o"); done
+"$CC" "${LINK_ARGS[@]}" "$SUBJ_OBJ" "${OTHER_OBJS[@]+"${OTHER_OBJS[@]}"}" -o "$BC/a.out" >> "$ERRFILE" 2>&1
 rc=$?
 if [ $rc -ne 0 ]; then finish 1; fi
 if [ ! -s "$RECORD" ]; then

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Corrupt a metamorphic report in eight named ways -- plus one way that can only
+"""Corrupt a metamorphic report in ten named ways -- plus one way that can only
 be done to a SET -- and check that check-meta.py REFUSES each one, with the exit
-code interfaces.md section 7 assigns to it.
+code interfaces.md section 7 assigns to it. (Eight until 2026-12-07; the two
+added that day are the dominance shape's negative control, below.)
 
     python3 compiler/eval/metamorphic/scripts/falsify-meta.py [report.json]
 
@@ -26,7 +27,10 @@ get wrong while still looking green:
     instrument did not work, which is a verdict invented for a measurement that did
     not happen
   * a lane-level declared absence deleted -- "we cannot measure this" silently
-    becoming "there was never a fourth shape"
+    becoming "there was never a fourth shape". Since 2026-12-07 the dominance
+    lane is MEASURED, so what this deletes is a measured lane; the grader still
+    refuses it at 2, because the catalogue declares the lane and the document
+    lost it.
 
 and four more that guard the distinctions this lane's vocabulary rests on: an
 unreadable cross-vendor comparison relabelled as a split, the last readable
@@ -34,8 +38,12 @@ comparison of a shape removed so that nothing in the run witnesses the oracle
 working, an R2c cell put on the survival axis, and a float in a document whose
 digest is defined over integers.
 
-The ninth is about the SET rather than about a document, and it is the one the
-other eight cannot reach. Every R2b cell is made `not-expressed` -- the reading a
+Two more, from 2026-12-07, guard ir.dominating-call's second control: a dominance
+side whose record names a different negative control from the catalogue's, and a
+dominance side left at measurement OK after its negative control fell.
+
+The last is about the SET rather than about a document, and it is the one the
+other ten cannot reach. Every R2b cell is made `not-expressed` -- the reading a
 -O0 run legitimately produces -- and the result is swept ALONE. Each half is
 checked: named on its own the document is still accepted, because a -O0 document
 is a real document; swept as the whole set it is refused at 3, because then
@@ -146,11 +154,48 @@ def c_pairing_rule_broken(doc):
 def c_dominance_lane_deleted(doc):
     """The declared absence removed. A document over three shapes reads as a
     document about an instrument that has three shapes, and the fourth stops being
-    something nothing can measure and becomes something nobody mentioned."""
+    something nothing can measure and becomes something nobody mentioned.
+
+    From 2026-12-07 the dominance lane is a MEASURED lane, so this removes a
+    measured lane rather than a declared absence. The refusal is the same check:
+    the catalogue declares the lane and the document does not carry it."""
     before = len(doc["lanes"])
     doc["lanes"] = [l for l in doc["lanes"] if l.get("laneId") != "dominance"]
     if len(doc["lanes"]) == before:
         return None, "this document has no dominance lane to delete"
+    return redigest(doc), None
+
+
+def first_dominance_ok_side(doc):
+    for c in doc["cells"]:
+        if c.get("extractor") != "ir.dominating-call":
+            continue
+        for side_name in ("base", "mutant"):
+            side = c.get(side_name) or {}
+            if side.get("measurement") == "OK" and "negativeControlUnit" in side:
+                return c, side_name, side
+    return None, None, None
+
+
+def c_negative_control_rewired(doc):
+    """A dominance side whose record names some other unit as its negative control.
+    The subject, control and symbol wiring are all left right, so the negative
+    control is the only thing a grader could catch it by."""
+    cell, side_name, side = first_dominance_ok_side(doc)
+    if cell is None:
+        return None, "no dominance side with measurement OK in this document"
+    side["negativeControlUnit"] = cell.get("control")
+    return redigest(doc), None
+
+
+def c_negative_half_fell_as_ok(doc):
+    """A dominance side whose negative control did not hold, left at measurement OK
+    with its state and the cell's transition untouched -- what an assembler that
+    took the positive half for the whole control would write."""
+    cell, side_name, side = first_dominance_ok_side(doc)
+    if cell is None:
+        return None, "no dominance side with measurement OK in this document"
+    side["negativeControlHeld"] = False
     return redigest(doc), None
 
 
@@ -239,7 +284,12 @@ CORRUPTIONS = (
      "a state word, a held control and completesTheCheck on a side whose "
      "measurement is not OK (interfaces.md section 3.1)"),
     ("dominance-lane-deleted", c_dominance_lane_deleted, 2,
-     "a lane-level declared absence deleted from the document"),
+     "the dominance lane deleted from the document -- a declared absence until "
+     "2026-12-07, a measured lane since"),
+    ("negative-control-rewired", c_negative_control_rewired, 2,
+     "a dominance side whose record names a negative control the catalogue does not"),
+    ("negative-half-fell-as-ok", c_negative_half_fell_as_ok, 2,
+     "a dominance side reported OK while its negative control did not hold"),
     ("unreadable-folded-into-split", c_unreadable_folded_into_split, 2,
      "'I could not look' relabelled as 'the two differ'"),
     ("r2c-put-on-survival-axis", c_r2c_put_on_survival_axis, 2,

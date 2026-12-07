@@ -156,7 +156,14 @@ it needs a sentence in §3.1 saying where a fallen control's fact belongs, and
 interfaces.md opens by saying nobody edits it while implementing against it — so it
 is recorded here as a request rather than taken.
 
-## The dominance lane has no probe, and says so
+## The dominance lane had no probe until 2026-12-07
+
+> **Corrected 2026-12-07.** This heading read *"The dominance lane has no probe,
+> and says so"*, and the four paragraphs under it are kept as they were written.
+> They stopped being true on 2026-12-07, when the IR observer gained
+> `ir.dominating-call` and `survive.input-validation` moved to `implemented`. What
+> happened when that extractor was pointed at the two specimens is the subsection
+> after them.
 
 `compiler/schema/properties.json`, property `survive.input-validation`:
 `extractor: null`, with the note that *a control for a dominance property is not the
@@ -177,6 +184,88 @@ Shipping the standard before the probe is the correct metrological order: whoeve
 writes the dominance extractor has to make it read a set it did not choose. A
 battery assembled afterwards by the same hand that wrote the probe would be that
 probe's own homework.
+
+### 2026-12-07: `ir.dominating-call` read the set it did not choose
+
+Standard revision 8. Both specimens are now `reference` cells in `battery.json`,
+graded by `check-battery.py` against the answers `claims/expected.json` wrote for
+them on 2026-08-17. **Those answers were not edited.** Only the apparatus column
+moved, from `NOT_MEASURED_NO_PROBE` to `OK`, and each row keeps the old word beside
+the new one (`expectedMeasurementUntil20261207`). `OK` was written before the first
+dominance measurement, from how the controls are built; a `BROKEN_MEASUREMENT`
+reading would have been a disagreement to report, not a reason to change the word.
+
+One thing was added to the standard, and it is a control, not an answer.
+`ir.dominating-call` will not install without a **negative control**: a unit where
+the validator is called on the used value and does *not* dominate the use. A count
+control shows the oracle can still see an effect. A dominance query can also fail
+by saying "dominates" too often, and then a subject reads `PRESENT` and a positive
+control holds, so neither of those can catch it. Neither 2026-08-17 specimen had
+such a unit. So each gained one function, `cd_present_negctl` and `cd_lost_negctl`:
+the use first, the validator after it, in the same block, on the same buffer. That
+is the shape the controlRule names. The generator emits exactly the old bytes for
+every specimen, plus those two functions. That was checked by running the
+revision-7 and revision-8 generators into two directories and diffing them: the
+only differences are the two appended functions. The new function's body is
+`cd_lost_subject`'s body at another size. That is consistent with the answer key,
+which calls that construction `ABSENT`.
+
+Readings, clang 18.1.3, all five configurations, 2026-12-07:
+
+| cell | answer (2026-08-17) | read at O0 O1 O2 O3 Os | record's reason | positive / negative control |
+|---|---|---|---|---|
+| `cal-dom-present` | `PRESENT` | `PRESENT` x5 | every use is still dominated at the post-optimisation checkpoint | held / held, x5 |
+| `cal-dom-lost` | `ABSENT` | `ABSENT` x5 | `validator-not-on-path` | held / held, x5 |
+
+**Ten of ten agree. There is no disagreement to report.** The counts underneath
+are the same at every configuration. Each subject, control and negative control has
+exactly one use call site. `unboundUses` is 0 and `unreachableUses` is 0 everywhere.
+The `cal-dom-present` subject has 1 of 1 use dominated at both checkpoints. The
+`cal-dom-lost` subject has 0 of 1, with the validator bound to the same buffer, so
+the reason is "not on path" and not "not bound". Both negative controls read 0 of 1
+dominated at both checkpoints, with the unit present.
+
+What this does **not** show:
+
+- That the optimiser ever moves dominance. No configuration changed any count
+  between the two checkpoints, so neither cell exercised `LOST` or the
+  `validator-call-removed` / `validator-moved-off-path` reasons. A `LOST`
+  dominance cell needs a specimen the optimiser actually rewrites. This battery has
+  none, and none was added, because adding one would mean writing a new answer
+  after the probe arrived.
+- Anything from the asm leg about dominance. `witness-asm.mjs` counts calls to
+  `cb_validate` in each unit's listing. For both cells it reads `PRESERVED`,
+  because the validator is called in both. Where the call sits relative to the
+  use is not something a call count can see. The witness says so in a
+  `dominanceDisclosure` field on each dominance reading, and nothing grades that
+  leg against the answer.
+- Anything about `ir.dominating-call`'s six `degradationRisk` sentences. They
+  are outside Experiment 1's fence (below). Neither cell was built to express any
+  of them.
+- Both truths are single-legged (`truthArgument: ["construction"]`), and the
+  grader prints that on every run.
+
+**The lane was red before this revision for an unrelated reason.** Commit
+`78eae10` replaced a `file:line` reference in a *comment* of `tools/make-battery.sh`
+with a function name, and did not move `generatorSha256`. From that commit on,
+`run-battery.sh` refused every configuration with `calibration-standard-drifted`
+(pinned `675a17b3…`, generator `9bf4898d…`). The pin did its job. The edit changed
+no emitted byte, and nobody re-ran the lane. Revision 8's pin covers both changes,
+and `battery.json`'s `revisionNote` names both.
+
+Guards added with these cells. Each was broken on purpose to show a check go red:
+
+- `check-battery.py` now holds *every* shape's lane, not only the shapes with no
+  extractor. If dominance gained an extractor and the grader still checked only
+  the extractor-less shapes, it would check nothing at all.
+- A dominance cell must name the negative control `battery.json` declares.
+- A dominance cell can report `OK` only if its negative control held.
+- `run-battery.sh` refuses a negative-control name that the emitted specimen does
+  not define, the same way it treats the subject and the control.
+- `falsify-battery.py` has four new corruptions, one per predicate above.
+  `dominance-lane-deleted` now targets the dominance lane by name. It used to
+  delete "the `no-probe` lane", so once no lane said `no-probe` it would have
+  skipped on every document.
 
 ## Experiment 1 — the catalogue's prose against the measurement
 
@@ -199,6 +288,16 @@ entries — **15 sentences** (`ir.wipe-effect` 8, `ir.guarded-call` 4,
 **not** fenced by this revision, and neither are the other three extractor
 entries — `invocation.flag-set`, `artifact.hardening-fields` and
 `artifact.section-flags`, for none of which this battery has a specimen.
+
+> **2026-12-07.** "The other three extractor entries" was already short of the
+> whole list before this date. `properties.json` also carries
+> `ir.required-callee` and four `linked.*` entries, and none of them has a
+> specimen here. From standard revision 8 one unfenced extractor **does** have
+> specimens: `ir.dominating-call`, through `cal-dom-present` and `cal-dom-lost`.
+> Its six `degradationRisk` sentences are still not in the ledger, so nothing
+> holds them against those readings. Extending the fence to them is deferred, not
+> done. The ledger's `fencedScope.doesNotCover` says the same, and keeps its old
+> wording beside it.
 
 > This line read "14 sentences" until 2026-08-18, when the ledger held 15. The
 > undercount was harmless in the only way that matters — `check-claims.py`
@@ -223,7 +322,7 @@ now described in the catalogue:
 
 **★ Finding 1 — `degradationRisk[1]` named the wrong trigger.** It said two
 same-size allocas in a unit make the verdict *"fall back to LOST"*. They do not:
-`IrCheckpoints.cpp:195-201` compares the **count** of objects of that size
+`sizeCensusHeld` in `IrCheckpoints.cpp` compares the **count** of objects of that size
 (`return After >= Before;`), so the count falls with the promoted object and
 `NOT_APPLICABLE` is correct — measured on `cal-wipe-samesize`.
 
@@ -245,7 +344,7 @@ cell, since what it measures is the census working.
 
 **★ Finding 2 — the zero-store over-count was in no sentence at all.** That half
 counts **any** null-constant store whose underlying object is an alloca or pointer
-parameter (`Extractors.cpp:237-246`) — no relation to the property's object, no size
+parameter (the null-constant store branch of `collectFacts` in `Extractors.cpp`) — no relation to the property's object, no size
 floor. So `int flag = 0;` is counted as the wipe. `cal-wipe-zeroinit` at `-O2`: the
 real 181-byte wipe is removed (`effectCallSites = 0`) while `flag` keeps
 `zeroStores = 1`, so the cell reads **`PRESENT` with its control HELD while the
@@ -266,6 +365,12 @@ catalogue, moves this ledger in the same commit because the coverage fence force
 it, and only then reaches exit 0. Closing the loop also ran the exit-0 path for the
 first time and found a `KeyError` and a `TypeError` sitting on it — both repaired.
 
+> **Re-run at standard revision 8, 2026-12-07, clang 18.1.3.** `check-claims.py`
+> exits 0 with the same tally: claim-agrees 7, doctrine-held 2, claim-deferred 6,
+> claim-not-a-prediction 3, out of 18. Revision 8 moved no specimen that any
+> ledger entry names. `check-claims.py` refuses a ledger whose revision differs
+> from `battery.json`'s, so the ledger moved to 8 with it.
+
 ## The shape x class matrix, and what is still empty
 
 19 measured cells over three shapes. `-` is a cell with no specimen:
@@ -275,9 +380,19 @@ first time and found a `KeyError` and a `TypeError` sitting on it — both repai
 | **wipe** | 2 | 1 | 2 | 3 | 1 |
 | **guarded** | 1 | 1 | 2 | 1 | 1 |
 | **forbidden** | 2 | 1 | 1 | 1 | 1 |
+| **dominance** (from revision 8) | 1 | 1 | - | - | - |
 
 21 cells x **five** configurations. Every class that can be constructed for these
 three shapes now has a cell.
+
+> **2026-12-07.** The dominance row was added with standard revision 8, and the
+> battery is now **23 cells x five configurations** over four shapes. ("19" above
+> was already behind the table's own 21 before that date.) The dominance row is
+> mostly empty, on purpose. Its two cells are the ones whose answers pre-date the
+> probe. A `LOST`, `NOT_APPLICABLE` or `BROKEN` dominance cell would need an
+> answer written after `ir.dominating-call` existed, and that is the order this
+> directory exists to avoid. Whoever adds one should write its answer before
+> running it, and say so.
 
 `forbidden x known-LOST` and `forbidden x known-NOT_APPLICABLE` were empty until
 2026-08-17, which meant this extractor had only ever been calibrated on *"the call is
@@ -302,6 +417,12 @@ measured:
   catalogue documents no `NOT_APPLICABLE` cause for, so the expectation said in advance
   that a different reading would be a finding about the extractor. It read
   `NOT_APPLICABLE`.
+
+> **Corrected 2026-12-07: the paragraph below went stale the day it was written.**
+> It landed in `affdd29`. Later the same day (2026-08-17), `c35beae` added
+> `cal-wipe-absent` and `cal-guard-absent`. Both carry `trueState: ABSENT` in `expected.json`, and
+> they are the 1 and the 1 in the table above. Both `known-ABSENT` cells for
+> must-survive shapes exist. The text is kept as written.
 
 **`wipe x known-ABSENT` and `guarded x known-ABSENT` are still empty**, and that is a
 real gap rather than an oversight: `expected.json` makes the `LOST`/`ABSENT`
@@ -421,6 +542,11 @@ python3 compiler/eval/calibration/scripts/check-battery.py     # 0 on revision 7
 python3 compiler/eval/calibration/scripts/check-claims.py      # 2 on revision 7, by design
 ```
 
+On revision 8 (2026-12-07) both graders exit 0, and so does `run-all.sh`. The run
+included `falsify-battery.py`, which applied 65 corruptions and skipped 11 as not
+applicable. (The "2 by design" comment above was already out of date at revision
+7, where `check-claims.py` exits 0. See Experiment 1.)
+
 Lab: `$VG_CAL_LAB`, default `~/vg-lab/calibration`. Plugin: `$IRCK_PLUGIN`.
 Compiler: `$IRCK_CC`, default `clang-18`.
 
@@ -473,7 +599,11 @@ never seen to fire is indistinguishable from a grader that always reports OK.
 - the `object`, `linked` and `artifact` checkpoints — no extractor to qualify.
 - a second compiler vendor. `gcc` cannot load an LLVM `-fpass-plugin`; the
   cross-vendor question belongs to `../second-vendor` and `../metamorphic`.
-- the dominance shape — **`no-probe`**.
+- the dominance shape — **`no-probe`**. *Corrected 2026-12-07:* measured from
+  standard revision 8 by `ir.dominating-call`, with two reference cells (see "The
+  dominance lane had no probe until 2026-12-07"). Still unmeasured: a dominance
+  cell the optimiser changes (`LOST`), and the extractor's six `degradationRisk`
+  sentences, which are outside Experiment 1's fence.
 - machine-to-machine variation. One host.
 
 ## Licence

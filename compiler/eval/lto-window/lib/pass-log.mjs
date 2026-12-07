@@ -125,7 +125,9 @@ export function parseLldPassLog(text) {
  * that type becomes a torn line and every log carrying one becomes not-intact,
  * which refuses cells rather than mis-reading them. That is the safe direction,
  * and it is loud, but it means this table has to be updated in the same change
- * as History.h rather than after it.
+ * as History.h rather than after it. compiler/schema/record-arity.test.mjs
+ * derives the count of every writer in History.cpp and fails when this table,
+ * or its twin in the observer's test-link suite, disagrees with it.
  */
 const RECORD_ARITY = Object.freeze({
   HANDSHAKE: 8, SUBJECTRES: 6, PASS: 6, EV: 11, UNIT: 6, SNAP: 6, SKIP: 4,

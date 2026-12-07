@@ -21,6 +21,9 @@ that already — `unmeasured`.
   were the numbers nothing checked until an adversarial read found two wrong.
 - `tools/intervene.mjs` is the second instrument: it deletes a pass from the
   pipeline the compiler actually printed and replays.
+- `tools/intervene-batch.mjs` runs that instrument's gcc channel over the corpus
+  and writes `data/r2-fdisable-tree-gcc-13.json`, the tracked rows the gcc
+  pass-disable row is recomputed from (since 2026-12-07).
 
 ## The four words
 
@@ -56,13 +59,18 @@ counted by `tableCensus()` beside it:
 
 | provenance | rows | where the number comes from |
 |---|---|---|
-| `recomputed` | 26 | tracked evidence with a cite: `test/pin-families.test.mjs` recomputes the ratio from the rows in `data/` (or from the corpus text) on every run, and fails on drift |
+| `recomputed` | 27 | tracked evidence with a cite: `test/pin-families.test.mjs` recomputes the ratio from the rows in `data/` (or from the corpus text) on every run, and fails on drift |
 | `lab-run` | 10 | one real run, typed in by hand and recomputed by nothing. The gate is re-run over it and its quote, where it has one, is checked against the file it names; the numbers inside its prose are not evidence in this lane's sense |
-| `no-number` | 3 | there is no reading to check: an instrument nobody has run yet, an instrument run once on one fixture that gives no ratio, or an argument about where in the pipeline the repair sits |
+| `no-number` | 2 | there is no reading to check: an instrument nobody has run yet on the shape, or an argument about where in the pipeline the repair sits |
 
 That is 39 rows in total, over 7 properties and 22 (property, shape) groups.
 
-The thirteen rows that are **not** recomputed are the ones a reader must not take
+(2026-12-07: the counts were 26 / 10 / 3 and the `no-number` sentence also named
+*an instrument run once on one fixture that gives no ratio* — the gcc
+pass-disable row, which the corpus sweep has since measured and moved to
+`recomputed`.)
+
+The twelve rows that are **not** recomputed are the ones a reader must not take
 for measurements, so they are named here rather than only counted:
 
 - `lab-run`, in this tree's instruments — `dead-store-memset-intrinsic` /
@@ -95,16 +103,18 @@ for measurements, so they are named here rather than only counted:
   2026-11-09 re-record, `bzero-call`, `inline-wrapper-bzero`, `zero-global-copy`
   and `zero-global-copy-call` with their switched candidate — but their count is
   recomputed, so they are counted with the `recomputed` rows below.
-- `no-number` — `dead-store-builtin-memset-gimple` / `gcc/fdisable-tree-pass`
-  (**run once, the wipe never came back**), `libcall-memset` /
+- `no-number` — `libcall-memset` /
   `wipe-pin/asm-barrier-after-call` and `bzero-call` /
   `wipe-pin/asm-barrier-after-call` (**written, not yet run on this shape** in
   any corpus run: both need `-fno-builtin`, which no corpus run used; the clang
   plugin's fixture cell `v3-libcall` builds a library `memset` with
   `-fno-builtin` and shows the barrier placed, but stock `-O2` keeps that opaque
-  call too, so it shows no wipe kept that would otherwise be lost).
+  call too, so it shows no wipe kept that would otherwise be lost). Until
+  2026-12-07 this bullet also named `dead-store-builtin-memset-gimple` /
+  `gcc/fdisable-tree-pass` (**run once, the wipe never came back**); it is
+  recomputed now, from `data/r2-fdisable-tree-gcc-13.json`.
 
-10 of the 26 `recomputed` rows also carry a hand-typed `labObservation` beside
+10 of the 27 `recomputed` rows also carry a hand-typed `labObservation` beside
 their recomputed count: the ten zero-instance rows, whose counts are recomputed
 (`0/3200` from the tracked records in `data/`, `0/720` from the corpus text).
 For six of them the sentence about what the plugin does with the shape is quoted
@@ -136,7 +146,7 @@ both were wrong.
 | dead-store memset intrinsic (clang) | `wipe-pin/volatile-memset` | `measured-retained` | **401/401** cell eliminations reversed (by the find step's verdicts; seven `-O1` cells it reads as surviving are eliminations the pin also reversed, read by hand 2026-11-10, so 408/408 counted that way — `README.md`, *What this does not claim*) |
 | dead-store memset intrinsic (clang) | `pass-delete/attributed-position` | `not-repairable-in-compiler` (one lab run) | the property never came back; see below |
 | dead-store `__builtin_memset` on GIMPLE (gcc) | `wipe-pin-gcc/volatile-asm-barrier` | `measured-retained` | **432/432** |
-| dead-store `__builtin_memset` on GIMPLE (gcc) | `gcc/fdisable-tree-pass` | `unmeasured` | **run once, the wipe never came back** — `tools/intervene.mjs --cc gcc-13` |
+| dead-store `__builtin_memset` on GIMPLE (gcc) | `gcc/fdisable-tree-pass` | `measured-not-retained` | **0/407** at the pass the walk names (25 more of the 432 eliminations had no position in this channel); see *gcc — run over the corpus* below |
 | hidden span elimination (clang) | `wipe-pin/volatile-memset` | `measured-retained` | **63/63** |
 | hidden span elimination (gcc) | `wipe-pin-gcc/volatile-asm-barrier` | `measured-retained` | **92/92** |
 | dropped by the backend, after the IR pipeline | `wipe-pin/volatile-memset` | `measured-retained` | **62/62** at `-O1` (69/69 with the seven cells above) |
@@ -452,7 +462,7 @@ Anything short of that is `NOT_ENOUGH_EVIDENCE`, which is a result and not an
 error. The table's validator re-runs the gate over every `intervention` block it
 holds, so a row cannot assert a verdict the gate would not give.
 
-### gcc — run once, the wipe never came back
+### gcc — run once, the wipe never came back; then run over the corpus
 
 `-fdisable-tree-<pass>` is the same idea on the other vendor, and
 `tools/intervene.mjs --cc gcc-13` now drives it. gcc prints no pass pipeline and
@@ -479,7 +489,86 @@ report's verdict is `NEVER_CAME_BACK` (2 positions tried, both channels read).
 The row stays `unmeasured`: one fixture is not a {num, den}, and what the run
 shows is that, on this fixture, the dump the walk locates is not a pass whose
 removal keeps the wipe. The report and the dumps are lab notes kept outside
-this repository.
+this repository. (2026-12-07: the row does not stay `unmeasured` any more — the
+next section — and this run is reproduced inside the corpus sweep as its anchor,
+so its numbers are in a tracked file now.)
+
+#### gcc — run over the corpus, 2026-12-07
+
+`tools/intervene-batch.mjs` runs the same tool, unchanged in what it decides,
+once per (file, level) over the 133 erasure files the find step's tracked rows
+call `kind: "erasure", idiom: "removable"` — the set `--ids removable` expands to
+in `../version-ladder/run-version-ladder.mjs`, by the same rule — at the five
+levels the lane measures: 665 runs of `tools/intervene.mjs --cc gcc-13`, one
+process each, with every wipe span deleted (the find step's own ablation), and
+the hand-written fixture beside them as the anchor. A corpus file carries no
+read-after-wipe function, so each corpus run is started with
+`--fixture-control none`: the co-resident control is the only control, as it was
+for the find step, and every reading records the fixture-own one as
+`NOT_DECLARED`, never as `PRESENT` (`fixtureControlHeld` in
+`lib/gcc-disable-tree.mjs`). `data/r2-fdisable-tree-gcc-13.json` holds one row
+per run; `test/intervene-batch.test.mjs` holds that file to the find step's
+rows, to its own summary and to this section, and the table's ratio is
+recomputed from it by `test/pin-families.test.mjs`.
+
+What the 665 runs gave, by outcome and level:
+
+| outcome | -O0 | -O1 | -O2 | -O3 | -Os | total |
+|---|---|---|---|---|---|---|
+| `never-came-back` | 0 | 103 | 102 | 101 | 101 | 407 |
+| `not-enough-evidence` | 0 | 5 | 6 | 7 | 7 | 25 |
+| `no-loss-to-replay` | 133 | 25 | 25 | 25 | 25 | 233 |
+| `came-back` | 0 | 0 | 0 | 0 | 0 | 0 |
+| `no-reading` | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Every run exited 0; none refused with one of the `GCC_EXIT_REASONS` below, and
+none is a cell the batch could not classify. The stock compile agreed with the
+find step's tracked verdict in all 665 cells, so the 432 runs with a loss to
+replay are exactly the find step's 432 gcc-13 eliminations. In every one of
+them the controls held: the co-resident control read PRESENT in every compile a
+reading was taken from (432/432, the row's `control`), the misspelled pass was
+refused, and every intervention reading — 1221 of them — was announced in both
+units.
+
+- **407 data points.** The walk located `043t.cddce1` in 367 and
+  `094t.fixup_cfg3` in 40; the second position was `ccp2` (251), `dce2` (52),
+  `dse2` (42), `copyprop2` (13), `phiopt1` (6) or `mergephi2` (3) after
+  `cddce1`, and `adjust_alignment` (40) after `fixup_cfg3`. The wipe came back
+  at none of them, singly or both at once: **0/407**, and the row is
+  `measured-not-retained`.
+- **25 cells with no position in this channel**, in 8 files: the walk read
+  `no-indifference-observed` — the wipe still made a difference in the last
+  dump that held the function while the assembly had lost it — so no pass in
+  the walk could be named, nothing was disabled, and the gate reads
+  `NOT_ENOUGH_EVIDENCE`. They are not in the denominator and not dropped:
+  they are in the file, counted.
+
+Why `measured-not-retained` and not `not-repairable-in-compiler`: the first is
+*the candidate was run over tracked cells and the property did not come back*,
+which is what was measured. The second says the shape does not come back, and
+this table already says otherwise for this shape on these very cells —
+`wipe-pin-gcc/volatile-asm-barrier` retains 432/432.
+
+**What the 0/407 is about.** The candidate is the position the walk names, and
+the walk never names `dse1`: in none of the 665 rows is it the located dump or a
+disabled pass (`test/intervene-batch.test.mjs` pins that). The fixture's dumps,
+read by hand on 2026-12-07, say why. In `041t.mergephi1` the target's region
+holds `_7 = __builtin_memset (&secret, 0, 32);`. In `042t.dse1` that statement
+is `_7 = &secret;` — dead-store elimination has deleted the call and left the
+copy of its return value — so the two units' regions still differ by that line
+and its declaration. In `043t.cddce1` the dead copy is gone and the regions are
+equal. The walk is strict on purpose (a difference it cannot explain reads
+`WIPE_SURVIVED`, which can only move the located dump later), and here later is
+one pass: it names the pass that cleans up after the one that removed the call.
+So the measurement says that taking out the walk's pass, and the one it moves
+to, does not bring the wipe back at any level in any file. It says nothing
+about disabling dead-store elimination itself: that is a different candidate,
+it has no row here, and nothing tracked measures it.
+
+The anchor reproduced: the fixture at `-O2` with span 1, read with its own
+`wipe_kept` control, gave the 2026-11-11 numbers above inside the same sweep,
+and `--write-data` refuses to write unless it does (`ANCHOR_RUN` in
+`tools/lib/intervene-batch.mjs`).
 
 #### Three words, three oracles, and why this channel does not borrow one
 
@@ -584,17 +673,21 @@ counted, so it does not raise the count — but it is under the same fatality ru
 as the others and its controls are in the same evidence, which they were not
 until 2026-09-14.
 
-**What is still missing is the reading.** No run of this channel exists, here or
-beside this tree, so the row stays `unmeasured` and carries no ratio: writing the
-instrument is not measuring with it, and neither is unit-testing it. The guards
-above are pinned by `test/intervene-gcc-driver.test.mjs`, which drives the driver
-over scripted readings with no compiler present; that is evidence about the
-apparatus and none at all about gcc. Promoting the row means running it in WSL
-(`--out` a lab directory outside the checkout, one run at a time — this lane's
-tools share their scratch) and moving the row, this section and
-`test/pin-families.test.mjs` in the same change. The clang result does not
-transfer and never will: it is a statement about clang's pipeline and clang's
-backend.
+~~**What is still missing is the reading.** No run of this channel exists, here or
+beside this tree, so the row stays `unmeasured` and carries no ratio~~ — stale
+twice over: the 2026-11-11 run above existed when this was last edited, and on
+2026-12-07 the corpus sweep (*gcc — run over the corpus*, above) supplied the
+reading, so the row is `measured-not-retained` with its ratio recomputed from
+`data/r2-fdisable-tree-gcc-13.json`. What stays true: writing the instrument is
+not measuring with it, and neither is unit-testing it. The guards above are
+pinned by `test/intervene-gcc-driver.test.mjs`, which drives the driver over
+scripted readings with no compiler present; that is evidence about the
+apparatus and none at all about gcc. The row, this section and
+`test/pin-families.test.mjs` moved in the same change, as this paragraph asked.
+The batch runs its cells in their own directories under one `--out`, so the
+one-run-at-a-time rule for this lane's shared scratch does not bind it. The
+clang result does not transfer and never will: it is a statement about clang's
+pipeline and clang's backend.
 
 ## Running it
 
@@ -613,9 +706,17 @@ node compiler/eval/repair-loop/tools/intervene.mjs --out ~/vg-lab/pin-families -
 # run at once, whatever the compiler.
 node compiler/eval/repair-loop/tools/intervene.mjs --out ~/vg-lab/pin-families-gcc --cc gcc-13 --opt -O2 --span 1
 
+# the gcc channel over the corpus: 133 removable erasure files x 5 levels, the
+# fixture as the anchor; --write-data writes data/r2-fdisable-tree-gcc-13.json
+# and only for the whole sweep with the anchor reproduced (about two minutes
+# at --conc 4 on the machine it was recorded on)
+node compiler/eval/repair-loop/tools/intervene-batch.mjs --out ~/vg-lab/fdisable-sweep --ids removable --conc 4 \
+  --anchor-fixture ~/vg-lab/llvm-pass/fixtures/erasure --write-data
+
 # the table and its drift test, and the gcc channel's own unit tests (no compiler)
 node --test compiler/eval/repair-loop/test/pin-families.test.mjs
 node --test compiler/eval/repair-loop/test/gcc-disable-tree.test.mjs
+node --test compiler/eval/repair-loop/test/intervene-batch.test.mjs
 ```
 
 Exit codes: 0 the run completed and its verdict is in the report (`CAME_BACK`,
@@ -625,6 +726,15 @@ not be shown to have been exercised, so there is no reading — on gcc the reaso
 is one of the ten `GCC_EXIT_REASONS` above and is in `report.verdict.reason`; 3 a
 tool or the fixture is missing; 4 bad arguments; 5 the report carried an absolute
 path and was not written.
+
+`tools/intervene-batch.mjs`: 0 every cell was run and classified — a cell whose
+controls did not hold is a classified, counted result about that cell, not a
+failed sweep; 3 at least one cell could not be classified, and nothing is
+written to `data/`; 4 an argument it cannot act on, `--out` inside the
+repository, an id the corpus does not hold, or `--write-data` on a run that is
+not the whole sweep or has no anchor; 5 a file it depends on could not be read,
+the anchor did not reproduce under `--write-data`, or the record carried an
+absolute path, and nothing was written.
 
 ## Limits, including the ones that bit during this work
 
@@ -640,7 +750,9 @@ path and was not written.
 - **One fixture, one subject, two levels.** The smoke is `handle_request` in the
   erasure fixture at `-O2` and `-O1`. It is not a corpus measurement and the
   table does not treat it as one: its result lives in an `intervention` block
-  and cannot carry a `measured-*` status.
+  and cannot carry a `measured-*` status. This is the clang channel; the gcc
+  channel has been run over the corpus since 2026-12-07, and only that run is a
+  corpus measurement here.
 - **The asm channel is `llc`, not `clang -S`.** The replay's assembly comes from
   `opt` then `llc` at the same numeric level. The stock compilation is read
   through `clang -S` as the rest of the lane does, and the unmodified replay is
@@ -659,12 +771,13 @@ path and was not written.
   checkpoint words either — and, deliberately, not clang's `firstLossPass` or
   this tool's `attribution.pass`, which name a different kind of reading
   altogether (`../../second-vendor/run-gcc-dump-probe.mjs`).
-- **The `unmeasured` rows are the honest majority.** 22 of the 28
+- **The `unmeasured` rows are the honest majority.** 21 of the 28
   `survive.secure-wipe` rows are `unmeasured`, ten of them because the corpus
   contains zero instances of the shape (four of those ten counts are new in
   `wipe-pin-v3` and were first read when the rows were re-recorded with it).
   The table is mostly a map of what has not been measured, and that is
-  what it is for.
+  what it is for. (22 until 2026-12-07, when the gcc pass-disable row was
+  measured over the corpus.)
 
 ## Edits requested in files this lane does not own
 
@@ -683,6 +796,12 @@ own index. They are in the README now, and the `tools/intervene.mjs` and
 | `test/gcc-disable-tree.test.mjs` | the gcc channel's decisions, without a compiler: the walk and its positive control, the two gcc messages quoted verbatim, the rule that a build which succeeded without the disable note is `no-note` and fatal, and that `PIN-FAMILIES.md` names every refusal reason the code can give |
 | `test/intervene-gcc-driver.test.mjs` | the gcc DRIVER's fail-closed guards, over scripted readings and no compiler: each guard has a case that goes red when the guard is deleted (`PIN-FAMILIES.md`, *gcc — run once, the wipe never came back*) |
 ```
+
+The corpus sweep (2026-12-07) added two rows there and changed two: the batch
+and its pure half, with their test, beside the `tools/intervene.mjs` row; the
+`test/pin-families.test.mjs` row now says it holds the gcc pass-disable row to
+the sweep it cites rather than reading a channel state back; and the `data/`
+row names `r2-fdisable-tree-gcc-13.json` and what writes it.
 
 **2. Nothing is requested in `compiler/schema/`.** It is worth recording why,
 since the question came up twice. The five `configguard` scenarios map onto

@@ -42,11 +42,20 @@ clang-18 -O2 -c target.c -o target.o \
 |---|---|
 | `OBS_TARGET_FN` | the subject function |
 | `OBS_CONTROL_FN` | the control function, whose effect cannot be removed |
-| `OBS_EFFECT_SYMBOLS` | comma-separated callees that count as the effect |
-| `OBS_OUT` | the log **stem**, not a filename — see [What the plugin writes](#what-the-plugin-writes). **One translation unit per file** — a clang invocation with three sources runs three frontends, and the last one to open this path is the one whose log survives |
+| `OBS_EFFECT_SYMBOLS` | comma-separated callees that count as the effect. May be empty only when `OBS_EFFECT_POINTERS` or `OBS_EFFECT_ASM` is set; the handshake then records `-` |
+| `OBS_EFFECT_POINTERS` | *opt-in, 2026-12-07.* Comma-separated **global variables holding a function pointer**: a call whose callee operand is a `load` of one of them counts — see [Counting](#counting) |
+| `OBS_EFFECT_ASM` | *opt-in, 2026-12-07.* **One** substring of an inline-asm template: an inline-asm call whose asm text contains it counts. One pattern, not a list, because asm text contains commas |
+| `OBS_OUT` | the log **stem**, not a filename — see [What the plugin writes](#what-the-plugin-writes). **One translation unit per file** — a clang invocation with three sources runs three frontends, and the last one to open this path is the one whose log survives. *Opt-in, 2026-12-07:* a file name holding `%m` or `%p` makes it a **template**, one log per translation unit — see [One log per translation unit](#one-log-per-translation-unit) |
 | `OBS_MODE` | `standard`, `trace` or `forensic` |
 | `OBS_SNAPSHOT_DIR` | where `forensic` writes IR; required in that mode |
 | `OBS_REQUIRE_LIVE_BRANCH` | `1` to count the effect only while a conditional branch still depends on a value |
+
+The three opt-in forms are refused loudly, like a missing field, when they are
+set but say nothing: `OBS_EFFECT_POINTERS` that names no global,
+`OBS_EFFECT_ASM` set to the empty string, either holding a tab or newline (the
+log could not record it), a template token other than `%m`, `%p`, `%%`, or a
+token in a directory part of `OBS_OUT`. A configuration that sets none of them
+meets exactly the checks, in the order, with the messages it met before.
 
 Configuration is validated up front and a missing field is refused loudly, with
 the field named. That matters more than it looks: the failure mode of an
@@ -223,8 +232,33 @@ before anything could truncate a run, and keeping the side file unchanged means
 every existing reader of it is untouched.
 
 ```sh
-node --test compiler/pass-instrumentation/observer/test/*.test.mjs   # 22 cases
+node --test compiler/pass-instrumentation/observer/test/*.test.mjs   # 36 cases
 ```
+
+**The opt-in effect forms are names too, and get the same record (2026-12-07).**
+A misspelt `OBS_EFFECT_POINTERS` entry produces no error anywhere — it produces a
+count of zero, so the subject reads `ABSENT` and so does the control, and a
+reader is left choosing between "the control broke" and "the effect is not
+there". So each configured pointer and the asm pattern get one row per module:
+
+```
+SUBJECTRES  seq  moduleId  effect-pointer  <global>   resolved|not-in-module
+SUBJECTRES  seq  moduleId  effect-asm      <pattern>  resolved|not-in-module
+```
+
+Same six fields, same four words, two more values in the role column — no record
+shape changed, and every reader in this tree that filters on `subject` /
+`control` skips these rows. `resolved` means: a global variable of that name is
+in the module (a declaration is enough — `extern void (*volatile p)(...)` is
+what every caller holds), or at least one inline-asm call in a defined function
+contains the pattern. A name that does not resolve also goes to stderr, and a
+pointer that is really a function says so. The rows are written only when the
+variable is set. `check-subject-resolution.mjs` judges every opt-in role whose
+rows the logs carry, requires **every** configured name to resolve in some
+module of the run (one typo in a list of two is still a failure), and treats a
+log with no effect rows mixed into a run whose other logs have them as
+`inconsistent-name`. `--role=effect-pointer` / `--role=effect-asm` judge one
+role alone; `--role=both` still means subject and control.
 
 ### Counting
 
@@ -233,6 +267,49 @@ compare the resolved callee, inside one IR unit, never a symbol-name search. A
 deleted call leaves its `declare` behind, and a name search then blames whichever
 pass eventually sweeps the declaration away instead of the pass that removed the
 call.
+
+**Two secure-wipe idioms have no resolved callee at all**, and until 2026-12-07
+that made them unobservable rather than absent: `getCalledFunction()` is null
+for an indirect call and for inline asm. They are what the #V9 corpus actually
+uses in two projects — tarsnap wipes through
+`void (*volatile insecure_memzero_ptr)(volatile void *, size_t)`, crypto++
+through `asm volatile("rep stosb" ...)` — and both are deliberate: the volatile
+pointer and the volatile asm are what stop the compiler from proving the wipe
+dead. Two opt-in forms count them, still as call sites inside one function:
+
+* **`OBS_EFFECT_POINTERS`** — a call whose callee is not a function and whose
+  callee operand is `load @g` (through pointer casts) for a named `@g`, matched
+  by exact name or by lineage, so a ThinLTO-promoted `g.llvm.<hash>` still
+  matches. Only that shape: a callee that is a phi, a select, or a load from a
+  struct field is **not** counted, and nothing here guesses which of those is a
+  wipe.
+* **`OBS_EFFECT_ASM`** — an inline-asm call whose asm string contains the
+  substring. `rep stos` covers crypto++'s four specialisations
+  (`stosb`/`stosw`/`stosl`/`stosq`); a substring that also occurs in an
+  unrelated asm statement would count that too, which is the declarer's choice
+  to make and README's to warn about.
+
+Both are consulted only where the original rule `continue`d, and only when set,
+so a configuration without them counts exactly what it counted before —
+measured on 2026-12-07: the nine 2026-08-17 OSS translation units re-run with
+the previous `.so` and this one give byte-identical logs, side files, stderr and
+objects.
+
+**A wrapper is not its body.** Both idioms usually sit inside a helper — a
+`static inline insecure_memzero()`, crypto++'s `SecureWipeBuffer<byte>` — so at
+the first boundary the subject holds a *direct call to the helper* and the
+pointer load or the asm is still in the helper's body. Counted by the new form
+alone, the subject reads `ABSENT` until the inliner puts it there, then
+`PRESENT`. That is the vocabulary, not a loss; the
+`explicit_bzero` → `__explicit_bzero_chk` lesson again. Add the helper to
+`OBS_EFFECT_SYMBOLS` when its direct call should count too.
+
+`test-object/effect-vocabulary.test.mjs` holds the four kinds of case for each
+form, all real `clang-18 -O2 -c` compiles: counted and `PRESENT` with the control
+holding; `LOST` with the pass named when the optimiser proves the call or the asm
+dead; an unrelated indirect call / barrier / `pause` / `rep movsb` not counted,
+and nothing counted with the variable unset; a misspelt name reported (stderr,
+`SUBJECTRES … not-in-module`, checker exit 2) rather than read as `ABSENT`.
 
 ## What the plugin writes
 
@@ -290,6 +367,49 @@ Two consequences of the tracker no longer being a process-global, both measured:
 - **Under ThinLTO the attribution exists at all.** Each backend gets its own
   intact log, so `DSEPass on handle` can be read from the link rather than from a
   file three backends were overwriting.
+
+### One log per translation unit
+
+The stem form is per **process**. A build system runs one compiler process per
+translation unit, so every one of them is "the first tracker in the process",
+every one truncates `<OBS_OUT>`, and the last compile's log is all that survives
+(`test-object/per-tu-output.test.mjs` keeps that measured, because it is also
+what the stem form must go on doing for every existing caller).
+
+An `OBS_OUT` whose **file name** holds `%m` or `%p` is a template instead:
+
+| Token | Expands to |
+|---|---|
+| `%m` | the module id, sanitised as above (`crypto_box/crypto_box_easy.c` → `crypto_box_crypto_box_easy.c`; `module-<index>` past 128 characters) |
+| `%p` | the process id |
+| `%%` | a literal `%` |
+
+Each tracker expands it and opens the result **create-new**. If the name is
+already on disk it takes `<name>.<K>.tsv` (`.<K>` before a final `.tsv`) instead,
+so nothing is ever truncated — which matters because `%m` alone collides on
+purpose in every libtool build (the same source is compiled once for the shared
+library and once for the static one, under one module id) and `%p` alone can
+collide when a pid is reused inside a long build. Every tracker appends one line,
+`<raw module id>\t<the log it opened>`, to **`<OBS_OUT as written>.modules`** —
+the unexpanded template is the one path every process sharing it agrees on.
+That manifest is appended to and never truncated, because across processes there
+is no "first tracker of the run" to own the truncation: **point a template at a
+fresh directory per run**. A token in a directory part is refused (it would name
+a directory nobody created), as is any `%` token other than the three above.
+
+```sh
+OBS_OUT="$LAB/run1/obs.%m.%p.tsv" make -j6 CC="clang-18 -fpass-plugin=$SO"
+node tools/check-subject-resolution.mjs $(ls "$LAB"/run1/obs.*.tsv | grep -v '\.summary\.tsv$')
+```
+
+Measured 2026-12-07 on libsodium 1.0.22's own build (`make -j6`, static and
+shared): 282 libtool compiles, of which 278 are C (139 sources, twice each) and 4
+are two `.S` files, which run no IR pipeline and leave no log by construction;
+278 logs, 278 manifest lines, every log one `HANDSHAKE`, every module id logged
+exactly twice, and the plugin-free build of the same tree byte-identical in all
+282 objects. A whole-project run still observes **one configured subject/control
+pair**: here 2 logs resolved each and 276 were bystanders (`not-in-module`). It
+is whole-project coverage of translation units, not of properties.
 
 ## Log format
 
@@ -438,9 +558,20 @@ filesystem (`interfaces.md` §1):
 
 `lib/` and `test/` are the exception: they read a recorded log and need no
 compiler, so they run anywhere and are tested with `node --test` like the rest
-of the repository. `test-link/` is the exception to the exception — it links,
-with `clang-18` and an `ld.lld`, and it is the only suite here that loads the
-`.so` at all. It takes the plugin from `OBS_PLUGIN` (same default as
+of the repository. `test-object/` (2026-12-07, 20 cases) loads the `.so` into
+`clang-18 -c` compiles and needs no linker: the opt-in effect forms and the
+`OBS_OUT` template. It takes the plugin from `OBS_PLUGIN` like `test-link/`,
+FAILS without `clang-18` or the plugin, and `VG_OBS_COMPILE_ALLOW_SKIP=1`
+authorises the skip and names each case. It runs in CI as a step in
+`native-plugins` beside `test-link/`, the job that builds the plugin; until that
+step was added the same day, it reached no runner. It was written as
+`test-compile/` and renamed before it was first pushed. Any line that holds a
+`compiler/` path also counts as work-name context for the stem in that word, so
+the CI step that has to spell out the full path was refused by the naming gate.
+`test-object/` is what the suite produces, next to `test-link/`.
+`test-link/` is the exception to the exception — it links,
+with `clang-18` and an `ld.lld`, and until `test-object/` it was the only suite
+here that loaded the `.so` at all. It takes the plugin from `OBS_PLUGIN` (same default as
 `scripts/noninvasive.mjs`) rather than building one, and without the toolchain
 it FAILS; `VG_OBS_LINK_ALLOW_SKIP=1` authorises the skip and names each case.
 Its subject is the per-module change of 2026-09-14: one log per backend module,

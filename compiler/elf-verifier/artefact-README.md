@@ -17,6 +17,9 @@ here is the part that belongs to the compiler tree:
 | `run-artefact-policy.mjs` | One policy against a **set** of artefacts, by running `artefact-require.mjs` over each. |
 | `lib/artefact-set.mjs` | Which files in a build directory are artefacts. Selection only; it decides no verdict. |
 | `artefact-policy.matrix.json` | A policy written for the fixture matrix, so the command below runs on something. |
+| `lib/call-sites.mjs` | The calls inside one named function of a linked x86-64 image, and what each reaches (2026-12-07). |
+| `lib/configured.mjs` | Stack protector, sanitizers and toolchain identity, decided from those calls and from structural fields (2026-12-07). |
+| `configured-fixtures.mjs` | Builds and reads back the images `lib/configured.mjs` was written against. |
 
 ## Why the check is run twice
 
@@ -138,6 +141,83 @@ What this does NOT show is that the scanner would find a secret nobody planted.
 The needle is planted by the generator and the clean row is the same
 translation unit with the planted line removed.
 
+## Stack protector, sanitizers, toolchain (2026-12-07)
+
+Three questions `policy.artifact` could not ask before. All three are read by
+`lib/configured.mjs`, reached through `artefact-require.mjs`, and each answers
+`NOT_OBSERVED` (exit 3) whenever the image cannot carry the answer.
+
+```sh
+node compiler/elf-verifier/artefact-require.mjs --artifact app \
+  --require stack-protector --sp-control vg_sp_control --sp-subject vg_sp_subject
+node compiler/elf-verifier/artefact-require.mjs --artifact app \
+  --require-sanitizer address --san-control vg_san_control --forbid-sanitizer thread
+node compiler/elf-verifier/artefact-require.mjs --artifact app \
+  --expect-machine x86_64 --expect-class 64 --allowed-linker lld --expect-lto present
+node compiler/elf-verifier/configured-fixtures.mjs /somewhere/configured   # the 67 rows
+```
+
+**Stack protector is decided per function, not per image.** The reader finds
+every call inside a named function's `[st_value, st_value+st_size)` and resolves
+it to a callee through the symbol table or by decoding the PLT stub it lands on.
+A function is guarded when one of those calls reaches `__stack_chk_fail`. The
+policy names a **control** -- a `noinline` function with a char array of at least
+8 bytes that reaches an external call, which `-fstack-protector`, `-strong` and
+`-all` all guard on clang-18 and gcc-13 -- and optionally **subjects**. Control
+unguarded or not found: `NOT_OBSERVED` ("BROKEN"), because "nothing qualified"
+and "protection off" otherwise read the same. Control guarded and a subject not:
+`ABSENT`, `VG-ART-003` -- the two-TUs-with-different-flags case, which no single
+command line shows. A protector-off build is therefore exit 3, not exit 2.
+Functions that are not named are not read.
+
+**Sanitizers** are decided from instrumentation calls inside named functions
+(`__asan_*`, `__ubsan_handle_*`, `__tsan_*`, `__msan_*`, `__hwasan_*`), never
+from definitions: clang's static ASan, TSan and MSan runtimes each define 92
+`__ubsan_handle_*` functions. A forbidden sanitizer is `ABSENT` (`VG-ART-010`) when
+its runtime is linked (`__asan_init` etc., or a `DT_NEEDED` naming it) or when a
+function outside the runtime calls into it. `leak` instruments nothing and is
+read from the runtime alone. A forbidden `undefined` with no runtime and no
+handler call is `NOT_OBSERVED`, because `-fsanitize-trap=undefined` leaves exactly
+that on both compilers.
+
+**Toolchain.** Target from `e_machine`, `EI_CLASS` and `EI_DATA`, read by a
+separate ELF32/ELF64, LSB/MSB reader so that a wrong-target image can still be
+read (`VG-ART-011` on mismatch). Linker from what the linker writes: lld puts
+`Linker: ... LLD` in `.comment`, gold writes an `NT_GNU_GOLD_VERSION` note, and
+GNU ld writes nothing -- so GNU ld is never identified, and an lld image with its
+`.comment` removed reads the same (`NOT_OBSERVED`). LTO is one-sided: `ld-temp.o`
+(clang full LTO through lld or gold), `<artificial>` (gcc through gold) or a
+`-fltrans` unit in `.GCC.command.line` (gcc with `-frecord-gcc-switches` on the
+**link** line) prove LTO happened; nothing proves it did not, so `lto: "absent"`
+is decided only against a witness and otherwise `NOT_OBSERVED`.
+
+The policy-file keys are `artifact.stackProtector {controls, subjects}`,
+`artifact.sanitizers {require, forbid, controls, subjects}` and
+`artifact.toolchain {machine, elfClass, byteOrder, lto, allowedLinkers}`. None of
+them is in `policy.schema.json`, which is `additionalProperties: false`; they are
+read here the way `expectStrings` is and reported for the schema rather than
+added to it. `link.allowedLinkers` is compared with the image only when
+`artifact.toolchain` is present.
+
+What is measured: 67 rows, clang-18.1.3 and gcc-13.3.0, GNU ld 2.42, gold 1.16,
+ld.lld 18.1.3, one WSL Ubuntu-24.04 box. For every non-stripped stack-protector
+and sanitizer row the calls found in each named function equal GNU objdump's
+call and tail-call targets for the same bytes (`test/configured-artefacts.test.mjs`).
+Over **every** function of the 61 linked images (31,974 functions) the reader
+resolved no call objdump did not show. In 6,537 of those functions objdump shows
+a call the reader leaves unresolved: calls through function-pointer variables in
+the sanitizer runtimes, and calls into IFUNC PLT entries (`R_X86_64_IRELATIVE`,
+no symbol) in the static libc. Neither kind is a guard or an instrumentation
+call in any row. That whole-image comparison was a one-off script, not a test.
+
+What is NOT measured: any architecture but x86-64 for the call-site reader
+(others are refused, `NOT_OBSERVED`); any compiler, linker or libc version but
+the ones above; mold; `-fstack-protector-explicit` (gcc only -- clang-18 rejects
+it); `-fsanitize=hwaddress` on clang (does not link on x86-64 here) and
+`memory` on gcc (not supported); and whether a function the policy names as a
+subject really qualifies for the protector -- an unguarded subject reads `ABSENT`
+whether it was built without the flag or simply has nothing to protect.
+
 ## What the table is for
 
 Four rows contradict the implementation anyone would write first, and one row is
@@ -152,7 +232,8 @@ the reason two properties abstain instead of answering. They are set out in
 - `ET_DYN` alone reports a shared library as a position-independent executable.
 - In a `-static` image `__stack_chk_fail` is **defined either way**, and the
   canary-load count is 355 against 353. Whole-image granularity cannot decide
-  it, so the answer is `NOT_OBSERVED` and the exit code is 3.
+  it. Since 2026-12-07 it is decided per named function instead (section above);
+  without a named control it is still `NOT_OBSERVED` and exit 3.
 
 ## Not touched
 
@@ -160,3 +241,7 @@ Nothing in this directory that existed before was edited. `baseline.mjs`,
 `classify.mjs`, `controls.mjs`, `run-controls.mjs`, `test-units.mjs`,
 `README.md` and everything under `lib/` are another block's, and
 `artefact-controls.mjs` only *imports* from `lib/elf.mjs`.
+On 2026-12-07 `lib/call-sites.mjs` and `lib/configured.mjs` were added beside
+them, and `lib/artifact-policy.mjs` -- this block's own file -- moved
+`stack-protector` from the unsupported list to the supported one. `lib/elf.mjs`
+was not edited.

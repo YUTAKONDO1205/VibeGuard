@@ -359,13 +359,15 @@ gate never calls (`lib/plumbing-gates.mjs`, pinned by
    in a results table would be worse than the hole it closes.
 
 Exit codes separate the three answers this repository refuses to conflate:
-**0** every gate passed; **3** a build or a read failed; **4** the arguments, the
-fixture or the cut are not usable (asking for `-O1`, whose tracked row reads
-`BLIND`, is one of these — there is no fill there to check plumbing with);
-**5** *the measurement ran and disagreed*; **69** *this environment has no
-toolchain*, which is a refusal rather than a pass and is deliberately not the
-same exit as a disagreement. It links, so in CI it belongs in the job that
-installs `lld-18`, not the one that installs only `clang-18`. An exception that
+**0** every gate passed; **2** *the measurement ran and disagreed*; **3** a build
+or a read failed; **4** the arguments, the fixture or the cut are not usable
+(asking for `-O1`, whose tracked row reads `BLIND`, is one of these — there is no
+fill there to check plumbing with); **5** *this environment has no toolchain*,
+which is a refusal rather than a pass and is deliberately not the same exit as a
+disagreement. Until 2026-12-07 a disagreement was 5 and a missing toolchain was
+69, which `interfaces.md` §7 does not define; both now use that table's words.
+It links, so in CI it belongs in the job that installs `lld-18`, not the one
+that installs only `clang-18`. An exception that
 is **not** a build failure comes out as an uncaught stack trace and **exit 1**,
 not as 3: "the measurement could not be made" is a statement about the
 environment, and a `TypeError` in this repository is not one.
@@ -1278,7 +1280,7 @@ tools/make-lto-fixtures.sh   the fixtures, generated into the lab
 tools/read-wipe.py        the artifact reading, through gcc-repair's oracle
 tools/which-wipe-survived.mjs   the deletion test that produces the fill table
 tools/check-which-wipe-plumbing.mjs   the check on that tool, which needs a
-                          toolchain and refuses with 69 where there is none
+                          toolchain and refuses with 5 where there is none
 test/*.test.mjs           unit tests, no compiler required
 ```
 

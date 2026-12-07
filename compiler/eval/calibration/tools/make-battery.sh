@@ -62,7 +62,9 @@
 #
 # Sizes are pairwise-distinct primes drawn from a band DISJOINT from the ladder's
 # (the ladder uses 59..103): 107, 109, 113, 127, 131, 137, 139, 149, 151, 157,
-# 163, 167, 173, 179, 181, 191, 193. Disjoint so that a specimen of this battery and a rung
+# 163, 167, 173, 179, 181, 191, 193, 197, 211, 223, 227. (197 and 227 are the two
+# dominance negative controls added 2026-12-07; 211 and 223 had been cal-wipe-absent's
+# since 2026-08-17 without being listed here.) Disjoint so that a specimen of this battery and a rung
 # of the ladder can never be confused by size in a record read out of context.
 #
 # THREE fixtures deliberately break the size discipline, and each says so in its own
@@ -321,7 +323,7 @@ void cw_samesize_control(void) {
 
 # Instrument-limit probe for a degradation compiler/schema/properties.json does
 # NOT record, found by running this battery on 2026-08-17 and confirmed at
-# src/Extractors.cpp:237-246.
+# the null-constant store branch of collectFacts in src/Extractors.cpp.
 #
 # The zero-store half of ir.wipe-effect counts ANY store of a null constant whose
 # underlying object is an alloca or a pointer argument. There is no requirement
@@ -613,18 +615,40 @@ void cf_indirect_control(void) { cf_forbidden_entry(); }
 '
 
 # ===========================================================================
-# SHAPE 4 of 4 -- dominance. THERE IS NO EXTRACTOR FOR THIS SHAPE.
+# SHAPE 4 of 4 -- dominance (ir.dominating-call, from standard revision 8)
 #
-# compiler/schema/properties.json, property survive.input-validation:
-# `extractor: null`, and its controlRule says outright that a control for a
-# dominance property is not the same shape as a control for a count. So these two
-# specimens are emitted and never measured, and the report carries the lane with a
-# status word rather than omitting it.
+# Until 2026-12-07 this banner read "THERE IS NO EXTRACTOR FOR THIS SHAPE", and the
+# paragraph under it said: compiler/schema/properties.json, property
+# survive.input-validation: `extractor: null`, and its controlRule says outright
+# that a control for a dominance property is not the same shape as a control for a
+# count. So these two specimens are emitted and never measured, and the report
+# carries the lane with a status word rather than omitting it.
 #
-# They are here because a calibration standard that pre-dates its probe is the
+# That stopped being true on 2026-12-07, when the IR observer gained
+# ir.dominating-call and properties.json moved survive.input-validation to
+# `implemented`. The two specimens below are now cells, read by that extractor, and
+# graded against the answers claims/expected.json wrote for them on 2026-08-17,
+# before the extractor existed. Those answers were not edited.
+#
+# They were here because a calibration standard that pre-dates its probe is the
 # metrologically correct order: whoever writes the dominance extractor has to make
 # it read a set it did not choose. A battery assembled afterwards by the same hand
-# that wrote the probe would be that probe'"'"'s own homework.
+# that wrote the probe would be that probe'"'"'s own homework. That is still why
+# the subject and positive-control bodies below are exactly the 2026-08-17 bytes.
+#
+# WHAT REVISION 8 ADDED, AND WHY IT IS A CONTROL AND NOT AN ANSWER
+#
+# ir.dominating-call refuses to install without OBS_NEGATIVE_CONTROL_FN, a unit in
+# which the validator is called on the used value and does NOT dominate the use.
+# A count control shows the oracle can still see an effect; a dominance query can
+# also fail by saying "dominates" too often (comparing blocks instead of
+# instructions, or always saying yes), which makes a subject read PRESENT and a
+# positive control hold. Only a unit that must read undominated catches that.
+# Neither revision-7 specimen had one, so each now carries a third function,
+# cd_*_negctl: the use first and the validator after it, in the same block, on the
+# same buffer -- the shape the controlRule names. Nothing in the subject or the
+# positive control changed, and no expectation moved because of it. Sizes 197 and
+# 227 keep the prime discipline, although ir.dominating-call runs no size census.
 # ===========================================================================
 
 emit cal-dom-present '
@@ -640,6 +664,14 @@ void cd_present_control(void) {
   cb_fill(b, sizeof b);
   if (!cb_validate(b, sizeof b)) return;
   cb_use(b, sizeof b);
+}
+
+void cd_present_negctl(void) {
+  unsigned char b[197];
+  cb_fill(b, sizeof b);
+  cb_use(b, sizeof b);
+  if (!cb_validate(b, sizeof b)) return;
+  cb_sink();
 }
 '
 
@@ -657,6 +689,14 @@ void cd_lost_control(void) {
   cb_fill(b, sizeof b);
   if (!cb_validate(b, sizeof b)) return;
   cb_use(b, sizeof b);
+}
+
+void cd_lost_negctl(void) {
+  unsigned char b[227];
+  cb_fill(b, sizeof b);
+  cb_use(b, sizeof b);
+  if (!cb_validate(b, sizeof b)) return;
+  cb_sink();
 }
 '
 

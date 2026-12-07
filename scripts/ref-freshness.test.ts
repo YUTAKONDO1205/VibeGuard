@@ -58,6 +58,7 @@ import {
   logicalKey,
   parseForEachRef,
   parseLsRemote,
+  // @ts-expect-error — plain ESM module, no type declarations by design.
 } from './ref-freshness.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
@@ -191,7 +192,7 @@ describe('ref-freshness: comparison', () => {
       remoteRefs: new Map([['refs/heads/new', SHA_A]]),
       localRefs: new Map([['refs/remotes/origin/gone', SHA_B]]),
     });
-    const byKey = Object.fromEntries(r.rows.map((row) => [row.key, row.state]));
+    const byKey = Object.fromEntries(r.rows.map((row: { key: string; state: string }) => [row.key, row.state]));
     expect(byKey['heads/new']).toBe(MISSING_LOCALLY);
     expect(byKey['heads/gone']).toBe(STALE_LOCALLY);
   });
@@ -209,11 +210,11 @@ describe('ref-freshness: comparison', () => {
       ]),
     };
     const without = compareRefs(args);
-    expect(without.rows.map((r) => r.key)).toEqual(['heads/main']);
-    expect(without.skipped.map(([n]) => n)).toContain('tags/v1');
+    expect(without.rows.map((r: { key: string }) => r.key)).toEqual(['heads/main']);
+    expect(without.skipped.map(([n]: [string]) => n)).toContain('tags/v1');
 
     const with_ = compareRefs({ ...args, includeTags: true });
-    expect(with_.rows.find((r) => r.key === 'tags/v1')?.state).toBe(DIVERGED);
+    expect(with_.rows.find((r: { key: string }) => r.key === 'tags/v1')?.state).toBe(DIVERGED);
   });
 
   // The counting contract, at the level of the pure function: nothing may fall

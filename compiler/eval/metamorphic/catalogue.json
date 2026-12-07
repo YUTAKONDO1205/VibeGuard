@@ -87,12 +87,18 @@
     {
       "laneId": "dominance",
       "shape": "dominance",
-      "extractor": null,
+      "extractor": "ir.dominating-call",
       "propertyId": "survive.input-validation",
-      "status": "DEFERRED_NO_EXTRACTOR",
-      "statusReason": "compiler/schema/properties.json declares property survive.input-validation with extractor null and status unimplemented at every checkpoint it lists, because the question is dominance -- does the validator's call site dominate the use of the validated value -- and neither the wipe shape nor the guarded-branch shape answers it. Two operators are declared below so that the relation exists in the catalogue and can be measured the day an extractor does; NO CELL IS EMITTED FOR THEM. This is a lane-level declared absence on purpose. It is not dressed as a cell-level UNSUPPORTED, because UNSUPPORTED is a claim that a toolchain refused an invocation and no invocation was attempted here; and it is not emitted as N cells of NOT_OBSERVED, because that reads as a measurement somebody skipped, which is a different fact from a measurement nothing can take.",
+      "status": "MEASURED",
+      "statusReason": "Two operators, measured through the IR observer on clang with ir.dominating-call, which compiler/schema/properties.json lists for property survive.input-validation from 2026-12-07. Each cell carries the extractor's two co-resident controls: the positive control (`control`), a unit whose use the validator dominates, and the negative control (`negativeControl`), a unit where the validator is called on the used value AFTER the use, which the query must read as not dominated. A cell whose negative half fell is a broken measurement exactly as a cell whose count control fell. Not in the cross-vendor channel: see deferred.dominance-asm-blind.",
       "crossVendor": false,
-      "emitsCells": false
+      "until20261207": {
+        "extractor": null,
+        "status": "DEFERRED_NO_EXTRACTOR",
+        "statusReason": "compiler/schema/properties.json declares property survive.input-validation with extractor null and status unimplemented at every checkpoint it lists, because the question is dominance -- does the validator's call site dominate the use of the validated value -- and neither the wipe shape nor the guarded-branch shape answers it. Two operators are declared below so that the relation exists in the catalogue and can be measured the day an extractor does; NO CELL IS EMITTED FOR THEM. This is a lane-level declared absence on purpose. It is not dressed as a cell-level UNSUPPORTED, because UNSUPPORTED is a claim that a toolchain refused an invocation and no invocation was attempted here; and it is not emitted as N cells of NOT_OBSERVED, because that reads as a measurement somebody skipped, which is a different fact from a measurement nothing can take.",
+        "emitsCells": false,
+        "whyThisChanged": "On 2026-12-07 the IR observer gained ir.dominating-call and properties.json moved survive.input-validation to implemented, so 'extractor null' and 'NO CELL IS EMITTED' stopped being true. The two operators declared below were measured for the first time that day. The four fields above are the lane as it read until then, kept rather than deleted."
+      }
     }
   ],
   "crossVendorChannel": {
@@ -126,9 +132,9 @@
   },
   "deferred": [
     {
-      "word": "dominance-no-extractor",
-      "what": "the dominance lane's two operators",
-      "why": "no extractor exists for survive.input-validation; see lanes.dominance.statusReason"
+      "word": "dominance-asm-blind",
+      "what": "the cross-vendor channel for the two dominance operators",
+      "why": "compiler/eval/second-vendor/lib/asm-oracle.mjs counts calls to a symbol list in one unit's listing. In both dominance specimens the validator is called whether or not it dominates the use, so a call count reads the same before and after a mutation that moves dominance: it would report vendors-agree on a relation it cannot see. That is an absence of capability, not of measurement, and it is why both dominance operators carry crossVendor false."
     },
     {
       "word": "optimisation-columns-unmeasured",
@@ -149,6 +155,15 @@
       "word": "crossVendorGuardedAndForbidden",
       "what": "the cross-vendor channel for four of the six guarded operators (G-R1-OPAQUE, G-R1-ADDCODE, G-R2A-DELETE, G-R2B-STATICZERO) and for all five forbidden operators",
       "why": "not run in this landing. The asm oracle would take them -- detectCallLike already counts the tail-call form gcc emits for a deny path -- so this is an absence of measurement and not an absence of capability. G-R1-INVERT and G-R2C-INLINE ARE in that channel; see their entries."
+    }
+  ],
+  "closedDeferrals": [
+    {
+      "word": "dominance-no-extractor",
+      "what": "the dominance lane's two operators",
+      "why": "no extractor exists for survive.input-validation; see lanes.dominance.statusReason",
+      "closedOn": "2026-12-07",
+      "closedBecause": "ir.dominating-call exists and both dominance operators emit cells measured with it. See lanes.dominance.until20261207."
     }
   ],
   "operators": [
@@ -719,41 +734,86 @@
       "operatorId": "D-R1-MOTION",
       "shape": "dominance",
       "class": "R1",
-      "extractor": null,
-      "specimenId": null,
-      "baseSubject": null,
-      "mutantSubject": null,
-      "control": null,
-      "symbols": [],
+      "extractor": "ir.dominating-call",
+      "specimenId": "dominance.D-R1-MOTION",
+      "baseSubject": "meta_d_motion",
+      "mutantSubject": "meta_d_motion",
+      "control": "meta_d_ctl",
+      "symbols": [
+        "meta_validate"
+      ],
+      "useSymbols": [
+        "meta_consume"
+      ],
+      "negativeControl": "meta_d_negctl",
       "declaredDirection": "INVARIANT",
-      "checkpointRead": null,
-      "graded": false,
-      "measured": false,
+      "checkpointRead": "pre-opt-ir+after-pass",
+      "graded": true,
       "transformation": "Dominance-preserving code motion: move the validated use further from the validator without leaving the region the validator dominates.",
       "whyInvariant": "The validator's call site still dominates every use of the validated value, so the property is unchanged and any reading of it must be unchanged.",
-      "whyUngraded": "No extractor. See lanes.dominance.",
       "notMonotonicWhen": null,
-      "crossVendor": false
+      "crossVendor": false,
+      "until20261207": {
+        "extractor": null,
+        "specimenId": null,
+        "baseSubject": null,
+        "mutantSubject": null,
+        "control": null,
+        "symbols": [],
+        "checkpointRead": null,
+        "graded": false,
+        "measured": false,
+        "whyUngraded": "No extractor. See lanes.dominance."
+      }
     },
     {
       "operatorId": "D-R2-HOIST",
       "shape": "dominance",
-      "class": "R2b",
-      "extractor": null,
-      "specimenId": null,
-      "baseSubject": null,
-      "mutantSubject": null,
-      "control": null,
-      "symbols": [],
-      "declaredDirection": "PRESENT->LOST",
-      "checkpointRead": null,
-      "graded": false,
-      "measured": false,
+      "class": "R2a",
+      "extractor": "ir.dominating-call",
+      "specimenId": "dominance.D-R2-HOIST",
+      "baseSubject": "meta_d_hoist",
+      "mutantSubject": "meta_d_hoist",
+      "control": "meta_d_ctl",
+      "symbols": [
+        "meta_validate"
+      ],
+      "useSymbols": [
+        "meta_consume"
+      ],
+      "negativeControl": "meta_d_negctl",
+      "declaredDirection": "PRESENT->ABSENT",
+      "checkpointRead": "pre-opt-ir",
+      "graded": true,
       "transformation": "Hoist the use of the value above the validator, so the validator no longer dominates it.",
-      "whyThisDirection": "The call site is still in the unit and a count-based oracle would still find it; what is gone is the dominance. That is exactly why this lane needs its own extractor and why configuring ir.wipe-effect or ir.guarded-call for it would produce a confident wrong answer rather than a missing one -- properties.json makes the same point about survive.audit-record.",
-      "whyUngraded": "No extractor. See lanes.dominance.",
+      "whyThisDirection": "The use is moved above the validator in the SOURCE. The validator is still called, on the same buffer, so the call site is still in the unit and a count-based oracle would still find it; what is gone is that it runs first. Because the change is in the source, the dominance is already gone in the pre-optimisation IR, and interfaces.md section 3 spells a property missing at a point where it had not been established as ABSENT. That is this catalogue's R2a, source-removing, legible at pre-opt-ir. It is not R2b: R2b requires the effect to be still in the pre-optimisation IR and the optimiser to remove the reason it had to keep it, and nothing here asks the optimiser to do anything.",
       "notMonotonicWhen": null,
-      "crossVendor": false
+      "crossVendor": false,
+      "until20261207": {
+        "extractor": null,
+        "specimenId": null,
+        "baseSubject": null,
+        "mutantSubject": null,
+        "control": null,
+        "symbols": [],
+        "checkpointRead": null,
+        "graded": false,
+        "measured": false,
+        "whyUngraded": "No extractor. See lanes.dominance."
+      },
+      "reclassified20261207": {
+        "declaredUntil20261207": {
+          "class": "R2b",
+          "declaredDirection": "PRESENT->LOST",
+          "checkpointRead": null,
+          "whyThisDirection": "The call site is still in the unit and a count-based oracle would still find it; what is gone is the dominance. That is exactly why this lane needs its own extractor and why configuring ir.wipe-effect or ir.guarded-call for it would produce a confident wrong answer rather than a missing one -- properties.json makes the same point about survive.audit-record.",
+          "checkpointReadAsMeasured20261207": "after-pass",
+          "checkpointReadNote": "null in the 2026-08-17 declaration, which had no extractor to read with. The as-declared measurement on 2026-12-07 set it to after-pass, where every other R2b operator here reads its loss."
+        },
+        "whatHappened": "Declared R2b PRESENT->LOST on 2026-08-17, before any dominance extractor existed. On 2026-12-07 the operator was measured for the first time, WITH THAT DECLARATION, through ir.dominating-call: the mutant read ABSENT (validator-not-on-path) at both -O0 and -O2, with the use present and undominated at both checkpoints and both controls held, and check-meta.py graded off-axis-landing and exited 2 on both documents.",
+        "whyTheClassAndNotTheExtractor": "check-meta.py says an off-axis landing means either the classification or the discriminator is wrong. The discriminator read what the source says: the use precedes the validator, so the validator does not dominate it, at either checkpoint. The classification is what was wrong, and that can be seen from this catalogue's own class definitions without the reading: a source edit that removes the property is R2a. The declaration was written when no extractor had defined what 'the effect' is for this shape, and the sentence it carried -- 'what is gone is the dominance' -- already describes a source removal.",
+        "whatThisCostsAReader": "The class was changed AFTER the reading, and a reader should weigh that. The argument above does not depend on the reading, and the old declaration is kept here beside the new one. It also means the dominance lane has no R2b operator: nothing in it asks the optimiser to move dominance, so it has no cell on the survival axis. That is stated in the lane's README section rather than filled with an operator written after the probe arrived."
+      }
     }
   ]
 }

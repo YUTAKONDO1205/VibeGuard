@@ -38,6 +38,15 @@ WHAT IS GRADED, AND WHY EACH ONE IS AN INVARIANT RATHER THAN A READING
   * Every cell in the report has an expectation, and every expectation matches a
     cell. A silently uncovered cell reads as a passing cell.
 
+  * Every shape in battery.json has a lane in the document, and a shape with an
+    extractor has a `measured` lane carrying the table's cell count. (Until
+    2026-12-07 only the extractor-less shapes were held, which was the dominance
+    shape alone; see the block in grade().)
+
+  * A dominance cell names the negative control battery.json declares for it, and
+    reports measurement OK only when that negative control held. Added 2026-12-07
+    with the shape's first cells.
+
   * The document hashes to the digest it carries. This is a PRECONDITION, not one
     grade among several: grading a document that cannot be trusted is exactly "we
     did not look" reported as a finding.
@@ -280,21 +289,28 @@ def grade(name, doc, expectations, table, expected_measured_on=None):
                 % (name, fid, config_id))
     for fid in sorted(exp_here):
         if fid not in by_id:
-            # A NOT_MEASURED_NO_PROBE expectation is SUPPOSED to have no cell: the
-            # dominance shape has no extractor, so its answers were written before any
-            # probe existed and nothing compiles those specimens. That is the lane's
-            # whole argument -- a standard that pre-dates its probe only counts if the
-            # answer key pre-dates it too -- so an absent cell here is the expected
-            # state and not a coverage hole.
+            # A NOT_MEASURED_NO_PROBE expectation is SUPPOSED to have no cell: its
+            # shape has no extractor, so its answers were written before any probe
+            # existed and nothing compiles those specimens. That is the argument for
+            # such a row at all -- a standard that pre-dates its probe only counts if
+            # the answer key pre-dates it too -- so an absent cell here is the
+            # expected state and not a coverage hole.
             #
             # The converse IS a problem and is checked below: such a cell arriving WITH
             # a reading means something measured a shape this directory says has no
             # instrument.
+            #
+            # 2026-12-07: this comment and the note below used to name the dominance
+            # shape, which was the only shape with such rows. The IR observer gained
+            # ir.dominating-call that day and the ten dominance rows moved to
+            # expectedMeasurement OK (their true states did not move), so no row uses
+            # the word today. The handling is kept, worded for whichever shape uses it
+            # next.
             if exp_here[fid].get("expectedMeasurement") == "NOT_MEASURED_NO_PROBE":
                 notes.append(
-                    "%s %s: answer recorded (%s) and deliberately not measured -- the dominance "
-                    "shape has no extractor. Whoever writes one must make it read this answer key, "
-                    "which was written on %s, before it existed."
+                    "%s %s: answer recorded (%s) and deliberately not measured -- this cell's "
+                    "shape has no extractor. Whoever writes one must make it read this answer "
+                    "key, which was written on %s, before it existed."
                     % (name, fid, exp_here[fid].get("trueState"),
                        expected_measured_on or "an earlier date"))
                 continue
@@ -311,27 +327,91 @@ def grade(name, doc, expectations, table, expected_measured_on=None):
                 "the wrong specimen. Both are findings and neither is a pass."
                 % (name, fid, by_id[fid].get("state"), by_id[fid].get("measurement")))
 
-    # --- the dominance lane is present and says what it is -------------------
+    # --- every shape's lane is present and says what it is -------------------
+    #
+    # 2026-12-07: this block checked only the shapes with extractor null, which until
+    # that day meant only dominance. When dominance gained ir.dominating-call the
+    # block would have checked nothing at all, and a document that dropped a measured
+    # lane, or that called one `no-probe` while carrying its cells, would have graded
+    # green. So it now holds every shape the table declares: a missing lane is
+    # ungradeable (exit 3) whichever kind it is, and the two kinds are then held to
+    # opposite claims.
     lanes = {lane["shape"]: lane for lane in doc["lanes"]}
     for shape_id, shape in table["shapes"].items():
-        if shape.get("extractor") is None:
-            lane = lanes.get(shape_id)
-            if lane is None:
-                ungradeable.append(
-                    "%s: the %s lane is not in the document at all. It has no probe, and a "
-                    "lane that is missing reads as a shape nobody thought about, which is a "
-                    "different claim from a lane that declares it has no probe."
-                    % (name, shape_id))
-            elif lane.get("laneStatus") == "measured":
+        lane = lanes.get(shape_id)
+        if lane is None:
+            ungradeable.append(
+                "%s: the %s lane is not in the document at all. A lane that is missing reads "
+                "as a shape nobody thought about, which is a different claim from a lane that "
+                "declares it has no probe and from one that reports its cells."
+                % (name, shape_id))
+            continue
+        if shape.get("extractor") is not None:
+            want_cells = sum(1 for c in table["cells"] if c["shape"] == shape_id)
+            if lane.get("laneStatus") != "measured":
                 problems.append(
-                    "%s: the %s lane claims laneStatus 'measured' and %s has extractor null "
-                    "in compiler/schema/properties.json. A lane cannot have measured "
-                    "anything with nothing to measure it."
-                    % (name, shape_id, shape_id))
-            elif lane.get("cellCount") not in (0, None):
+                    "%s: the %s lane says laneStatus %r and battery.json names extractor %r for "
+                    "it. A shape with an instrument that the document describes as unmeasured "
+                    "is a document describing some other standard."
+                    % (name, shape_id, lane.get("laneStatus"), shape.get("extractor")))
+            elif lane.get("cellCount") != want_cells:
                 problems.append(
-                    "%s: the %s lane has no probe and reports %r cells"
-                    % (name, shape_id, lane.get("cellCount")))
+                    "%s: the %s lane reports %r cells and battery.json declares %d"
+                    % (name, shape_id, lane.get("cellCount"), want_cells))
+            continue
+        if lane.get("laneStatus") == "measured":
+            problems.append(
+                "%s: the %s lane claims laneStatus 'measured' and %s has extractor null "
+                "in battery.json. A lane cannot have measured anything with nothing to "
+                "measure it."
+                % (name, shape_id, shape_id))
+        elif lane.get("cellCount") not in (0, None):
+            problems.append(
+                "%s: the %s lane has no probe and reports %r cells"
+                % (name, shape_id, lane.get("cellCount")))
+
+    # --- the dominance shape's second control --------------------------------
+    #
+    # Added 2026-12-07 with the shape's first cells. ir.dominating-call's control is
+    # two units, and the second one -- a use that must read UNdominated with the
+    # validator bound to it -- is the only thing that stands between a dominance query
+    # answering "dominates" everywhere and a reader. Two things are held here, and both
+    # are exit 2 because both are the document's own numbers failing:
+    #
+    #   * the unit the RECORD names as its negative control is the one battery.json
+    #     declares for the cell. A cell whose observer was pointed at a different unit
+    #     is a reading of a different apparatus, and the subject/control check above
+    #     would not see it, because the negative control is neither of those.
+    #
+    #   * a cell reporting measurement OK carries negativeControl.held true. The
+    #     assembler derives OK from the record's control.held, which is the
+    #     conjunction; this re-derives the negative half from the block the record
+    #     wrote, so an assembler that took `positiveHeld` for `held` is caught here
+    #     rather than read as a calibrated cell.
+    for fid in sorted(by_id):
+        spec = spec_by_id.get(fid)
+        cell = by_id[fid]
+        if spec is None or spec.get("shape") != "dominance":
+            continue
+        neg = cell.get("negativeControl")
+        if not isinstance(neg, dict):
+            ungradeable.append(
+                "%s %s: a dominance cell with no negativeControl block. Without it nothing says "
+                "whether the query that read this cell can answer 'not dominated' at all."
+                % (name, fid))
+            continue
+        want_unit = spec.get("negativeControlFn")
+        if neg.get("unit") != want_unit:
+            problems.append(
+                "%s %s: the record names %r as its negative control and battery.json declares "
+                "%r. This cell is a reading of some other apparatus."
+                % (name, fid, neg.get("unit"), want_unit))
+        if cell.get("measurement") == "OK" and neg.get("held") is not True:
+            problems.append(
+                "%s %s: measurement OK and the negative control's held is %r. The negative half "
+                "of survive.input-validation's controlRule did not hold, so a query that "
+                "answers 'dominates' too often is not ruled out and this cell is not data."
+                % (name, fid, neg.get("held")))
 
     # --- per cell ------------------------------------------------------------
     for fid in sorted(by_id):

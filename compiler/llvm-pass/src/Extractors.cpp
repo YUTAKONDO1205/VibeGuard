@@ -8,6 +8,7 @@
 #include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/DataLayout.h"
+#include "llvm/IR/Dominators.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/GlobalValue.h"
 #include "llvm/IR/InstrTypes.h"
@@ -28,6 +29,8 @@ const char *extractorName(Extractor E) {
   case Extractor::WipeEffect: return "ir.wipe-effect";
   case Extractor::GuardedCall: return "ir.guarded-call";
   case Extractor::ForbiddenCallee: return "ir.forbidden-callee";
+  case Extractor::RequiredCallee: return "ir.required-callee";
+  case Extractor::DominatingCall: return "ir.dominating-call";
   }
   return "ir.unknown";
 }
@@ -36,6 +39,8 @@ bool parseExtractor(const std::string &S, Extractor &Out) {
   if (S == "ir.wipe-effect") { Out = Extractor::WipeEffect; return true; }
   if (S == "ir.guarded-call") { Out = Extractor::GuardedCall; return true; }
   if (S == "ir.forbidden-callee") { Out = Extractor::ForbiddenCallee; return true; }
+  if (S == "ir.required-callee") { Out = Extractor::RequiredCallee; return true; }
+  if (S == "ir.dominating-call") { Out = Extractor::DominatingCall; return true; }
   return false;
 }
 
@@ -60,6 +65,15 @@ int64_t UnitFacts::effect(Extractor E) const {
     return LiveCondBranches > 0 ? EffectCallSites : 0;
   case Extractor::ForbiddenCallee:
     return ForbiddenCallSites;
+  case Extractor::RequiredCallee:
+    // Call sites and nothing else. Not EffectCallSites + ZeroStores: an
+    // `int n = 0;` in the same function is not an audit record.
+    return EffectCallSites;
+  case Extractor::DominatingCall:
+    // Every use has to be dominated, so one undominated use takes the whole
+    // unit to zero. A partial reading -- two uses, one protected -- is the
+    // property failing, and a count that went 2 -> 1 would hide that.
+    return (UseCallSites > 0 && UndominatedUses == 0) ? DominatedUses : 0;
   }
   return 0;
 }
@@ -84,6 +98,15 @@ Json UnitFacts::toJson(Extractor E) const {
     T.push(std::move(E1));
   }
   J.set("effectTargets", std::move(T));
+  // Written only for the extractor that computes them, so that a record from
+  // any other extractor is byte for byte what it was before they existed.
+  if (E == Extractor::DominatingCall) {
+    J.set("useCallSites", Json::integer(UseCallSites));
+    J.set("dominatedUses", Json::integer(DominatedUses));
+    J.set("undominatedUses", Json::integer(UndominatedUses));
+    J.set("unboundUses", Json::integer(UnboundUses));
+    J.set("unreachableUses", Json::integer(UnreachableUses));
+  }
   return J;
 }
 
@@ -189,6 +212,88 @@ static EffectTarget classifyTarget(const Value *Ptr, const DataLayout &DL,
   return T;
 }
 
+/// What a call argument IS, for the question "does the validator look at the
+/// same value the use consumes".
+///
+/// At -O2 both calls take the same SSA value and this returns it. At -O0 they
+/// do not: clang spills every parameter to an alloca and reloads it before each
+/// call, so the validator's argument and the use's argument are two different
+/// loads of one slot. A load is therefore looked through to the value stored in
+/// its slot -- but only when the slot is written exactly once and its address
+/// goes nowhere but loads and lifetime markers. A slot written twice is not
+/// looked through, so a value reassigned between the validator and the use is
+/// NOT treated as the value that was validated. That errs towards an
+/// undominated use, which is a visible LOST or ABSENT, rather than towards a
+/// validation that checked something else.
+static const Value *bindingRoot(const Value *V) {
+  for (unsigned Depth = 0; Depth < 8; ++Depth) {
+    V = V->stripPointerCasts();
+    const auto *LI = dyn_cast<LoadInst>(V);
+    if (!LI) return V;
+    const auto *AI =
+        dyn_cast<AllocaInst>(LI->getPointerOperand()->stripPointerCasts());
+    if (!AI) return V;
+    const StoreInst *Only = nullptr;
+    for (const User *U : AI->users()) {
+      if (const auto *SI = dyn_cast<StoreInst>(U)) {
+        if (SI->getValueOperand() == AI) return V; // the address itself escapes
+        if (Only) return V;                         // written more than once
+        Only = SI;
+        continue;
+      }
+      if (isa<LoadInst>(U)) continue;
+      if (const auto *II = dyn_cast<IntrinsicInst>(U))
+        if (II->isLifetimeStartOrEnd() || isa<DbgInfoIntrinsic>(II)) continue;
+      return V; // any other use of the slot: not a single-assignment scalar
+    }
+    if (!Only) return V;
+    V = Only->getValueOperand();
+  }
+  return V;
+}
+
+/// The dominance half of ir.dominating-call. Builds a DominatorTree over the
+/// unit as it stands at this checkpoint; it reads the function and changes
+/// nothing, which is why casting away const here is safe.
+static void collectDominance(const Function &F, const ExtractorConfig &C,
+                             UnitFacts &U) {
+  std::vector<const CallBase *> Validators, Uses;
+  for (const BasicBlock &BB : F)
+    for (const Instruction &I : BB)
+      if (const auto *CB = dyn_cast<CallBase>(&I))
+        if (const Function *Callee = CB->getCalledFunction()) {
+          if (matchesSymbol(Callee->getName(), C.EffectSymbols))
+            Validators.push_back(CB);
+          if (matchesSymbol(Callee->getName(), C.UseSymbols))
+            Uses.push_back(CB);
+        }
+
+  DominatorTree DT(const_cast<Function &>(F));
+  for (const CallBase *Use : Uses) {
+    if (!DT.isReachableFromEntry(Use->getParent())) {
+      U.UnreachableUses++;
+      continue;
+    }
+    U.UseCallSites++;
+    const Value *Want = C.UseArg < Use->arg_size()
+                            ? bindingRoot(Use->getArgOperand(C.UseArg))
+                            : nullptr;
+    bool Bound = false, Dominated = false;
+    for (const CallBase *Val : Validators) {
+      if (!Want || C.ValidatorArg >= Val->arg_size()) continue;
+      if (bindingRoot(Val->getArgOperand(C.ValidatorArg)) != Want) continue;
+      Bound = true;
+      const bool Dom = C.DominanceByBlock
+                           ? DT.dominates(Val->getParent(), Use->getParent())
+                           : DT.dominates(Val, Use);
+      if (Dom) { Dominated = true; break; }
+    }
+    if (!Bound) U.UnboundUses++;
+    if (Dominated) U.DominatedUses++;
+    else U.UndominatedUses++;
+  }
+}
+
 UnitFacts collectFacts(const Function &F, const ExtractorConfig &C) {
   UnitFacts U;
   U.UnitPresent = !F.isDeclaration();
@@ -248,6 +353,7 @@ UnitFacts collectFacts(const Function &F, const ExtractorConfig &C) {
   }
 
   std::sort(U.AllocaSizes.begin(), U.AllocaSizes.end());
+  if (C.Dominance) collectDominance(F, C, U);
   return U;
 }
 

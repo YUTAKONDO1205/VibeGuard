@@ -86,10 +86,15 @@ function buildVariant(name, patch) {
   return path.join(build, 'libPropertyObserver.so');
 }
 
+// The guard at the top of syncModule was `if (!Out)` until 2026-09-14 and is
+// `if (!ok())` since (History.h, LogState). This patch kept looking for the old
+// text, did not apply, and the harness exited 3 on every run from then until
+// 2026-12-07 -- the "did not apply" refusal doing its job, and the reason a
+// positive control has to be run and not only kept.
 const noCensus = buildVariant('no-census', (s) =>
   s.replace(
-    'void Tracker::syncModule(uint64_t S, StringRef PassID, const Module &M,\n                         bool Full) {\n  if (!Out)\n    return;',
-    'void Tracker::syncModule(uint64_t S, StringRef PassID, const Module &M,\n                         bool Full) {\n  (void)S; (void)PassID; (void)M; (void)Full;\n  return; // BROKEN ON PURPOSE: the census is what notices a deleted function\n  if (!Out)\n    return;'));
+    'void Tracker::syncModule(uint64_t S, StringRef PassID, const Module &M,\n                         bool Full) {\n  if (!ok())\n    return;',
+    'void Tracker::syncModule(uint64_t S, StringRef PassID, const Module &M,\n                         bool Full) {\n  (void)S; (void)PassID; (void)M; (void)Full;\n  return; // BROKEN ON PURPOSE: the census is what notices a deleted function\n  if (!ok())\n    return;'));
 
 const stopAtLoss = buildVariant('stop-at-loss', (s) =>
   s.replace(

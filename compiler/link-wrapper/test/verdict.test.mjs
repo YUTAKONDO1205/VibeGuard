@@ -132,6 +132,18 @@ test('a linker the policy does not list is caught', () => {
   assert.match(v.findings.find((f) => f.id === LINK.UNAUTHORISED_LINKER).detail, /"lld"/);
 });
 
+// Added 2026-12-07. With -fuse-ld=lld and --ld-path=<gold> clang runs gold
+// (measured), and this used to compare `lld` with the policy and pass.
+test('a linker chosen by --ld-path is not compared as the -fuse-ld= beside it: incomplete, exit 3', () => {
+  const argv = ['clang-18', '-fuse-ld=lld', '--ld-path=/usr/bin/ld.gold', 'main.o', 'helper.o', '-o', 'neg.bin'];
+  const v = judge(observe('neg', argv), approvingPolicy({ allowedLinkers: ['lld'] }));
+  assert.equal(ids(v).includes(LINK.UNAUTHORISED_LINKER), false, 'nothing was decided, so nothing is a finding');
+  assert.ok(v.incomplete.some((i) => i.what === 'linker' && /--ld-path/.test(i.why)), JSON.stringify(v.incomplete));
+  assert.equal(v.exitCode, EXIT_INCOMPLETE);
+  // the same link without --ld-path is the clean negative
+  assert.equal(judge(NEG, approvingPolicy({ allowedLinkers: ['lld'] })).exitCode, EXIT_OK);
+});
+
 test('a shared library the policy does not list is caught', () => {
   const v = judge(NEG, approvingPolicy({ allowedLibraries: ['system:lib64/*.so*'] }));
   const libs = v.findings.filter((f) => f.id === LINK.UNAUTHORISED_LIBRARY);

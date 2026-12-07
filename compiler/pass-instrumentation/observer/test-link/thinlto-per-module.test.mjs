@@ -1,7 +1,8 @@
 // The observer under a link with more than one module.
 //
-// WHY THIS DIRECTORY EXISTS AT ALL. `../test/` is 22 pure-JS cases over
-// `lib/subject-resolution.mjs`; it never loads the .so and it never links, so
+// WHY THIS DIRECTORY EXISTS AT ALL. `../test/` is pure-JS cases over
+// `lib/subject-resolution.mjs` (22 when this was written, 36 since 2026-12-07);
+// it never loads the .so and it never links, so
 // on 2026-09-14, when the plugin stopped keeping a process-global tracker and
 // started opening one log per `PassBuilder`, nothing in the observer's own
 // suite could have caught a regression of it. The defect that change fixed --
@@ -97,7 +98,9 @@ void wipe_kept(void) {
 // checked too. WHAT THIS SILENTLY BREAKS IF A RECORD GROWS A FIELD: every row
 // of that type becomes a torn line and this suite goes red, so the table has to
 // move in the same change as History.cpp. That is the loud direction, and it is
-// the one worth having.
+// the one worth having. compiler/schema/record-arity.test.mjs checks this copy,
+// and the one in compiler/eval/lto-window/lib/pass-log.mjs, against the counts
+// derived from History.cpp's writers, so neither can move alone.
 const RECORD_ARITY = Object.freeze({
   HANDSHAKE: 8, SUBJECTRES: 6, PASS: 6, EV: 11, UNIT: 6, SNAP: 6, SKIP: 4,
   SUMMARY: 19, HIST: 8, STATS: 7,

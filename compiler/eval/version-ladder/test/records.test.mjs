@@ -35,10 +35,19 @@ const data = JSON.parse(text);
 test('data/ carries the resolved compiler digests the README says it carries, and no path', () => {
   const obtained = data.manifest.versions.filter((v) => v.obtained);
   assert.ok(obtained.length >= 2, 'the recorded run should hold more than one rung');
-  for (const v of obtained) {
+  // Two kinds of rung, two kinds of identity. An apt rung is a binary on this
+  // machine and is identified by the sha256 of that binary; a docker rung is an
+  // image and is identified by the digest the registry gave it. Each must carry
+  // its own, and neither may stand in for the other.
+  for (const v of obtained.filter((x) => x.ladder !== 'docker-gcc')) {
     assert.match(String(v.resolvedSha256), /^[0-9a-f]{64}$/, `${v.cc} has no sha256 of the binary that ran`);
     assert.ok(v.resolvedBase && !v.resolvedBase.includes('/') && !v.resolvedBase.includes('\\'),
       `${v.cc} records ${JSON.stringify(v.resolvedBase)}, which is not a bare basename`);
+  }
+  for (const v of obtained.filter((x) => x.ladder === 'docker-gcc')) {
+    assert.match(String(v.image?.digest), /^sha256:[0-9a-f]{64}$/, `${v.cc} has no image digest`);
+    assert.equal(v.image.ref, `gcc@${v.image.digest}`, `${v.cc} was not run by digest`);
+    assert.equal(v.resolvedSha256, undefined, `${v.cc} claims a host binary sha256 for a container`);
   }
   // and the other half of the narrowed claim: a digest is recorded, a location
   // never is. The runner refuses to write either file otherwise (exit 5).
@@ -68,24 +77,59 @@ test('every appearance in data/ carries the transition word, and the counts are 
   assert.equal(data.manifest.anchor.checked, 60);
 });
 
-test('data/ is the PRE-PROBE record, and its docker field is pinned as the stale thing it is', () => {
-  // `manifest.docker` used to be a constant the report writer carried -- written
-  // into this file on every run, saying the daemon was unreachable whether or not
-  // it was, and getting half of it wrong (a docker CLI IS present on this
-  // machine; the daemon behind it is not). The runner measures it now and records
-  // which probe answered. This record predates that and was NOT hand-corrected:
-  // a record is what a run produced, and editing one to agree with new code is
-  // worse than leaving it stale.
-  //
-  // So the staleness is pinned rather than tolerated. The next --write-data run
-  // fails this test, which is the moment to replace it with the measured shape
-  // and to drop the note in README.md that says this is how it stands.
+test('data/ is the record of a run that reached docker, and its docker field is the measured shape', () => {
+  // Until 2026-12-07 this test pinned the PRE-probe shape (`{done: false,
+  // reason}`) as the stale thing it was, and said the next --write-data run
+  // would fail it. That run happened: docker answered on this machine and all
+  // five rungs were obtained from pinned digests. What is pinned now is what
+  // the probe returned, and the one number the docker rungs were added for.
   const d = data.manifest.docker;
-  assert.equal(d.done, false, 'the old shape had a `done` boolean');
-  assert.equal(typeof d.reason, 'string');
-  assert.ok(!Object.prototype.hasOwnProperty.call(d, 'probes'),
-    'this record now carries probe results: it was re-measured, so update this test and the README note');
-  assert.ok(!Object.prototype.hasOwnProperty.call(d, 'reachable'));
+  assert.ok(!Object.prototype.hasOwnProperty.call(d, 'done'), 'the pre-probe `done` boolean is back');
+  assert.equal(d.reachable, true);
+  assert.equal(d.failedProbe, null);
+  assert.match(String(d.serverVersion), /^\d+\.\d+/);
+  assert.equal(d.probes['docker --version'].ok, true);
+  assert.equal(d.probes['docker info'].ok, true);
+  assert.deepEqual(d.counting, { declared: 5, obtained: 5, skipped: 0, accountedFor: true });
+  for (const cc of d.declaredRungs) {
+    assert.equal(d.probes['docker image inspect'][cc].ok, true, `${cc} image not inspected`);
+  }
+  // 9 subjects x 5 docker rungs x 5 levels. 0 of 0 agreeing is not agreement,
+  // so the count is pinned, not only the absence of a difference.
+  const x = d.crossDistribution;
+  assert.equal(x.compared, 9 * 5 * 5);
+  assert.equal(x.agreed, x.compared);
+  assert.deepEqual(x.differences, []);
+  assert.equal(x.problem, null);
+  // and the docker rungs added cells without moving the apt ones: 720 cells =
+  // 9 x 16 x 5, and the 90 ladder questions are asked of the apt ladders only
+  assert.equal(data.manifest.counting.cells, 9 * 16 * 5);
+  assert.equal(data.appearances.length, 90);
+});
+
+test('the docker rungs are different builds from the apt rungs, which is what makes their agreement worth reading', () => {
+  // The cross-distribution join is by MAJOR. Two things differ between the two
+  // builds of a major and both are recorded, so neither can be argued away as
+  // "the same compiler twice": the point release (the gcc image tracks the
+  // series' latest; this distribution froze an earlier one), and whether
+  // _FORTIFY_SOURCE is predefined (this distribution's gcc defines it from -O1;
+  // upstream gcc does not, at any level).
+  const v = Object.fromEntries(data.manifest.versions.map((x) => [x.cc, x]));
+  const differentPoint = [];
+  for (const m of [10, 11, 12, 13, 14]) {
+    const apt = v[`gcc-${m}`], dock = v[`docker-gcc-${m}`];
+    assert.ok(apt?.obtained && dock?.obtained, `gcc ${m}: both rungs must be in the record`);
+    assert.equal(dock.major, m);
+    assert.equal(String(dock.version).split('.')[0], String(m));
+    if (apt.version !== dock.version) differentPoint.push(m);
+    for (const opt of ['-O0', '-O1', '-O2', '-O3', '-Os']) {
+      assert.equal(dock.fortify[opt], 'not-defined', `docker-gcc-${m} ${opt}`);
+    }
+    for (const opt of ['-O1', '-O2', '-O3', '-Os']) {
+      assert.notEqual(apt.fortify[opt], 'not-defined', `gcc-${m} ${opt}: the distribution default moved`);
+    }
+  }
+  assert.deepEqual(differentPoint, [12, 13, 14]);
 });
 
 const gccRung = LADDER.gcc.map((m) => `gcc-${m}`).find((cc) => {
@@ -111,7 +155,7 @@ test('the fortify probe shows the detector CAN see __memset_chk, which is what m
 
 // --- the corpus sweep ---------------------------------------------------------
 //
-// data/version-ladder.json is the SMOKE record: six subjects, 495 cells. The
+// data/version-ladder.json is the SMOKE record: nine subjects, 720 cells. The
 // sweep is the other thing this lane can be asked, and until 2026-09-12 it had
 // never been run, so the README's own "NOT measured" list named it. It has been
 // run now, and what is kept is the finding rather than the 3.1 MB of cells that
@@ -121,22 +165,45 @@ test('the fortify probe shows the detector CAN see __memset_chk, which is what m
 // are free to move is not evidence of anything; if a later run disagrees, the
 // disagreement is the result and it should be read, not absorbed.
 
+// The record was re-made on 2026-12-07 with the five docker rungs beside the
+// eleven apt ones, and WITHOUT --no-subjects, so the lane's own two subjects
+// (vl01, vl02) are in it as well as the 133 corpus files. `subjects` counts the
+// anchorable ones -- the corpus -- and is still 133; everything counted per
+// subject counts 135. README.md "What the corpus sweep found" has the command.
+const SUBJECTS = 133 + 2;
+
 test('the sweep record is the whole removable corpus, and its accounting adds up', () => {
   const s = JSON.parse(readFileSync(SWEEP, 'utf8'));
   assert.equal(s.subjects, 133);
   assert.deepEqual(s.opts, ['-O0', '-O1', '-O2', '-O3', '-Os']);
   assert.equal(s.counting.versions.obtained, 11);
   assert.equal(s.counting.versions.skipped, 0);
-  assert.equal(s.counting.cells, 7315);
-  assert.equal(s.counting.cells, 133 * 11 * 5);
+  assert.equal(s.docker.counting.obtained, 5);
+  assert.equal(s.counting.cells, 10800);
+  assert.equal(s.counting.cells, SUBJECTS * (11 + 5) * 5);
   // the three ways a ladder question can end, and nothing else
   const a = s.counting.appearances;
-  assert.equal(a.asked, 1330);
-  assert.equal(a.asked, 133 * 2 * 5);
+  assert.equal(a.asked, 1350);
+  assert.equal(a.asked, SUBJECTS * 2 * 5);
   assert.equal(a.firstAtObserved + a.firstAtNoneBelow + a.never + a.undetermined, a.asked);
   assert.equal(a.undetermined, 0);
   assert.equal(a.accountedFor, true);
-  assert.deepEqual(s.transitions, { 'never-eliminated': 497, 'none-below': 825, observed: 8 });
+  // 2026-09-12 (133 subjects): never 497, none-below 825, observed 8. The two
+  // added subjects contribute 12 + 8 and no transition.
+  assert.deepEqual(s.transitions, { 'never-eliminated': 509, 'none-below': 833, observed: 8 });
+});
+
+test('every docker cell of the sweep agreed with the apt rung of its major', () => {
+  const s = JSON.parse(readFileSync(SWEEP, 'utf8'));
+  const x = s.docker.crossDistribution;
+  assert.equal(x.compared, SUBJECTS * 5 * 5);
+  assert.equal(x.agreed, x.compared);
+  assert.deepEqual(x.differences, []);
+  assert.equal(x.problem, null);
+  // and the per-level totals of the two distributions are the same numbers
+  for (const opt of s.opts) {
+    assert.deepEqual(s.byVendorLevel[`docker-gcc ${opt}`], s.byVendorLevel[`gcc ${opt}`], opt);
+  }
 });
 
 test('every cell of the sweep reached a wipe verdict -- no build failed and no ablation failed', () => {
@@ -146,8 +213,9 @@ test('every cell of the sweep reached a wipe verdict -- no build failed and no a
   // other nine rungs nothing would notice, and a timeout would quietly become a
   // "the wipe disappeared here" that no compiler ever performed.
   assert.deepEqual(Object.keys(s.verdictTotals).sort(), ['WIPE_ELIMINATED', 'WIPE_SURVIVED']);
-  assert.equal(s.verdictTotals.WIPE_SURVIVED + s.verdictTotals.WIPE_ELIMINATED, 7315);
-  assert.equal(s.verdictTotals.WIPE_ELIMINATED, 4557);
+  assert.equal(s.verdictTotals.WIPE_SURVIVED + s.verdictTotals.WIPE_ELIMINATED, 10800);
+  // 2026-09-12: 4,557 of 7,315. +44 from vl01 on the apt rungs, +2,171 docker.
+  assert.equal(s.verdictTotals.WIPE_ELIMINATED, 6772);
 });
 
 test('the sweep is anchored on every one of its corpus questions, not on a subset', () => {
@@ -192,24 +260,28 @@ test('-O0 removed nothing anywhere in the corpus, on either vendor', () => {
   const s = JSON.parse(readFileSync(SWEEP, 'utf8'));
   // The spike lane found that -O0 cannot discriminate between a wipe that
   // survives and one that does not, on its two hand-written subjects. At corpus
-  // scale the same configuration eliminates zero of 1,463 cells. A run that
+  // scale the same configuration eliminates zero of 2,160 cells (135 subjects x
+  // 16 rungs; 1,463 on the 133-file, 11-rung record of 2026-09-12). A run that
   // reports agreement at -O0 is reporting that neither instrument can see the
   // phenomenon there.
   assert.equal(s.byVendorLevel['clang -O0'].eliminated, 0);
   assert.equal(s.byVendorLevel['gcc -O0'].eliminated, 0);
-  assert.equal(s.byVendorLevel['clang -O0'].survived + s.byVendorLevel['gcc -O0'].survived, 133 * 11);
+  assert.equal(s.byVendorLevel['docker-gcc -O0'].eliminated, 0);
+  assert.equal(s.byVendorLevel['clang -O0'].survived + s.byVendorLevel['gcc -O0'].survived, SUBJECTS * 11);
+  assert.equal(s.byVendorLevel['docker-gcc -O0'].survived, SUBJECTS * 5);
 });
 
 test('the sweep record carries the resolved compiler identities and no machine path', () => {
   const text = readFileSync(SWEEP, 'utf8');
   assert.deepEqual(absolutePathHits(text), []);
   const s = JSON.parse(text);
-  assert.equal(s.versions.length, 11);
+  assert.equal(s.versions.length, 16);
   for (const v of s.versions) {
     assert.equal(v.obtained, true);
-    assert.match(v.resolvedSha256, /^[0-9a-f]{64}$/);
+    if (v.ladder === 'docker-gcc') assert.match(v.image.digest, /^sha256:[0-9a-f]{64}$/);
+    else assert.match(v.resolvedSha256, /^[0-9a-f]{64}$/);
     assert.ok(v.version, `${v.cc} has no resolved version`);
   }
-  assert.equal(s.cellRows.tracked, false, 'the 7,315 cell rows are deliberately not tracked');
-  assert.equal(s.cellRows.count, 7315);
+  assert.equal(s.cellRows.tracked, false, 'the 10,800 cell rows are deliberately not tracked');
+  assert.equal(s.cellRows.count, 10800);
 });

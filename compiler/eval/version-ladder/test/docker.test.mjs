@@ -522,13 +522,17 @@ test('no source file of this lane still ASSERTS the docker state as prose', () =
   assert.ok(/daemon is not reachable from this machine/i.test(wasThere));
   assert.ok(/the WSL distro has no docker CLI/i.test(wasThere));
   assert.ok(/docker: NOT DONE/i.test(wasThere));
-  // and it is STILL in data/version-ladder.txt, which is not a source file but a
-  // record of a run from before the probe existed. It is not corrected by hand:
-  // a record is what a run produced. See the note in README.md and the pin in
-  // records.test.mjs; the next --write-data run replaces it with a measurement.
+  // data/version-ladder.txt carried the literal until 2026-12-07, as the record
+  // of a run from before the probe existed (records are not hand-corrected).
+  // The --write-data run of that day replaced it with what the probe returned,
+  // so the record is now held to the other direction: none of the three
+  // literals, and the measured line in their place.
   const record = readFileSync(join(LANE, 'data/version-ladder.txt'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(/daemon is not reachable from this machine/i.test(record),
-    'data/version-ladder.txt was re-measured: drop this pin, the README note and the one in records.test.mjs');
+  assert.ok(!/daemon is not reachable from this machine/i.test(record), 'the record went back to the pre-probe literal');
+  assert.ok(!/the WSL distro has no docker CLI/i.test(record));
+  assert.ok(!/docker: NOT DONE/i.test(record));
+  assert.match(record, /docker IS reachable on this machine \(server \d+\.\d+[^)]*\)\. 5 of 5 requested docker rung\(s\) were obtained\./);
+  assert.match(record, /cross-distribution: 225\/225 cell\(s\) agree with the apt rung at the same major\./);
 });
 
 // --------------------------------------------------------------- end to end --

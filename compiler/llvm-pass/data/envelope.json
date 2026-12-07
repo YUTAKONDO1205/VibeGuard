@@ -1,0 +1,3530 @@
+{
+ "axes": {
+  "freestanding": [
+   false,
+   true
+  ],
+  "lto": [
+   "full-backend",
+   "full-prelink",
+   "none",
+   "thin-backend",
+   "thin-prelink"
+  ],
+  "ndebug": [
+   false,
+   true
+  ],
+  "opt": [
+   "-O0",
+   "-O1",
+   "-O2",
+   "-O3"
+  ],
+  "target": [
+   "aarch64-none-elf",
+   "arm-none-eabi",
+   "host"
+  ]
+ },
+ "cells": [
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=full-backend+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-backend",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 5,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "ld-temp.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=full-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-prelink",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=none+target=aarch64-none-elf+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "aarch64-none-elf"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=aarch64-none-elf"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 12,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=none+target=arm-none-eabi+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-backend",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": null,
+   "controlUnit": "serve_control",
+   "expectedBroken": true,
+   "expectedBrokenReason": "thin-backend-O0-invokes-no-extension-point",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "link"
+   },
+   "measurement": "BROKEN_MEASUREMENT",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 3,
+   "reason": "observe-config.sh: authz-folded+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0: the link succeeded and no record was written",
+   "state": "NOT_OBSERVED",
+   "subject": "authz-folded",
+   "subjectEffect": null,
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=0+lto=thin-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-prelink",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O0+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O1+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 272,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O1+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 272,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=full-backend+target=host+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-backend",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 148,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "ld-temp.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "unit-absent-effect-carried: the subject function is no longer a definition (inlined and deleted), and the module still holds at least as many effect sites outside the control as the subject contributed",
+   "state": "NOT_APPLICABLE",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": false
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=full-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-prelink",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 342,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=none+target=aarch64-none-elf+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "aarch64-none-elf"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=aarch64-none-elf"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 343,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=none+target=arm-none-eabi+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 343,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 343,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=thin-backend+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-backend",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 269,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect was never established at the pre-optimisation checkpoint",
+   "state": "ABSENT",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=0+lto=thin-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-prelink",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 243,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O2+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 343,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O3+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 350,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-folded+opt=O3+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "IPSCCPPass",
+   "handshake": {
+    "afterPassObservations": 350,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "guarded call removed and no conditional branch in the unit still tests a value: the check was decided at compile time rather than represented differently",
+   "state": "LOST",
+   "subject": "authz-folded",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_folded"
+  },
+  {
+   "cellId": "authz-live+opt=O0+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O0+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O1+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 272,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O1+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 272,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O2+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 343,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O2+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 343,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O3+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 350,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "authz-live+opt=O3+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 350,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "authz.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "authz-live",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=full-backend+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-backend",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 5,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "ld-temp.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=full-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-prelink",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=none+target=aarch64-none-elf+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "aarch64-none-elf"
+   },
+   "control": "-",
+   "controlHeld": null,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": true,
+   "expectedBrokenReason": "no-libc-headers-for-triple",
+   "extraArgs": [
+    "--target=aarch64-none-elf"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "compile"
+   },
+   "measurement": "UNSUPPORTED",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 1,
+   "reason": "<lab>/fixtures/erasure/target.c:8:10: fatal error: 'string.h' file not found",
+   "state": "NOT_OBSERVED",
+   "subject": "erasure",
+   "subjectEffect": null,
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=none+target=arm-none-eabi+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=none+target=arm-none-eabi+free=1",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": true,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-ffreestanding",
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=none+target=host+free=1",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": true,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-ffreestanding"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-backend",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": null,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": true,
+   "expectedBrokenReason": "thin-backend-O0-invokes-no-extension-point",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "link"
+   },
+   "measurement": "BROKEN_MEASUREMENT",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 3,
+   "reason": "observe-config.sh: erasure+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0: the link succeeded and no record was written",
+   "state": "NOT_OBSERVED",
+   "subject": "erasure",
+   "subjectEffect": null,
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=0+lto=thin-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-prelink",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O0+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O1+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 234,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O1+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 234,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=full-backend+target=host+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-backend",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 143,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "ld-temp.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "unit-absent-effect-carried: the subject function is no longer a definition (inlined and deleted), and the module still holds at least as many effect sites outside the control as the subject contributed",
+   "state": "NOT_APPLICABLE",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": false
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=full-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-prelink",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 287,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=aarch64-none-elf+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "aarch64-none-elf"
+   },
+   "control": "-",
+   "controlHeld": null,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": true,
+   "expectedBrokenReason": "no-libc-headers-for-triple",
+   "extraArgs": [
+    "--target=aarch64-none-elf"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "compile"
+   },
+   "measurement": "UNSUPPORTED",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 1,
+   "reason": "<lab>/fixtures/erasure/target.c:8:10: fatal error: 'string.h' file not found",
+   "state": "NOT_OBSERVED",
+   "subject": "erasure",
+   "subjectEffect": null,
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=arm-none-eabi+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 288,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=arm-none-eabi+free=1",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": true,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-ffreestanding",
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 288,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=host+free=0+ctl=pce1-plugin-absent",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "pce1-plugin-absent",
+   "controlHeld": null,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": true,
+   "expectedBrokenReason": "plugin-absent",
+   "extraArgs": [],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "absent",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "compile"
+   },
+   "measurement": "UNSUPPORTED",
+   "pluginSha256": "absent",
+   "propertyId": "erasure.wipe",
+   "rc": 1,
+   "reason": "error: unable to load plugin '/nonexistent/libIrCheckpoints.so': 'Could not load library '/nonexistent/libIrCheckpoints.so': /nonexistent/libIrCheckpoints.so: cannot open shared object file: No such file or directory'",
+   "state": "NOT_OBSERVED",
+   "subject": "erasure",
+   "subjectEffect": null,
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=host+free=0+ctl=pce2-observer-unregistered",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "pce2-observer-unregistered",
+   "controlHeld": null,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": true,
+   "expectedBrokenReason": "observer-unregistered",
+   "extraArgs": [],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "compile"
+   },
+   "measurement": "BROKEN_MEASUREMENT",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 3,
+   "reason": "IrCheckpoints: refusing to install: OBS_TARGET_FN is not set",
+   "state": "NOT_OBSERVED",
+   "subject": "erasure",
+   "subjectEffect": null,
+   "subjectUnit": ""
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 288,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=none+target=host+free=1",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": true,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-ffreestanding"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 288,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=thin-backend+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-backend",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 186,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect was never established at the pre-optimisation checkpoint",
+   "state": "ABSENT",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=0+lto=thin-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-prelink",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 188,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O2+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 288,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O3+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 294,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "erasure+opt=O3+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "wipe_kept",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.wipe-effect",
+   "findings": [
+    "VG-PROP-001"
+   ],
+   "firstZeroPass": "DSEPass",
+   "handshake": {
+    "afterPassObservations": 294,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "erasure.wipe",
+   "rc": 0,
+   "reason": "effect removed while the object it acted on is still in memory at the post-optimisation checkpoint",
+   "state": "LOST",
+   "subject": "erasure",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "handle_request"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=full-backend+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-backend",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 5,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "ld-temp.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=full-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-prelink",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=none+target=aarch64-none-elf+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "aarch64-none-elf"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=aarch64-none-elf"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 8,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=none+target=arm-none-eabi+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-backend",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": null,
+   "controlUnit": "serve_control",
+   "expectedBroken": true,
+   "expectedBrokenReason": "thin-backend-O0-invokes-no-extension-point",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": null,
+    "component": null,
+    "digestVerified": false,
+    "moduleId": null,
+    "ok": false,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": false,
+    "schemaVersion": null,
+    "stage": "link"
+   },
+   "measurement": "BROKEN_MEASUREMENT",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 3,
+   "reason": "observe-config.sh: ndebug-guard+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0: the link succeeded and no record was written",
+   "state": "NOT_OBSERVED",
+   "subject": "ndebug-guard",
+   "subjectEffect": null,
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=0+lto=thin-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-prelink",
+    "ndebug": false,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O0+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O0",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 3,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect was never established at the pre-optimisation checkpoint",
+   "state": "ABSENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O1+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 164,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O1+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O1",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 164,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect was never established at the pre-optimisation checkpoint",
+   "state": "ABSENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=full-backend+target=host+free=0",
+   "completesTheCheck": false,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-backend",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 143,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "ld-temp.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "unit-absent-effect-carried: the subject function is no longer a definition (inlined and deleted), and the module still holds at least as many effect sites outside the control as the subject contributed",
+   "state": "NOT_APPLICABLE",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 1,
+    "unitPresentPostOpt": false
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=full-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "full-prelink",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 199,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=none+target=aarch64-none-elf+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "aarch64-none-elf"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=aarch64-none-elf"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 200,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=none+target=arm-none-eabi+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "arm-none-eabi"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "--target=arm-none-eabi",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "--sysroot=~/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 200,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 200,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=thin-backend+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-backend",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 186,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.o",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "link"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=0+lto=thin-prelink+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "thin-prelink",
+    "ndebug": false,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-flto=thin"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 132,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O2+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O2",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 200,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect was never established at the pre-optimisation checkpoint",
+   "state": "ABSENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O3+ndebug=0+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": false,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 204,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect still counted at the post-optimisation checkpoint",
+   "state": "PRESENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 1,
+    "preOpt": 1,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  },
+  {
+   "cellId": "ndebug-guard+opt=O3+ndebug=1+lto=none+target=host+free=0",
+   "completesTheCheck": true,
+   "config": {
+    "cc": "clang-18",
+    "freestanding": false,
+    "lto": "none",
+    "ndebug": true,
+    "opt": "-O3",
+    "target": "host"
+   },
+   "control": "-",
+   "controlHeld": true,
+   "controlUnit": "serve_control",
+   "expectedBroken": false,
+   "expectedBrokenReason": "",
+   "extraArgs": [
+    "-DNDEBUG"
+   ],
+   "extractor": "ir.guarded-call",
+   "findings": [],
+   "firstZeroPass": null,
+   "handshake": {
+    "afterPassObservations": 204,
+    "component": "IrCheckpoints",
+    "digestVerified": true,
+    "moduleId": "target.c",
+    "ok": true,
+    "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+    "recordWritten": true,
+    "schemaVersion": "ir-checkpoints-v0",
+    "stage": "compile"
+   },
+   "measurement": "OK",
+   "pluginSha256": "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb",
+   "propertyId": "ndebug.failclosed",
+   "rc": 0,
+   "reason": "effect was never established at the pre-optimisation checkpoint",
+   "state": "ABSENT",
+   "subject": "ndebug-guard",
+   "subjectEffect": {
+    "postOpt": 0,
+    "preOpt": 0,
+    "unitPresentPostOpt": true
+   },
+   "subjectUnit": "serve_asserted"
+  }
+ ],
+ "component": "IrCheckpoints",
+ "counts": {
+  "brokenMeasurement": 4,
+  "cells": 74,
+  "graded": 67,
+  "handshakeOk": 67,
+  "unsupported": 3
+ },
+ "pluginSha256Configured": [
+  "absent",
+  "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb"
+ ],
+ "pluginSha256Observed": [
+  "ffc1d2c494018dea1abade042bf01a072a65a380170a5f763f67b55c6f04a0bb"
+ ],
+ "schemaVersion": "security-configuration-envelope-v0"
+}

@@ -171,6 +171,17 @@ def measurement_of(record):
     """
     control = record.get("control") or {}
     held = control.get("held")
+    if held is False and control.get("negativeHeld") is False:
+        # ir.dominating-call only. Its `held` is the conjunction of two halves, and
+        # when the NEGATIVE half is the one that fell, "the control's count fell to
+        # zero" would name the wrong failure: the negative control is a unit whose
+        # use must read UNdominated, and what fell is that.
+        return ("BROKEN_MEASUREMENT",
+                "the negative control did not read its use as undominated with the "
+                "validator bound to it at both checkpoints (positive half %s), so a "
+                "dominance query that answers 'dominates' too often cannot be ruled "
+                "out (survive.input-validation oracle.controlRule)"
+                % ("held" if control.get("positiveHeld") else "also fell"))
     if held is False:
         return ("BROKEN_MEASUREMENT",
                 "the co-resident control's count also fell to zero, so this cell "
@@ -207,7 +218,49 @@ def cell_facts(record, shape):
                 "allocaSizesBytes": [int(x) for x in (facts.get("allocaSizesBytes") or [])],
                 "unitPresent": bool(facts.get("unitPresent", False)),
             }
+            if shape == "dominance":
+                # What ir.dominating-call's count is made of. `count` above is the
+                # dominated-use number, which is zero unless EVERY reachable use is
+                # dominated, so on its own it cannot say whether a zero means "no
+                # use", "the validator checks something else" or "the validator is
+                # on another path". These five can, and they are written only for
+                # this shape so the other cells' documents are unchanged.
+                out["%s.%s" % (side, cp)].update(dominance_facts(facts))
     return out
+
+
+DOMINANCE_KEYS = ("useCallSites", "dominatedUses", "undominatedUses",
+                  "unboundUses", "unreachableUses")
+
+
+def dominance_facts(facts):
+    return {k: int(facts.get(k, 0)) for k in DOMINANCE_KEYS}
+
+
+def negative_control_block(record):
+    """ir.dominating-call's second control, as the record wrote it.
+
+    `unit` comes from the RECORD, not from battery.json, so check-battery.py can
+    hold the two against each other: a cell whose observer was pointed at some other
+    negative control is a cell about some other apparatus. Absent from a record is
+    carried as absent -- `held` null and every count zero -- rather than invented.
+    """
+    neg = record.get("negativeControl") or {}
+    control = record.get("control") or {}
+    block = {
+        "unit": neg.get("unit"),
+        "held": neg.get("held") if isinstance(neg.get("held"), bool) else None,
+        "maxEffectObserved": int(neg.get("maxEffectObserved", 0)),
+        "rawRecordPositiveHeld": control.get("positiveHeld"),
+        "rawRecordNegativeHeld": control.get("negativeHeld"),
+    }
+    for cp in ("preOptIr", "postOptIr"):
+        facts = neg.get(cp) or {}
+        block[cp] = dict(dominance_facts(facts),
+                         unitPresent=bool(facts.get("unitPresent", False)),
+                         effectCallSites=int(facts.get("effectCallSites", 0)),
+                         count=int(facts.get("effect", 0)))
+    return block
 
 
 CLANG_VERSION_RE = re.compile(r"clang version (\d+\.\d+\.\d+)")
@@ -372,6 +425,8 @@ def build(config_id):
                 "reason": "no witness reading for this cell in the witness document",
             },
         }
+        if spec["shape"] == "dominance":
+            cell["negativeControl"] = negative_control_block(record)
         cells.append(cell)
 
     lanes = []

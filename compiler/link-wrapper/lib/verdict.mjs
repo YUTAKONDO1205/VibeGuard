@@ -24,6 +24,7 @@ import { LINK, makeFinding, atOrAboveThreshold } from './findings.mjs';
 import { matchRef } from './refs.mjs';
 import { forbidLinkerScripts } from './policy-link.mjs';
 import { PRODUCED_BY_WRAPPER } from './observe.mjs';
+import { judgeOrigins } from './origins.mjs';
 
 function authorise(input, link) {
   const objects = link?.allowedObjects;
@@ -147,8 +148,19 @@ export function verdict({ observation, policyResult, options = {} }) {
 
   // ---- 3. the linker ---------------------------------------------------------
   const linker = observation.command.linker;
+  // Added 2026-12-07. A record written before this field existed has none, and
+  // reads as before.
+  const linkerUndecided = observation.command.linkerUndecided ?? [];
   if (Array.isArray(link?.allowedLinkers)) {
-    if (linker === null) {
+    if (linkerUndecided.length > 0) {
+      // Something on the line selects the linker in a way that is not a name
+      // (--ld-path=<binary>, -Wl,-fuse-ld=). Comparing `linker` -- the last
+      // -fuse-ld= -- would answer for a linker that may not be the one that ran:
+      // measured, a policy allowing only lld passed a gold link this way.
+      for (const u of linkerUndecided) {
+        incomplete.push({ what: 'linker', why: `${JSON.stringify(u.what)}: ${u.why}, so the linker could not be compared with policy.link.allowedLinkers` });
+      }
+    } else if (linker === null) {
       incomplete.push({ what: 'linker', why: 'the command line does not name a linker (no -fuse-ld=, and the program is not a linker), so it could not be compared with policy.link.allowedLinkers' });
     } else {
       const m = matchRef(linker, link.allowedLinkers, linker);
@@ -266,12 +278,21 @@ export function verdict({ observation, policyResult, options = {} }) {
     incomplete.push({ what: 'entry-point', why: `the entry point was ${entry.resolved}: no symbol in the map sits at the artefact's entry address` });
   }
 
-  // ---- 9. counting -----------------------------------------------------------
+  // ---- 9. origins: where a definition, or a file's bytes, came from -----------
+  // Only the questions the policy asks (symbolProviders, generatedObjects,
+  // pinnedLibraries). See origins.mjs: each carries a control, and a broken
+  // control is exit 3 with its mismatches counted as unverified.
+  const judged = judgeOrigins(observation, link);
+  findings.push(...judged.findings);
+  incomplete.push(...judged.incomplete);
+  const origins = judged.origins;
+
+  // ---- 10. counting ----------------------------------------------------------
   const counts = { inputs: inputs.length, checked, skipped: skippedNames.length };
 
   if (inputs.length === 0 && !allowEmpty) {
     incomplete.push({ what: 'inputs', why: 'no link inputs were observed. A link with no inputs is a broken observation, not a clean link; pass --allow-empty to say otherwise deliberately.' });
-    return { exitCode: EXIT_INCOMPLETE, findings, incomplete, decisions, counts, skipped: skippedNames };
+    return { exitCode: EXIT_INCOMPLETE, findings, incomplete, decisions, counts, skipped: skippedNames, origins };
   }
 
   const firing = atOrAboveThreshold(findings, failOn);
@@ -279,7 +300,7 @@ export function verdict({ observation, policyResult, options = {} }) {
   if (firing.length > 0) exitCode = EXIT_FINDINGS;
   else if (incomplete.length > 0 && failOnIncomplete) exitCode = EXIT_INCOMPLETE;
 
-  return { exitCode, findings, firing, incomplete, decisions, counts, skipped: skippedNames };
+  return { exitCode, findings, firing, incomplete, decisions, counts, skipped: skippedNames, origins };
 }
 
 /**

@@ -43,6 +43,22 @@ enum class Extractor {
   /// Forbidden call. Same walk, opposite polarity: a non-zero count is the
   /// finding.
   ForbiddenCallee,
+  /// A call that must still be made from this unit -- an audit record. Call
+  /// sites only. There is no zero-store half, because a zero store is not an
+  /// audit record, and NO memory-object discriminator, because the property
+  /// has no buffer: an audit call that takes the address of a stack event
+  /// struct would otherwise read NOT_APPLICABLE when the call is deleted and
+  /// the struct is promoted with it, which is a wrong answer rather than a
+  /// missing one. The only NOT_APPLICABLE left is the unit itself going.
+  RequiredCallee,
+  /// A validator call that must DOMINATE the use of the value it validates.
+  /// Presence is not the question: a validator still in the unit but moved
+  /// onto one branch is reported as lost. "The use" is every reachable call
+  /// site to a configured use symbol; "the validated value" is that call's
+  /// argument at a configured index. A validator call counts for a use only
+  /// when its own argument at its configured index is the same value and the
+  /// call dominates the use instruction.
+  DominatingCall,
 };
 
 const char *extractorName(Extractor E);
@@ -86,6 +102,23 @@ struct UnitFacts {
 
   std::vector<EffectTarget> Targets;
 
+  /// ir.dominating-call only. Zero for every other extractor, and not written
+  /// into their records, so a record from the other four is unchanged.
+  ///
+  ///   UseCallSites     reachable call sites to a use symbol
+  ///   DominatedUses    ...whose validated value a bound validator call dominates
+  ///   UndominatedUses  ...that no bound validator call dominates (includes unbound)
+  ///   UnboundUses      ...whose validated value no validator call takes at all
+  ///   UnreachableUses  use call sites in blocks unreachable from the entry.
+  ///                    Excluded from the four above, because LLVM's dominance
+  ///                    query answers "dominated" for any unreachable use, and
+  ///                    a use counted that way would vouch for itself.
+  int64_t UseCallSites = 0;
+  int64_t DominatedUses = 0;
+  int64_t UndominatedUses = 0;
+  int64_t UnboundUses = 0;
+  int64_t UnreachableUses = 0;
+
   /// The number the oracle compares. Which counters feed it is the extractor's
   /// business and is recorded, so two channels cannot "agree" while asking
   /// different questions.
@@ -97,6 +130,17 @@ struct UnitFacts {
 struct ExtractorConfig {
   std::vector<std::string> EffectSymbols;
   std::vector<std::string> ForbiddenSymbols;
+
+  /// ir.dominating-call only. The validator is spelled by EffectSymbols.
+  bool Dominance = false;
+  std::vector<std::string> UseSymbols;
+  unsigned UseArg = 0;
+  unsigned ValidatorArg = 0;
+  /// Positive control only: decide dominance by basic block instead of by
+  /// instruction. A validator called after the use in the same block is then
+  /// reported as dominating it, which is the error the negative control
+  /// exists to catch.
+  bool DominanceByBlock = false;
 };
 
 /// Read one IR unit. `F` may be a declaration; UnitPresent reports that.

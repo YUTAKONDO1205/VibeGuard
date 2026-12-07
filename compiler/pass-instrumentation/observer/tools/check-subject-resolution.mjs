@@ -22,28 +22,30 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 
 import {
-  ROLES, aggregateResolution, exitCodeFor, formatResolutionReport,
+  EFFECT_ROLES, ROLES, aggregateResolution, exitCodeFor, formatResolutionReport,
 } from '../lib/subject-resolution.mjs';
 
 const argv = process.argv.slice(2);
 const paths = [];
-let roles = ROLES;
+// Undefined means the library's default: subject and control, plus every
+// opt-in effect role (effect-pointer, effect-asm) whose rows the logs carry.
+let roles;
 let asJson = false;
 
 for (const arg of argv) {
   if (arg === '--json') { asJson = true; continue; }
   if (arg.startsWith('--role=')) {
     const want = arg.slice('--role='.length);
-    if (want === 'both') { roles = ROLES; continue; }
-    if (!ROLES.includes(want)) {
-      process.stderr.write(`unknown role '${want}'; expected one of ${ROLES.join(', ')}, both\n`);
+    if (want === 'both') { roles = [...ROLES]; continue; }
+    if (!ROLES.includes(want) && !EFFECT_ROLES.includes(want)) {
+      process.stderr.write(`unknown role '${want}'; expected one of ${[...ROLES, ...EFFECT_ROLES].join(', ')}, both\n`);
       process.exit(3);
     }
     roles = [want];
     continue;
   }
   if (arg === '-h' || arg === '--help') {
-    process.stdout.write('usage: check-subject-resolution.mjs [--role=subject|control|both] [--json] <log.tsv>...\n');
+    process.stdout.write('usage: check-subject-resolution.mjs [--role=subject|control|effect-pointer|effect-asm|both] [--json] <log.tsv>...\n');
     process.exit(0);
   }
   if (arg.startsWith('-')) {
@@ -67,6 +69,6 @@ for (const p of paths) {
 
 const verdict = aggregateResolution(logs, { roles });
 process.stdout.write((asJson
-  ? JSON.stringify({ schemaVersion: 'subject-resolution-v1', rolesJudged: roles, ...verdict }, null, 2)
+  ? JSON.stringify({ schemaVersion: 'subject-resolution-v1', ...verdict }, null, 2)
   : formatResolutionReport(verdict)) + '\n');
 process.exit(exitCodeFor(verdict));

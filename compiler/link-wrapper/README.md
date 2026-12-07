@@ -93,6 +93,12 @@ asserts the distinction directly.
 | `VG-LINK-009` | high | `.init_array` carries a contribution from an unauthorised input |
 | `VG-LINK-010` | high | the entry point is defined by an unauthorised input |
 | `VG-LINK-011` | high | the link command line could not be fully observed |
+| `VG-LINK-012` | high | a symbol `policy.link.symbolProviders` names is defined by an input that is not its approved provider |
+| `VG-LINK-013` | critical | a generated object linked in does not have the digest its generation record gives |
+| `VG-LINK-014` | critical | a file the link opened has a pinned basename and different bytes |
+
+013 and 014 are critical for the reason `VG-PLG-003` is: the policy named the
+file *and* its bytes, and the bytes differ.
 
 Exit codes are the shared ones (interfaces.md §7): 0 clean · 1 the linker failed
 · 2 findings at or above `failOn` · 3 a check could not be completed · 4 the
@@ -100,9 +106,10 @@ observation or the policy cannot be trusted.
 
 ## Absent is not empty, and neither is clean
 
-`policy.link` is the interface, unchanged; the permitted key set is read out of
+`policy.link` is the interface; the permitted key set is read out of
 `compiler/schema/policy.schema.json` at run time rather than repeated here, so
-this component cannot drift from the contract by being edited.
+this component cannot drift from the contract by being edited. It carried four
+keys until the three origin keys below were added to the schema.
 
 | policy state | what happens |
 |---|---|
@@ -116,6 +123,117 @@ A policy entry matches an input by exact string, by glob (`*` within a path
 segment, `**` across), or — only when the entry contains no `/` — by basename.
 The record says which of the three matched, because a basename match is the
 weakest and a reader should be able to see it was the one relied on.
+
+## Where a definition came from
+
+`allowedObjects` answers "may this input be linked in". It cannot answer "may
+`aes_encrypt` come from here": an application's own object is authorised to be
+linked, and if it defines `aes_encrypt` itself the archive member that should
+have provided it is never extracted. Nothing fails. Measured: `shadow.o` with
+its own `aes_encrypt`, linked with `-lapproved`, passes every check above with
+`shadow.o` authorised and `libapproved.a(aes.o)` absent from the link.
+
+Three keys were added to the schema's `link` section for that, one per catalogue
+entry of kind must-originate-from (compiler/schema/properties.json). They are
+**additions to `policy.schema.json`**, not something this component reads on
+its own, and the whole `link` subtree is now also validated by
+`compiler/driver/lib/jsonschema.mjs` — the driver's validator, so that the two
+programs that read one policy agree on whether it is well formed.
+
+| key | question | finding |
+|---|---|---|
+| `symbolProviders` | each definition of a named symbol, attributed by the map to the object or archive member that provided it, against `providers` | `VG-LINK-012` |
+| `generatedObjects` | the bytes of each recorded generated object the link opened, against the digest recorded when it was generated; the finding names the definitions the map attributes to it | `VG-LINK-013` |
+| `pinnedLibraries` | the bytes of every file the linker's trace says it opened whose basename is pinned, against the pin | `VG-LINK-014` |
+
+```json
+"symbolProviders": [{ "symbols": ["aes_encrypt"], "providers": ["libapproved.a"],
+                      "control": { "symbol": "approved_selftest", "provider": "libapproved.a" } }],
+"generatedObjects": { "objects": [{ "object": "gen/gen_table.o", "sha256": "…",
+                                    "generator": "gen/gen.sh", "inputSha256": "…" }],
+                      "control": { "symbol": "gen_ctl", "object": "gen/gen_ctl.o" } },
+"pinnedLibraries":  { "pins": [{ "name": "libfoo.so", "sha256": "…" }], "control": "libapproved.a" }
+```
+
+**Every rule carries a control, and a broken control is not a pass.** An
+attribution step that has stopped resolving anything says "no definition from
+an unapproved provider" for every symbol, which is what a clean link says. A
+digest step that returned nothing finds no mismatch. So each rule names
+something whose answer is known in advance — a symbol whose provider is known, a
+recorded object expected to match, a pin expected to match — and when that
+answer does not come back the rule is BROKEN and the run is exit 3. A mismatch
+read while the control was broken is counted as *unverified* and is not a
+finding, the convention compiler/elf-verifier's byte scan already follows. A
+control that names no pin or no recorded object is refused when the policy is
+read (exit 4), because it could never hold.
+
+**The bytes are the bytes of the file the linker opened, read from its trace.**
+`-lfoo -Lpinned` suggests `pinned/libfoo.so`; which file the search ended on is
+another matter. Measured with clang-18 and LLD 18.1.3: with `LIBRARY_PATH=rogue`
+in the environment and a command line naming only `-Lpinned-nofoo`, the trace
+says `rogue/libfoo.so`, the recorded command line does not mention `rogue` at
+all, and the pin reports `VG-LINK-014` on `rogue/libfoo.so`. A pin's `name` is a
+basename and never a path, so a file of that name is compared wherever it was
+found; the same bytes from another directory (`pinned-nofoo/libpin.a`, a copy)
+read MATCH, because the pin is about bytes. Every opened file's digest is in
+the record under `observation.files`, pinned or not.
+
+What was measured, all through the CLI against real links (the live suite
+repeats each one):
+
+| link | reading | exit |
+|---|---|---|
+| `app.o -lapproved` (lld) | `aes_encrypt` APPROVED from `libapproved.a(aes.o)`, control HELD | 0 |
+| `shadow.o -lapproved` (lld) | `aes_encrypt` UNAPPROVED from `shadow.o`, `VG-LINK-012` | 2 |
+| `twin.o -lapproved` (lld), a `static noinline` copy | two definitions: one UNAPPROVED (`twin.o`), one APPROVED | 2 |
+| generated objects as recorded (lld) | MATCH, MATCH, control HELD | 0 |
+| `gen_table.o` regenerated from a changed input / hand-edited (lld) | MISMATCH, `VG-LINK-013` naming `gen_alpha, gen_beta` | 2 |
+| pinned archive, static library and `.so` as built (lld) | MATCH ×3, control HELD | 0 |
+| `pinned/libfoo.so` or `pinned/libpin.a` overwritten, same name and path (lld) | MISMATCH on that file, `VG-LINK-014`; `allowedLibraries` authorised it by name | 2 |
+| `libfoo.so` found through `LIBRARY_PATH` (lld and bfd) | MISMATCH on `rogue/libfoo.so`, `VG-LINK-014` | 2 |
+
+What this does not see, stated so the boundary is visible:
+
+- **A function the optimiser inlined leaves no symbol.** Measured: the same
+  `static` copy as `twin.o` without `noinline`, at -O2, is folded into `main`;
+  the map has one `aes_encrypt`, the archive's, and the link reads **clean,
+  exit 0**. The hand-rolled code is in the image and nothing here attributes
+  it. `test/origins.test.mjs` pins that reading so that it is visible, not so
+  that it is accepted.
+- **A shared library defines nothing in a map.** A named symbol provided by a
+  `.so` has no definition to attribute: it reads ABSENT and the run is exit 3,
+  not approved. Measured with `libapproved.so`, where the control lives in the
+  same `.so` and is BROKEN as well. The bytes of that `.so` are what
+  `pinnedLibraries` can speak to.
+- **GNU ld's map is not parsed** (see below), so under bfd the attribution
+  step resolves nothing: both controls that depend on it read BROKEN, exit 3 —
+  measured, including a regenerated object whose mismatch was read and held back
+  as unverified. `pinnedLibraries` needs only the trace and **does** work under
+  bfd (measured clean and substituted). Under bfd every link is exit 3 anyway,
+  because the entry point cannot be resolved without a map; a reader should not
+  take a bfd 3 for a pin failure, and the record says which it was. gold was not
+  measured.
+- **lld's trace omits an archive from which nothing was extracted.** A pin on
+  it reads NOT_OPENED, exit 3. bfd's trace lists every archive it walked, once
+  per pass (`libgcc.a` four times in the measured link).
+- **The digest is taken after the link.** The trace exists only once the linker
+  has finished, so a file replaced between the linker reading it and the
+  wrapper reading it is digested as the replacement.
+- **`generator` and `inputSha256` are carried, not checked.** What is compared
+  is the object's bytes with the recorded digest. That the recorded generator,
+  given the recorded input, produced those bytes is the generation record's
+  claim; checking it belongs to whatever wrote the record. A generated object
+  that arrives as an archive member is not digested here (exit 3: pin the
+  archive instead).
+- **A provider is matched by name, not by bytes.** `providers: ["libapproved.a"]`
+  is satisfied by any archive of that name, wherever the search found it. That
+  is what `pinnedLibraries` is for, and a policy that means "this code, from
+  these bytes" names the archive in both.
+- **Binding is not in the map.** A local and a global definition of one name
+  are both attributed and both judged; the map does not say which is which.
+- **Under bfd an archive is filed as an object** in `observation.inputs`
+  (unchanged behaviour of `observe.mjs`: bfd's trace gives a bare `lib.a`), so a
+  policy for a bfd link authorises archives through `allowedObjects`.
 
 ## Paths in the record
 
@@ -166,8 +284,14 @@ node --test compiler/link-wrapper/test/refs.test.mjs \
              compiler/link-wrapper/test/counting.test.mjs \
              compiler/link-wrapper/test/artifact-recheck.test.mjs \
              compiler/link-wrapper/test/canonical.test.mjs \
-             compiler/link-wrapper/test/exit.test.mjs
+             compiler/link-wrapper/test/exit.test.mjs \
+             compiler/link-wrapper/test/origins.test.mjs
 ```
+
+`origins.test.mjs` reads real maps and traces (`testdata/org-*`) and supplies
+the file digests itself, so that each case can say exactly whose bytes differ.
+Whether a real file with a pinned name and different bytes is caught is the live
+suite's question, not this one's.
 
 Pass the files, not the directory: `node --test <dir>` throws
 `MODULE_NOT_FOUND` on current runtimes. Let the shell expand a glob.
@@ -184,6 +308,17 @@ VG_LINK_ALLOW_SKIP=1 node --test compiler/link-wrapper/test/live-link.test.mjs
 With the variable set, the six toolchain cases skip and are listed by name in
 the output. `VG_LINK_SCRATCH=<dir>` moves the live build off the system
 temporary directory.
+
+The origin checks have a live suite of their own, under the same rule:
+
+```sh
+node --test compiler/link-wrapper/test/live-origins.test.mjs        # 14 cases
+```
+
+It needs clang that links through **both** `-fuse-ld=lld` and `-fuse-ld=bfd`,
+and fails when either is missing. Each case copies one built lab, so a case that
+overwrites `pinned/libfoo.so` cannot leak into the next, and every digest in its
+policies is taken from the files as built, before any case swaps anything.
 
 ## The proofs of concept
 
@@ -220,6 +355,24 @@ themselves.
 | `scr.map.txt` / `scr.trace` | a linker script that adds a section |
 | `neg.elfhdr.hex` / `pos.elfhdr.hex` | the first 64 bytes of a real artefact, hex-encoded |
 
+The `org-*` captures are written by `tools/make-origin-fixtures.sh`, a separate
+script because re-running `make-fixtures.sh` rewrites the four above: they were
+taken when the machine's default GCC was 13, and its crt objects have moved to
+14 since. They are LLD 18.1.3 except the two `-bfd` ones, which are GNU ld 2.42.
+
+| file | link |
+|---|---|
+| `org-crypto-ok.*` | `app.o -lapproved`: `aes_encrypt` from the approved archive |
+| `org-crypto-shadow.*` | `shadow.o` defines its own `aes_encrypt`; the archive member is never extracted |
+| `org-crypto-twin.*` | a `static noinline` copy beside the archive's: two definitions of one name |
+| `org-crypto-inlined.*` | the same copy inlined at -O2: no symbol, the blind spot |
+| `org-crypto-shared.*` | the approved implementation as a `.so`: nothing for the map to attribute |
+| `org-crypto-bfd.*` | `app.o -lapproved` through GNU ld; its map is not one this parser reads |
+| `org-gen-ok.*` | two objects from a generator's output |
+| `org-pins-ok.*` | an archive, a static library and a shared library, as built |
+| `org-pins-libpath.*` | `libfoo.so` resolved through `LIBRARY_PATH=rogue` |
+| `org-pins-ok-bfd.*` | the pins link through GNU ld: archives in the trace, not members |
+
 Two naming decisions, both forced by something outside this directory. The maps
 are `.map.txt` because `.gitignore` ignores `compiler/**/*.map` — build products,
 correctly — and a fixture that is never committed is a suite that only ever runs
@@ -241,6 +394,17 @@ boundary is:
   what it does.
 - **A response file makes the command line unobservable** (`VG-LINK-011`,
   exit 3). Expanding one is not implemented.
+- **The linker is read from `-fuse-ld=` only.** Two other spellings choose it,
+  and both were measured on 2026-12-07 to change which linker ran. clang's
+  `--ld-path=<binary>` wins over `-fuse-ld=` in either order, and gcc's
+  collect2 takes `-Wl,-fuse-ld=` over the driver's `-fuse-ld=`. Until that day
+  this component read `lld` for `-fuse-ld=lld --ld-path=/usr/bin/ld.gold`, and
+  a policy allowing only lld passed a gold link. Either spelling now makes the
+  `allowedLinkers` question incomplete (exit 3), not a finding: a path does
+  not say which linker it is, and `-Wl,-fuse-ld=` means different things
+  under the two drivers. The compiler driver asks the same question of the
+  command line (`VG-CFG-023`, `compiler/driver/lib/configured.mjs`), where
+  `--ld-path` is read as deciding.
 - **`recheck` proves the artefact has not changed since the link, not that it is
   the artefact anyone intended.** It compares with the digest the same run
   sealed; a record and an artefact replaced together would agree with each
