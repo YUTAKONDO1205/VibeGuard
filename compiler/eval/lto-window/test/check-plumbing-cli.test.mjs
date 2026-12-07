@@ -9,12 +9,15 @@
 // CI job and a reader act on, and they were the part with no test at all:
 //
 //   0   every gate passed
+//   2   the measurement ran and DISAGREED
 //   3   a build or a read failed
 //   4   the arguments, the fixture or the cut are not usable
-//   5   the measurement ran and DISAGREED
-//   69  this environment has no toolchain -- a refusal, not a pass
+//   5   this environment has no toolchain -- a refusal, not a pass
 //
-// "3 is not 5" and "69 is not 0" are the distinctions the whole check is for. A
+// (Until 2026-12-07 a disagreement was 5 and a missing toolchain 69, a code
+// interfaces.md section 7 does not define; see the tool's header.)
+//
+// "3 is not 2" and "5 is not 0" are the distinctions the whole check is for. A
 // check whose refusals are untested can refuse with 0 and nothing notices, which
 // is the exact shape of failure this lane spends its README warning about.
 //
@@ -74,6 +77,14 @@ test('the five answers are five different numbers', () => {
   assert.equal(EXIT.OK, 0);
   assert.notEqual(EXIT.BUILD, EXIT.DISAGREED);
   assert.notEqual(EXIT.NO_TOOLCHAIN, EXIT.OK);
+});
+
+test('every answer is a code interfaces.md section 7 defines, with its meaning there', () => {
+  // The values, not only their distinctness: a constant moved back to 69 (or
+  // any number section 7 does not carry) would still pass the test above.
+  // 2 = findings, 3 = could not complete, 4 = invocation, 5 = harness could not
+  // be set up (a preflight of the instrument failed).
+  assert.deepEqual({ ...EXIT }, { OK: 0, DISAGREED: 2, BUILD: 3, USAGE: 4, NO_TOOLCHAIN: 5 });
 });
 
 /* ------------------------------------------------------- the refusals, run -- */
@@ -138,8 +149,8 @@ test('a lab with no fixtures in it is exit 4, naming the script that writes them
   }
 });
 
-test('a toolchain that is not here is 69 -- a refusal, not a pass and not a disagreement', () => {
-  // `--cc` names a compiler that cannot exist, so this is 69 on a developer
+test('a toolchain that is not here is 5 -- a refusal, not a pass and not a disagreement', () => {
+  // `--cc` names a compiler that cannot exist, so this is 5 on a developer
   // machine with clang-18 and on one without it alike.
   const r = runTool(['--lab', labWithFixture(), '--fixture', 'xtu-inline', '--opt', '-O2', '--cc', 'no-such-compiler-vg']);
   assert.equal(r.rc, EXIT.NO_TOOLCHAIN);
@@ -152,7 +163,7 @@ test('a toolchain that is not here is 69 -- a refusal, not a pass and not a disa
 
 test('the argument-shaped refusals are decided before the toolchain is probed', () => {
   // The ordering IS the contract: every test above runs on a machine with no
-  // clang, and would otherwise have come back 69 whatever was wrong with the
+  // clang, and would otherwise have come back 5 (no toolchain) whatever was wrong with the
   // arguments. Asserted by asking for -O1 with a compiler that does not exist:
   // both refusals apply, and the one that names something the caller can fix is
   // the one that comes out.

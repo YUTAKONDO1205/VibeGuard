@@ -266,6 +266,15 @@ test('the set of exit sites this fence cannot resolve has not silently grown', (
   //     tool answer in the table's vocabulary and lose the distinction it argues
   //     for. Raising the baseline records the site; it does not bless the code.
   //
+  //     RESOLVED 2026-12-07, the second way, and the distinction was not lost:
+  //     the tool's EXIT is now { OK 0, DISAGREED 2, BUILD 3, USAGE 4,
+  //     NO_TOOLCHAIN 5 }. A disagreement is findings (2) and a missing toolchain
+  //     is a harness whose instrument failed its preflight (5), so "no compiler
+  //     here", "could not measure" and "measured and you are wrong" are still
+  //     three numbers. Its test pins the values, not only their distinctness.
+  //     The site is still a `die(code)` this file cannot resolve, so the count
+  //     below does not move; what moved is what the site can emit.
+  //
   // 138 -> 143 on 2026-11-10, read rather than bumped. The five arrived in files
   // that were not yet tracked, so this count did not see them until they were
   // added; a refuter counted them with this file's three regexes over the tree
