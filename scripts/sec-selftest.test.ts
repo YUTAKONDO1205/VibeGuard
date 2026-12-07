@@ -55,6 +55,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error — plain ESM module, no type declarations by design.
 import { ARMS, evaluateGates, loadBaseline } from './sec-selftest.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
@@ -445,7 +446,8 @@ describe('evaluateGates', () => {
   // baseline's keys meant `{"expected": {}}` checked nothing and reported PASS.
   it('fails an empty baseline record instead of passing it vacuously', () => {
     const b = healthyBaseline();
-    b.gates['b1:harness-integrity'].expected = {};
+    // Deliberately the wrong shape: an empty record is the input under test.
+    (b.gates['b1:harness-integrity'] as { expected: unknown }).expected = {};
     const r = evaluateGates(healthyB1(), b, ['b1']);
     expect(verdictOf(r.gates, 'b1:harness-integrity')).toBe('fail');
   });

@@ -57,6 +57,7 @@ import {
   EXIT_TOOL_FAILED,
   PLANTS,
   declaredShapes,
+  // @ts-expect-error — plain ESM module, no type declarations by design.
 } from './sweep-disclosure.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));

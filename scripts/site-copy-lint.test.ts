@@ -32,6 +32,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+// @ts-expect-error — plain ESM module, no type declarations by design.
 import { pickReleaseTag, releasedRuleIds } from './site-release-tag.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));

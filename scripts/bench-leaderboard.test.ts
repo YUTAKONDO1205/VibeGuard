@@ -290,7 +290,7 @@ describe('★ every bucket is published, and the addition is pinned at the table
     });
     const row = render([{ name: 'a.json', doc }], 'sha256:aaaa')
       .split(String.fromCharCode(10))
-      .find((l) => l.startsWith('| toolA |')) as string;
+      .find((l: string) => l.startsWith('| toolA |')) as string;
     expect(row).toBeDefined();
     expect(row).toMatch(/\| 5 \| 1 \| 1 \| 1 \| 2 \| 7 \| 3 \|/);
   });
