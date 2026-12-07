@@ -309,7 +309,7 @@ runner and a checker of their own, so the optimisation matrix above is untouched
 
 ```sh
 bash    compiler/llvm-pass/scripts/run-properties.sh      # produces records
-python3 compiler/llvm-pass/scripts/check-properties.py    # grades them; 0 / 2 / 3
+python3 compiler/llvm-pass/scripts/check-properties.py    # grades them; 0 / 2 / 3 / 4
 ```
 
 Its own lab (`~/vg-lab/llvm-pass-properties`), the same plugin build as the
@@ -318,7 +318,7 @@ compiled twice, with and without the plugin, and the checker requires the two
 objects to be byte-identical; it also requires two plugin-free compiles to agree
 and `-mllvm -opt-bisect-limit=40` to change the object, so that identity is a
 result the comparison could have failed to give. All numbers below are clang
-18.1.3 on x86-64, measured 2026-12-07; 134 cells, all agreeing with
+18.1.3 on x86-64, measured 2026-12-07; 136 cells, all agreeing with
 expectations written before the first run.
 
 ### An audit record: `ir.required-callee`
@@ -485,7 +485,7 @@ each piece is load-bearing:
 | `pc-dom-wrong-validator-O2` | a validator symbol nothing calls | ABSENT, `control.held: false` |
 | `pc-dom-wrong-use-O2` | a use symbol nothing calls | NOT_OBSERVED, `control.held: false` |
 | `pc-dom-missing-subject-O2` | a subject not in the unit | NOT_OBSERVED |
-| `pc-dom-no-negative-control-O2`, `pc-dom-bad-index-O2` | no negative control; `OBS_USE_ARG=first` | refused: no record, `observe.sh` exit 3 |
+| `pc-dom-no-negative-control-O2`, `pc-dom-bad-index-O2`, `pc-dom-no-use-symbols-O2`, `pc-dom-negative-is-control-O2` | no negative control; `OBS_USE_ARG=first`; no `OBS_USE_SYMBOLS`; the negative control named as the positive one | refused: no record, `observe.sh` exit 3, the reason on stderr |
 
 The audit and bounds properties have the matrix's usual three: wrong symbol,
 removable control, missing subject (bounds has the first two).

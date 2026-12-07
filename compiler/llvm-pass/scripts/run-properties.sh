@@ -213,9 +213,9 @@ vcell pc-dom-wrong-validator-O2   validated           OBS_EFFECT_SYMBOLS=no_such
 vcell pc-dom-wrong-use-O2         validated           OBS_USE_SYMBOLS=no_such_use
 vcell pc-dom-missing-subject-O2   no_such_function
 
-# Configurations that must be refused: no negative control, and an argument
-# index that is not a number. Each must leave no record and make observe.sh
-# exit 3.
+# Configurations that must be refused: no negative control, an argument index
+# that is not a number, no use symbol, and a negative control that is the
+# positive one. Each must leave no record and make observe.sh exit 3.
 refused OBS_EXTRACTOR=ir.dominating-call OBS_PROPERTY_ID=survive.input-validation \
         OBS_TARGET_FN=validated OBS_CONTROL_FN=validate_control \
         OBS_EFFECT_SYMBOLS="$VAL_SYMS" OBS_USE_SYMBOLS=consume_input \
@@ -227,6 +227,8 @@ refused OBS_EXTRACTOR=ir.dominating-call OBS_PROPERTY_ID=survive.input-validatio
         OBS_EFFECT_SYMBOLS="$VAL_SYMS" OBS_USE_SYMBOLS=consume_input \
         OBS_USE_ARG=first OBS_FIXTURE_REL=validate/target.c \
         -- pc-dom-bad-index-O2 "$FX/validate" target.c -O2
+refused OBS_EXTRACTOR=ir.dominating-call OBS_PROPERTY_ID=survive.input-validation         OBS_TARGET_FN=validated OBS_CONTROL_FN=validate_control         OBS_NEGATIVE_CONTROL_FN=validate_negative_control         OBS_EFFECT_SYMBOLS="$VAL_SYMS" OBS_FIXTURE_REL=validate/target.c         -- pc-dom-no-use-symbols-O2 "$FX/validate" target.c -O2
+refused OBS_EXTRACTOR=ir.dominating-call OBS_PROPERTY_ID=survive.input-validation         OBS_TARGET_FN=validated OBS_CONTROL_FN=validate_control         OBS_NEGATIVE_CONTROL_FN=validate_control         OBS_EFFECT_SYMBOLS="$VAL_SYMS" OBS_USE_SYMBOLS=consume_input         OBS_FIXTURE_REL=validate/target.c         -- pc-dom-negative-is-control-O2 "$FX/validate" target.c -O2
 
 # --- the non-invasiveness comparison's own controls ------------------------------
 # Two plugin-free compiles must agree, or identity with the plugin would mean

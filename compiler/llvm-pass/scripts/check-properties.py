@@ -171,6 +171,10 @@ CONTROL_MAY_FAIL = {c for c, e in EXPECT.items() if e.get("control") is False}
 REFUSALS = {
     "pc-dom-no-negative-control-O2": "OBS_NEGATIVE_CONTROL_FN",
     "pc-dom-bad-index-O2": "OBS_USE_ARG",
+    # Two refusals whose messages share an env name with others, so the needle
+    # is the reason, not the name.
+    "pc-dom-no-use-symbols-O2": "OBS_USE_SYMBOLS is not set",
+    "pc-dom-negative-is-control-O2": "OBS_NEGATIVE_CONTROL_FN names the subject or the control",
 }
 
 
