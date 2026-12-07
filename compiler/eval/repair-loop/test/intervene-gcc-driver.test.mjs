@@ -26,14 +26,18 @@
  *
  * WHAT NONE OF THIS IS. It is evidence about the apparatus and none whatsoever
  * about gcc. The catalogue row stays `unmeasured` until the channel is actually
- * run in WSL; see `../PIN-FAMILIES.md`.
+ * run in WSL; see `../PIN-FAMILIES.md`. (2026-12-07: it has been, over the
+ * corpus, by `../tools/intervene-batch.mjs`; the row is measured from
+ * `../data/r2-fdisable-tree-gcc-13.json` now. This file still says nothing
+ * about gcc.)
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gccChannel, readingFrom, INVOKED_AS_CLI } from '../tools/intervene.mjs';
+import { gccChannel, readingFrom, gccFixtureControl, INVOKED_AS_CLI } from '../tools/intervene.mjs';
 import { GCC_EXIT_REASONS } from '../lib/gcc-disable-tree.mjs';
 
 const TOOL = join(dirname(fileURLToPath(import.meta.url)), '..', 'tools', 'intervene.mjs');
@@ -118,11 +122,11 @@ class Exited extends Error {
  * Run the gcc channel over scripted readings.
  * @param {(tag: string, disabled: string[]) => object} observe
  */
-async function drive(observe, { misspellOk = true } = {}) {
+async function drive(observe, { misspellOk = true, args = {} } = {}) {
   const lines = [];
   const report = { steps: [], interventions: [] };
   const ctx = {
-    args: { cc: 'gcc-13', fn: FN, fixtureControl: 'wipe_kept' },
+    args: { cc: 'gcc-13', fn: FN, fixtureControl: 'wipe_kept', ...args },
     level: '-O2', work: '(work)', out: '(lab)', suffix: 'gcc-13-O2',
     report, say: (s) => lines.push(s), srcW: '(w.c)', srcWo: '(wo.c)',
     observe: async (tag, disabled) => observe(tag, disabled),
@@ -399,6 +403,127 @@ test('the misspell control runs once, before any reading, and its outcome is in 
   assert.equal(r.code, 0);
   assert.deepEqual(seen, ['walk-gcc-13-O2', 'cut-p1', 'cut-p2', 'cut-both']);
   assert.equal(r.report.channelControls.refused, true);
+});
+
+// ---------------------------------------------------------------------------
+// `--fixture-control none`: a subject with no read-after-wipe control of its own
+//
+// Added 2026-12-07 for the corpus sweep (../tools/intervene-batch.mjs): a corpus
+// file carries no `wipe_kept`, so the run declares none and every reading says
+// NOT_DECLARED. What these pin is that the declaration loosens exactly one
+// thing -- which word the fixture-own control must read -- and nothing else.
+
+/** A script whose every reading carries the fixture-own control as `fixture`. */
+const undeclaredScript = (over = {}, fixture = 'NOT_DECLARED') => (tag, disabled) => {
+  if (tag.startsWith('walk')) return over.walk ?? reading({ fixture });
+  if (tag === 'cut-both') return over.both ?? reading({ disabled, fixture });
+  return reading({ disabled, fixture });
+};
+const NONE = { args: { fixtureControl: null } };
+
+test('a run that declared no fixture-own control reads NOT_DECLARED and still reaches the gate', async () => {
+  const r = await drive(undeclaredScript(), NONE);
+  assert.equal(r.code, 0);
+  assert.equal(r.report.verdict.verdict, 'NEVER_CAME_BACK');
+  assert.equal(r.report.gateEvidence.controlHeld, true);
+  assert.equal(r.report.dumpWalk.fixtureControl, 'NOT_DECLARED');
+  assert.ok(r.report.interventions.every((i) => i.fixtureControl === 'NOT_DECLARED'));
+});
+
+test('declaring no fixture-own control does not excuse the co-resident one, in the walk or in cut-both', async () => {
+  const walk = await drive(undeclaredScript({ walk: reading({ fixture: 'NOT_DECLARED', control: 'ABSENT' }) }), NONE);
+  assert.equal(walk.code, 2);
+  assert.equal(walk.report.verdict.reason, 'CONTROL_NOT_PRESENT');
+  const both = await drive(undeclaredScript({ both: reading({ disabled: ['p1', 'p2'], fixture: 'NOT_DECLARED', control: 'ABSENT' }) }), NONE);
+  assert.equal(both.code, 2);
+  assert.equal(both.report.verdict.verdict, 'BROKEN_MEASUREMENT');
+  assert.equal(both.report.gateEvidence.controlHeld, false);
+});
+
+test('a declared fixture-own control that came back unread is a control that did not hold', async () => {
+  // the run named wipe_kept and the reading says NOT_DECLARED: fail closed
+  const r = await drive(undeclaredScript());
+  assert.equal(r.code, 2);
+  assert.equal(r.report.verdict.reason, 'CONTROL_NOT_PRESENT');
+});
+
+test('only an explicit null is "not declared": a run with no fixtureControl field is held to PRESENT', async () => {
+  const r = await drive(undeclaredScript(), { args: { fixtureControl: undefined } });
+  assert.equal(r.code, 2, 'leaving the field out must not loosen the control');
+  assert.equal(r.report.verdict.reason, 'CONTROL_NOT_PRESENT');
+});
+
+test('a reading that claims a fixture control in a run that declared none fails closed', async () => {
+  const r = await drive(undeclaredScript({}, 'PRESENT'), NONE);
+  assert.equal(r.code, 2);
+  assert.equal(r.report.verdict.reason, 'CONTROL_NOT_PRESENT');
+});
+
+test('in a run that declared none, a cut that brings the wipe back is CAME_BACK, not a silent NEVER_CAME_BACK', async () => {
+  // cameBack is computed per reading with the run's declaration; held to the
+  // strict default instead, every NOT_DECLARED reading would read "did not come
+  // back", and a repair would be filed as its absence.
+  const both = await drive(undeclaredScript({ both: reading({ disabled: ['p1', 'p2'], fixture: 'NOT_DECLARED', asm: 'WIPE_SURVIVED' }) }), NONE);
+  assert.equal(both.code, 0);
+  assert.equal(both.report.verdict.verdict, 'CAME_BACK');
+  assert.deepEqual(both.report.gateEvidence.cameBackAt, ['p1+p2']);
+  const cut = await drive((tag, disabled) => {
+    if (tag.startsWith('walk')) return reading({ fixture: 'NOT_DECLARED' });
+    return reading({ disabled, fixture: 'NOT_DECLARED', asm: disabled[0] === 'p1' ? 'WIPE_SURVIVED' : 'WIPE_ELIMINATED' });
+  }, NONE);
+  assert.equal(cut.code, 0);
+  assert.equal(cut.report.verdict.verdict, 'CAME_BACK');
+  assert.deepEqual(cut.report.gateEvidence.cameBackAt, ['p1']);
+});
+
+test('a reading whose fixture-own control did not hold breaks the gate, declared or not, single cut or cut-both', async () => {
+  // The walk's control held; one later reading's did not. The final evidence is
+  // over every reading, so the run cannot be NEVER_CAME_BACK on a compile whose
+  // control nobody saw.
+  const cases = [
+    ['declared, single cut', {}, { 'cut:p1': reading({ disabled: ['p1'], fixture: 'ABSENT' }) }, undefined],
+    ['declared, cut-both', {}, { both: reading({ disabled: ['p1', 'p2'], fixture: 'ABSENT' }) }, undefined],
+    ['undeclared, single cut', NONE, { 'cut:p1': reading({ disabled: ['p1'], fixture: 'PRESENT' }) }, 'NOT_DECLARED'],
+    ['undeclared, cut-both', NONE, { both: reading({ disabled: ['p1', 'p2'], fixture: 'PRESENT' }) }, 'NOT_DECLARED'],
+  ];
+  for (const [what, opts, over, fixture] of cases) {
+    const base = fixture ? undeclaredScript({}, fixture) : script();
+    const r = await drive((tag, disabled) => {
+      if (tag === 'cut-both' && over.both) return over.both;
+      const key = `cut:${disabled.join('+')}`;
+      if (!tag.startsWith('walk') && tag !== 'cut-both' && over[key]) return over[key];
+      return base(tag, disabled);
+    }, opts);
+    assert.equal(r.code, 2, what);
+    assert.equal(r.report.verdict.verdict, 'BROKEN_MEASUREMENT', what);
+    assert.equal(r.report.gateEvidence.controlHeld, false, what);
+  }
+});
+
+test('gccFixtureControl reads nothing when the run declared none, and reads the named function otherwise', () => {
+  const fnAsm = (name, body) => [`\t.globl\t${name}`, `\t.type\t${name}, @function`, `${name}:`, ...body.map((l) => `\t${l}`), `\t.size\t${name}, .-${name}`].join('\n') + '\n';
+  const kept = fnAsm('wipe_kept', ['call\tconsume@PLT', 'call\tmemset@PLT', 'ret']);
+  const lost = fnAsm('wipe_kept', ['call\tconsume@PLT', 'ret']);
+  const never = () => { throw new Error('the rep stos fallback is not consulted here'); };
+  const no = () => false;
+  // declared none: NOT_DECLARED whatever the assembly says, and nothing is read
+  assert.deepEqual(gccFixtureControl(kept, null, never), { verdict: 'NOT_DECLARED', via: null });
+  assert.deepEqual(gccFixtureControl(null, null, never), { verdict: 'NOT_DECLARED', via: null });
+  // declared: the oracle reads the named function
+  assert.deepEqual(gccFixtureControl(kept, 'wipe_kept', never), { verdict: 'PRESENT', via: 'oracle' });
+  assert.deepEqual(gccFixtureControl(null, 'wipe_kept', never), { verdict: 'NOT_OBSERVED', via: null });
+  assert.notEqual(gccFixtureControl(lost, 'wipe_kept', no).verdict, 'PRESENT');
+  assert.deepEqual(gccFixtureControl(lost, 'wipe_kept', () => true), { verdict: 'PRESENT', via: 'rep-stos-fallback' });
+});
+
+test('the clang channel refuses --fixture-control none at the command line, before any compiler is asked', () => {
+  let code = 0, stderr = '';
+  try {
+    execFileSync(process.execPath, [TOOL, '--out', join(tmpdir(), 'vg-intervene-none'), '--cc', 'clang-18', '--fixture-control', 'none'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) { code = e.status; stderr = String(e.stderr); }
+  assert.equal(code, 4);
+  assert.match(stderr, /only the gcc channel can run without a fixture-own control/);
 });
 
 // ---------------------------------------------------------------------------

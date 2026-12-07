@@ -103,7 +103,14 @@
  *
  *   node intervene.mjs --out <lab dir> [--cc clang-18|gcc-13] [--opt -O2]
  *                      [--fixture <dir>] [--fn handle_request] [--sweep full|bisect]
+ *                      [--fixture-control wipe_kept|none] [--span k]
  *   node intervene.mjs --selftest        (no compiler; the pipeline surgery only)
+ *
+ * `--fixture-control none` (gcc only, 2026-12-07) is for a subject that carries
+ * no read-after-wipe function of its own -- a corpus file. The co-resident
+ * control is then the only control, as in the find step that scored the corpus,
+ * and every reading records the fixture-own one as NOT_DECLARED rather than
+ * PRESENT. `./intervene-batch.mjs` drives the corpus that way.
  *
  * --out must lie outside the repository: this is a lab tool and writes nothing
  * to data/. Exit codes: 0 the run completed and its verdict is in the report
@@ -143,7 +150,7 @@ import {
   STAGES, orderDumps, buildDumpSequence, firstIndifferentDump, transitionsOf, flipBacks,
   disableTreeFlag, disableNoteSeen, unknownPassRefused, misspell, readingStatus, cameBack,
   FATAL_READING_STATUSES, FATAL_WALK_STATUSES, observedDumps, unpairedReading, refusalSplit,
-  brokenBecause,
+  brokenBecause, FIXTURE_CONTROL_NOT_DECLARED, fixtureControlHeld,
 } from '../lib/gcc-disable-tree.mjs';
 import { absolutePathHits } from '../lib/provenance.mjs';
 
@@ -170,7 +177,10 @@ function parseArgs(argv) {
     else if (k === '--opt') a.opt = v();
     else if (k === '--fn') a.fn = v();
     else if (k === '--fixture') a.fixture = v();
-    else if (k === '--fixture-control') a.fixtureControl = v();
+    // `none` is a declaration, not a function name: the subject carries no
+    // read-after-wipe control of its own (a corpus file), and the run says so in
+    // every reading rather than reading a function that is not there.
+    else if (k === '--fixture-control') { const x = v(); a.fixtureControl = x === 'none' ? null : x; }
     else if (k === '--sweep') a.sweep = v();
     else if (k === '--span') { const n = Number(v()); if (!Number.isInteger(n) || n < 0) fail('--span takes a 0-based span index'); a.spans.push(n); }
     else if (k === '--out') a.out = v();
@@ -315,6 +325,13 @@ async function main() {
   if (vendor === 'gcc' && args.sweep !== 'full') {
     fail(`--sweep ${args.sweep}: the gcc channel has no pipeline prefix to bisect; it walks gcc's own dump sequence`);
   }
+  // Only the gcc channel reads the fixture-own control through a declaration
+  // (../lib/gcc-disable-tree.mjs, fixtureControlHeld). The clang replay compares
+  // it with PRESENT inline, so `none` there would make every reading broken for
+  // a reason that is not the subject's -- refused rather than run.
+  if (args.fixtureControl === null && vendor !== 'gcc') {
+    fail('--fixture-control none: only the gcc channel can run without a fixture-own control; the clang replay requires one');
+  }
 
   const fixture = resolve(args.fixture ?? join(process.env.IRCK_LAB ?? join(homedir(), 'vg-lab', 'llvm-pass'), 'fixtures', 'erasure'));
   const targetC = join(fixture, 'target.c');
@@ -363,7 +380,13 @@ async function main() {
     schemaVersion: 'intervene-v1',
     tool: 'compiler/eval/repair-loop/tools/intervene.mjs',
     subject: { module: basename(targetC), fn: args.fn, spans: ws.spans.length, kinds: ws.kinds, deleted: chosen },
-    controls: { coResident: 'vgctl_control', fixtureOwn: args.fixtureControl },
+    controls: {
+      coResident: 'vgctl_control',
+      fixtureOwn: args.fixtureControl,
+      ...(args.fixtureControl === null
+        ? { fixtureOwnNotDeclared: '--fixture-control none: the subject carries no read-after-wipe function, so the co-resident control is the only one, as in the find step that scored the corpus; every reading records the fixture-own control as NOT_DECLARED, never PRESENT' }
+        : {}),
+    },
     cc: args.cc, vendor, opt: level,
     channel: vendor === 'clang' ? 'clang/print-pipeline-passes replayed under opt and llc' : 'gcc/-fdisable-tree-<pass>, located by gcc -fdump-tree-all',
     steps: [], sequence: [], interventions: [],
@@ -574,6 +597,26 @@ const REP_STOS = resolve(HERE, '..', '..', '..', 'gcc-repair', 'scripts', 'lib',
 const MAX_CANDIDATES = 6;
 
 /**
+ * The fixture-own control of one with-wipe compile, as the gcc channel reads it.
+ * `name` is the run's `--fixture-control`: a function name, or null when the run
+ * declared none. Exported (2026-12-07) so the declared-none branch can be driven
+ * without a compiler by ../test/intervene-gcc-driver.test.mjs.
+ */
+export function gccFixtureControl(asm, name, repStosZeroFill) {
+  // Declared absent for this run (a corpus subject): nothing is read, and the
+  // reading says NOT_DECLARED, which fixtureControlHeld accepts only when the
+  // run declared none.
+  if (name === null) return { verdict: FIXTURE_CONTROL_NOT_DECLARED, via: null };
+  if (asm === null) return { verdict: 'NOT_OBSERVED', via: null };
+  const v = observeEffect(asm, name, CONTROL_EFFECT);
+  if (v.verdict === 'PRESENT') return { verdict: 'PRESENT', via: 'oracle' };
+  // The oracle does not know `rep stos`, which is how gcc writes a zero fill
+  // at -Os. The reading is labelled rather than folded in (../README.md).
+  if (repStosZeroFill(asm, name)) return { verdict: 'PRESENT', via: 'rep-stos-fallback' };
+  return { verdict: v.verdict, via: null };
+}
+
+/**
  * Build both units once, with `disabled` passes taken out, and read everything
  * this channel reads from that pair of compiles.
  *
@@ -586,15 +629,7 @@ function gccObserver(ctx, repStosZeroFill) {
   const { args, level, work } = ctx;
   const fn = args.fn;
 
-  const fixtureControlOf = (asm) => {
-    if (asm === null) return { verdict: 'NOT_OBSERVED', via: null };
-    const v = observeEffect(asm, args.fixtureControl, CONTROL_EFFECT);
-    if (v.verdict === 'PRESENT') return { verdict: 'PRESENT', via: 'oracle' };
-    // The oracle does not know `rep stos`, which is how gcc writes a zero fill
-    // at -Os. The reading is labelled rather than folded in (../README.md).
-    if (repStosZeroFill(asm, args.fixtureControl)) return { verdict: 'PRESENT', via: 'rep-stos-fallback' };
-    return { verdict: v.verdict, via: null };
-  };
+  const fixtureControlOf = (asm) => gccFixtureControl(asm, args.fixtureControl, repStosZeroFill);
 
   const build = async (tag, srcPath, disabled) => {
     const dir = join(work, tag);
@@ -685,8 +720,13 @@ export function readingFrom(bw, bwo, { fn, disabled, asm, fixtureControl, readDu
   };
 }
 
-/** The row this channel writes for one reading. No path, no source text. */
-const gccRow = (r, why) => ({
+/**
+ * The row this channel writes for one reading. No path, no source text.
+ * `fixtureDeclared` is the run's declaration (`--fixture-control`), passed to
+ * `cameBack` so a run that named no fixture-own control is held to NOT_DECLARED
+ * rather than to a PRESENT nobody read.
+ */
+const gccRow = (r, why, fixtureDeclared = true) => ({
   disabledPasses: r.disabled,
   why,
   status: readingStatus(r),
@@ -704,7 +744,7 @@ const gccRow = (r, why) => ({
   dumpsCompared: r.dumpsCompared,
   dumpsObserved: r.observedDumps,
   unpaired: r.unpaired,
-  cameBack: cameBack(r),
+  cameBack: cameBack(r, { fixtureDeclared }),
 });
 
 /**
@@ -741,7 +781,7 @@ async function gccMisspellControl(ctx, report, say, base, taken) {
  * recorded and the walk moves on; a position gcc ACCEPTS WITHOUT ANNOUNCING is
  * fatal, because then nothing says the intervention happened.
  */
-async function gccInterventions(observe, report, say, first, treeSeq) {
+async function gccInterventions(observe, report, say, first, treeSeq, fixtureDeclared = true) {
   const tried = new Set();
   const rows = [];
   let why = 'the dump the walk located';
@@ -749,7 +789,7 @@ async function gccInterventions(observe, report, say, first, treeSeq) {
   while (next && rows.filter((r) => readingStatus(r) === 'intervened').length < 2 && tried.size < MAX_CANDIDATES) {
     tried.add(next);
     const r = await observe(`cut-${next}`, [next]);
-    const row = gccRow(r, why);
+    const row = gccRow(r, why, fixtureDeclared);
     rows.push(r);
     report.interventions.push(row);
     say(`cut  ${next.padEnd(20)} ${row.status.padEnd(16)} asm ${row.asm}, control ${row.control}/${row.fixtureControl}, next indifferent at ${row.firstIndifferentDumpAfter ?? '(none)'}`);
@@ -789,6 +829,10 @@ export async function gccChannel(ctx) {
   const { report, say, out, suffix } = ctx;
   const done = ctx.finish ?? finish;
   const misspellControl = ctx.misspellControl ?? gccMisspellControl;
+  // Whether this run named a fixture-own control. Only an explicit null
+  // (`--fixture-control none`) is "not declared": a missing field is held to the
+  // strict reading, so leaving it out can never loosen a control.
+  const fixtureDeclared = ctx.args.fixtureControl !== null;
   let observe = ctx.observe;
   if (!observe) {
     let repStosZeroFill;
@@ -870,12 +914,12 @@ export async function gccChannel(ctx) {
   }
   ev.irChannelRead = un.sequence.length > 0;
   ev.replayReproducedLoss = un.asm.verdict === 'WIPE_ELIMINATED';
-  ev.controlHeld = un.asm.control === 'PRESENT' && un.fixtureControl.verdict === 'PRESENT';
+  ev.controlHeld = un.asm.control === 'PRESENT' && fixtureControlHeld(un.fixtureControl, fixtureDeclared);
   if (!ev.replayReproducedLoss) {
     stop('REPLAY_DID_NOT_REPRODUCE', `the dump build reads ${un.asm.verdict}`);
   }
   if (!ev.controlHeld) {
-    stop('CONTROL_NOT_PRESENT', `in the dump build: co-resident ${un.asm.control ?? '(not read)'}, ${ctx.args.fixtureControl} ${un.fixtureControl.verdict}`);
+    stop('CONTROL_NOT_PRESENT', `in the dump build: co-resident ${un.asm.control ?? '(not read)'}, ${ctx.args.fixtureControl ?? '(no fixture-own control declared)'} ${un.fixtureControl.verdict}`);
   }
 
   // --- control (b), before any reading is taken from the channel ------------
@@ -908,7 +952,7 @@ export async function gccChannel(ctx) {
   }
 
   // --- the interventions ---------------------------------------------------
-  const { rows, fatal } = await gccInterventions(observe, report, say, located.pass, treeSeq);
+  const { rows, fatal } = await gccInterventions(observe, report, say, located.pass, treeSeq, fixtureDeclared);
   if (fatal) {
     stop(fatal.status === 'no-note' ? 'INTERVENTION_NOT_ANNOUNCED' : 'INTERVENTION_BUILD_FAILED',
       fatal.status === 'no-note'
@@ -932,7 +976,7 @@ export async function gccChannel(ctx) {
   if (intervened.length >= 2 && cameBackAt.length === 0) {
     const both = intervened.slice(0, 2).map((r) => r.disabled[0]);
     const r = await observe(`cut-both`, both);
-    const row = gccRow(r, 'both positions at once');
+    const row = gccRow(r, 'both positions at once', fixtureDeclared);
     report.interventions.push(row);
     say(`cut  ${both.join('+').padEnd(20)} ${row.status.padEnd(16)} asm ${row.asm}, control ${row.control}/${row.fixtureControl}`);
     if (FATAL_READING_STATUSES.includes(row.status)) {
@@ -956,7 +1000,7 @@ export async function gccChannel(ctx) {
     positionsTried: intervened.length,
     asmChannelRead: readings.length > 0 && readings.every((r) => r.asm.verdict !== 'COMPILE_ERROR' && r.asm.verdict !== 'NOT_OBSERVED'),
     cameBackAt,
-    controlHeld: ev.controlHeld && readings.every((r) => r.asm.control === 'PRESENT' && r.fixtureControl.verdict === 'PRESENT'),
+    controlHeld: ev.controlHeld && readings.every((r) => r.asm.control === 'PRESENT' && fixtureControlHeld(r.fixtureControl, fixtureDeclared)),
   };
   report.gateEvidence = finalEv;
   report.verdict = interventionVerdict(finalEv);

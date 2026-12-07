@@ -24,8 +24,8 @@
     },
     "gcc/fdisable-tree-pass": {
       "what": "take the GIMPLE pass out of gcc's pipeline with -fdisable-tree-<pass> and rebuild, the same idea as the clang candidate through the only channel gcc offers",
-      "instrument": "tools/intervene.mjs --cc gcc-13 (lab only, gcc)",
-      "position": "the pass gcc's own -fdump-tree-all sequence names as the first dump at which the wipe stops making a difference"
+      "instrument": "tools/intervene.mjs --cc gcc-13, one translation unit per run; over the corpus by tools/intervene-batch.mjs, recorded in data/r2-fdisable-tree-gcc-13.json (since 2026-12-07)",
+      "position": "the pass gcc's own -fdump-tree-all sequence names as the first dump at which the wipe stops making a difference, then the pass the walk says the loss moved to once that one is gone, then both at once"
     },
     "wipe-pin/asm-barrier-after-call": {
       "what": "WipePin with WPIN_BARRIER_CALLS=1 puts an empty asm sideeffect, taking the destination and clobbering memory, directly after a plain zero-fill call of memset, __memset_chk or memset.<suffix> and after a plain call of bzero or bzero.<suffix>; the call itself is left as it is (compiler/schema/wipe-pin.md §14.4)",
@@ -139,13 +139,32 @@
       "shape": "dead-store-builtin-memset-gimple",
       "shapeSeenAs": "a zero-fill __builtin_memset call in the target function once cfg has run, deleted by a later GIMPLE or RTL pass",
       "candidate": "gcc/fdisable-tree-pass",
-      "status": "unmeasured",
-      "channel": {
-        "state": "run once, the wipe never came back",
-        "driver": "tools/intervene.mjs --cc gcc-13",
-        "why": "the channel is implemented and carries its own four controls -- gcc must announce every disable on stderr in both units, a misspelled pass name must fail the build, both positive controls must stay PRESENT, and the walk must have read the target function in at least one dump -- and its fail-closed guards are pinned by test/intervene-gcc-driver.test.mjs. It was run once, on 2026-11-11 (gcc 13.3.0, -O2, the erasure fixture): the four controls held, the walk located 043t.cddce1, and with cddce1, then ccp2, then both disabled the wipe was deleted every time (NEVER_CAME_BACK). One fixture is not a ratio, so the row stays unmeasured; the run and its report are lab notes, recorded in PIN-FAMILIES.md."
+      "status": "measured-not-retained",
+      "evidence": {
+        "tracked": true,
+        "cite": {
+          "claim": "fdisable-tree-came-back",
+          "cc": "gcc-13"
+        },
+        "value": {
+          "num": 0,
+          "den": 407
+        },
+        "means": "of the cells of the corpus sweep (the 133 erasure files the find step calls removable, at five levels) that the find step scores WIPE_ELIMINATED for gcc-13, whose stock compile in the sweep agrees, and whose recorded evidence the gate reads CAME_BACK or NEVER_CAME_BACK, the number it reads CAME_BACK. The other 25 of the find step's 432 gcc-13 eliminations read NOT_ENOUGH_EVIDENCE -- the wipe still made a difference in the last dump that held the function, so this channel had no position to take out -- and are not in the denominator; none of the 432 had a control fail",
+        "source": "data/r2-fdisable-tree-gcc-13.json against ../ai-generated/data/r2-build-rows.json"
       },
-      "note": "gcc exposes -fdisable-tree-<pass>, so the pass-deletion candidate has a channel on this vendor too, and tools/intervene.mjs now drives it: it walks gcc's own -fdump-tree-all sequence differentially to name the pass, then rebuilds with that pass disabled. What exists is one run on one fixture, and in it the dump the walk located was not a pass whose removal keeps the wipe. The clang result on the sibling shape does not transfer either: it is a statement about clang's pipeline and its backend. Listed so that the gap is a row rather than an absence, and so that promoting it later has to move this row and the prose together."
+      "control": {
+        "cite": {
+          "claim": "fdisable-tree-controls-held",
+          "cc": "gcc-13"
+        },
+        "value": {
+          "num": 432,
+          "den": 432
+        },
+        "means": "of the find step's gcc-13 eliminations, the cells of the sweep whose stock compile agrees and whose co-resident control read PRESENT in every compile a reading was taken from. A corpus file carries no read-after-wipe function, so the sweep ran with --fixture-control none and every reading records the fixture-own control as NOT_DECLARED"
+      },
+      "note": "Run over the corpus on 2026-12-07 (tools/intervene-batch.mjs, gcc 13.3.0): in none of the data points did disabling the pass the walk located, the pass the channel picked second, or both at once keep the wipe, every disable announced in both units and the misspelled pass refused in every run that took a reading. What this measures is the candidate as candidates{} defines it -- the position gcc's own dump walk names -- and that position is never dse1 (test/intervene-batch.test.mjs): on the hand-written fixture dse1 rewrites the call to a copy of its return value, the two units' regions stay different until cddce1 deletes that dead copy, and the differential walk names cddce1. So the row says the walk's position does not hold the wipe; it says nothing about disabling dead-store elimination itself, which no row here measures. The fixture, run inside the same sweep as its anchor, reproduced the 2026-11-11 run. The clang result on the sibling shape does not transfer: it is a statement about clang's pipeline and its backend. Until 2026-12-07 this row was unmeasured with a channel block (state \"run once, the wipe never came back\", driver tools/intervene.mjs --cc gcc-13): one run on one fixture, which is not a {num, den}."
     },
     {
       "property": "survive.secure-wipe",

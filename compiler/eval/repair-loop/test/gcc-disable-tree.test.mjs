@@ -28,7 +28,7 @@ import {
   buildDumpSequence, firstIndifferentDump, observedDumps, transitionsOf, flipBacks,
   unpairedReading, refusalSplit, brokenBecause,
   disableTreeFlag, disableNoteSeen, unknownPassRefused, misspell,
-  readingStatus, cameBack,
+  readingStatus, cameBack, fixtureControlHeld, FIXTURE_CONTROL_NOT_DECLARED,
 } from '../lib/gcc-disable-tree.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -356,6 +356,26 @@ test('"it came back" needs the intervention to have happened AND both controls t
     'a survival read where the co-resident control went missing is a blind oracle');
   assert.equal(cameBack(reading({ fixtureControl: { verdict: 'ABSENT', via: null } })), false);
   assert.equal(cameBack(reading({ refusedBy: ['optimized'] })), false);
+});
+
+test('a run that declared no fixture-own control is held to NOT_DECLARED, never to a PRESENT nobody read', () => {
+  // Added 2026-12-07 with `--fixture-control none`, which the corpus sweep uses:
+  // a corpus file has no read-after-wipe function. The declaration decides which
+  // word the reading must carry, and a mismatch either way fails closed.
+  assert.equal(FIXTURE_CONTROL_NOT_DECLARED, 'NOT_DECLARED');
+  const nd = { verdict: FIXTURE_CONTROL_NOT_DECLARED, via: null };
+  assert.equal(fixtureControlHeld({ verdict: 'PRESENT' }, true), true);
+  assert.equal(fixtureControlHeld(nd, true), false, 'a declared control that was not read did not hold');
+  assert.equal(fixtureControlHeld({ verdict: 'ABSENT' }, true), false);
+  assert.equal(fixtureControlHeld(nd, false), true);
+  assert.equal(fixtureControlHeld({ verdict: 'PRESENT' }, false), false, 'a run that named no fixture control cannot have read one');
+  assert.equal(fixtureControlHeld(undefined, false), false);
+  assert.equal(fixtureControlHeld(undefined, true), false);
+  // cameBack follows the declaration, and its default is the strict one
+  assert.equal(cameBack(reading({ fixtureControl: nd }), { fixtureDeclared: false }), true);
+  assert.equal(cameBack(reading({ fixtureControl: nd })), false, 'without a declaration the strict reading applies');
+  // and the co-resident control is required whatever was declared about the other one
+  assert.equal(cameBack(reading({ fixtureControl: nd, asm: { verdict: 'WIPE_SURVIVED', control: 'ABSENT' } }), { fixtureDeclared: false }), false);
 });
 
 // ---------------------------------------------------------------------------

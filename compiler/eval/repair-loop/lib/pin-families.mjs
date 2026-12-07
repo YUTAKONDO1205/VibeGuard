@@ -199,7 +199,65 @@ export const CLAIMS = Object.freeze({
     for (const f of sources ?? []) num += (String(f.src).match(/(?<![\w])bzero\s*\(/g) ?? []).length;
     return { num, den: (sources ?? []).length };
   },
+
+  /**
+   * The gcc `-fdisable-tree-<pass>` candidate over the corpus
+   * (`../data/r2-fdisable-tree-<cc>.json`, written by
+   * `../tools/intervene-batch.mjs`; added 2026-12-07). Of the sweep's cells that
+   * are DATA POINTS, how many did the property come back in.
+   *
+   * A data point is a cell (a) that the find step's tracked rows -- `find`, read
+   * here, not the sweep's own copy of it -- call WIPE_ELIMINATED for this
+   * compiler, (b) whose stock compile in the sweep read WIPE_ELIMINATED too, and
+   * (c) whose recorded gate evidence the GATE reads CAME_BACK or
+   * NEVER_CAME_BACK. The verdict is re-derived with interventionVerdict from the
+   * six fields the run recorded and the verdict word in the row is not consulted,
+   * so "never comes back" still comes from the gate and from nowhere else. A
+   * cell whose controls did not hold reads BROKEN_MEASUREMENT there and is not a
+   * data point; neither is NOT_ENOUGH_EVIDENCE. Both stay in the file, counted.
+   */
+  'fdisable-tree-came-back': ({ sweep, find, cc, opt }) => {
+    const points = fdisableDataPoints({ sweep, find, cc, opt });
+    return { num: points.filter((c) => c.gate === 'CAME_BACK').length, den: points.length };
+  },
+
+  /**
+   * The same sweep's controls, against the find step's denominator: of the
+   * find step's eliminations for this compiler, how many have a sweep cell whose
+   * stock compile agrees and whose co-resident control held in every compile a
+   * reading was taken from (`gateEvidence.controlHeld`). A cell the sweep
+   * dropped shrinks the numerator, not the denominator.
+   */
+  'fdisable-tree-controls-held': ({ sweep, find, cc, opt }) => {
+    const found = find.filter((r) => r.kind === 'erasure' && r.cc === cc && r.verdict === 'WIPE_ELIMINATED'
+      && (opt === undefined || r.opt === opt));
+    const cell = new Map((sweep?.cells ?? []).map((c) => [`${c.id}|${c.opt}`, c]));
+    const held = found.filter((r) => {
+      const c = cell.get(`${r.id}|${r.opt}`);
+      return c && c.stock === 'WIPE_ELIMINATED' && c.gateEvidence?.controlHeld === true;
+    });
+    return { num: held.length, den: found.length };
+  },
 });
+
+/**
+ * The data points of an `-fdisable-tree-` sweep, as `'fdisable-tree-came-back'`
+ * defines them, each with the verdict the gate gives for its recorded evidence.
+ * Exported so the drift test can say which cells they are, not only how many.
+ */
+export function fdisableDataPoints({ sweep, find, cc, opt }) {
+  if (!sweep || !Array.isArray(sweep.cells)) throw new Error('the -fdisable-tree sweep claims need the tracked sweep (data/r2-fdisable-tree-<cc>.json)');
+  const eliminated = new Set((find ?? []).filter((r) => r.kind === 'erasure' && r.cc === cc && r.verdict === 'WIPE_ELIMINATED')
+    .map((r) => `${r.id}|${r.opt}`));
+  const out = [];
+  for (const c of sweep.cells) {
+    if (opt !== undefined && c.opt !== opt) continue;
+    if (!eliminated.has(`${c.id}|${c.opt}`) || c.stock !== 'WIPE_ELIMINATED' || !c.gateEvidence) continue;
+    const gate = interventionVerdict(c.gateEvidence).verdict;
+    if (gate === 'CAME_BACK' || gate === 'NEVER_CAME_BACK') out.push({ ...c, gate });
+  }
+  return out;
+}
 
 /** Claim ids, for the validator and for the test. */
 export const CLAIM_IDS = Object.freeze(Object.keys(CLAIMS));
@@ -216,6 +274,8 @@ export function recompute(cite, data) {
   if (cite.cc && !rows) throw new Error(`claim ${cite.claim} cites ${cite.cc}, which has no tracked rows here`);
   return fn({
     rows: rows ?? [], find: data.find ?? [], sources: data.sources ?? [],
+    // the tracked -fdisable-tree sweep for this compiler, when there is one
+    sweep: cite.cc ? data.sweepsByCc?.[cite.cc] : undefined,
     cc: cite.cc, opt: cite.opt, scen: cite.scen, counter: cite.counter,
   });
 }
