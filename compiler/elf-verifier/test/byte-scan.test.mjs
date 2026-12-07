@@ -14,9 +14,9 @@
 //
 // No toolchain is needed and nothing is skipped.
 
-import { test, describe, before } from 'node:test';
+import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -30,6 +30,7 @@ import { buildElf64 } from './synth-elf64.mjs';
 
 let TMP;
 before(() => { TMP = mkdtempSync(join(tmpdir(), 'vg-byte-scan-')); });
+after(() => { if (TMP) rmSync(TMP, { recursive: true, force: true }); });
 
 let n = 0;
 function image(sections, type = ET.REL) {

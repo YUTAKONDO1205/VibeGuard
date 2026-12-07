@@ -48,6 +48,13 @@
 // the control must be a different symbol imported the same way. Direct call
 // targets are NOT decoded. A statically linked image has no import table and a
 // symbol it defines is reached without one; both are NOT_OBSERVED.
+//
+// ── a table that is not all in the file ─────────────────────────────────────
+//
+// A symbol table or relocation section whose stated extent runs past the end
+// of the file is read only up to the end. The entries that were not read are
+// where a forbidden name could be, so such a file is BROKEN for `defined` and
+// NOT_OBSERVED for `referenced`, never CLEAN.
 
 import { ET, SHT, SHN, STT, STB, STV } from './elf.mjs';
 
@@ -84,6 +91,19 @@ function checkpointOf(elf) {
 
 function hasTable(elf, type) {
   return elf.sections.some((s) => s.sh_type === type);
+}
+
+/**
+ * Symbol tables (and, with `relocations`, relocation sections) whose stated
+ * extent runs past the end of the file. ./elf.mjs stops reading such a table
+ * at the end of the file without saying so, and the entries it did not read
+ * are exactly where a forbidden name could be: not a reading, never clean.
+ */
+function truncatedTables(elf, { relocations = false } = {}) {
+  const types = new Set([SHT.SYMTAB, SHT.DYNSYM, ...(relocations ? [SHT.RELA, SHT.REL] : [])]);
+  return elf.sections
+    .filter((s) => types.has(s.sh_type) && s.sh_offset + s.sh_size > elf.buf.length)
+    .map((s) => `${s.name} runs past the end of the file (offset ${s.sh_offset} + size ${s.sh_size} > ${elf.buf.length} bytes), so some of its entries were not read`);
 }
 
 function describe(s) {
@@ -133,6 +153,7 @@ export function scanDefinedSymbols(elf, opts = {}) {
       `${elf.path} has no .symtab. A stripped file keeps only exported names, so a static endpoint whose ` +
       'code is still here has no name left to find. Not clean: ask the exported-only question, or read the unstripped file.');
   }
+  brokenReasons.push(...truncatedTables(elf));
   if (exportedOnly && elf.ehdr.e_type !== ET.REL && !hasTable(elf, SHT.DYNSYM)) {
     brokenReasons.push(`${elf.path} has no .dynsym, so nothing in it is exported and nothing could be found either way.`);
   }
@@ -279,7 +300,7 @@ export function scanSymbolReferences(elf, opts = {}) {
   }
   const { relocations, unsupported } = readRelocationsIndexed(elf);
   const brokenReasons = [];
-  const notObserved = unsupported.map((u) => ({ name: null, why: u }));
+  const notObserved = [...unsupported, ...truncatedTables(elf, { relocations: true })].map((u) => ({ name: null, why: u }));
 
   if (checkpoint === null) {
     brokenReasons.push(`e_type=${elf.ehdr.e_type} is neither a relocatable object nor a linked image`);

@@ -382,6 +382,16 @@ describe('LIVE: symbol-scan on the command line', () => {
     const stripped = cli(SYMBOLS_CLI, ['--artifact', artefact(`dbg-${cc}-O2.stripped`), '--question', 'defined', '--forbid', 'vg_debug_dump_state', '--expect', 'vg_control_endpoint']);
     assert.equal(stripped.code, 3, stripped.out);
     assert.match(stripped.out, /no \.symtab/);
+    // -rdynamic exports the control, so on the stripped image the control IS
+    // found: the full question is refused by the missing .symtab alone, and
+    // the exported-only question answers (the static endpoint is not exported).
+    const rdyn = artefact(`dbg-${cc}-O2.rdyn.stripped`);
+    const full = cli(SYMBOLS_CLI, ['--artifact', rdyn, '--question', 'defined', '--forbid', 'vg_debug_shell', '--expect', 'vg_control_endpoint']);
+    assert.equal(full.code, 3, full.out);
+    assert.match(full.out, /verdict=BROKEN controls=1\/1 /);
+    assert.match(full.out, /no \.symtab/);
+    const exported = cli(SYMBOLS_CLI, ['--artifact', rdyn, '--question', 'defined', '--forbid', 'vg_debug_shell', '--expect', 'vg_control_endpoint', '--exported-only']);
+    assert.equal(exported.code, 0, exported.out);
   });
 
   test('REAL: referenced -- function scoping at object, image granularity at linked, static refused', { skip: gate('cli referenced') }, () => {
