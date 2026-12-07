@@ -329,7 +329,7 @@ for r in "${RUNGS[@]}"; do
   #
   # The captured stderr is emitted here too, though the compiler exited 0. The
   # plugin writes its reason for not installing to stderr and lets the compile
-  # succeed (IrCheckpoints.cpp:1022, "refusing to install: ..."), so the one line
+  # succeed (IrCheckpoints.cpp:1319, "refusing to install: ..."), so the one line
   # that says which OBS_* was rejected is in the file this rung just filled --
   # and a refusal whose stated cause is sitting in a file the caller was only
   # given the name of is a refusal reported worse than it was diagnosed.
