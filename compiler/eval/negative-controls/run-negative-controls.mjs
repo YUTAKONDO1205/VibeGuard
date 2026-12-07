@@ -68,6 +68,7 @@ import { normaliseElf, objectElements } from '../../pass-instrumentation/introdu
 import { buildFindings, failing } from '../../pass-instrumentation/introduction/lib/findings.mjs';
 import { frontEndSetFromIr } from '../../pass-instrumentation/introduction/lib/irsyms.mjs';
 import { emptyContext } from '../../pass-instrumentation/introduction/lib/origins.mjs';
+import { labPath } from '../lib/lab.mjs';
 import { DEFAULT_INTRO_POLICY } from '../../pass-instrumentation/introduction/lib/policy.mjs';
 import {
   labDir, requireTool, runTool, toLinuxPath,
@@ -76,7 +77,9 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SUBJECTS = join(HERE, 'subjects');
 const INTRO_SCAN = join(HERE, '..', '..', 'pass-instrumentation', 'introduction', 'cli', 'intro-scan.mjs');
-const DEFAULT_RESULTS = '$LAB/_results-wave2/negative-controls';
+// No literal default: '$LAB/...' was never expanded and made a `$LAB`
+// directory wherever the run started. See ../lib/lab.mjs.
+const DEFAULT_RESULTS_REL = '_results-wave2/negative-controls';
 
 // --- the matrix ------------------------------------------------------------
 //
@@ -398,7 +401,7 @@ function crosscheckAgainstCli(caseDef, opt, m) {
 
 function parseArgs(argv) {
   const o = {
-    only: null, results: DEFAULT_RESULTS, write: true, quiet: false, crosscheck: false,
+    only: null, results: null, write: true, quiet: false, crosscheck: false,
     cc: 'clang-18', cxx: 'clang++-18', readelf: 'llvm-readelf-18',
   };
   for (let i = 0; i < argv.length; i++) {
@@ -434,6 +437,9 @@ export function main(argv, out = console) {
   let opts;
   try {
     opts = parseArgs(argv);
+    // Resolved before any tool is touched, and only when something will be
+    // written: --no-write needs no results directory.
+    if (opts.write && opts.results == null) opts.results = labPath(DEFAULT_RESULTS_REL, { flag: 'results' });
   } catch (e) {
     out.error(`negative-controls: ${e.message}`);
     return 4;

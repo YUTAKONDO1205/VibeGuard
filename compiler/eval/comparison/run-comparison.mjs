@@ -28,6 +28,7 @@ import {
 } from './arms.mjs';
 import { parseObserverLog, roleVerdict, resolutionFor } from './lib/observer-log.mjs';
 import { endpointCompare, functionBody } from './lib/ir-effect.mjs';
+import { labPath } from '../lib/lab.mjs';
 
 // ---------------------------------------------------------------------------
 // configuration
@@ -38,15 +39,27 @@ function arg(name, dflt) {
 }
 const FLAG = (name) => process.argv.includes(`--${name}`);
 
-const FIXTURES = arg('fixtures', '$LAB/fixtures');
-const OUT_DIR = arg('out', '$LAB/_results-wave2/comparison');
+// A path the caller did not give comes from LAB, and with neither the run is
+// refused before anything is written (lib/lab.mjs says why).
+function labArg(name, rel) {
+  const given = arg(name, null);
+  if (given != null) return given;
+  try {
+    return labPath(rel, { flag: name });
+  } catch (e) {
+    console.error(`run-comparison: ${e.message}`);
+    process.exit(4);
+  }
+}
+const FIXTURES = labArg('fixtures', 'fixtures');
+const OUT_DIR = labArg('out', '_results-wave2/comparison');
 // Derived from this file's own location, never from the author's checkout path.
 // A default like `/mnt/c/Users/<name>/...` is a disclosure of the identifier it
 // contains, and writing one into a tracked file discloses it exactly as surely
 // as leaking it any other way — see check-disclosure-shape.mjs HOME-DIRECTORY.
 const REPO = arg('repo', fileURLToPath(new URL('../../..', import.meta.url)));
 const OBSERVER_SO = arg('observer', '/root/vg-build/observer-mainverify/libPropertyObserver.so');
-const WORK = arg('work', '$LAB/_work/cmp-run');
+const WORK = labArg('work', '_work/cmp-run');
 const CC = arg('cc', 'clang-18');
 const OPT_LEVELS = arg('opt', FLAG('quick') ? '-O0,-O2' : '-O0,-O1,-O2,-O3').split(',');
 

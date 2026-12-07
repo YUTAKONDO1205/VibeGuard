@@ -19,6 +19,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { labPath } from '../lib/lab.mjs';
+
 function parseArgs(argv) {
   const out = {};
   for (let i = 2; i < argv.length; i += 2) out[argv[i].replace(/^--/, '')] = argv[i + 1];
@@ -26,9 +28,19 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv);
-const priorPath = args.prior || '$LAB/_results/envelope.json';
-const minePath = args.mine || '$LAB/_results-wave2/second-vendor/second-vendor-envelope.json';
-const outRoot = args.out || '$LAB/_results-wave2/second-vendor';
+// Paths not given come from LAB; with neither, refuse before reading or
+// writing anything (../lib/lab.mjs says why the old '$LAB/...' literals had to
+// go: --prior used to fail as "prior envelope not found: $LAB/..." and exit 3,
+// which reads as a missing measurement rather than a missing argument).
+let priorPath, minePath, outRoot;
+try {
+  priorPath = args.prior || labPath('_results/envelope.json', { flag: 'prior' });
+  minePath = args.mine || labPath('_results-wave2/second-vendor/second-vendor-envelope.json', { flag: 'mine' });
+  outRoot = args.out || labPath('_results-wave2/second-vendor', { flag: 'out' });
+} catch (e) {
+  console.error('run-crosscheck: ' + e.message);
+  process.exit(4);
+}
 
 if (!fs.existsSync(priorPath)) {
   console.error('prior envelope not found: ' + priorPath);

@@ -60,6 +60,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { labPath } from '../lib/lab.mjs';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 function parseArgs(argv) {
@@ -239,9 +241,17 @@ function probeConfig(driver, flags, fixtureDir, workDir, prop) {
 // vibeguard:disable-next-line VG-SMELL-003
 function main() {
   const args = parseArgs(process.argv);
-  const fixturesRoot = args.fixtures || '$LAB/fixtures';
-  const workRoot = args.work || '$LAB/_work-wave2/gcc-dump-probe';
-  const outRoot = args.out || '$LAB/_results-wave2/second-vendor';
+  // Paths not given come from LAB; with neither, refuse before writing
+  // (../lib/lab.mjs says why the old '$LAB/...' literals had to go).
+  let fixturesRoot, workRoot, outRoot;
+  try {
+    fixturesRoot = args.fixtures || labPath('fixtures', { flag: 'fixtures' });
+    workRoot = args.work || labPath('_work-wave2/gcc-dump-probe', { flag: 'work' });
+    outRoot = args.out || labPath('_results-wave2/second-vendor', { flag: 'out' });
+  } catch (e) {
+    console.error('run-gcc-dump-probe: ' + e.message);
+    process.exit(4);
+  }
   const envPath = args.envelope || path.join(outRoot, 'second-vendor-envelope.json');
 
   const spec = JSON.parse(fs.readFileSync(path.join(HERE, 'spec.json'), 'utf8'));

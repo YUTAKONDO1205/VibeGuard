@@ -72,6 +72,7 @@ import { fileURLToPath } from 'node:url';
 
 import { observeEffect, classifyCell, extractFunctionBody } from './lib/asm-oracle.mjs';
 import { receiptOf, subjectOf, CONTROLS_FILE } from './lib/controls-receipt.mjs';
+import { labPath } from '../lib/lab.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -143,9 +144,17 @@ function compileToAsm(driver, flags, srcPath, asmPath) {
 
 function main() {
   const args = parseArgs(process.argv);
-  const fixturesRoot = args.fixtures || '$LAB/fixtures';
-  const workRoot = args.work || '$LAB/_work-wave2/second-vendor-controls';
-  const outRoot = args.out || '$LAB/_results-wave2/second-vendor';
+  // Paths not given come from LAB; with neither, refuse before writing
+  // (../lib/lab.mjs says why the old '$LAB/...' literals had to go).
+  let fixturesRoot, workRoot, outRoot;
+  try {
+    fixturesRoot = args.fixtures || labPath('fixtures', { flag: 'fixtures' });
+    workRoot = args.work || labPath('_work-wave2/second-vendor-controls', { flag: 'work' });
+    outRoot = args.out || labPath('_results-wave2/second-vendor', { flag: 'out' });
+  } catch (e) {
+    console.error('run-controls: ' + e.message);
+    process.exit(4);
+  }
 
   const specPath = path.join(HERE, 'spec.json');
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
