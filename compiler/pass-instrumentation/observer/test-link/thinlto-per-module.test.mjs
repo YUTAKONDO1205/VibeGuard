@@ -1,7 +1,8 @@
 // The observer under a link with more than one module.
 //
-// WHY THIS DIRECTORY EXISTS AT ALL. `../test/` is 22 pure-JS cases over
-// `lib/subject-resolution.mjs`; it never loads the .so and it never links, so
+// WHY THIS DIRECTORY EXISTS AT ALL. `../test/` is pure-JS cases over
+// `lib/subject-resolution.mjs` (22 when this was written, 36 since 2026-12-07);
+// it never loads the .so and it never links, so
 // on 2026-09-14, when the plugin stopped keeping a process-global tracker and
 // started opening one log per `PassBuilder`, nothing in the observer's own
 // suite could have caught a regression of it. The defect that change fixed --
