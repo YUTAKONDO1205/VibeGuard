@@ -32,6 +32,9 @@ export const LINK = {
   INIT_ARRAY_FROM_UNAUTHORISED_INPUT: 'VG-LINK-009',
   ENTRY_POINT_FROM_UNAUTHORISED_INPUT: 'VG-LINK-010',
   COMMAND_LINE_NOT_FULLY_OBSERVED: 'VG-LINK-011',
+  SYMBOL_FROM_UNAPPROVED_PROVIDER: 'VG-LINK-012',
+  GENERATED_OBJECT_NOT_AS_RECORDED: 'VG-LINK-013',
+  PINNED_FILE_DIGEST_MISMATCH: 'VG-LINK-014',
 };
 
 export const TITLES = {
@@ -46,6 +49,9 @@ export const TITLES = {
   [LINK.INIT_ARRAY_FROM_UNAUTHORISED_INPUT]: '.init_array carries a contribution from an input the policy does not authorise',
   [LINK.ENTRY_POINT_FROM_UNAUTHORISED_INPUT]: 'The entry point is defined by an input the policy does not authorise',
   [LINK.COMMAND_LINE_NOT_FULLY_OBSERVED]: 'The link command line could not be fully observed',
+  [LINK.SYMBOL_FROM_UNAPPROVED_PROVIDER]: 'A policy-named symbol is defined by an input that is not its approved provider',
+  [LINK.GENERATED_OBJECT_NOT_AS_RECORDED]: 'A generated object linked in is not the one its generation record describes',
+  [LINK.PINNED_FILE_DIGEST_MISMATCH]: 'A file the link opened has a pinned name and different bytes',
 };
 
 export const DEFAULT_SEVERITY = {
@@ -60,6 +66,11 @@ export const DEFAULT_SEVERITY = {
   [LINK.INIT_ARRAY_FROM_UNAUTHORISED_INPUT]: 'high',
   [LINK.ENTRY_POINT_FROM_UNAUTHORISED_INPUT]: 'high',
   [LINK.COMMAND_LINE_NOT_FULLY_OBSERVED]: 'high',
+  [LINK.SYMBOL_FROM_UNAPPROVED_PROVIDER]: 'high',
+  // Critical, as VG-PLG-003 is for a listed plugin loaded with unexpected
+  // contents: the policy named this file and its bytes, and the bytes differ.
+  [LINK.GENERATED_OBJECT_NOT_AS_RECORDED]: 'critical',
+  [LINK.PINNED_FILE_DIGEST_MISMATCH]: 'critical',
 };
 
 /**
