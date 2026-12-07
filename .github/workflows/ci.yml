@@ -627,6 +627,20 @@ jobs:
           cmake -S compiler/llvm-pass -B "$RUNNER_TEMP/build/llvm-pass" -G Ninja -DLLVM_DIR="$(llvm-config-18 --cmakedir)"
           ninja -C "$RUNNER_TEMP/build/llvm-pass"
 
+      # Added 2026-12-07 with ir.required-callee and ir.dominating-call. The
+      # runner compiles the property fixtures under the plugin just built and the
+      # checker grades every cell against the expectations written in
+      # check-properties.py (0 all agree, 2 a cell disagreed, 3 a record was
+      # missing). Measured green under WSL with clang 18.1.3 (136 cells); not yet
+      # seen on a runner when this step was added -- read the log, not the tick.
+      - name: Three more must-survive properties (llvm-pass)
+        run: |
+          set -u
+          IRCK_PROP_LAB="$RUNNER_TEMP/lab/llvm-pass-properties" \
+          IRCK_PLUGIN="$RUNNER_TEMP/build/llvm-pass/libIrCheckpoints.so" \
+            bash compiler/llvm-pass/scripts/run-properties.sh
+          python3 compiler/llvm-pass/scripts/check-properties.py --lab "$RUNNER_TEMP/lab/llvm-pass-properties"
+
       - name: Build the property observer (pass-instrumentation/observer)
         run: |
           set -u
