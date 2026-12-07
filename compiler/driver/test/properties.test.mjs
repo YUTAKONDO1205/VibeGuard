@@ -149,16 +149,22 @@ test('a candidate property is not usable — the catalogue says it must not be q
   assert.match(r.findings[0].detail, /candidate/);
 });
 
-test('the real catalogue still has at least one unimplemented entry, and each is refused', () => {
-  // FACT, kept beside the mechanism so the real file is still exercised: every
-  // entry the catalogue marks unimplemented must be refused as such. The count
-  // is not pinned -- promotions move it -- but zero is refused, because a loop
-  // over nothing would pass.
-  const unimplemented = [...CATALOGUE.byId.values()].filter((e) => e.status === 'unimplemented');
-  assert.ok(unimplemented.length > 0, 'no unimplemented entry left; rewrite this test rather than let it pass empty');
-  for (const e of unimplemented) {
+test('every entry the real catalogue does not mark implemented is refused, under its own status', () => {
+  // FACT, kept beside the mechanism so the real file is still exercised. Until
+  // 2026-12-07 this asked only about `unimplemented` entries and refused to run
+  // on zero of them. That day the last unimplemented and the last candidate
+  // entry were promoted, and what is left unimplemented-in-part is `partial`.
+  // So the question is widened rather than dropped: every entry that is not
+  // implemented must be refused, with the verdict its status names. The count
+  // is not pinned -- promotions move it -- but zero is still refused, because a
+  // loop over nothing would pass.
+  const notImplemented = [...CATALOGUE.byId.values()].filter((e) => e.status !== 'implemented');
+  assert.ok(notImplemented.length > 0,
+    'every entry is implemented; rewrite this test rather than let it pass empty');
+  for (const e of notImplemented) {
     const r = checkProperties([{ id: e.id, kind: e.kind }], CATALOGUE);
-    assert.equal(r.entries[0].verdict, 'property-unimplemented', `${e.id} was not refused as unimplemented`);
+    assert.equal(r.entries[0].verdict, `property-${e.status}`, `${e.id} (${e.status}) was not refused as ${e.status}`);
+    assert.equal(r.findings[0].id, 'VG-CFG-018');
   }
 });
 
@@ -193,17 +199,26 @@ test('the four statuses this driver acts on are the four the catalogue declares'
   // FACT. If the catalogue grows a fifth, this fails rather than silently
   // refusing every property that carries it for a reason that is not true.
   assert.deepEqual([...DECLARED_STATUSES].sort(), ['candidate', 'implemented', 'partial', 'unimplemented']);
+  // Every status the catalogue USES must be declared. Until 2026-12-07 this was
+  // an equality, which was the same thing while all four were in use; since then
+  // the catalogue uses only implemented and partial, and a declared status that
+  // no entry carries is not a defect.
   const inCatalogue = [...new Set([...CATALOGUE.byId.values()].map((e) => e.status))].sort();
-  assert.deepEqual(inCatalogue, [...DECLARED_STATUSES].sort(),
-    `the catalogue uses statuses this driver does not declare: ${inCatalogue.join(', ')}`);
+  const undeclared = inCatalogue.filter((s) => !DECLARED_STATUSES.includes(s));
+  assert.deepEqual(undeclared, [],
+    `the catalogue uses statuses this driver does not declare: ${undeclared.join(', ')}`);
+  assert.ok(inCatalogue.includes('implemented'), 'no entry is implemented; this check would be vacuous');
 });
 
 test('a partial property is refused, and told it is half-measured rather than unbuilt', () => {
   // FACT, and the point of the whole change: `partial` is REFUSED. An extractor
   // exists and has measured something; the policy is asking for the whole claim.
-  // Two entries carry it -- one of them, unobservable.secret-buffer-residue, is
-  // the one compiler/eval/residue-tracer measured on 2026-09-12.
-  for (const id of ['notappear.forbidden-external-call', 'unobservable.secret-buffer-residue']) {
+  // unobservable.secret-buffer-residue is the one compiler/eval/residue-tracer
+  // measured on 2026-09-12. The other example was notappear.forbidden-external-call
+  // until 2026-12-07, when elf.symbol-table answered its object and linked
+  // checkpoints and it was promoted; configured.lto-and-toolchain became partial
+  // the same day and took its place here.
+  for (const id of ['configured.lto-and-toolchain', 'unobservable.secret-buffer-residue']) {
     const entry = CATALOGUE.byId.get(id);
     assert.ok(entry, `${id} is no longer in the catalogue`);
     assert.equal(entry.status, 'partial', `${id} is ${entry.status}, not partial; update this test`);
@@ -218,16 +233,20 @@ test('a partial property is refused, and told it is half-measured rather than un
 
 test('declaring partial did not make any property reachable that was not', () => {
   // The danger a vocabulary change carries is that it turns a refusal into a
-  // pass. Measured over the whole catalogue rather than argued: exactly twelve
-  // entries are reachable, and none of them is a partial one. (Seven until
-  // 2026-12-07. That day origin.generated-code and origin.external-library were
-  // promoted, and origin.crypto-implementation became partial and is NOT among
-  // them -- which is this test doing its job; then survive.audit-record,
-  // survive.bounds-check and survive.input-validation were measured.)
+  // pass. Measured over the whole catalogue rather than argued: exactly
+  // twenty-one entries are reachable, and none of them is a partial one. (Seven
+  // until 2026-12-07. That day origin.generated-code and origin.external-library
+  // were promoted, and origin.crypto-implementation became partial and is NOT
+  // among them -- which is this test doing its job; then survive.audit-record,
+  // survive.bounds-check and survive.input-validation were measured, making
+  // twelve; then the artefact readers in compiler/elf-verifier promoted seven
+  // must-not-appear and must-remain-unobservable entries and two
+  // must-be-configured ones, while configured.lto-and-toolchain became partial
+  // and is not among them either.)
   const reachable = [...CATALOGUE.byId.values()]
     .filter((e) => checkProperties([{ id: e.id, kind: e.kind }], CATALOGUE).entries[0].verdict === 'reachable')
     .map((e) => e.id).sort();
-  assert.equal(reachable.length, 12, `reachable: ${reachable.join(', ')}`);
+  assert.equal(reachable.length, 21, `reachable: ${reachable.join(', ')}`);
   for (const id of reachable) {
     assert.equal(CATALOGUE.byId.get(id).status, 'implemented',
       `${id} is reachable but its status is not implemented`);
@@ -277,9 +296,25 @@ test('no kind in the shipped catalogue is "none" today, and must-survive is impl
 });
 
 test('a property with no extractor of its own is still refused, now by property and not by kind', () => {
-  const r = checkProperties([{ id: 'unobservable.secret-literal', kind: 'must-remain-unobservable' }], CATALOGUE);
+  // On a synthetic catalogue since 2026-12-07, when unobservable.secret-literal --
+  // the real example this used -- was implemented and no unimplemented entry was
+  // left. The shape is the one that matters: a kind that HAS an implementation,
+  // and an entry of that kind that has none.
+  const synthetic = {
+    kindCoverage: { 'must-survive': 'partial -- one extractor, measured' },
+    byId: new Map([
+      ['synth.live', { id: 'synth.live', kind: 'must-survive', status: 'implemented', extractor: 'ir.synthetic',
+        checkpoints: [{ checkpoint: 'pre-opt-ir', status: 'implemented', extractor: 'ir.synthetic' }] }],
+      ['synth.dead', { id: 'synth.dead', kind: 'must-survive', status: 'unimplemented', extractor: null,
+        checkpoints: [{ checkpoint: 'pre-opt-ir', status: 'unimplemented', extractor: null }] }],
+    ]),
+  };
+  assert.equal(kindHasAnyImplementation(synthetic, 'must-survive'), true);
+  const r = checkProperties([{ id: 'synth.dead', kind: 'must-survive' }], synthetic);
   assert.equal(r.entries[0].verdict, 'property-unimplemented');
   assert.equal(r.findings[0].id, 'VG-CFG-018');
+  assert.equal(checkProperties([{ id: 'synth.live', kind: 'must-survive' }], synthetic).entries[0].verdict, 'reachable',
+    'the implemented sibling must pass, or the refusal above says nothing');
 });
 
 test('asking for an implemented property at a checkpoint it is not implemented at is a finding', () => {
@@ -295,7 +330,9 @@ test('several requested properties are all reported, not just the first', () => 
   const r = checkProperties([
     { id: 'survive.secure-wipe', kind: 'must-survive' },
     { id: 'survive.no-such-thing', kind: 'must-survive' },
-    { id: 'unobservable.secret-literal', kind: 'must-remain-unobservable' },
+    // partial, and refused as such (unobservable.secret-literal until it was
+    // implemented on 2026-12-07)
+    { id: 'unobservable.secret-buffer-residue', kind: 'must-remain-unobservable' },
   ], CATALOGUE);
   assert.equal(r.requested, 3);
   assert.equal(r.checked, 3);
@@ -384,9 +421,11 @@ test('a policy naming an unknown property is exit 3, not exit 0', () => {
   assert.equal(rec.record.build.shipping.attempted, false);
 });
 
-test('a policy naming a property nothing implements is exit 3, not exit 0', () => {
+test('a policy naming a property the catalogue does not mark implemented is exit 3, not exit 0', () => {
+  // A partial entry since 2026-12-07: the unimplemented one this used,
+  // unobservable.secret-literal, was implemented that day and none is left.
   const fx = makePropertyFixture('e2e-prop-unimplemented', [
-    { id: 'unobservable.secret-literal', kind: 'must-remain-unobservable' },
+    { id: 'unobservable.secret-buffer-residue', kind: 'must-remain-unobservable' },
   ]);
   const r = runDriver(['-c', 'hello.c', '-O2', '-o', 'out.o'], { cwd: fx.src });
   assert.equal(r.status, 3, r.stderr);

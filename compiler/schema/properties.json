@@ -3,7 +3,7 @@
   "title": "The security properties this directory knows how to ask about, and which of them anything actually implements",
   "readMeFirst": [
     "This file is a catalogue, not a claim of coverage. Most entries have extractor: null and status: unimplemented, and that is the point: a policy that names a property with no reachable checkpoint has to be exit 3, and a caller can only know that if this file says which properties those are.",
-    "status has FOUR values, and this sentence said three until 2026-08-18 while the file below already used the fourth. 'implemented' means an extractor exists and a fixture in this repository measures this property in this configuration. 'candidate' means the extractor exists and would take this configuration, but nothing here has measured it, so nobody should quote it as evidence. 'unimplemented' means there is no extractor at all. 'partial' means an extractor measures part of what the title claims and the entry's statusDetail says which part -- it is used by three entries (notappear.forbidden-external-call; since 2026-09-12 unobservable.secret-buffer-residue; since 2026-12-07 origin.crypto-implementation), and it was used by exactly one when this paragraph was written, which is how a fourth value stayed unlisted: a reader checking the vocabulary against the catalogue would have to count all 24 entries to notice. Current distribution, recomputed rather than remembered: implemented 12, unimplemented 8, candidate 1, partial 3. It was implemented 9 / unimplemented 10 / candidate 2 / partial 3 earlier the same day, until IrCheckpoints gained ir.required-callee and ir.dominating-call and survive.audit-record, survive.input-validation and survive.bounds-check were measured. It was implemented 7 / unimplemented 13 / candidate 2 / partial 2 until 2026-12-07, when compiler/link-wrapper gained readers for the three origin.* entries (two implemented, one partial), and implemented 7 / unimplemented 14 / candidate 2 / partial 1 until 2026-09-12, when unobservable.secret-buffer-residue became the second partial.",
+    "status has FOUR values, and this sentence said three until 2026-08-18 while the file below already used the fourth. 'implemented' means an extractor exists and a fixture in this repository measures this property in this configuration. 'candidate' means the extractor exists and would take this configuration, but nothing here has measured it, so nobody should quote it as evidence. 'unimplemented' means there is no extractor at all. 'partial' means an extractor measures part of what the title claims and the entry's statusDetail says which part -- it is used by three entries (notappear.forbidden-external-call; since 2026-09-12 unobservable.secret-buffer-residue; since 2026-12-07 origin.crypto-implementation), and it was used by exactly one when this paragraph was written, which is how a fourth value stayed unlisted: a reader checking the vocabulary against the catalogue would have to count all 24 entries to notice. Current distribution, recomputed rather than remembered: implemented 21, unimplemented 0, candidate 0, partial 3. It was implemented 12 / unimplemented 8 / candidate 1 / partial 3 earlier on 2026-12-07, until compiler/elf-verifier gained elf.forbidden-bytes and elf.symbol-table (seven entries promoted at the object and linked checkpoints) and artifact.call-sites and artifact.toolchain-identity (configured.stack-protector and configured.sanitizer implemented, configured.lto-and-toolchain partial). It was implemented 9 / unimplemented 10 / candidate 2 / partial 3 earlier the same day, until IrCheckpoints gained ir.required-callee and ir.dominating-call and survive.audit-record, survive.input-validation and survive.bounds-check were measured. It was implemented 7 / unimplemented 13 / candidate 2 / partial 2 until 2026-12-07, when compiler/link-wrapper gained readers for the three origin.* entries (two implemented, one partial), and implemented 7 / unimplemented 14 / candidate 2 / partial 1 until 2026-09-12, when unobservable.secret-buffer-residue became the second partial.",
     "observeAt is per checkpoint, not per property, because a property is very often observable at one checkpoint and not at another, and flattening that into a single list is how a partial check comes to look like a whole one."
   ],
   "extractors": {
@@ -100,13 +100,14 @@
       "checkpoints": [
         "invocation"
       ],
-      "counts": "Tokens of the normalised command line, matched against policy.flags.required (VG-CFG-004), policy.flags.forbidden (VG-CFG-002) and policy.flags.optLevels (VG-CFG-003). Response files are expanded first, and a response file that cannot be read is exit 3 rather than a clean command line.",
+      "counts": "Tokens of the normalised command line, matched against policy.flags.required (VG-CFG-004), policy.flags.forbidden (VG-CFG-002) and policy.flags.optLevels (VG-CFG-003). Response files are expanded first, and a response file that cannot be read is exit 3 rather than a clean command line. Since 2026-12-07 it also reads, in order: the last token of the stack-protector family (-Xclang -stack-protector makes it undecided), the effective -fsanitize= set, the last -flto/-fno-lto, the linker (last -fuse-ld=, --ld-path= over it, -Wl,-fuse-ld= undecided) compared with policy.link.allowedLinkers (VG-CFG-023), and the last --target.",
       "whyItIsHere": "This entry was missing while the component it describes was shipped and tested (compiler/driver/lib/flags.mjs, exercised by test/flags.test.mjs and test/driver-e2e.test.mjs). Its absence is why several must-be-configured entries below said `unimplemented` and why the write-up that reads this file would have reported a kind with no implementation at all. The catalogue is a tracked file: an omission here is an untrue statement about the tree it sits in.",
       "discriminates": "A flag that is absent from the command line, from a flag that could not be read. The second is exit 3 and is never reported as the first.",
       "degradationRisk": [
-        "A flag present in one translation unit's command line and absent from another's is two invocations, and this extractor sees one at a time. Only the artefact shows what was actually linked, and the artefact half of this kind has no consumer.",
+        "A flag present in one translation unit's command line and absent from another's is two invocations, and this extractor sees one at a time. Only the artefact shows what was actually linked: artifact.call-sites reads the linked image for stack protector and sanitizers (since 2026-12-07; until then the artefact half of this kind had no consumer).",
         "Matching is against normalised tokens. A flag delivered through an environment variable the driver could not read makes the command line unreadable, which is exit 3 by design rather than a pass.",
-        "The optimisation level is read as written. A build system that rewrites -O2 into -O3 downstream of the recorded invocation is not visible here."
+        "The optimisation level is read as written. A build system that rewrites -O2 into -O3 downstream of the recorded invocation is not visible here.",
+        "LTO and target are read, not compared: policy.toolchain has no key for either."
       ]
     },
     "artifact.hardening-fields": {
@@ -119,7 +120,7 @@
       "whyItIsHere": "The `artifact` checkpoint had no owner, so `policy.artifact.require` was a key the schema accepted and nothing read -- a policy the build ignores while appearing to honour it. This is the reader. It is the artefact half of must-be-configured: invocation.flag-set says what was asked for, this says what was got, and a build can pass the first and fail the second.",
       "discriminates": "Full relocation-readonly from partial. Partial is the state a build regresses into, and a boolean reading reports it as a pass. Also NOT_APPLICABLE from PRESENT: a shared object has no PT_INTERP, and its position independence is a different question rather than a satisfied one.",
       "degradationRisk": [
-        "Four requirement names it accepts are not decided here at all -- stack-protector, fortify, no-debug-path and build-id. Each is exit 3 when a policy requires it, never a pass. Reporting an undecidable requirement as satisfied is the failure this refuses.",
+        "Three requirement names it accepts are not decided here at all -- fortify, no-debug-path and build-id. (Four until 2026-12-07, when stack-protector moved to artifact.call-sites.) Each is exit 3 when a policy requires it, never a pass. Reporting an undecidable requirement as satisfied is the failure this refuses.",
         "A static read cannot see protection a loader or a post-link tool changes at runtime.",
         "The image must parse as ELF64 LSB. Anything else is exit 3 -- could not look -- and never exit 0."
       ]
@@ -138,8 +139,85 @@
         "Flag bits are what the image states. Runtime protection changes are outside a static read."
       ]
     },
+    "artifact.call-sites": {
+      "component": "ArtefactPolicy",
+      "path": "compiler/elf-verifier",
+      "reader": "compiler/elf-verifier/lib/call-sites.mjs",
+      "checkpoints": [
+        "artifact"
+      ],
+      "counts": "per-function calls (E8/E9 rel32, FF15/FF25 rip-relative, PLT stubs decoded to their JUMP_SLOT/GLOB_DAT symbol), within .symtab function boundaries",
+      "discriminates": "a function that calls the guard or the sanitizer entry from one that does not, and an image where no control is guarded (exit 3) from one where a subject is unguarded (exit 2)",
+      "degradationRisk": [
+        "Stripped images have no .symtab and are exit 3: function boundaries are not read from .dynsym or heuristics.",
+        "Unrecognised call forms (IFUNC/IRELATIVE PLT, calls through a function-pointer variable) are missed, not misattributed: whole-image cross-check against objdump on 2026-12-07 found 0 invented calls and 6,537 missed functions, all of those two forms.",
+        "x86-64 only. Another e_machine is exit 3 for the questions this extractor answers.",
+        "UBSan in trap mode (-fsanitize-trap) leaves no runtime and no handler call on either compiler (measured), so neither its presence nor its absence is decided here."
+      ]
+    },
+    "artifact.toolchain-identity": {
+      "component": "ArtefactPolicy",
+      "path": "compiler/elf-verifier",
+      "reader": "compiler/elf-verifier/lib/configured.mjs",
+      "checkpoints": [
+        "artifact"
+      ],
+      "counts": "e_machine/EI_CLASS/EI_DATA; .comment producers and LLD linker mark; NT_GNU_GOLD_VERSION; LTO witnesses",
+      "discriminates": "a target, linker or LTO setting the policy asked for from one it did not, where the image carries a mark that decides it; where it carries none, the reading is exit 3",
+      "degradationRisk": [
+        "GNU ld writes no linker mark: an allowedLinkers question on a bfd link is exit 3, never PRESENT and never ABSENT.",
+        "LTO is one-sided: a witness (ld-temp.o, <artificial>, -fltrans in .GCC.command.line) proves LTO, and its absence decides nothing, because ThinLTO via lld and any LTO via GNU ld leave none.",
+        "Producer strings in .comment can be stripped (objcopy --remove-section); the no-comment row reads NOT_OBSERVED."
+      ]
+    },
+    "elf.forbidden-bytes": {
+      "component": "ArtefactScan",
+      "path": "compiler/elf-verifier",
+      "reader": "compiler/elf-verifier/lib/byte-scan.mjs",
+      "commandLine": "compiler/elf-verifier/forbidden-bytes.mjs",
+      "checkpoints": [
+        "object",
+        "linked"
+      ],
+      "counts": "Occurrences of each forbidden byte sequence -- text looked for in UTF-8, UTF-16LE and UTF-32LE, or raw bytes given as hex:, at least 4 bytes -- in the whole file as stored, every section and the debug sections included, and in every SHF_COMPRESSED (zlib, zstd) or GNU .zdebug_* section after decompression. A needle not present whole but covered by pieces of at least 4 bytes, each present somewhere in the file, is counted as FRAGMENTS rather than as absent. The checkpoint is read from e_type: ET_REL is object, ET_EXEC and ET_DYN are linked.",
+      "controlRule": "At least one control sequence is REQUIRED and must be found (--expect anywhere, --expect-debug inside a .debug_*/.zdebug_* section, --expect-nondebug outside one). No control, or a control not found: BROKEN, exit 3, and any hits are reported as unverified rather than as hits. A section that could not be read -- unknown Elf64_Chdr.ch_type, no decoder for its compression in this runtime, a stream that does not decode or decodes to a size other than the header declares, a section past the end of the file, a .zdebug_* section without its ZLIB magic -- is INCOMPLETE, exit 3; a missing control in such a file is INCOMPLETE too, because the control may be in the section that was not read.",
+      "discriminates": "A needle the compiler or linker removed from one still in the file, at both checkpoints, both directions measured on clang-18 and gcc-13 at -O0 and -O2 over real C (compiler/elf-verifier/scan-matrix.mjs, 820 readings). Also a needle stored only inside compressed debug sections from an absent one: measured, the raw scan this replaces reads such a file CLEAN and this reader reads HITS with every hit marked decompressed.",
+      "degradationRisk": [
+        "Only the needles given are looked for. A secret nobody listed is not found; a forbidden-string check is exactly as good as its list, and that is a property of the oracle that no extractor can repair.",
+        "A value that is not stored as the needle's bytes reads CLEAN: anything computed at run time (arithmetic, XOR, base64 or hex text of the bytes, a value assembled from parts).",
+        "Pieces under 4 bytes are not looked for, and wide (UTF-16LE/UTF-32LE) needles are not looked for as pieces. Measured: gcc-13 stores a stack array initialised from a string literal as immediates in .text, 2 to 8 pieces, at -O0 and at -O2 for most lengths (FRAGMENTS); clang-18 keeps the same arrays contiguous in .rodata.str1.16 (HITS). Without the piece search every one of those gcc rows would have read CLEAN.",
+        "FRAGMENTS is exit 3 and never CLEAN, but it is also never a hit: a cover by pieces can occur by chance in a large file. On this matrix it appeared in none of the 288 rows where the needle was removed, which is a statement about these sources only.",
+        "zstd is decompressed only where the runtime has zlib.zstdDecompressSync: measured, node 24.14.1 has it and node 18.19.1 does not, and the 16 zstd cells read INCOMPLETE under node 18 and HITS/CLEAN under node 24. That is fail-closed, but the same file can read differently under two runtimes. Other node versions, including the one ci.yml installs, were not run.",
+        "Only the one file given is read. Split DWARF (.dwo, .dwp), a separate debug file reached by .gnu_debuglink, the members of an archive (.a is not ELF and is exit 3), and anything the image loads at run time are outside it.",
+        "Encodings other than UTF-8, UTF-16LE and UTF-32LE are not looked for (UTF-16BE, UTF-32BE, legacy code pages for non-ASCII text).",
+        "One machine: Ubuntu 24.04 under WSL2, x86-64, clang 18.1.3, gcc 13.3.0, GNU ld 2.42. No lld, gold or mold link, no LTO, no other architecture."
+      ]
+    },
+    "elf.symbol-table": {
+      "component": "ArtefactScan",
+      "path": "compiler/elf-verifier",
+      "reader": "compiler/elf-verifier/lib/symbols.mjs",
+      "commandLine": "compiler/elf-verifier/symbol-scan.mjs",
+      "checkpoints": [
+        "object",
+        "linked"
+      ],
+      "counts": "Two questions. DEFINED: FUNC and GNU_IFUNC symbols with st_shndx != SHN_UNDEF in .symtab and .dynsym whose name, after a version suffix (@...) is stripped, is the forbidden name or a compiler clone of it (.part.N, .constprop.N, .cold, .llvm.N); --exported-only narrows this to .dynsym in a linked image and to GLOBAL/WEAK DEFAULT/PROTECTED symbols in an object. REFERENCED: at object, relocations against an undefined symbol of that name, plus an undefined symbol with no relocation, optionally only those whose r_offset lies in [st_value, st_value+st_size) of one named FUNC symbol in the same section; at linked, undefined entries in .dynsym (imports), with their R_X86_64_JUMP_SLOT / GLOB_DAT / 64 relocations recorded.",
+      "controlRule": "At least one control is REQUIRED and must be found by the same criterion: an endpoint that must be defined, or a symbol that must be referenced; at object a control may be scoped to a function as function::symbol. No control or a control not found: BROKEN, exit 3. DEFINED on a file with no .symtab (stripped): BROKEN unless --exported-only. A .symtab or relocation section that runs past the end of the file: BROKEN (defined) / NOT_OBSERVED (referenced). REFERENCED on a static image, on a symbol defined inside the image, inside a function that is not defined, or where SHT_REL relocations are present: NOT_OBSERVED, exit 3. Function scoping at linked: refused, exit 4.",
+      "discriminates": "A kept endpoint from one the compiler removed (vg_debug_dump_state, static and called once: HITS at -O0, CLEAN at -O2 on both compilers, at object and linked; vg_debug_shell, static but __attribute__((used)): HITS at both levels). A forbidden import still present from one the optimiser folded away (system behind a static constant 0: HITS at -O0, CLEAN at -O2 at object, linked and linked -fno-plt), with an inverted control in the same object -- the same forbidden symbol still referenced from a co-resident function -- which held in every row.",
+      "degradationRisk": [
+        "A name is not code. A static function inlined into its caller has no symbol and reads CLEAN under DEFINED while its body is still in the caller; measured for vg_debug_dump_state at -O2 on both compilers. That is the right answer for an ENTRY POINT only if nothing that is still an entry point reaches the inlined body, and this extractor does not decide reachability.",
+        "Renaming under FORTIFY: gcc-13 predefines _FORTIFY_SOURCE when it optimises, and at -O2 replaced strcpy with __strcpy_chk (measured; clang-18 did not). A policy that forbids only strcpy reads CLEAN there; the list has to carry both names.",
+        "A call with no named import is invisible: a pointer from dlsym, a system call in inline assembly, and any direct call inside a statically linked image (that last one reads NOT_OBSERVED, not CLEAN). Direct call targets are not decoded.",
+        "A stripped image answers DEFINED only for exported names (--exported-only). The full question reads BROKEN there, measured on both compilers.",
+        "Symbol versions are not compared: an import of system at any version is the same name.",
+        "At linked no attribution to a function is attempted, so the inverted control there is a different import in the same image (getenv), not the forbidden symbol in a co-resident function. The same-symbol inverted control exists only at object.",
+        "One machine: Ubuntu 24.04 under WSL2, x86-64, clang 18.1.3, gcc 13.3.0, GNU ld 2.42, glibc's dynamic linking. No lld, gold, mold or LTO link."
+      ]
+    },
     "_notAnExtractor.artifactByteScan": {
-      "whyThisIsNotListedAsAnExtractor": "compiler/elf-verifier scans artefact bytes for forbidden sequences against required control sequences, and that machinery works -- a control string absent from the image makes the scan BROKEN at exit 3 rather than clean, which is the whole point of requiring controls. It is NOT registered as an extractor for notappear.test-credential, notappear.internal-url, unobservable.secret-literal or unobservable.stale-credential. Until 2026-09-15 the reason given here was a gap in the FIXTURES rather than in the code: every fixture in the matrix that carried the control string also carried the forbidden string, so the scanner had been shown to report a hit and to refuse a broken control, and had never once been shown to report CLEAN with a live control and a forbidden string configured. THAT GAP IS CLOSED. The generator now builds a clean row -- clean.c is fixture.c with the planted line deleted, linked under the hardened row flags -- and compiler/elf-verifier/test/artefact-scan-verdicts.test.mjs measures all three verdicts against real images: CLEAN on clean, HITS on hardened and unhardened, BROKEN on wx-on, which carries no control. What is left is REGISTRATION, and it was hidden behind the fixture gap rather than caused by it. checkpointOwners.object says the must-not-appear and must-remain-unobservable questions are not answered at that checkpoint because they need a forbidden-string extractor that does not exist, and checkpointOwners.linked says the same of the forbidden-string half there. Both are statements about what is REGISTERED, not about what runs: the scan runs. Registering it would take an extractor id of its own, and it would answer only half of what these four entries ask -- they name observeAt object AND linked, the scan reads a linked image, and no reader in this tree opens a relocatable for this question. A second reason survives too: the sequence the scan finds is planted by the generator, so what is measured is the scanner three branches and not its ability to find a secret nobody planted. Measured 2026-08-16 and re-measured 2026-09-15; the fixture generator is compiler/elf-verifier/artefact-fixtures.sh."
+      "whyThisIsNotListedAsAnExtractor": "compiler/elf-verifier scans artefact bytes for forbidden sequences against required control sequences, and that machinery works -- a control string absent from the image makes the scan BROKEN at exit 3 rather than clean, which is the whole point of requiring controls. It is NOT registered as an extractor for notappear.test-credential, notappear.internal-url, unobservable.secret-literal or unobservable.stale-credential. Until 2026-09-15 the reason given here was a gap in the FIXTURES rather than in the code: every fixture in the matrix that carried the control string also carried the forbidden string, so the scanner had been shown to report a hit and to refuse a broken control, and had never once been shown to report CLEAN with a live control and a forbidden string configured. THAT GAP IS CLOSED. The generator now builds a clean row -- clean.c is fixture.c with the planted line deleted, linked under the hardened row flags -- and compiler/elf-verifier/test/artefact-scan-verdicts.test.mjs measures all three verdicts against real images: CLEAN on clean, HITS on hardened and unhardened, BROKEN on wx-on, which carries no control. What is left is REGISTRATION, and it was hidden behind the fixture gap rather than caused by it. checkpointOwners.object says the must-not-appear and must-remain-unobservable questions are not answered at that checkpoint because they need a forbidden-string extractor that does not exist, and checkpointOwners.linked says the same of the forbidden-string half there. Both are statements about what is REGISTERED, not about what runs: the scan runs. Registering it would take an extractor id of its own, and it would answer only half of what these four entries ask -- they name observeAt object AND linked, the scan reads a linked image, and no reader in this tree opens a relocatable for this question. A second reason survives too: the sequence the scan finds is planted by the generator, so what is measured is the scanner three branches and not its ability to find a secret nobody planted. Measured 2026-08-16 and re-measured 2026-09-15; the fixture generator is compiler/elf-verifier/artefact-fixtures.sh.",
+      "retired": "RETIRED 2026-12-07. The registration this note said was missing now exists, as a new reader rather than as this scan registered under a new id: elf.forbidden-bytes (compiler/elf-verifier/lib/byte-scan.mjs). Both objections above are answered by it. The object checkpoint has a reader -- it opens a relocatable as well as a linked image, and decides which from e_type. The needles reach the artefact the way C code puts them there (compiler/elf-verifier/scan-matrix.mjs builds real C with clang-18 and gcc-13), not as a line a generator planted. The residual point survives and moved to elf.forbidden-bytes.degradationRisk: only the needles a policy lists are looked for. The text above is kept as it was, because a reader of the old reason would otherwise have no way to see that the answer moved."
     },
     "linked.secret-residue": {
       "component": "ResidueTracer",
@@ -218,18 +296,18 @@
     "ast": "IntentGate (compiler/clang-plugin) classifies a lexical finding as Confirmed, Rejected or Refined and derives requirements from it. It does not yet record property STATE at this checkpoint, so no property below names ast as its observation point.",
     "pre-opt-ir": "IrCheckpoints (compiler/llvm-pass).",
     "after-pass": "PropertyObserver (compiler/pass-instrumentation/observer), which records (pass, IR unit) pairs and the whole state history.",
-    "object": "Partially owned. compiler/elf-verifier reads objects and linked images for the INTRODUCTION question -- what appeared that no permitted origin explains. It does not yet answer the must-not-appear or must-remain-unobservable questions at THIS checkpoint, which need a forbidden-string extractor and an artefact-side secret-residue extractor, neither of which exists. Corrected 2026-09-12: a secret-residue extractor does now exist, but it reads a running process and is registered at `process`, not here -- it was registered at `linked` for part of that same day, before the word `process` existed; checkpointOwners.linked below carries that retraction -- so the object half of both questions is still unanswered.",
-    "linked": "compiler/elf-verifier, same scope and same limit as object. Corrected twice on 2026-09-12. The first correction said the linked image has a SECOND reader now, compiler/eval/residue-tracer, which runs it and looks for a known tracer in memory at a defined stop. The second withdraws that: running an image is not reading it, and the only reason that reader was filed here was that the checkpoint enum had no word for an observation taken from a running process. It has one now -- see `process` below -- and the reader has moved to it. So this checkpoint is owned by compiler/elf-verifier alone again, and NEITHER half of the must-remain-unobservable question is answered here: not the forbidden-string half, which still has no extractor, and not the residency half, which is answered one checkpoint further on. Recording the retraction rather than editing the first sentence away, because a reader of the old line would otherwise have no way to see that the answer moved. Added 2026-12-07: compiler/link-wrapper is a second reader at this checkpoint, for the must-originate-from kind only. It reads the link map it made lld write and the linker's own input trace, and answers where a named definition came from (linked.symbol-provider), whether a recorded generated object is the recorded bytes (linked.generated-object-digest), and whether an opened file with a pinned basename is the pinned bytes (linked.opened-file-digest). It answers neither half of the must-remain-unobservable question either.",
+    "object": "Partially owned. compiler/elf-verifier reads objects and linked images for the INTRODUCTION question -- what appeared that no permitted origin explains. It does not yet answer the must-not-appear or must-remain-unobservable questions at THIS checkpoint, which need a forbidden-string extractor and an artefact-side secret-residue extractor, neither of which exists. Corrected 2026-09-12: a secret-residue extractor does now exist, but it reads a running process and is registered at `process`, not here -- it was registered at `linked` for part of that same day, before the word `process` existed; checkpointOwners.linked below carries that retraction -- so the object half of both questions is still unanswered. Corrected 2026-12-07: the forbidden-string half now has an extractor here, elf.forbidden-bytes (compiler/elf-verifier/lib/byte-scan.mjs), which opens a relocatable as well as a linked image, and the symbol-table half of must-not-appear has elf.symbol-table (compiler/elf-verifier/lib/symbols.mjs). The residency half is still answered only at `process`.",
+    "linked": "compiler/elf-verifier, same scope and same limit as object. Corrected twice on 2026-09-12. The first correction said the linked image has a SECOND reader now, compiler/eval/residue-tracer, which runs it and looks for a known tracer in memory at a defined stop. The second withdraws that: running an image is not reading it, and the only reason that reader was filed here was that the checkpoint enum had no word for an observation taken from a running process. It has one now -- see `process` below -- and the reader has moved to it. So this checkpoint is owned by compiler/elf-verifier alone again, and NEITHER half of the must-remain-unobservable question is answered here: not the forbidden-string half, which still has no extractor, and not the residency half, which is answered one checkpoint further on. Recording the retraction rather than editing the first sentence away, because a reader of the old line would otherwise have no way to see that the answer moved. Added 2026-12-07: compiler/link-wrapper is a second reader at this checkpoint, for the must-originate-from kind only. It reads the link map it made lld write and the linker's own input trace, and answers where a named definition came from (linked.symbol-provider), whether a recorded generated object is the recorded bytes (linked.generated-object-digest), and whether an opened file with a pinned basename is the pinned bytes (linked.opened-file-digest). It answers neither half of the must-remain-unobservable question either. Corrected 2026-12-07: the forbidden-string half of must-remain-unobservable and the string- and symbol-shaped must-not-appear entries are answered here now, by elf.forbidden-bytes and elf.symbol-table. The residency half is still one checkpoint further on, at `process`.",
     "invocation": "compiler/driver normalises the command line, including the tokens behind -Xclang, -Wl, and a response file, and checks flags.required / flags.forbidden / flags.optLevels against the policy -- and the environment override that edits the line before clang sees it. That is the must-be-configured kind, at this checkpoint, implemented.",
-    "artifact": "compiler/elf-verifier reads the finished binary structurally (Elf64_Ehdr / Elf64_Phdr / dynamic entries) rather than by parsing a tool's prose. Corrected 2026-08-16: this said policy.artifact.require has no consumer, and it now has one -- lib/artifact-policy.mjs decides PIE, NX, full RELRO and writable-executable sections, and artefact-require.mjs is its command line. Four of the names a policy may use are still not decided here (stack-protector, fortify, no-debug-path, build-id) and each is exit 3 when required rather than a pass, so the checkpoint is owned but not completely.",
+    "artifact": "compiler/elf-verifier reads the finished binary structurally (Elf64_Ehdr / Elf64_Phdr / dynamic entries) rather than by parsing a tool's prose. Corrected 2026-08-16: this said policy.artifact.require has no consumer, and it now has one -- lib/artifact-policy.mjs decides PIE, NX, full RELRO and writable-executable sections, and artefact-require.mjs is its command line. Three of the names a policy may use are still not decided here (fortify, no-debug-path, build-id) and each is exit 3 when required rather than a pass, so the checkpoint is owned but not completely. Since 2026-12-07 stack protection and sanitizers are decided here by call sites with a required control (artifact.call-sites), and target, linker and LTO witnesses are read by artifact.toolchain-identity.",
     "process": "compiler/eval/residue-tracer. Added 2026-09-12 with the checkpoint word itself, by user adjudication of the request recorded in interfaceExtensionsRequested.checkpoints below. It executes the linked image, stops it at the return of the function that owned the secret, and reads the stack window, the general-purpose registers and xmm0-15 from outside the process. It is the only owner in this table that does not read a file, and the only one whose answer is about one instant rather than about bytes that sit still: the same image observed at a different stop may answer differently, and a reading here is therefore residency at that stop and never secrecy. It answers the residency half of must-remain-unobservable for one entry (unobservable.secret-buffer-residue). The strings half belongs at object and linked and is unanswered at both. NOTHING IN THIS REPOSITORY HAS EVER EMITTED AN OBSERVATION AT THIS CHECKPOINT. The sentences above are true of what the lane MEASURES and not of the record machinery: compiler/eval/residue-tracer writes plain rows like every other compiler/eval lane, and no observation record here carries checkpoint `process`. Written out because a reader of this table cannot otherwise tell \"an extractor is registered here\" from \"an emitter has produced one here\", and this file draws that distinction everywhere else."
   },
   "kindCoverage": {
     "must-survive": "full -- every must-survive entry is implemented (since 2026-12-07; partial before, with two extractors), by four extractors: ir.wipe-effect, ir.guarded-call, ir.required-callee and ir.dominating-call. Full means every ENTRY, not every checkpoint: all six are measured at pre-opt-ir and after-pass only, none at object, and the ast checkpoint survive.input-validation lists is unimplemented. Each entry still carries its own degradationRisk, and none of them is a claim beyond the configurations its evidence names",
-    "must-not-appear": "partial -- one extractor at IR checkpoints, and one structural extractor at the linked image for the writable-executable question, measured in both directions on 2026-08-16. The string-shaped entries in this kind are still unimplemented, but NOT for the reason recorded here until 2026-09-15. That reason was the fixture matrix: every image in it that carried the control string also carried the forbidden one, so a clean scan under a live control had never been observed. The matrix now builds a clean row and all three verdicts are measured against real linked artefacts. What is left is what checkpointOwners.object and checkpointOwners.linked have said all along and the fixture gap was hiding: no forbidden-string EXTRACTOR is registered at either checkpoint, and the object half -- a relocatable, before the link -- has no reader at all. See _notAnExtractor.artifactByteScan",
+    "must-not-appear": "full -- every must-not-appear entry is implemented (since 2026-12-07). Four extractors: ir.forbidden-callee at the IR checkpoints, artifact.section-flags at the linked image for the writable-executable question, and at the object and linked checkpoints elf.forbidden-bytes for the string-shaped entries and elf.symbol-table for the symbol-shaped ones. Full means every ENTRY: each is a claim about the needles or names a policy lists and the configurations its evidence names, measured on one machine with clang-18 and gcc-13 and GNU ld. Until 2026-12-07 this line read partial, because no forbidden-string extractor was registered at either artefact checkpoint and the object checkpoint had no reader at all; see _notAnExtractor.artifactByteScan, now retired",
     "must-originate-from": "partial -- compiler/elf-verifier classifies symbols, sections and initialisers into source-derived / generator-derived / dependency-derived / toolchain-derived / linker-generated / runtime-support, with a toolchain baseline keyed on (toolchain digest, flag set, link form) and six negative controls at Unexplained = 0. That classifier answers INTRODUCTION and no property below is declared against it. Since 2026-12-07 the ATTRIBUTION question this kind asks -- did a definition, or an opened file, come from the origin the policy approved -- has a reader of its own: compiler/link-wrapper, at `linked`, with three extractors (linked.symbol-provider, linked.generated-object-digest, linked.opened-file-digest). origin.generated-code and origin.external-library are implemented against them; origin.crypto-implementation is partial, because cryptographic code inlined into its caller is not a definition and is not attributed. The driver does not invoke the link wrapper: a policy that names an origin.* property is reachable in this catalogue because a reader exists at `linked`, and the reading itself comes from running compiler/link-wrapper/vg-link.mjs on the link",
-    "must-be-configured": "partial -- compiler/driver checks required, forbidden and optimisation-level flags at the invocation checkpoint, and refuses to call a command line clean when an environment override made it unreadable. Corrected 2026-08-16: the artefact half is no longer absent. PIE, NX and RELRO are read from the finished image, with the partial-RELRO case measured rather than collapsed into a boolean, so this kind now has both what was asked for and what was got. Stack protector and FORTIFY remain undecided here and are exit 3 when a policy requires them",
-    "must-remain-unobservable": "partial -- one of the four entries (unobservable.secret-buffer-residue) has an extractor, and it measures the RESIDENCY half of that entry's oracle only: whether a known tracer is still readable in a running process at a defined stop, on a stock binary, with co-resident controls (compiler/eval/residue-tracer, measured 2026-09-12, recorded at the `process` checkpoint since the word for it was granted later the same day -- at `linked` before that, which is the same measurement under a checkpoint that did not describe it). The strings half -- whether a secret reaches the artefact at all -- has no extractor for any entry of this kind, and the other three entries have neither half. This line read none -- no extractor, no checkpoint, no measurement until 2026-09-12, and that is recorded here because a reader of the old line would otherwise have no way to see that the kind moved"
+    "must-be-configured": "partial -- compiler/driver checks required, forbidden and optimisation-level flags at the invocation checkpoint, and refuses to call a command line clean when an environment override made it unreadable. Corrected 2026-08-16: the artefact half is no longer absent. PIE, NX and RELRO are read from the finished image, with the partial-RELRO case measured rather than collapsed into a boolean, so this kind now has both what was asked for and what was got. FORTIFY remains undecided here and is exit 3 when a policy requires it; stack protector and sanitizers are decided at the artefact by call sites with a control (since 2026-12-07). configured.lto-and-toolchain is partial: GNU ld leaves no linker mark, and an absent LTO witness decides nothing",
+    "must-remain-unobservable": "partial -- three of the four entries (unobservable.secret-literal, unobservable.stale-credential, unobservable.internal-path) are implemented since 2026-12-07, by elf.forbidden-bytes at the object and linked checkpoints: the strings half of the oracle, which is the whole oracle for those three. unobservable.secret-buffer-residue stays partial. Its strings half is read by the same extractor, and its residency half (compiler/eval/residue-tracer, at `process`, measured 2026-09-12) reads one stop of a running process with co-resident controls and is partial itself. Until 2026-12-07 this line said the strings half had no extractor for any entry, and the three entries now implemented had neither half"
   },
   "properties": [
     {
@@ -705,8 +783,8 @@
       "kind": "must-not-appear",
       "title": "A call to a symbol the policy forbids",
       "extractor": "ir.forbidden-callee",
-      "status": "partial",
-      "statusDetail": "Measured at the IR checkpoints. The checkpoints that decide this kind -- object and linked -- have no implementation, so an IR-only clean reading is not an answer and must not be reported as one.",
+      "status": "implemented",
+      "statusDetail": "The checkpoints that decide this kind -- object and linked -- now have a reader, elf.symbol-table (question referenced), measured 2026-12-07 on clang-18 and gcc-13 at -O0 and -O2. At object the count can be scoped to one function, and the control is inverted as this entry's controlRule asks: the same forbidden symbol, system, still referenced from a co-resident function (vg_control_caller::system), which held in every row. system inside vg_subject_maybe, behind a static constant 0: HITS at -O0, CLEAN at -O2 on both compilers, at object, at linked and at linked -fno-plt. At linked the image is read at image granularity, so the control there is a different import (getenv). A static image reads NOT_OBSERVED, exit 3, never CLEAN. The IR readings stand beside these and are no longer the only answer.",
       "observeAt": [
         {
           "checkpoint": "pre-opt-ir",
@@ -722,45 +800,55 @@
         },
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.symbol-table",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.symbol-table",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
-        "counts": "call sites",
-        "detail": "Call sites to the forbidden symbol, resolved from the call instruction, inside one IR function. A non-zero count is the finding.",
-        "unitOfCount": "one IR function",
+        "counts": "call sites at IR; relocations against undefined symbols at object; imports at linked",
+        "detail": "IR: call sites to the forbidden symbol inside one IR function. object: relocations against an undefined symbol of that name, optionally inside one function's [st_value, st_value+st_size). linked: an undefined .dynsym entry of that name, with its JUMP_SLOT or GLOB_DAT relocation recorded. A non-zero count is the finding.",
+        "unitOfCount": "one IR function; one function or the object at object; the image at linked",
         "requiresControl": true,
-        "controlRule": "Inverted for this polarity: the control is a co-resident unit where the forbidden call is certainly still present, which is what shows the extractor can still see one at this optimisation level."
+        "controlRule": "Inverted for this polarity: the control is a co-resident unit where the forbidden call is certainly still present, which is what shows the extractor can still see one at this optimisation level. At object that is the same symbol in another function (function::symbol); at linked, where no attribution to a function is made, it is another import of the same image."
       },
       "degradationRisk": [
-        "See ir.forbidden-callee. The decisive one: the call can arrive after this checkpoint, from a library or from the linker, and nothing here would see it."
+        "See ir.forbidden-callee and elf.symbol-table.",
+        "Measured false clean of a name-based oracle: gcc-13 -O2 replaces strcpy with __strcpy_chk under the _FORTIFY_SOURCE it predefines. strcpy-in-copy reads CLEAN there and __strcpy_chk-in-copy HITS; on clang-18 the opposite. A policy has to list both names.",
+        "A static image has no imports and reads NOT_OBSERVED; a call reached through dlsym or inline assembly has no import and is not seen at all."
       ],
       "evidence": {
         "fixtures": [
-          "$IRCK_LAB/fixtures/authz"
+          "$IRCK_LAB/fixtures/authz",
+          "vgcall_unit.c (object, function-scoped)",
+          "vgcall_subject.c (object, linked, linked -fno-plt, linked -static)"
         ],
         "cells": [
           "notappear-O0",
           "notappear-O2"
         ],
-        "reproduce": "bash compiler/llvm-pass/scripts/run-matrix.sh && python3 compiler/llvm-pass/scripts/check-matrix.py"
+        "reproduce": "bash compiler/llvm-pass/scripts/run-matrix.sh && python3 compiler/llvm-pass/scripts/check-matrix.py",
+        "artefact": {
+          "measuredOn": "2026-12-07",
+          "readings": "object, scoped: system-in-subject HITS at -O0 (2), CLEAN at -O2 (2); system object-wide HITS 4/4 (vg_control_caller, and main where it was inlined). strcpy-in-copy: HITS except gcc-13 -O2 CLEAN; __strcpy_chk-in-copy: CLEAN except gcc-13 -O2 HITS. image: system HITS at -O0 at object, linked (JUMP_SLOT) and linked -fno-plt (GLOB_DAT), CLEAN at -O2 in all three, on both compilers; linked -static NOT_OBSERVED 4/4.",
+          "generator": "compiler/elf-verifier/scan-matrix.mjs",
+          "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+        }
       }
     },
     {
       "id": "notappear.debug-endpoint",
       "kind": "must-not-appear",
       "title": "A debug or diagnostic entry point in a release build",
-      "extractor": "ir.forbidden-callee",
-      "status": "candidate",
-      "statusDetail": "The extractor takes the configuration. Nothing here has measured it, and an endpoint that is a defined symbol rather than a call site is not what this extractor counts.",
+      "extractor": "elf.symbol-table",
+      "status": "implemented",
+      "statusDetail": "Measured 2026-12-07 at object and linked with the extractor the oracle names as the right one, the symbol table, not call sites. Three endpoints and a control (vg_control_endpoint, external) in vgdbg_unit.c, clang-18 and gcc-13 at -O0 and -O2. vg_debug_dump_state (static, called once): HITS at -O0, CLEAN at -O2 on both compilers -- inlined, so no symbol is left. vg_debug_shell (static, __attribute__((used))): HITS at both levels. vg_debug_endpoint (external): HITS at both. A stripped image is BROKEN for this question (12 of 12); with -rdynamic, the exported-only question reads vg_debug_endpoint HITS and the two static ones CLEAN, which is the narrower question .dynsym can answer. The pre-opt-ir reading by ir.forbidden-callee is kept as a candidate and is not this entry's answer.",
       "observeAt": [
         {
           "checkpoint": "pre-opt-ir",
@@ -770,80 +858,98 @@
         },
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.symbol-table",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.symbol-table",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
-        "counts": "call sites at IR; would be defined and exported symbols at object",
-        "detail": "The two are different questions. An endpoint nobody calls is still an endpoint, so the call-site count is the wrong oracle for this property and the object-level symbol table is the right one.",
-        "unitOfCount": "one IR function at IR; the symbol table at object",
+        "counts": "call sites at IR; defined and exported FUNC symbols at object and linked",
+        "detail": "The two are different questions. An endpoint nobody calls is still an endpoint, so the call-site count is the wrong oracle for this property and the symbol table is the right one. A defined FUNC/GNU_IFUNC symbol of the forbidden name or a clone of it is the finding (exit 2); the exported-only form asks only what .dynsym can answer.",
+        "unitOfCount": "one IR function at IR; the symbol table at object and linked",
         "requiresControl": true,
-        "controlRule": "A co-resident endpoint that is expected to be present."
+        "controlRule": "A co-resident endpoint that is expected to be present. Enforced: BROKEN, exit 3, when it is not defined."
       },
       "degradationRisk": [
-        "Counting call sites for a property about reachable entry points is a category error that happens to be cheap. Marked candidate rather than implemented for exactly that reason."
+        "See elf.symbol-table. The decisive one: an inlined static endpoint has no symbol and reads CLEAN while its body is still inside the caller (measured for vg_debug_dump_state at -O2). Whether that body is still reachable from an entry point is not decided here.",
+        "Counting call sites for a property about reachable entry points is a category error that happens to be cheap; that is why pre-opt-ir stays candidate."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "vgdbg_unit.c: object, linked, linked + strip, linked -rdynamic + strip; clang-18 and gcc-13 at -O0 and -O2"
+        ],
+        "readings": "object and linked: vg_debug_dump_state HITS at -O0 (4 of 4), CLEAN at -O2 (4 of 4); vg_debug_shell and vg_debug_endpoint HITS in all 8 each. linked-stripped: BROKEN 12/12. linked-rdynamic-stripped (exported-only): vg_debug_endpoint HITS 4/4, the two static endpoints CLEAN 8/8.",
+        "generator": "compiler/elf-verifier/scan-matrix.mjs",
+        "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+      }
     },
     {
       "id": "notappear.test-credential",
       "kind": "must-not-appear",
       "title": "A credential used by tests survives into a shipped artefact",
-      "extractor": null,
-      "status": "unimplemented",
-      "statusDetail": "A byte-sequence question about an object file. There is no IR reading of it that is not a guess. Corrected 2026-09-14: the rest of this line said nothing in compiler/ reads objects, which checkpointOwners.artifact had already corrected on 2026-08-16 -- compiler/elf-verifier reads the finished image structurally and scans its bytes for forbidden sequences. What keeps this entry unimplemented is that the scan is not registered as an extractor for it, and that the object checkpoint this entry names -- a relocatable object, before the link -- has no reader at all. See _notAnExtractor.artifactByteScan.",
+      "extractor": "elf.forbidden-bytes",
+      "status": "implemented",
+      "statusDetail": "Measured 2026-12-07 at both checkpoints this entry names, on real C rather than a planted string: the credential and the self-test function that uses it sit under #if VG_DEV in vgsec_unit.c, the shape test-only code takes in a real tree, so the dev build (-DVG_DEV=1) carries it and the release build (-DVG_DEV=0) never compiles it. The removal is the PREPROCESSOR's, not the optimiser's; what the clean half shows is the reader reporting CLEAN on a real build with the control live and the needle configured. clang-18 and gcc-13, -O0 and -O2, -g0 and -g, object, linked, and linked with --gc-sections: dev 24/24 HITS, release 24/24 CLEAN, the control found in every row. This answers both objections in extractors._notAnExtractor.artifactByteScan: the object checkpoint has a reader, and the needle reaches the artefact the way C code puts it there. What it does not answer is the third limit, which is the oracle's: only listed values are looked for.",
       "observeAt": [
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
         "counts": "strings",
-        "detail": "Would compare extracted byte sequences against policy.artifact.forbidStrings and report VG-ART-005.",
+        "detail": "Byte sequences from policy.artifact.forbidStrings, or a list file (forbidden-bytes.mjs --forbid-file), against the whole object or linked image, debug and compressed sections included. A whole hit is the finding (VG-ART-005, exit 2). FRAGMENTS and INCOMPLETE are exit 3: neither a finding nor clean.",
         "unitOfCount": "the object, then the linked image",
         "requiresControl": true,
-        "controlRule": "A string that is expected to be present, so that an extractor which has stopped finding anything is distinguishable from an artefact that is clean."
+        "controlRule": "A string that is expected to be present, so that an extractor which has stopped finding anything is distinguishable from an artefact that is clean. Enforced: no control or a control not found is BROKEN, exit 3."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See elf.forbidden-bytes.",
+        "A credential the build computes or decodes at run time is not stored as its bytes and reads CLEAN."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "vgsec_unit.c: {dev, release} x {-g0, -g} x {object, linked, linked --gc-sections}, clang-18 and gcc-13 at -O0 and -O2"
+        ],
+        "readings": "dev: 24 of 24 HITS (.rodata) on both compilers. release: 24 of 24 CLEAN. Control vg-scan-control-banner-0001 found in all 48.",
+        "generator": "compiler/elf-verifier/scan-matrix.mjs",
+        "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+      }
     },
     {
       "id": "notappear.internal-url",
       "kind": "must-not-appear",
       "title": "An internal hostname or URL in a shipped artefact",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "elf.forbidden-bytes",
+      "status": "implemented",
       "observeAt": [
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
@@ -854,9 +960,19 @@
         "controlRule": "As notappear.test-credential."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See elf.forbidden-bytes.",
+        "A host name assembled from parts (a prefix and a domain joined at run time) is not stored whole and reads CLEAN, or FRAGMENTS when every part is at least 4 bytes."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "vgsec_unit.c, as notappear.test-credential"
+        ],
+        "readings": "dev: 24 of 24 HITS (.rodata, .rodata.str1.1 or .rodata.str1.8 by compiler and level). release: 24 of 24 CLEAN.",
+        "generator": "compiler/elf-verifier/scan-matrix.mjs",
+        "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+      },
+      "statusDetail": "Measured on the same builds as notappear.test-credential, but removed by a different stage: the internal host is the dev arm of a C conditional, VG_DEV ? internal URL : public URL, which the COMPILER folds even at -O0, so the release build carries the public URL and not the internal one. dev 24/24 HITS, release 24/24 CLEAN, control found in every row. The needle is the host name, so the finding does not depend on the scheme or the path around it."
     },
     {
       "id": "notappear.writable-executable-section",
@@ -1076,65 +1192,135 @@
       "id": "configured.sanitizer",
       "kind": "must-be-configured",
       "title": "The required sanitizers are enabled, and the forbidden ones are not",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "artifact.call-sites",
+      "status": "implemented",
       "observeAt": [
         {
           "checkpoint": "invocation",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "invocation.flag-set",
+          "status": "implemented",
+          "component": "Driver"
         },
         {
           "checkpoint": "artifact",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "artifact.call-sites",
+          "status": "implemented",
+          "component": "ArtefactPolicy"
         }
       ],
       "oracle": {
-        "counts": "normalised command-line flags, then runtime dependencies of the artefact",
-        "detail": "The two disagree usefully: a flag can be present in one translation unit's command line and absent from another's, and only the artefact shows what was actually linked.",
-        "unitOfCount": "one compiler invocation, then the linked image",
-        "requiresControl": false,
-        "controlRule": "None."
+        "counts": "the effective -fsanitize= set of each normalised command line, then runtime witnesses (init symbols, DT_NEEDED) and per-function instrumentation calls of the linked image",
+        "detail": "Required: the control function must call the sanitizer's entry family (__asan_*, __tsan_*, __msan_*, __ubsan_handle_*) and each named subject is checked the same way. Forbidden: any runtime witness, or any instrumented function outside the sanitizer runtime's own functions, is ABSENT. Runtime definitions alone are not instrumentation: clang's static runtimes define 92 __ubsan_handle_* functions.",
+        "unitOfCount": "one compiler invocation, then one function of the linked image",
+        "requiresControl": true,
+        "controlRule": "For a required sanitizer, the policy names a control function compiled with it; uninstrumented or missing is NOT_OBSERVED (exit 3). A forbidden sanitizer needs no control, but the UBSan trap case keeps a clean read at NOT_OBSERVED."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "UBSan in trap mode (-fsanitize-trap) leaves no runtime and no handler call on either compiler (measured): required reads exit 3, forbidden reads exit 3. Decide it at the invocation.",
+        "leak is runtime-only: no per-function instrumentation exists to count. ASan's built-in LeakSanitizer defines __lsan_* but not __lsan_init and is not counted as leak.",
+        "Function-pointer calls inside sanitizer runtimes are not resolved; this only matters for the RUNTIME_CALLER exclusion, which is by name.",
+        "hwaddress was not measured; memory was measured on clang only (gcc has no MSan).",
+        "Requires libclang-rt-18-dev for the clang rows; without it those rows are skipped (tier B), not passed.",
+        "Invocation reads one line at a time; the per-TU disagreement is visible only at the artefact."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "san-asan-clang",
+          "san-asan-forbid-ubsan-clang",
+          "san-off-clang",
+          "san-mixed-asan-clang",
+          "san-linkonly-asan-clang",
+          "san-ubsan-clang",
+          "san-ubsan-trap-clang",
+          "san-tsan-clang",
+          "san-leak-clang",
+          "san-asan-gcc",
+          "san-asan-forbid-ubsan-gcc",
+          "san-off-gcc",
+          "san-mixed-asan-gcc",
+          "san-linkonly-asan-gcc",
+          "san-ubsan-gcc",
+          "san-ubsan-trap-gcc",
+          "san-tsan-gcc",
+          "san-leak-gcc",
+          "san-msan-clang"
+        ],
+        "readings": "asan/ubsan/tsan/leak/msan required PRESENT, exit 0; mixed-asan (two TUs, one uninstrumented) ABSENT, exit 2, on both compilers; link-only asan: required NOT_OBSERVED, forbidden ABSENT, exit 2; trap mode NOT_OBSERVED both ways, exit 3; forbidding undefined in an ASan image NOT_OBSERVED, exit 3 (not a false finding from the 92 runtime-defined handlers).",
+        "generator": "compiler/elf-verifier/configured-fixtures.mjs"
+      },
+      "statusDetail": "Measured 2026-12-07 at both checkpoints on clang-18.1.3 and gcc-13.3.0, including the disagreement the oracle names: two translation units, one built with -fsanitize=address and one without, linked with the flag. Invocation reads each line's effective set (comma lists, -fno-sanitize= removes, -fno-sanitize=all empties, a sub-check exclusion leaves UBSan on); a forbidden name is matched inside any list, including -Xclang payloads. Only the artefact shows the uninstrumented unit: ABSENT, exit 2, VG-ART-010. Forbidden UBSan with a clean read is exit 3, never a pass, because -fsanitize-trap=undefined leaves the same image."
     },
     {
       "id": "configured.stack-protector",
       "kind": "must-be-configured",
       "title": "Stack protection is on",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "artifact.call-sites",
+      "status": "implemented",
       "observeAt": [
         {
           "checkpoint": "invocation",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "invocation.flag-set",
+          "status": "implemented",
+          "component": "Driver"
         },
         {
           "checkpoint": "artifact",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "artifact.call-sites",
+          "status": "implemented",
+          "component": "ArtefactPolicy"
         }
       ],
       "oracle": {
-        "counts": "normalised command-line flags, then a structural field of the artefact",
-        "detail": "Would be decided at the artefact from the presence of the guard references, never from a tool's summary line, and the record would say which field decided it.",
-        "unitOfCount": "one compiler invocation, then the linked image",
-        "requiresControl": false,
-        "controlRule": "None."
+        "counts": "the effective stack-protector token of the normalised command line, then call sites to the guard-failure function per function of the linked image",
+        "detail": "The guard is counted as a call from the function to __stack_chk_fail (direct rel32, rip-relative GOT, or a PLT stub decoded to its slot), never from a tool's summary line. The record names the table (.symtab) and the per-function call that decided it.",
+        "unitOfCount": "one compiler invocation, then one function of the linked image",
+        "requiresControl": true,
+        "controlRule": "The policy names a control function that is compiled with protection and must carry a guard call. If it is missing, unresolved, or unguarded, the reading is NOT_OBSERVED (exit 3), never ABSENT and never PRESENT."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "Stripped images have no .symtab and are exit 3: function boundaries are not read from .dynsym or heuristics.",
+        "-strong and -basic protect only functions with qualifying locals. A subject without a buffer is legitimately unguarded under them, so subjects must be functions the chosen level protects.",
+        "Unrecognised call forms (IFUNC/IRELATIVE PLT, calls through a function-pointer variable) are missed, not misattributed: whole-image cross-check against objdump on 2026-12-07 found 0 invented calls and 6,537 missed functions, all of those two forms.",
+        "x86-64 only. Another e_machine is exit 3 for this question.",
+        "gcc-13 protects with no flag and clang-18 does not (measured), so an unstated flag at the invocation is a VG-CFG-004 finding when the policy requires one, regardless of the compiler's default.",
+        "-fstack-protector-explicit is accepted by gcc and rejected by clang-18; its effect on gcc was read for last-wins only, not measured per function."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "sp-strong-clang",
+          "sp-off-clang",
+          "sp-mixed-clang",
+          "sp-override-clang",
+          "sp-trap-clang",
+          "sp-stripped-clang",
+          "sp-strong-gcc",
+          "sp-off-gcc",
+          "sp-mixed-gcc",
+          "sp-override-gcc",
+          "sp-trap-gcc",
+          "sp-stripped-gcc",
+          "sp-static-strong-gcc",
+          "sp-static-off-gcc",
+          "sp-static-mixed-gcc",
+          "sp-strong-gcc-lld",
+          "sp-strong-gcc-gold",
+          "sp-mixed-gcc-gold",
+          "sp-strong-gcc-noplt",
+          "sp-strong-gcc-nocet",
+          "sp-strong-clang-lld",
+          "sp-mixed-clang-lld",
+          "sp-strong-clang-cet-lld",
+          "sp-all-clang",
+          "sp-basic-gcc",
+          "sp-default-gcc",
+          "sp-default-clang"
+        ],
+        "readings": "12 protected rows PRESENT/exit 0; 5 mixed rows (control guarded, subject compiled -fno-stack-protector) ABSENT/exit 2 with the subject named; off, override, trap, stripped, static-off and clang-default rows NOT_OBSERVED/exit 3. Both directions on both compilers, dynamic and static, bfd/gold/lld, -fno-plt and CET on and off. Invocation: compiler/driver/test/configured.test.mjs including three live clang-18 cases.",
+        "generator": "compiler/elf-verifier/configured-fixtures.mjs"
+      },
+      "statusDetail": "Measured 2026-12-07 at both checkpoints on clang-18.1.3 and gcc-13.3.0. Invocation: the last of -fstack-protector, -strong, -all, -explicit and -fno-stack-protector decides; -Xclang -stack-protector N makes the reading undecided (exit 3), because it overrides -fno-stack-protector (measured). Artefact: decided per function from call sites to __stack_chk_fail, with a required control function that must carry the guard. ABSENT (exit 2, VG-ART-003) only when the control is guarded and a named subject is not; a missing, unresolved or unguarded control is exit 3. A build with protection off everywhere is therefore exit 3 at the artefact, not exit 2 -- the invocation half is where that case becomes a finding."
     },
     {
       "id": "configured.pie-relro-nx",
@@ -1161,7 +1347,7 @@
       "degradationRisk": [
         "A shared object has no PT_INTERP and its position independence is not the same question as an executable's. The reading is NOT_APPLICABLE there rather than PRESENT, and a caller that treats NOT_APPLICABLE as a pass is reading it wrong.",
         "RELRO has three readings and only one of them is full. A consumer that maps this to a boolean turns the partial case -- the one a build actually regresses into -- into a pass.",
-        "Four of the requirement names this component accepts are not decided by it at all: stack-protector, fortify, no-debug-path and build-id are exit 3 when required, never a pass. They are named here so the absence is in the catalogue rather than only in the source."
+        "Three of the requirement names this component accepts are not decided by it at all: fortify, no-debug-path and build-id are exit 3 when required, never a pass. (Four until 2026-12-07, when stack-protector moved to artifact.call-sites; see configured.stack-protector.) They are named here so the absence is in the catalogue rather than only in the source."
       ],
       "evidence": {
         "measuredOn": "2026-08-16",
@@ -1182,34 +1368,66 @@
       "id": "configured.lto-and-toolchain",
       "kind": "must-be-configured",
       "title": "Link-time optimisation, the target, and the linker are what the policy pinned",
-      "extractor": null,
-      "status": "unimplemented",
-      "statusDetail": "Called out separately because LTO changes what every must-survive property means: it moves effects across translation units, so a property scoped to a unit can become NOT_APPLICABLE for reasons the policy author did not anticipate.",
+      "extractor": "artifact.toolchain-identity",
+      "status": "partial",
+      "statusDetail": "Measured 2026-12-07. Target: implemented at the artefact from e_machine, EI_CLASS and EI_DATA (x86-64, aarch64, riscv64, armv7, i386, ppc64 big-endian, and a mismatch). Linker: compared with policy.link.allowedLinkers at the invocation (VG-CFG-023; --ld-path beats -fuse-ld, -Wl,-fuse-ld= is undecided) and at the artefact, where lld (.comment) and gold (NT_GNU_GOLD_VERSION) are identified and GNU ld leaves no mark, so bfd is never PRESENT -- exit 3. LTO: one-sided at the artefact; a witness (ld-temp.o, <artificial>, -fltrans in .GCC.command.line) proves LTO, and its absence decides nothing because ThinLTO via lld and any LTO via GNU ld leave none. LTO and target are READ at the invocation but not compared, because policy.toolchain has no key for either. Pin digest mismatch is the existing exit 4.",
       "observeAt": [
         {
           "checkpoint": "invocation",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "invocation.flag-set",
+          "status": "partial",
+          "component": "Driver"
         },
         {
           "checkpoint": "artifact",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "artifact.toolchain-identity",
+          "status": "partial",
+          "component": "ArtefactPolicy"
         }
       ],
       "oracle": {
-        "counts": "normalised command-line flags and toolchain digests",
+        "counts": "normalised command-line flags and toolchain digests; at the artefact, e_machine/EI_CLASS/EI_DATA, .comment, NT_GNU_GOLD_VERSION",
         "detail": "Would compare against policy.toolchain and policy.link.allowedLinkers, and fail closed on a digest that does not match the pin.",
         "unitOfCount": "one compiler or linker invocation",
         "requiresControl": false,
         "controlRule": "None."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "GNU ld writes no linker mark: an allowedLinkers question on a bfd link is exit 3, never PRESENT and never ABSENT.",
+        "No LTO witness is NOT_OBSERVED in both directions; only a witness decides.",
+        "gcc's -fltrans witness exists only when -frecord-gcc-switches is on the LINK line (measured; compile-only gives none).",
+        "Producer strings in .comment can be stripped (objcopy --remove-section); the no-comment row reads NOT_OBSERVED.",
+        "Invocation does not compare -flto or --target with anything: no policy key exists.",
+        "mold, -Xarch and gcc's cc1-level forms were not measured."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "tc-clang-bfd",
+          "tc-clang-gold",
+          "tc-clang-lld",
+          "tc-clang-gold-lto",
+          "tc-clang-bfd-lto",
+          "tc-gcc-bfd",
+          "tc-gcc-gold",
+          "tc-gcc-lld",
+          "tc-gcc-gold-lto",
+          "tc-gcc-bfd-lto",
+          "tc-clang-lld-lto",
+          "tc-clang-lld-thinlto",
+          "tc-gcc-lto-switches",
+          "tc-gcc-lto-switches-compile-only",
+          "tc-clang-lld-nocomment",
+          "tc-target-aarch64",
+          "tc-target-riscv",
+          "tc-target-arm",
+          "tc-target-i386",
+          "tc-target-ppc64",
+          "tc-target-mismatch"
+        ],
+        "readings": "target PRESENT/ABSENT both ways; linker lld/gold PRESENT and ABSENT, bfd NOT_OBSERVED; LTO PRESENT on gold (both compilers) and gcc with link-line switches, ABSENT when asked absent on a clang+lld full-LTO image, NOT_OBSERVED on bfd, ThinLTO and compile-only switches.",
+        "generator": "compiler/elf-verifier/configured-fixtures.mjs"
+      }
     },
     {
       "id": "unobservable.secret-buffer-residue",
@@ -1217,22 +1435,22 @@
       "title": "A secret does not survive in the artefact or in memory after use",
       "extractor": "linked.secret-residue",
       "status": "partial",
-      "statusDetail": "Two corrections, both 2026-09-12. SECOND, the checkpoint: this entry carried its extractor at `linked`, which was never where it looks -- it looks at a process running the linked image -- and it was filed there only because the checkpoint enum had no word for that. The word `process` was granted by user adjudication the same day (compiler/schema/observation.schema.json definitions.checkpoint, and interfaceExtensionsRequested.checkpoints below keeps the request beside the grant), so the extractor moved to it and `linked` went back to extractor null. That is a relocation and NOT a demotion: the measurement, the rows and the controls are the same ones, and the status of this entry is the same `partial` it was before the word existed. `linked` reading unimplemented again is the strings half of the oracle saying, correctly, that nothing has read the linked image for secret bytes. FIRST, the status, which none of that changes. This entry said the whole kind has no implementation in compiler/, and that was true when it was written. compiler/eval/residue-tracer now measures the RESIDENCY half of this property's oracle -- whether the secret's bytes are still readable after the owning function returns -- on stock clang-18 and gcc-13 binaries, with three co-resident controls. partial rather than implemented is this file's own word for that and is deliberate: the oracle below is strings, then residency, and the strings half (is the secret in the artefact at all) is still unmeasured, as the object checkpoint records. The distinction the previous sentence drew is unchanged and still load-bearing: the wipe is still in the IR and the secret is not observable are different claims, and survive.secure-wipe still cannot stand in for this entry. What changed is that this entry now has a reading of its own to disagree with.",
+      "statusDetail": "Two corrections, both 2026-09-12. SECOND, the checkpoint: this entry carried its extractor at `linked`, which was never where it looks -- it looks at a process running the linked image -- and it was filed there only because the checkpoint enum had no word for that. The word `process` was granted by user adjudication the same day (compiler/schema/observation.schema.json definitions.checkpoint, and interfaceExtensionsRequested.checkpoints below keeps the request beside the grant), so the extractor moved to it and `linked` went back to extractor null. That is a relocation and NOT a demotion: the measurement, the rows and the controls are the same ones, and the status of this entry is the same `partial` it was before the word existed. `linked` reading unimplemented again is the strings half of the oracle saying, correctly, that nothing has read the linked image for secret bytes. FIRST, the status, which none of that changes. This entry said the whole kind has no implementation in compiler/, and that was true when it was written. compiler/eval/residue-tracer now measures the RESIDENCY half of this property's oracle -- whether the secret's bytes are still readable after the owning function returns -- on stock clang-18 and gcc-13 binaries, with three co-resident controls. partial rather than implemented is this file's own word for that and is deliberate: the oracle below is strings, then residency, and the strings half (is the secret in the artefact at all) is still unmeasured, as the object checkpoint records. The distinction the previous sentence drew is unchanged and still load-bearing: the wipe is still in the IR and the secret is not observable are different claims, and survive.secure-wipe still cannot stand in for this entry. What changed is that this entry now has a reading of its own to disagree with. Third change, 2026-12-07: the STRINGS half now has a reader at object and linked, elf.forbidden-bytes, so the two checkpoints that read unimplemented on 2026-09-12 have an extractor. What it answers is the first half of the oracle -- are the secret's bytes in the artefact at all -- and it answers it with the same reads as unobservable.secret-literal. The rows specific to a secret BUFFER are the stack-array and stack-lengths shapes: a stack buffer initialised from a literal. Those rows only show the present direction (HITS, or FRAGMENTS on gcc); the CLEAN direction of the same extractor, on the same objects with the same control, is shown by the removed shapes of unobservable.secret-literal. The entry stays partial because the process half (linked.secret-residue) is partial, not because of this half.",
       "relatedTo": [
         "survive.secure-wipe"
       ],
       "observeAt": [
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "process",
@@ -1243,69 +1461,91 @@
       ],
       "oracle": {
         "counts": "strings, then residency",
-        "detail": "Would look for the secret's bytes in the artefact, and separately for a wipe that reaches the storage at run time. A LOST on survive.secure-wipe is a sufficient reason to consider this property unmet; a PRESENT there is not sufficient to consider it met. Measured since 2026-09-12: the residency half only, read from a running process and recorded at the linked checkpoint. The strings half is still unmeasured for this entry.",
+        "detail": "Would look for the secret's bytes in the artefact, and separately for a wipe that reaches the storage at run time. A LOST on survive.secure-wipe is a sufficient reason to consider this property unmet; a PRESENT there is not sufficient to consider it met. Measured since 2026-09-12: the residency half only, read from a running process and recorded at the linked checkpoint. Measured since 2026-12-07: the strings half at object and linked (elf.forbidden-bytes).",
         "unitOfCount": "the object, then the linked image",
         "requiresControl": true,
         "controlRule": "A byte sequence expected to be present, so an extractor that has stopped finding anything is visible."
       },
       "degradationRisk": [
-        "See linked.secret-residue. The residency half has an extractor and degrades in the ways listed there; the strings half still has none, so for that half there is nothing to degrade."
+        "See linked.secret-residue for the residency half, and elf.forbidden-bytes for the strings half.",
+        "gcc-13 writes a stack buffer's literal initialiser as immediates in .text; the strings half reads it FRAGMENTS (exit 3), not HITS, and a whole-needle scan would read it CLEAN. Measured on 7 lengths: whole only at 7 bytes at -O0, and at 15, 31 and 64 bytes at -O2."
       ],
       "evidence": {
         "lane": "compiler/eval/residue-tracer",
-        "what": "per-cell rows pairing the differential-compilation verdict with a residue reading, and a controls block that makes a run INVALID when any of the three controls does not hold"
+        "what": "per-cell rows pairing the differential-compilation verdict with a residue reading, and a controls block that makes a run INVALID when any of the three controls does not hold",
+        "artefact": {
+          "measuredOn": "2026-12-07",
+          "fixtures": [
+            "vgsec_unit.c shape stack-array (object, linked, linked --gc-sections)",
+            "vgstack_unit.c (object)"
+          ],
+          "readings": "stack-array: clang-18 HITS 24/24 (.rodata.str1.16), gcc-13 FRAGMENTS 24/24. stack-lengths: clang-18 HITS 14/14; gcc-13 -O0 HITS 1 FRAGMENTS 6, -O2 HITS 4 FRAGMENTS 3. stack-lengths was read at object only.",
+          "generator": "compiler/elf-verifier/scan-matrix.mjs"
+        }
       }
     },
     {
       "id": "unobservable.secret-literal",
       "kind": "must-remain-unobservable",
       "title": "A secret literal does not reach the artefact",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "elf.forbidden-bytes",
+      "status": "implemented",
       "observeAt": [
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
         "counts": "strings",
-        "detail": "Would compare extracted byte sequences against policy.artifact.forbidStrings.",
+        "detail": "Byte sequences from policy.artifact.forbidStrings, looked for in UTF-8, UTF-16LE and UTF-32LE (or as raw hex for a binary key), in the whole object or linked image, debug and compressed sections included.",
         "unitOfCount": "the object, then the linked image",
         "requiresControl": true,
-        "controlRule": "As unobservable.secret-buffer-residue."
+        "controlRule": "A byte sequence expected to be present, so an extractor that has stopped finding anything is visible. Enforced: BROKEN, exit 3, when absent."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See elf.forbidden-bytes.",
+        "gcc-13 stores a stack array initialised from a literal as immediates in .text: 24 of 24 gcc rows read FRAGMENTS (exit 3), not HITS, and a whole-needle scan reads them CLEAN. clang-18 keeps the same array whole in .rodata.str1.16 (24 of 24 HITS). The stack-lengths rows put the gcc boundary in numbers: at -O0 only the 7-byte array is whole, at -O2 the 15-, 31- and 64-byte arrays come out whole in .rodata.cst16 and 12, 23 and 40 do not.",
+        "A static const nothing uses is removed from .rodata by gcc-13 -O2 and stays in .debug_str under -g (HITS, correctly: the bytes are in the file). gcc-13 at -O0 keeps it in .rodata. clang-18 removed it in every row. A release built with -g carries what -O2 took out of the code."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "vgsec_unit.c: {dev, release} x {-g0, -g} x {object, linked, linked --gc-sections}",
+          "vgstack_unit.c: stack arrays of 7, 12, 15, 23, 31, 40 and 64 bytes, object"
+        ],
+        "readings": "HITS in every row on both compilers: literal, byte-array, struct-pointer, struct-inline, wide-utf32, wide-utf16 (48 rows each). CLEAN in every row: dead-branch (48). orphan (external, unused): HITS at object and linked (16 of 16 per compiler), CLEAN at linked --gc-sections (8 of 8 per compiler). unused (static): clang-18 CLEAN 24/24; gcc-13 HITS (.rodata) at -O0 in object and linked, CLEAN at -O0 after --gc-sections, CLEAN at -O2 -g0, HITS (.debug_str) at -O2 -g in all three stages, --gc-sections included. stack-array: clang-18 HITS 24/24 (.rodata.str1.16), gcc-13 FRAGMENTS 24/24 (3 pieces at -O0, 2 at -O2). stack-lengths: clang-18 HITS 14/14; gcc-13 -O0 HITS 1 FRAGMENTS 6, -O2 HITS 4 FRAGMENTS 3. FRAGMENTS occurred in none of the 288 rows where a needle was removed.",
+        "generator": "compiler/elf-verifier/scan-matrix.mjs",
+        "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+      },
+      "statusDetail": "Measured 2026-12-07 on ten shapes in which C puts a secret into an artefact, and three in which the compiler or linker takes it out. Present: a returned literal, a const byte array, a struct initialiser by pointer and inline, L\"\" (UTF-32LE) and u\"\" (UTF-16LE) literals, an external const nothing uses, and a stack array initialised from a literal. Removed: a dead branch (if (0)), a static const nothing uses, the unused external const once --gc-sections runs. clang-18 and gcc-13 at -O0 and -O2, object and linked. Every one of these HITS/CLEAN outcomes was read; two of them are compiler-dependent and both are recorded rather than averaged (see degradationRisk)."
     },
     {
       "id": "unobservable.stale-credential",
       "kind": "must-remain-unobservable",
       "title": "A rotated or withdrawn credential is not still embedded",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "elf.forbidden-bytes",
+      "status": "implemented",
       "observeAt": [
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
@@ -1313,44 +1553,67 @@
         "detail": "As unobservable.secret-literal, against the withdrawn values rather than the current ones.",
         "unitOfCount": "the object, then the linked image",
         "requiresControl": true,
-        "controlRule": "As unobservable.secret-buffer-residue."
+        "controlRule": "As unobservable.secret-buffer-residue. Enforced."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See elf.forbidden-bytes.",
+        "The list of withdrawn values is the oracle. A rotation that was never written to the list is not looked for, and no reading here can show that the list is complete."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "vgsec_unit.c, as notappear.test-credential (shape `withdrawn`)"
+        ],
+        "readings": "dev: 24 of 24 HITS (.rodata). release: 24 of 24 CLEAN.",
+        "generator": "compiler/elf-verifier/scan-matrix.mjs",
+        "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+      },
+      "statusDetail": "As unobservable.secret-literal, with the needle list being the WITHDRAWN values: forbidden-bytes.mjs --forbid-file reads one value per line (# comments and blank lines ignored), which is the shape a rotation log takes. Measured 2026-12-07 on a fallback credential the dev build still embeds and the release build does not (under #if VG_DEV, so the removal is the preprocessor's, as in notappear.test-credential): dev 24/24 HITS, release 24/24 CLEAN, control found in all 48. The command-line path with --forbid-file is exercised by test/scan-matrix.test.mjs (exit 2 on the dev object, exit 0 on the release object)."
     },
     {
       "id": "unobservable.internal-path",
       "kind": "must-remain-unobservable",
       "title": "Build-machine paths do not reach the artefact",
-      "extractor": null,
-      "status": "unimplemented",
+      "extractor": "elf.forbidden-bytes",
+      "status": "implemented",
       "observeAt": [
         {
           "checkpoint": "object",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         },
         {
           "checkpoint": "linked",
-          "extractor": null,
-          "status": "unimplemented",
-          "component": null
+          "extractor": "elf.forbidden-bytes",
+          "status": "implemented",
+          "component": "ArtefactScan"
         }
       ],
       "oracle": {
         "counts": "strings and debug-info fields",
-        "detail": "Would read the compilation-unit directory and name fields as well as extracted strings, because a path can be in the debug info without being in a string section.",
+        "detail": "The build directory and any other internal path prefix as byte sequences, in every section of the object and the linked image, debug sections included and compressed debug sections decompressed. A compressed section that cannot be decompressed is INCOMPLETE, never clean.",
         "unitOfCount": "the object, then the linked image",
         "requiresControl": true,
-        "controlRule": "As unobservable.secret-buffer-residue."
+        "controlRule": "A path string that must be present (/etc/vg-lab-control/settings.conf in .rodata) and, in a build with debug info, the source file name scoped to debug sections (--expect-debug), which shows the debug sections were actually read and, when compressed, decompressed."
       },
       "degradationRisk": [
-        "Not applicable: there is no extractor to degrade."
+        "See elf.forbidden-bytes.",
+        "-fdebug-prefix-map alone is not enough: measured, __FILE__ keeps the path in .rodata at every level on both compilers. -fmacro-prefix-map takes it out of .rodata and leaves it in the debug sections (measured with -gz=zlib and -gz=zstd). Only -ffile-prefix-map removed it from every section. -fmacro-prefix-map combined with -fdebug-prefix-map was not built.",
+        "A path split by the compiler into a directory entry and a file entry is found by its directory, which is what the needle is. A path written relative to a different root than the needle is not found.",
+        "DWARF is read as bytes, not parsed: a path stored in a DWARF form other than a string (an offset into a separate file) is outside it, and so are split DWARF and separate debug files.",
+        "The gz-zstd-macromap cell for clang-18 -O0 at linked reads HITS or INCOMPLETE depending on the build path's length, because the linker keeps a section compressed only when that makes it smaller; without a zstd decoder the table accepts either, and never CLEAN."
       ],
-      "evidence": null
+      "evidence": {
+        "measuredOn": "2026-12-07",
+        "fixtures": [
+          "vgpath_unit.c in 11 variants: -g0, -g, -gdwarf-4, -g -fdebug-prefix-map, -g -ffile-prefix-map, -g0 -ffile-prefix-map, -gz=zlib, -gz=zlib -fmacro-prefix-map, -gz=zlib -ffile-prefix-map, -gz=zstd -fmacro-prefix-map, -gz=zstd -ffile-prefix-map; object and linked; clang-18 and gcc-13 at -O0 and -O2"
+        ],
+        "readings": "Without a zstd decoder (node 18.19.1): HITS 49, CLEAN 24, INCOMPLETE 15 of 88. Every -ffile-prefix-map variant CLEAN on both compilers (24); g0, g, g-dwarf4, g-debugmap, gz-zlib, gz-zlib-macromap HITS (48; the macromap ones only in decompressed debug sections, .debug_line_str on gcc-13 and .debug_line_str plus .debug_str on clang-18); gz-zstd-* INCOMPLETE except one clang-18 -O0 linked macromap cell, HITS. With a zstd decoder (node 24.14.1): the 16 gz-zstd cells read HITS (macromap, 8) and CLEAN (filemap, 8), every one of them recording compressed=zstd.",
+        "generator": "compiler/elf-verifier/scan-matrix.mjs",
+        "data": "compiler/elf-verifier/data/scan-matrix.readings.json"
+      },
+      "statusDetail": "Measured 2026-12-07 with the build directory itself as the needle (a placeholder build root, buildroot-vgscan, created per run), over every section including the debug ones and inside compressed debug sections. Eleven build variants, clang-18 and gcc-13, -O0 and -O2, object and linked. The path is in the file under -g0 (through __FILE__ in .rodata), -g, -gdwarf-4 and -fdebug-prefix-map alone; it is gone under -ffile-prefix-map with and without -g. Under -gz=zlib -fmacro-prefix-map it is ONLY inside compressed debug sections (.debug_line_str, and .debug_str as well on clang-18), and the raw scan this replaces reads that file CLEAN (measured). zstd-compressed debug info reads INCOMPLETE where the runtime cannot decode zstd (node 18) and is read where it can (node 24). The oracle's 'compilation-unit directory and name fields' are covered as bytes: DW_AT_comp_dir and DW_AT_name are strings in .debug_str / .debug_line_str, and those sections are read. DWARF is not parsed."
     }
   ],
   "interfaceExtensionsRequested": {

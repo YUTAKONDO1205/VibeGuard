@@ -15,6 +15,10 @@
 // must-not-appear entries in compiler/schema/properties.json stand at
 // unimplemented with the FIXTURES named as the obstacle rather than the code.
 // ../artefact-fixtures.sh now builds a `clean` row and this file reads it.
+// (2026-12-07: those entries are implemented now, but not by this scan. A new
+// reader, ../lib/byte-scan.mjs (elf.forbidden-bytes), opens objects as well as
+// linked images and is measured on real C in ../scan-matrix.mjs; the catalogue
+// note this paragraph points at is marked retired.)
 //
 // WHAT A GREEN RUN HERE IS WORTH, and what it is not. It shows the scanner
 // separates three real artefacts that differ in the way the verdicts are
