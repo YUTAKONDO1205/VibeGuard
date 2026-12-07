@@ -40,9 +40,15 @@ jobs:
         with:
           fetch-depth: 0  # full history so the release notes can reference prior tags
 
+      # 22, not 20: `@vscode/vsce` 4 and `ovsx` 1.4 both declare `node >= 22`,
+      # and this job is the only place their publish commands run. On 20 npm
+      # only warns (EBADENGINE), so a mismatch would surface as a failed
+      # publish on a release tag, after the GitHub Release already exists.
+      # The other workflows stay on 20 on purpose: they are what tests the CLI
+      # on the older runtime its `engines` field still accepts.
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       # Resolve the version from the ref. Tag pushes give us refs/tags/vX.Y.Z;

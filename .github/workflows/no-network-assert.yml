@@ -51,9 +51,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Same Node as release.yml, because this job packages the artifacts the
+      # way release.yml does (`vsce package` below) and vsce 4 needs node >= 22.
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - run: npm ci
