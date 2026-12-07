@@ -188,6 +188,33 @@ Patterns are matched against a space that includes the cc1 tokens behind
 `-Xclang` and the linker tokens behind `-Wl,`/`-Xlinker`, so a policy that
 forbids `-load` means it however the caller spelled it.
 
+Two families are read **in order** instead (`lib/configured.mjs`, 2026-12-07),
+because the compiler takes the last one and presence answers the wrong question:
+
+- A required pattern that matches a stack-protector flag (`-fstack-protector`,
+  `-strong`, `-all`, `-explicit`, `-fno-stack-protector`) is satisfied only by
+  the **last** of them. `-fstack-protector-strong -fno-stack-protector` is
+  `VG-CFG-004`; it compiles with no protector on clang-18 and gcc-13 (measured).
+- A required `-fsanitize=<names>` is satisfied by the set left after every
+  `-fsanitize=` and `-fno-sanitize=` in order, so `-fsanitize=address,undefined`
+  satisfies `-fsanitize=address` and `-fsanitize=address -fno-sanitize=address`
+  does not. A forbidden `-fsanitize=<names>` matches inside a comma list, which
+  the exact-token rule missed.
+- Forbidden stack-protector patterns keep presence semantics.
+- `-Xclang -stack-protector ...` or `-Xclang -fsanitize=...` makes the reading
+  opaque (`complete: false`, exit 3): cc1 obeys them after the driver's own
+  translation, and this file does not model that.
+- On a link line, `policy.link.allowedLinkers` is compared with the last
+  `-fuse-ld=`, or with `--ld-path=`, which wins in either order on clang-18.
+  Not allowed is `VG-CFG-023`; no linker named, or a `-Wl,-fuse-ld=` (gcc obeys it,
+  clang does not), is incomplete.
+
+LTO mode and target are read and recorded under `checks.flags.configured`, and
+not compared with anything: `policy.toolchain` has no key for either.
+`checks.flags.configured` appears only when the policy asks one of the questions
+above, so other policies keep their record byte for byte. Not measured: gcc's
+reading of the cc1 forms, `-Xarch_*`, and mold.
+
 ## Records
 
 Written to `<evidence.out>/driver/driver-<first 16 hex of the digest>.json`.

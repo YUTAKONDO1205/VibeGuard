@@ -67,6 +67,9 @@ import {
   decideRelroFull as decideRelroFullBoolean,
   dynTag,
 } from './elf.mjs';
+import {
+  decideStackProtector, decideSanitizers, decideToolchain, readIdentity, identifyLinker, producers, ltoWitness,
+} from './configured.mjs';
 
 /** Elf64_Phdr.p_flags bits. Not exported by ./elf.mjs; three constants, not a parser. */
 export const PF = { X: 0x1, W: 0x2, R: 0x4 };
@@ -93,12 +96,19 @@ export const ART = {
   HARDENING_ABSENT: 'VG-ART-003',
   WRITABLE_EXECUTABLE: 'VG-ART-004',
   FORBIDDEN_STRING: 'VG-ART-005',
+  // Allocated 2026-12-07 by this component, inside the VG-ART-0NN block, from
+  // the 008..049 range nothing in the tree used when they were taken. Not
+  // ratified anywhere else; reported for the schema rather than written into it.
+  SANITIZER_CONFIGURATION: 'VG-ART-010',
+  TOOLCHAIN_MISMATCH: 'VG-ART-011',
 };
 
 export const SEVERITY = {
   'VG-ART-003': 'high',
   'VG-ART-004': 'critical',
   'VG-ART-005': 'critical',
+  'VG-ART-010': 'high',
+  'VG-ART-011': 'high',
 };
 
 const SEV_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
@@ -107,29 +117,30 @@ const SEV_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
  * The eight names `policy.artifact.require` accepts, split by whether anything
  * in `compiler/` can decide them.
  *
- * The second list is the point. A consumer that silently ignores the four names
- * it cannot decide turns a policy asking for a stack protector into a clean
- * run. Every name in UNSUPPORTED that a policy requires becomes exit 3 with its
- * own sentence, never a pass.
+ * The second list is the point. A consumer that silently ignores the three
+ * names it cannot decide turns a policy asking for FORTIFY into a clean run.
+ * Every name in UNSUPPORTED that a policy requires becomes exit 3 with its own
+ * sentence, never a pass.
  *
  * That count said `five` until 2026-09-14, against four keys in the object
  * directly below and the `eight` two paragraphs up -- and it is the one number
  * in this block a reader would use to check that the split is exhaustive.
- * properties.json says `Four of the names` in two places; this was the outlier.
+ * It said `four` until 2026-12-07, when `stack-protector` moved to the
+ * supported list: it is decided per function by ./configured.mjs, from the
+ * __stack_chk_fail call sites inside named control and subject functions, and
+ * it is still exit 3 whenever that reading cannot be made -- no control named,
+ * no symbol table, a control without a guard call. properties.json says `Four
+ * of the names` in two places and is the catalogue's to correct.
  */
 export const SUPPORTED_REQUIREMENTS = [
   'pie',
   'nx',
   'relro-full',
   'no-writable-executable-section',
+  'stack-protector',
 ];
 
 export const UNSUPPORTED_REQUIREMENTS = {
-  'stack-protector':
-    'no consumer in compiler/. The oracle is the materialised __stack_chk_fail call site, ' +
-    'and on a statically linked image the symbol is defined either way (measured: 355 canary ' +
-    'loads against 353), so the honest answer needs per-object attribution this component ' +
-    'does not have.',
   fortify:
     'no consumer in compiler/. Counting __*_chk call sites needs a fortifiable-surface control ' +
     'as well, or a program with nothing to fortify reads as fortification-off.',
@@ -467,20 +478,47 @@ export function observe(elf) {
 /**
  * Apply `policy.artifact` to one image.
  *
- * @param {object} elf     the result of `readElf`
- * @param {object} policy  `{ require, forbidStrings, expectStrings }`
- * @returns {{observation, findings, incomplete, notObserved, unsupported, scan}}
+ * @param {object} elf     the result of `readElf`, or `{ supported: false, path, reason }`
+ *                         for an image that reader refuses (ELF32, big-endian):
+ *                         only the toolchain questions are asked of that one,
+ *                         and everything else is NOT_OBSERVED.
+ * @param {object} policy  `{ require, forbidStrings, expectStrings, stackProtector,
+ *                         sanitizers, toolchain }`. The last three are read by
+ *                         ./configured.mjs; see the README for their shape.
+ * @returns {{observation, findings, incomplete, notObserved, unsupported, scan, records}}
+ *          `records` is every property record this call decided, in the
+ *          order decided, so a caller that wants "what was read" does not have
+ *          to know which list a property came from.
  */
 export function applyArtifactPolicy(elf, policy = {}) {
   const required = policy.require ?? [];
   const forbid = policy.forbidStrings ?? [];
   const expect = policy.expectStrings ?? [];
+  const sp = policy.stackProtector ?? {};
+  const san = policy.sanitizers ?? {};
+  const sanRequire = san.require ?? [];
+  const sanForbid = san.forbid ?? [];
+  const tc = policy.toolchain ?? null;
+  const tcAsked = !!tc && ['machine', 'elfClass', 'byteOrder', 'allowedLinkers', 'lto']
+    .some((k) => tc[k] !== undefined && tc[k] !== null);
 
-  const observation = observe(elf);
+  const parsed = elf.supported !== false;
+  const observation = parsed ? observe(elf) : { path: elf.path ?? null, supported: false, reason: elf.reason ?? null };
   const findings = [];
   const incomplete = [];
   const notObserved = [];
   const unsupported = [];
+  const records = [];
+
+  const notRead = (name) => {
+    const why = `the image was not read as ELF64 LSB (${elf.reason ?? 'no reason recorded'})`;
+    notObserved.push({ property: name, why });
+    incomplete.push(`${name}: NOT_OBSERVED — ${why}`);
+  };
+  const notObservedRec = (rec) => {
+    notObserved.push({ property: rec.property, why: rec.note });
+    incomplete.push(`${rec.property}: NOT_OBSERVED — ${rec.note ?? 'no reason recorded'}`);
+  };
 
   for (const name of required) {
     if (Object.prototype.hasOwnProperty.call(UNSUPPORTED_REQUIREMENTS, name)) {
@@ -488,10 +526,21 @@ export function applyArtifactPolicy(elf, policy = {}) {
       incomplete.push(`${name}: required by the policy and NOT CHECKED here — ${UNSUPPORTED_REQUIREMENTS[name]}`);
       continue;
     }
-    const rec = observation.properties[name];
-    if (!rec) {
+    if (!ALL_REQUIREMENTS.includes(name)) {
       incomplete.push(`${name}: not a name policy.artifact.require accepts (${ALL_REQUIREMENTS.join(', ')})`);
       continue;
+    }
+    if (!parsed) { notRead(name); continue; }
+    let rec;
+    if (name === 'stack-protector') {
+      rec = decideStackProtector(elf, sp);
+      observation.properties['stack-protector'] = rec;
+    } else {
+      rec = observation.properties[name];
+    }
+    records.push(rec);
+    for (const r of rec.incompleteReasons ?? []) {
+      if (rec.state !== STATE.NOT_OBSERVED) incomplete.push(`${name}: ${r}`);
     }
     if (rec.state === STATE.PRESENT) continue;
     if (rec.state === STATE.NOT_APPLICABLE) continue;
@@ -515,12 +564,79 @@ export function applyArtifactPolicy(elf, policy = {}) {
       describe(rec), elf.path, name));
   }
 
+  // ── sanitizers ────────────────────────────────────────────────────────────
+  if (sanRequire.length > 0 || sanForbid.length > 0) {
+    if (!parsed) {
+      for (const n of sanRequire) notRead(`sanitizer:${n}`);
+      for (const n of sanForbid) notRead(`sanitizer:${n}`);
+    } else {
+      const recs = decideSanitizers(elf, {
+        require: sanRequire, forbid: sanForbid, controls: san.controls ?? [], subjects: san.subjects ?? [],
+      });
+      observation.sanitizers = recs;
+      for (const rec of recs) {
+        records.push(rec);
+        if (rec.state !== STATE.NOT_OBSERVED) {
+          for (const r of rec.incompleteReasons ?? []) incomplete.push(`${rec.property}: ${r}`);
+        }
+        if (rec.state === STATE.PRESENT) continue;
+        if (rec.state === STATE.NOT_OBSERVED) { notObservedRec(rec); continue; }
+        findings.push(finding(ART.SANITIZER_CONFIGURATION,
+          rec.polarity === 'forbidden'
+            ? `A sanitizer the policy forbids is in the artefact: ${rec.property.slice('sanitizer:'.length)}`
+            : `A sanitizer the policy requires is missing from part of the artefact: ${rec.property.slice('sanitizer:'.length)}`,
+          describe(rec), elf.path, rec.property));
+      }
+    }
+  }
+
+  // ── toolchain identity ────────────────────────────────────────────────────
+  if (tcAsked) {
+    let id;
+    try {
+      id = readIdentity(parsed ? elf.buf : elf.path);
+    } catch (e) {
+      id = { supported: false, reason: `could not read ${elf.path}: ${e.message}` };
+    }
+    const decided = decideToolchain(id, {
+      machine: tc.machine ?? null,
+      elfClass: tc.elfClass ?? null,
+      byteOrder: tc.byteOrder ?? null,
+      allowedLinkers: Array.isArray(tc.allowedLinkers) ? tc.allowedLinkers : null,
+      lto: tc.lto ?? null,
+    });
+    observation.identity = id.supported
+      ? {
+        elfClass: id.elfClass, byteOrder: id.byteOrder, eMachine: id.eMachine, machineName: id.machineName,
+        linker: identifyLinker(id).name, producers: producers(id), ltoWitness: ltoWitness(id),
+      }
+      : { supported: false, reason: id.reason };
+    // Only the questions the policy asked come back from decideToolchain,
+    // except for an unreadable image, where all three come back unread.
+    for (const key of ['target', 'linker', 'lto']) {
+      const rec = decided[key];
+      if (!rec) continue;
+      const asked = key === 'target'
+        ? ['machine', 'elfClass', 'byteOrder'].some((k) => tc[k] !== undefined && tc[k] !== null)
+        : key === 'linker' ? Array.isArray(tc.allowedLinkers) : tc.lto !== undefined && tc.lto !== null;
+      if (!asked) continue;
+      records.push(rec);
+      if (rec.state === STATE.PRESENT) continue;
+      if (rec.state === STATE.NOT_OBSERVED) { notObservedRec(rec); continue; }
+      findings.push(finding(ART.TOOLCHAIN_MISMATCH,
+        `The artefact does not match the policy's toolchain: ${key}`,
+        describe(rec), elf.path, rec.property));
+    }
+  }
+
   // ── the byte scan ─────────────────────────────────────────────────────────
   // Run whenever the policy asks anything of the bytes. `expect` is passed
   // through even when empty, so that a policy which forbids strings and names
   // no control is BROKEN rather than quietly trusted.
   let scan = null;
-  if (forbid.length > 0 || expect.length > 0) {
+  if ((forbid.length > 0 || expect.length > 0) && !parsed) {
+    incomplete.push(`forbidden-string scan: NOT_OBSERVED — the image was not read as ELF64 LSB (${elf.reason ?? 'no reason recorded'})`);
+  } else if (forbid.length > 0 || expect.length > 0) {
     scan = scanBytes(elf, { forbid, expect });
     for (const reason of scan.brokenReasons) {
       incomplete.push(`forbidden-string scan is BROKEN: ${reason}`);
@@ -541,13 +657,14 @@ export function applyArtifactPolicy(elf, policy = {}) {
   }
   observation.scan = scan;
 
-  if (required.length === 0 && forbid.length === 0 && expect.length === 0) {
+  if (required.length === 0 && forbid.length === 0 && expect.length === 0
+    && sanRequire.length === 0 && sanForbid.length === 0 && !tcAsked) {
     incomplete.push(
-      'the policy asked nothing of the artefact: require, forbidStrings and expectStrings are all ' +
-      'empty. A check that examined nothing is not a clean check.');
+      'the policy asked nothing of the artefact: require, forbidStrings, expectStrings, sanitizers and ' +
+      'toolchain are all empty. A check that examined nothing is not a clean check.');
   }
 
-  return { observation, findings, incomplete, notObserved, unsupported, scan };
+  return { observation, findings, incomplete, notObserved, unsupported, scan, records };
 }
 
 /**
