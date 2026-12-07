@@ -97,7 +97,9 @@ void wipe_kept(void) {
 // checked too. WHAT THIS SILENTLY BREAKS IF A RECORD GROWS A FIELD: every row
 // of that type becomes a torn line and this suite goes red, so the table has to
 // move in the same change as History.cpp. That is the loud direction, and it is
-// the one worth having.
+// the one worth having. compiler/schema/record-arity.test.mjs checks this copy,
+// and the one in compiler/eval/lto-window/lib/pass-log.mjs, against the counts
+// derived from History.cpp's writers, so neither can move alone.
 const RECORD_ARITY = Object.freeze({
   HANDSHAKE: 8, SUBJECTRES: 6, PASS: 6, EV: 11, UNIT: 6, SNAP: 6, SKIP: 4,
   SUMMARY: 19, HIST: 8, STATS: 7,
