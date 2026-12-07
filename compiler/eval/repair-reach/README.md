@@ -414,6 +414,16 @@ once; the result is in `../repair-loop/PIN-FAMILIES.md` (*gcc — run once, the
 wipe never came back*), and the row in `../repair-loop/pin-families.json` now
 says so. It stays `unmeasured`.
 
+**2026-12-07: run over the corpus, and the row is now `measured-not-retained`.**
+`../repair-loop/tools/intervene-batch.mjs` ran the same channel on all 133
+removable files at five levels on gcc-13 (665 cells). In none of the 407 cells
+where the gate could read did the wipe come back, and every control held. The
+record is `../repair-loop/data/r2-fdisable-tree-gcc-13.json`, and the section
+*gcc — run over the corpus, 2026-12-07* in `../repair-loop/PIN-FAMILIES.md`
+reads it. The paragraph above is the one-fixture state it replaces. 0/407 is
+about the pass the walk locates (`cddce1` or `fixup_cfg3`). It says nothing
+about taking dead-store elimination out, because the walk never names `dse1`.
+
 ## Two readers, and a witness
 
 - `../repair-loop/tools/lib/asm-zero-writes.mjs` counts zero writes in an AT&T

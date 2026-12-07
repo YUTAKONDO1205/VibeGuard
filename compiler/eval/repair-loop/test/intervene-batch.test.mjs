@@ -26,7 +26,7 @@ import {
   summarise, anchorMismatches, writeDataProblems, ANCHOR_RUN, refusalOf,
 } from '../tools/lib/intervene-batch.mjs';
 import { interventionVerdict } from '../lib/pin-families.mjs';
-import { GCC_EXIT_REASONS } from '../lib/gcc-disable-tree.mjs';
+import { GCC_EXIT_REASONS, fixtureControlHeld } from '../lib/gcc-disable-tree.mjs';
 import { absolutePathHits } from '../lib/provenance.mjs';
 import { sweepCoverage } from '../../version-ladder/run-version-ladder.mjs';
 
@@ -293,6 +293,38 @@ test('every corpus cell ran with no fixture-own control declared, and every read
     assert.equal(c.fixtureControl, null, `${c.id} ${c.opt}`);
     for (const r of c.readings) assert.equal(r.fixtureControl, 'NOT_DECLARED', `${c.id} ${c.opt} ${r.passes.join('+')}`);
   }
+});
+
+test('every row\'s gate evidence is what its own readings say, so a reading cannot move without the verdict moving', () => {
+  // Added 2026-12-07 after a mutation pass on this record. The gate test above
+  // re-derives each verdict from `gateEvidence`, and `gateEvidence` is copied
+  // from the report. Nothing tied it to `readings`, the per-compile rows printed
+  // beside it. One reading turned into `WIPE_SURVIVED, cameBack: true`, or one
+  // control turned `ABSENT`, left the whole suite green with the verdict still
+  // NEVER_CAME_BACK. intervene.mjs computes `cameBackAt` and `controlHeld` from
+  // exactly these readings, so the record has to agree with itself the same way.
+  let checked = 0;
+  for (const c of RECORD.cells) {
+    if (!c.gateEvidence) { assert.deepEqual(c.readings, [], `${c.id} ${c.opt}: readings with no gate evidence`); continue; }
+    const at = `${c.id} ${c.opt}`;
+    for (const r of c.readings) {
+      // gcc-disable-tree.mjs cameBack(), with the record's flattened words and the
+      // declaration this sweep ran under (no fixture-own control)
+      const want = r.status === 'intervened' && r.asm === 'WIPE_SURVIVED' && r.control === 'PRESENT'
+        && fixtureControlHeld({ verdict: r.fixtureControl }, false);
+      assert.equal(r.cameBack, want, `${at} ${r.passes.join('+')}: cameBack ${r.cameBack}, the reading says ${want}`);
+    }
+    assert.deepEqual(c.gateEvidence.cameBackAt, c.readings.filter((r) => r.cameBack).map((r) => r.passes.join('+')), `${at}: cameBackAt`);
+    assert.equal(c.gateEvidence.positionsTried, c.readings.filter((r) => r.passes.length === 1 && r.status === 'intervened').length, `${at}: positionsTried`);
+    if (c.gateEvidence.controlHeld === true) {
+      for (const r of c.readings) {
+        assert.equal(r.control, 'PRESENT', `${at} ${r.passes.join('+')}: controlHeld with this reading's control ${r.control}`);
+        assert.ok(fixtureControlHeld({ verdict: r.fixtureControl }, false), `${at} ${r.passes.join('+')}: fixture-own ${r.fixtureControl}`);
+      }
+    }
+    checked++;
+  }
+  assert.equal(checked, 432, 'every find-step elimination carries gate evidence');
 });
 
 test('the walk never names dse1, the pass that deletes the memset call: the measured candidate is the walk\'s position', () => {
