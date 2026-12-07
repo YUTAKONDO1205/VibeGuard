@@ -32,9 +32,23 @@ reader "something is wrong" and nothing more:
   control-held-null-when-fell   2  a fallen control described as one nobody ran
   role-laundered                2  a reference cell relabelled a probe, which is how
                                    its state would stop being graded at all
-  lane-claims-measured          2  the dominance lane claiming it measured something
+  lane-claims-measured          2  a no-probe lane claiming it measured something.
+                                   Since 2026-12-07 no shape is extractor-less, so
+                                   this one reports SKIPPED on every document; it is
+                                   kept for the next shape that has no probe
+  measured-lane-claims-no-probe 2  a lane whose shape HAS an extractor described as
+                                   unmeasured (added 2026-12-07)
+  measured-lane-count-forged    2  a measured lane reporting a cell count the table
+                                   does not declare (added 2026-12-07)
+  negative-control-rewired      2  a dominance cell whose record names a negative
+                                   control other than battery.json's (2026-12-07)
+  negative-half-fell-as-ok      2  a dominance cell reporting OK while its negative
+                                   control did not hold (2026-12-07)
   digest-staled                 3  the document cannot be trusted, so nothing in it is
-  dominance-lane-deleted        3  a declared absence removed from the document
+  dominance-lane-deleted        3  the dominance lane removed from the document. Until
+                                   2026-12-07 it deleted the one no-probe lane, which
+                                   was dominance's; it now deletes dominance's lane
+                                   whatever it says, because it is now a measured one
   cell-dropped                  3  an expectation with no cell to hold it against
   toolchain-removed             3  section 5's block missing: readings unattributable
   frame-declaration-broken      3  the witness disagrees with what expected.json
@@ -141,11 +155,62 @@ def c_digest_staled(doc):
 
 
 def c_lane_deleted(doc):
+    # 2026-12-07: this used to delete whichever lane said `no-probe`, which was the
+    # dominance lane and nothing else. Once dominance had an extractor no lane said
+    # `no-probe`, and the corruption would have reported SKIPPED on every document --
+    # a refusal nobody was any longer shown. It now targets the dominance lane by
+    # name, whatever its status.
     before = len(doc["lanes"])
-    doc["lanes"] = [l for l in doc["lanes"] if l.get("laneStatus") != "no-probe"]
+    doc["lanes"] = [l for l in doc["lanes"] if l.get("shape") != "dominance"]
     if len(doc["lanes"]) == before:
-        return None, "no no-probe lane to delete"
-    return redigest(doc), "the declared-absence lane removed"
+        return None, "no dominance lane to delete"
+    return redigest(doc), "the dominance lane removed"
+
+
+def c_measured_lane_no_probe(doc):
+    # The status word only. The cell count is left as the table declares it, so the
+    # one predicate this is aimed at is the only one that can refuse it; a forgery
+    # that also zeroed the count would be refused by the count check as well, and a
+    # broken status check would hide behind it.
+    for lane in doc["lanes"]:
+        if lane.get("laneStatus") == "measured":
+            lane["laneStatus"] = "no-probe"
+            return redigest(doc), "%s lane, which has an extractor, relabelled no-probe" % lane["shape"]
+    return None, "no measured lane in this document"
+
+
+def c_measured_lane_count(doc):
+    for lane in doc["lanes"]:
+        if lane.get("laneStatus") == "measured" and isinstance(lane.get("cellCount"), int):
+            lane["cellCount"] += 1
+            return redigest(doc), "%s lane cellCount -> %d" % (lane["shape"], lane["cellCount"])
+    return None, "no measured lane with a cell count in this document"
+
+
+def first_dominance_ok_cell(doc):
+    for c in doc["cells"]:
+        if c.get("shape") == "dominance" and c.get("measurement") == "OK" \
+                and isinstance(c.get("negativeControl"), dict):
+            return c
+    return None
+
+
+def c_negative_control_rewired(doc):
+    cell = first_dominance_ok_cell(doc)
+    if cell is None:
+        return None, "no dominance cell with measurement OK and a negativeControl block"
+    was = cell["negativeControl"].get("unit")
+    cell["negativeControl"]["unit"] = cell.get("controlUnit")
+    return redigest(doc), "%s: negative control %s -> %s" % (
+        cell["fixtureId"], was, cell["negativeControl"]["unit"])
+
+
+def c_negative_half_fell_as_ok(doc):
+    cell = first_dominance_ok_cell(doc)
+    if cell is None:
+        return None, "no dominance cell with measurement OK and a negativeControl block"
+    cell["negativeControl"]["held"] = False
+    return redigest(doc), "%s: negative control held -> false, measurement left OK" % cell["fixtureId"]
 
 
 def c_cell_dropped(doc):
@@ -234,6 +299,10 @@ CORRUPTIONS = [
     ("control-held-null-when-fell", 2, c_control_held_null),
     ("role-laundered", 2, c_role_laundered),
     ("lane-claims-measured", 2, c_lane_claims_measured),
+    ("measured-lane-claims-no-probe", 2, c_measured_lane_no_probe),
+    ("measured-lane-count-forged", 2, c_measured_lane_count),
+    ("negative-control-rewired", 2, c_negative_control_rewired),
+    ("negative-half-fell-as-ok", 2, c_negative_half_fell_as_ok),
     ("digest-staled", 3, c_digest_staled),
     ("dominance-lane-deleted", 3, c_lane_deleted),
     ("cell-dropped", 3, c_cell_dropped),

@@ -116,7 +116,20 @@ export const RED_ZONE_BYTES = 128;
 const ASM_EFFECT_SYMBOLS = {
   wipe: ['memset', '__memset_chk', 'explicit_bzero', '__explicit_bzero_chk', 'bzero'],
   guarded: ['cb_deny'],
+  // The validator's CALL, and only that. Added 2026-12-07 when the dominance cells
+  // started being compiled. This oracle counts calls in a body and reads no control
+  // flow, so for this shape it can say "the validator is still called" and can
+  // never say "it dominates the use" -- cal-dom-lost's subject calls the validator
+  // and its true value is ABSENT. claims/expected.json stands both dominance cells
+  // on construction alone for exactly that reason, and nothing here changes that.
+  dominance: ['cb_validate'],
 };
+
+/** Said beside every dominance reading, so the word PRESERVED is not read as a verdict. */
+const DOMINANCE_DISCLOSURE =
+  'For the dominance shape the listing is searched for the validator\'s call and nothing else. '
+  + 'Whether that call dominates the use is a statement about control flow this oracle does not '
+  + 'read, so this reading is a truth leg for no dominance cell.';
 
 /**
  * Writes to %rsp that `stackFrameBytes` does not account for.
@@ -273,9 +286,10 @@ export async function witnessCell(listingPath, cell) {
     ? cell.symbols.split(',').map((s) => s.trim()).filter(Boolean)
     : ASM_EFFECT_SYMBOLS[cell.shape];
 
-  // Undefined for the dominance shape, which has no probe and is never handed to
-  // this file. Refused rather than defaulted: a symbol list chosen by fallback is
-  // a listing searched for the wrong thing.
+  // Refused rather than defaulted for a shape with no list: a symbol list chosen by
+  // fallback is a listing searched for the wrong thing. (This comment said the
+  // dominance shape was such a shape, "which has no probe and is never handed to
+  // this file", until 2026-12-07; it has a list above now.)
   if (!symbols || symbols.length === 0) {
     return { ...out, readable: false, reason: `no assembly symbol list for shape ${cell.shape}` };
   }
@@ -301,6 +315,7 @@ export async function witnessCell(listingPath, cell) {
       + 'in the listing -- and it has no pass attribution. It is not used to decide that '
       + 'discrimination anywhere in this battery.',
   };
+  if (cell.shape === 'dominance') out.effect.dominanceDisclosure = DOMINANCE_DISCLOSURE;
 
   if (subjectBody) {
     const frameBytes = stackFrameBytes(subjectBody.lines);

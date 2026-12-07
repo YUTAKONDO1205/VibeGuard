@@ -78,6 +78,21 @@ WHAT IS GRADED, AND WHY EACH ONE IS AN INVARIANT RATHER THAN A READING
     "we do not measure this" silently becoming "there was never a fourth shape" is
     the failure the lane status exists to prevent.
 
+    Corrected 2026-12-07: the paragraph above described the dominance lane until
+    the IR observer gained ir.dominating-call that day. The lane is now MEASURED
+    and emits cells, so what is held for it is what is held for every measured
+    lane: present, its status the catalogue's, and a non-zero cell count. The
+    emitsCells-false branch below is kept, worded for whichever lane uses it
+    next; today no lane does.
+
+  * A DOMINANCE CELL'S NEGATIVE CONTROL, added 2026-12-07. ir.dominating-call
+    carries a second control, a unit whose use must read NOT dominated, and it
+    is the only thing that catches a query answering "dominates" too often. On
+    every dominance side that produced a record, the negative control the RECORD
+    names must be the one the catalogue declares, and a side whose measurement is
+    OK must carry negativeControlHeld true. Both are exit 2: the document's own
+    fields fail.
+
   * THE CROSS-VENDOR AGREEMENT WORDS, RE-DERIVED. `vendor-unreadable` is never
     folded into `vendors-split`; a split is data and never exit 2, because two
     compilers may legitimately differ. And a shape in which some comparison was
@@ -470,7 +485,12 @@ def grade(name, doc, cat):
                 # as NOT_OBSERVED). A side whose control fell must say `false`, or a
                 # consumer prints the wrong removal reason -- fragility.mjs records
                 # that merging the two misstated 16 of 20 removals in a real envelope.
-                fell = side.get("controlEffectPost") == 0 and side.get("controlEffectPre") not in (None, 0)
+                # A dominance side whose NEGATIVE control fell is a measured control
+                # that failed too (2026-12-07): control.held is the conjunction of
+                # two halves, and the counts above describe only the positive one.
+                fell = ((side.get("controlEffectPost") == 0
+                         and side.get("controlEffectPre") not in (None, 0))
+                        or side.get("negativeControlHeld") is False)
                 wanted = False if fell else None
                 if side.get("controlHeld") is not wanted:
                     problems.append(
@@ -479,8 +499,11 @@ def grade(name, doc, cat):
                         "failed; null means none was measured, and the exclusion reason a "
                         "consumer prints depends on which."
                         % (name, op_id, side_name, meas,
-                           "fell (%s -> %s)" % (side.get("controlEffectPre"),
-                                                side.get("controlEffectPost"))
+                           ("fell (%s -> %s%s)" % (side.get("controlEffectPre"),
+                                                   side.get("controlEffectPost"),
+                                                   ", negative half fell"
+                                                   if side.get("negativeControlHeld") is False
+                                                   else ""))
                            if fell else "made no claim",
                            side.get("controlHeld"), wanted))
                 if side.get("completesTheCheck") is not False:
@@ -489,6 +512,30 @@ def grade(name, doc, cat):
                         "section 3.1 requires false"
                         % (name, op_id, side_name, meas,
                            side.get("completesTheCheck")))
+
+        # ir.dominating-call's negative control, on both sides (2026-12-07). See
+        # the header. Only a side that carries the field was read from a record;
+        # one without it produced no reading and is the pairing rule's business.
+        if op.get("extractor") == "ir.dominating-call":
+            want_neg = op.get("negativeControl")
+            for side_name in ("base", "mutant"):
+                side = cell.get(side_name) or {}
+                if "negativeControlUnit" not in side:
+                    continue
+                if side.get("negativeControlUnit") != want_neg:
+                    problems.append(
+                        "%s %s/%s: the record names %r as its negative control and the "
+                        "catalogue declares %r. This side is a reading of some other "
+                        "apparatus." % (name, op_id, side_name,
+                                        side.get("negativeControlUnit"), want_neg))
+                if (side.get("measurement") == "OK"
+                        and side.get("negativeControlHeld") is not True):
+                    problems.append(
+                        "%s %s/%s: measurement OK and negativeControlHeld is %r. The "
+                        "negative half of survive.input-validation's controlRule did not "
+                        "hold, so a query that answers 'dominates' too often is not ruled "
+                        "out and this side is not data."
+                        % (name, op_id, side_name, side.get("negativeControlHeld")))
 
         # The document's own arithmetic, recomputed.
         readable = ((cell.get("base") or {}).get("measurement") == "OK"
@@ -609,6 +656,9 @@ def grade(name, doc, cat):
                 "in this document" % (name, lane.get("laneId")))
 
     # --- the lane-level declared absences are part of the document -------------
+    # (And, since 2026-12-07 when the dominance lane became MEASURED, the only
+    # check here that applies to it is the measured-lane branch at the bottom:
+    # present, status as declared, cellsEmitted > 0.)
     lanes_by_id = {l.get("laneId"): l for l in doc["lanes"]}
     for lane in cat["lanes"]:
         got_lane = lanes_by_id.get(lane["laneId"])

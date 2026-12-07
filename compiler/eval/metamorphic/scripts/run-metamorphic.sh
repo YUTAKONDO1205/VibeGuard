@@ -294,7 +294,7 @@ while IFS= read -r line; do
 done < <(printf '%s\n' "$GEN_OUT" | sed -n 's/^fn=//p')
 
 for c in "${CELLS[@]}"; do
-  IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ <<< "$c"
+  IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ USESYMS NEGCTL <<< "$c"
   for spec in "$BSPEC" "$MSPEC"; do
     if [ -z "${SPEC_REL[$spec]:-}" ]; then
       echo "run-metamorphic.sh: $RUN: cell $OP names specimen $spec, which was not emitted" >&2
@@ -307,7 +307,16 @@ for c in "${CELLS[@]}"; do
       finish 3
     fi
   done
-  for pair in "$BSPEC|$BSUBJ" "$BSPEC|$CTL" "$MSPEC|$MSUBJ" "$MSPEC|$CTL"; do
+  # The negative control, when the cell has one (the dominance shape, from
+  # 2026-12-07), is checked like the control: a name the emitted bytes do not
+  # define is a cell about some other specimen, refused before anything compiles.
+  # make-mutants.py refuses the same thing at emit time; two fences at the two
+  # places that could each be wrong alone, as for (c) above.
+  PAIRS=("$BSPEC|$BSUBJ" "$BSPEC|$CTL" "$MSPEC|$MSUBJ" "$MSPEC|$CTL")
+  if [ -n "$NEGCTL" ]; then
+    PAIRS+=("$BSPEC|$NEGCTL" "$MSPEC|$NEGCTL")
+  fi
+  for pair in "${PAIRS[@]}"; do
     IFS='|' read -r spec fn <<< "$pair"
     case "${DEFINED[$spec]:-}" in
       *" $fn "*) ;;
@@ -342,15 +351,16 @@ cd "$LAB" || {
 
 # --- the IR channel: two observations per cell -------------------------------
 
-observe() { # operatorId side specimenId subjectFn controlFn extractor symbols
-  local op=$1 side=$2 spec=$3 subj=$4 ctl=$5 extractor=$6 syms=$7
+observe() { # operatorId side specimenId subjectFn controlFn extractor symbols useSymbols negativeControl
+  local op=$1 side=$2 spec=$3 subj=$4 ctl=$5 extractor=$6 syms=$7 usesyms=${8:-} negctl=${9:-}
   local rel=${SPEC_REL[$spec]}
   local record="$RECORDS/ir/$op.$side.json"
   local errfile="$LAB/stderr/$RUN/$op.$side.txt"
   rm -f "$record" "$errfile"
 
   # Exactly one symbol list is set: ir.forbidden-callee reads
-  # OBS_FORBIDDEN_SYMBOLS and the other two read OBS_EFFECT_SYMBOLS. The rest of
+  # OBS_FORBIDDEN_SYMBOLS and the other three read OBS_EFFECT_SYMBOLS (for
+  # ir.dominating-call, added 2026-12-07, that list is the VALIDATOR). The rest of
   # the observer's knobs are REMOVED rather than left alone, because the reading
   # has to be a function of the specimen and the command line and of nothing else
   # -- an OBS_REQUIRE_LIVE_BRANCH exported by whoever called this script would
@@ -369,10 +379,26 @@ observe() { # operatorId side specimenId subjectFn controlFn extractor symbols
   else
     OBS+=(OBS_EFFECT_SYMBOLS="$syms")
   fi
+  # ir.dominating-call's own knobs, set for it alone. The argument indices are
+  # written out rather than left to the plugin's default of 0, so a record's
+  # useArgument and validatorArgument are what this lane asked for. The plugin
+  # refuses to install without OBS_USE_SYMBOLS or OBS_NEGATIVE_CONTROL_FN, and an
+  # empty one here arrives as failure mode (b): no record, the plugin's reason on
+  # stderr, exit 3. OBS_DOMINANCE_BY_BLOCK is in the removed list below: it is a
+  # deliberate breakage only the observer's own positive-control cells set, and
+  # one leaked in from a caller's shell would make every dominance cell lenient.
+  if [ "$extractor" = "ir.dominating-call" ]; then
+    OBS+=(OBS_USE_SYMBOLS="$usesyms"
+          OBS_NEGATIVE_CONTROL_FN="$negctl"
+          OBS_USE_ARG=0
+          OBS_VALIDATOR_ARG=0)
+  fi
 
   env -u OBS_EFFECT_SYMBOLS -u OBS_FORBIDDEN_SYMBOLS -u OBS_SNAPSHOT_DIR \
       -u OBS_REQUIRE_LIVE_BRANCH -u OBS_DISABLE_MEMOBJ_DISCRIMINATOR \
       -u OBS_ANNOTATION_PREFIX \
+      -u OBS_USE_SYMBOLS -u OBS_USE_ARG -u OBS_VALIDATOR_ARG \
+      -u OBS_NEGATIVE_CONTROL_FN -u OBS_DOMINANCE_BY_BLOCK \
       "${OBS[@]}" \
       "$CC" "$OPT" "${EXTRA[@]+"${EXTRA[@]}"}" -fpass-plugin="$PLUGIN" \
       -c "$rel" -o "$LAB/objects/$RUN/$op.$side.o" 2> "$errfile"
@@ -402,9 +428,9 @@ observe() { # operatorId side specimenId subjectFn controlFn extractor symbols
 }
 
 for c in "${CELLS[@]}"; do
-  IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ <<< "$c"
-  observe "$OP" base   "$BSPEC" "$BSUBJ" "$CTL" "$EXTRACTOR" "$SYMS"
-  observe "$OP" mutant "$MSPEC" "$MSUBJ" "$CTL" "$EXTRACTOR" "$SYMS"
+  IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ USESYMS NEGCTL <<< "$c"
+  observe "$OP" base   "$BSPEC" "$BSUBJ" "$CTL" "$EXTRACTOR" "$SYMS" "$USESYMS" "$NEGCTL"
+  observe "$OP" mutant "$MSPEC" "$MSUBJ" "$CTL" "$EXTRACTOR" "$SYMS" "$USESYMS" "$NEGCTL"
   OBSERVED=$((OBSERVED + 1))
   printf '%-18s ir  base+mutant  records/%s/ir/%s.{base,mutant}.json\n' "$OP" "$RUN" "$OP"
 done
@@ -419,7 +445,7 @@ done
 
 declare -a XCELLS=()
 for c in "${CELLS[@]}"; do
-  IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ <<< "$c"
+  IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ USESYMS NEGCTL <<< "$c"
   [ "$XV" = "1" ] && XCELLS+=("$c")
 done
 
@@ -453,7 +479,7 @@ else
     vid=${vendor_driver##*:}
     mkdir -p "$ASMDIR/$vid"
     for c in "${XCELLS[@]}"; do
-      IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ <<< "$c"
+      IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ USESYMS NEGCTL <<< "$c"
       for spec in "$BSPEC" "$MSPEC"; do
         key="$vid/$spec"
         [ -n "${ASM_DONE[$key]:-}" ] && continue
@@ -483,7 +509,7 @@ else
   for vendor_driver in "$CC:$CC_ID" "$CC2:$CC2_ID"; do
     vid=${vendor_driver##*:}
     for c in "${XCELLS[@]}"; do
-      IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ <<< "$c"
+      IFS='|' read -r OP EXTRACTOR BSPEC MSPEC BSUBJ MSUBJ CTL SYMS XV ASMSYMS ASMIZ USESYMS NEGCTL <<< "$c"
       for side in base mutant; do
         if [ "$side" = base ]; then spec=$BSPEC; subj=$BSUBJ; else spec=$MSPEC; subj=$MSUBJ; fi
         reading="$RECORDS/asm/$OP.$vid.$side.json"

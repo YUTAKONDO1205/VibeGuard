@@ -9,7 +9,8 @@
     "testability likewise has three values and they are not interchangeable. `measured` means a fixture exists and was read. `deferred` means the sentence is testable in principle and no specimen exists yet -- the gap is in this battery. `untestable-here` means this apparatus cannot produce the predicted reading at all: an LTO token is refused at measurement time, and the object and linked checkpoints have no extractor to qualify. A deferred claim is a note to whoever extends the standard; an untestable-here claim is a scope limit of the instrument.",
     "A claim that DISAGREES with the measurement is exit 2, and it is a harvest either way: the prose is wrong about the code, or the code is wrong and the prose described the intent. Which one it is has to be worked out and is not decided here. Standard revision 3 has one disagreement and one omission, both named in knownFindings."
   ],
-  "standardRevision": 7,
+  "standardRevision": 8,
+  "standardRevisionNote": "Moved from 7 to 8 on 2026-12-07 with battery.json. Revision 8 changed no specimen any claim below names: the only emitted bytes that moved are the negative-control functions of the two dominance specimens, and no claim here is about ir.dominating-call.",
   "measuredOn": "2026-08-17",
   "fencedScope": {
     "coversDegradationRiskOf": [
@@ -17,7 +18,8 @@
       "ir.guarded-call",
       "ir.forbidden-callee"
     ],
-    "doesNotCover": "the per-property degradationRisk arrays in compiler/schema/properties.json, and every extractor entry other than the three named above -- invocation.flag-set, artifact.hardening-fields, artifact.section-flags -- for none of which this battery has a specimen"
+    "doesNotCover": "the per-property degradationRisk arrays in compiler/schema/properties.json, and every extractor entry other than the three named above. Of those, ir.dominating-call alone has specimens in this battery, from standard revision 8 (cal-dom-present, cal-dom-lost, both reference cells graded by check-battery.py); the rest have none. ir.dominating-call's six degradationRisk sentences are still outside this fence: none of them is entered here, so nothing checks them against the two readings. Extending the fence to them is deferred, not done. (The list this sentence used to give -- three names -- had already stopped being the whole list before 2026-12-07: properties.json also carries ir.required-callee and four linked.* extractor entries, none with a specimen here. The names are no longer enumerated, because an enumeration is what went stale.)",
+    "doesNotCoverUntil20261207": "the per-property degradationRisk arrays in compiler/schema/properties.json, and every extractor entry other than the three named above -- invocation.flag-set, artifact.hardening-fields, artifact.section-flags -- for none of which this battery has a specimen"
   },
   "verdictWords": {
     "claim-agrees": "the measured reading equals the predicted reading and differs from the known true value: the degradation is real and the sentence describes it correctly",
