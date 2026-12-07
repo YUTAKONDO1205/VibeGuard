@@ -351,19 +351,32 @@ export const OPTS = ['O0', 'O2'];
  * Path-unit variants. `$B` is replaced by the absolute build root. Every
  * variant compiles from an ABSOLUTE source path with the build root as the
  * working directory, which is what CMake does and what puts the path in.
+ *
+ * Every variant that emits debug info also says `-gno-record-gcc-switches`
+ * (2026-12-07). Without it, whether the compiler records its own command line
+ * in DW_AT_producer is the distribution's default, and that default decides the
+ * `*-filemap` cells. A recorded command line carries the build root three times
+ * (the `-ffile-prefix-map=$B=.` argument itself, the source path, the `-o`
+ * path), and no prefix map rewrites it. ubuntu-latest's clang 18.1.8
+ * (20ubuntu8) recorded it by default, and the first CI run of this matrix read
+ * every clang filemap cell as HITS in .debug_str. The flag comes after any
+ * default, so it wins. Clang reads it as `-gno-record-command-line`. It is
+ * not added to the `g0` rows: `readStep` treats any `-g` flag other than `-g0`
+ * as debug info, and would then expect the debug-scoped control.
  */
+const NOREC = '-gno-record-gcc-switches';
 export const PATH_VARIANTS = {
   g0: ['-g0'],
-  g: ['-g'],
-  'g-dwarf4': ['-gdwarf-4'],
-  'g-debugmap': ['-g', '-fdebug-prefix-map=$B=.'],
-  'g-filemap': ['-g', '-ffile-prefix-map=$B=.'],
+  g: ['-g', NOREC],
+  'g-dwarf4': ['-gdwarf-4', NOREC],
+  'g-debugmap': ['-g', NOREC, '-fdebug-prefix-map=$B=.'],
+  'g-filemap': ['-g', NOREC, '-ffile-prefix-map=$B=.'],
   'g0-filemap': ['-g0', '-ffile-prefix-map=$B=.'],
-  'gz-zlib': ['-g', '-gz=zlib'],
-  'gz-zlib-macromap': ['-g', '-gz=zlib', '-fmacro-prefix-map=$B=.'],
-  'gz-zlib-filemap': ['-g', '-gz=zlib', '-ffile-prefix-map=$B=.'],
-  'gz-zstd-macromap': ['-g', '-gz=zstd', '-fmacro-prefix-map=$B=.'],
-  'gz-zstd-filemap': ['-g', '-gz=zstd', '-ffile-prefix-map=$B=.'],
+  'gz-zlib': ['-g', NOREC, '-gz=zlib'],
+  'gz-zlib-macromap': ['-g', NOREC, '-gz=zlib', '-fmacro-prefix-map=$B=.'],
+  'gz-zlib-filemap': ['-g', NOREC, '-gz=zlib', '-ffile-prefix-map=$B=.'],
+  'gz-zstd-macromap': ['-g', NOREC, '-gz=zstd', '-fmacro-prefix-map=$B=.'],
+  'gz-zstd-filemap': ['-g', NOREC, '-gz=zstd', '-ffile-prefix-map=$B=.'],
 };
 
 export function hasZstdDecoder() {

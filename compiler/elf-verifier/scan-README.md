@@ -186,7 +186,19 @@ source:
 Build paths:
 
 - `-fdebug-prefix-map` alone leaves the path in `.rodata` through `__FILE__`.
-- `-ffile-prefix-map` removes it.
+- `-ffile-prefix-map` removes it, **as long as the compiler does not record its
+  own command line** (2026-12-07). A recorded command line puts the build root
+  into `DW_AT_producer` in `.debug_str` three times: the
+  `-ffile-prefix-map=<root>=.` argument itself, the source path and the `-o`
+  path. No prefix map rewrites it. This was first seen on CI: ubuntu-latest's
+  clang 18.1.8 (20ubuntu8) recorded the command line by default, and every clang
+  `*-filemap` cell read HITS in `.debug_str` (run 47751503411). The same three
+  hits were reproduced here on clang 18.1.3 by adding `-grecord-command-line`.
+  gcc-13 records its switches by default, but it leaves the prefix-map options
+  out and records no file names, so its cells stayed CLEAN. The matrix now
+  passes `-gno-record-gcc-switches` on every row that emits debug info, so the
+  distribution's default no longer decides the cell. The leak is real for any
+  build that records the command line, and a byte scan is what catches it.
 - With `-gz=zlib -fmacro-prefix-map`, the path exists only inside compressed
   debug sections. A raw byte scan reads that file CLEAN; this reader reads it
   HITS, and the test asserts both.
