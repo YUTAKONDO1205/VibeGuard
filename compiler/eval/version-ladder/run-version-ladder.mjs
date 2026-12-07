@@ -223,7 +223,9 @@ export function outIsInsideRepo(out, repoRoot) {
  * The sweep is 7,315 cells and its rows file is 3.1 MB -- two and a half times
  * the tracked find-step rows it is anchored against, and every byte of it
  * derived: the corpus is tracked, the compilers are pinned, and the whole thing
- * rebuilds in under two minutes. Tracking those rows would be tracking a cache.
+ * rebuilds -- in under two minutes on the apt rungs, in about 51 with the five
+ * docker rungs beside them (2026-12-07). Tracking those rows would be tracking
+ * a cache.
  *
  * What does NOT rebuild by itself is the FINDING, so that is what this keeps:
  * the accounting (which must add up), the anchor (which is what makes the run
@@ -274,7 +276,9 @@ export function sweepRecord({ manifest, rows, appearances }) {
     cellRows: {
       tracked: false,
       count: rows.length,
-      why: 'derived and rebuildable in under two minutes; see the sweep command in README.md',
+      // No duration here: it was 'in under two minutes', true of the apt-only
+      // sweep and printed into the docker sweep's record too, which took 51.
+      why: 'derived and rebuildable from the tracked corpus and the pinned rungs; see the sweep command in README.md',
     },
   };
 }

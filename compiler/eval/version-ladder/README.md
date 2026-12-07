@@ -330,17 +330,18 @@ word were added: all 495 rows, all 90 appearances and all 11 rung digests came
 back identical, so what changed in `data/` is the two new fields and nothing
 measured.
 
-**`data/` was written before the docker probe existed, and it still carries the
-literal the probe replaced.** `data/version-ladder.txt` still carries the flat
-pre-probe sentence — the one that names an absent CLI on a machine that has one
-— and `data/version-ladder.json`'s `manifest.docker` is still
-`{done: false, reason: …}`, because that is what the runner of 2026-09-12 wrote. Neither file was edited to
-match the new code: a record is what a run produced, and hand-correcting one is
-worse than leaving it stale. It is stale in a named way instead —
-`test/records.test.mjs` pins the old shape and says why — and the next run with
-`--write-data` replaces it with a measurement (`manifest.docker.probes`, naming
-each command and whether it answered). That run needs the eleven apt rungs and
-so has to happen on the Linux side.
+**2026-12-07: `data/` is now a run that reached docker.** It was the pre-probe
+record until then — it carried the flat sentence the probe replaced, and
+`manifest.docker` was `{done: false, reason: …}` — and it was left stale on
+purpose rather than hand-corrected, with `test/records.test.mjs` pinning the old
+shape so that the next `--write-data` run would fail it. That run happened (the
+command is under "Running it"): the same nine subjects on the eleven apt rungs
+**and** the five docker rungs, 9 × 16 × 5 = **720 cells**. Against the record it
+replaced, **all 495 apt rows, all 90 appearances and all 11 apt rung digests
+came back identical**, so the docker rungs added cells and moved nothing. What
+they found is "What the docker rungs found" below; the pins now hold the
+measured shape, and `test/docker.test.mjs` holds the text record to the other
+direction (none of the old literals, the measured line in their place).
 
 **The result is negative, and it is worth stating plainly: no verdict moved with
 compiler version.** Of the 90 ladder questions, **0 had a verdict that varies
@@ -415,8 +416,11 @@ as wipe helpers — their headers say so. See "Edits requested" below.
 
 ## What was NOT measured
 
-- **The docker ladder produced no cell — and that is now a reading rather than a
-  sentence.** Five rungs are declared (`docker-gcc-10` … `docker-gcc-14`,
+- **~~The docker ladder produced no cell.~~ MEASURED on 2026-12-07 — see "What
+  the docker rungs found" below.** What follows is the 2026-09-14 reading that
+  stood here until then, kept because it is what the refusal looked like and why
+  the probe exists. **The docker ladder produced no cell — and that is now a
+  reading rather than a sentence.** Five rungs are declared (`docker-gcc-10` … `docker-gcc-14`,
   `lib/docker.mjs`) and a run that ASKS FOR ONE probes for a docker, because the
   report's docker paragraph is built out of what the probe returned rather than
   out of a sentence. A run that asks for no docker rung spends no probe and its
@@ -478,6 +482,15 @@ as wipe helpers — their headers say so. See "Edits requested" below.
   The exit-code tests compile at most two files each and compare nothing.
 
 ## Making the docker rung runnable
+
+**Done on 2026-12-07.** The daemon answered (`docker info` → server 29.3.1), the
+five `gcc:10` … `gcc:14` images were pulled **by hand, outside the lane**, their
+digests were resolved with step 5's command and written to a pins file outside
+the repository, and step 6 was run with every apt rung beside the docker ones.
+The lane itself still fetched nothing: every container ran with
+`--pull=never --network=none`. The steps below are kept as the procedure for the
+next machine; the text from here to "What would then be measured" is as it was
+written before the daemon came up.
 
 The rung is defined and the refusal is measured; what is NOT done is a docker
 cell, and it cannot be done from here. The refusal quoted above is the reason,
@@ -618,7 +631,74 @@ packaging rather than the release, which is the thing the docker rung was added
 to see past. If an upstream-owned clang image appears it is declared in
 `lib/docker.mjs` and nothing else has to change.
 
+## What the docker rungs found
+
+Run 2026-12-07, on the same machine as everything above. Two runs, both with all
+sixteen rungs (`--ccs clang-15,…,clang-20,gcc-10,…,gcc-14,docker-gcc-10,…,docker-gcc-14`):
+the smoke set with `--write-data`, and the 133-file removable corpus with
+`--write-sweep` (commands under "Running it").
+
+**Every docker cell agreed with the apt rung of its major: 225/225 on the smoke
+set, 3,375/3,375 over the sweep.** `docker.crossDistribution.differences` is
+empty in both records, and the per-level totals of the two distributions in the
+sweep are the same numbers at every level (`docker-gcc -O2` and `gcc -O2` are
+both 543 eliminated / 132 survived, and so on).
+
+That agreement is only worth something if the two builds of a major are
+actually different, and the record shows in what way they are:
+
+| major | apt rung (this distribution) | docker rung (`gcc:<major>` image, by digest) | `_FORTIFY_SOURCE` predefined, apt / docker |
+|---|---|---|---|
+| 10 | 10.5.0 | 10.5.0 | 2 from -O1 / never |
+| 11 | 11.5.0 | 11.5.0 | 2 from -O1 / never |
+| 12 | 12.4.0 | **12.5.0** | 3 from -O1 / never |
+| 13 | 13.3.0 | **13.5.0** | 3 from -O1 / never |
+| 14 | 14.2.0 | **14.4.0** | 3 from -O1 / never |
+
+- **Three of five majors are a different point release.** For gcc 12–14 the
+  cross-distribution join compares two releases of one series, so on this
+  corpus the erasure verdict did not move across 12.4→12.5, 13.3→13.5 or
+  14.2→14.4. For gcc 10 and 11 the join compares two packagings of the same
+  release. Those cells test the packaging (configure flags and distribution
+  patches) and not the release.
+- **All five differ in the fortify default, and that difference is weak
+  evidence here.** This distribution's gcc predefines `_FORTIFY_SOURCE` from -O1
+  and upstream gcc never does. But every subject wipes a compile-time-known
+  length, and the `__memset_chk` paragraph above already shows that spelling
+  folds away on exactly that shape. Fortify agreeing tells you little that was
+  not expected. The point releases are the part of this result that could have
+  come out the other way.
+- **What this rules out, and what it does not.** On these 133 files, at these
+  five levels, the gcc erasure numbers this project quotes are not an artefact
+  of one distribution's build of gcc 10–14. The result does not cover clang
+  (no upstream-owned clang image exists — see above), other architectures (both
+  distributions here are x86-64 on one host), or any family of the corpus other
+  than `removable`.
+
+The apt half did not move. In the smoke record the 495 apt rows, 90 appearances
+and 11 digests are identical to 2026-09-12. In the sweep, each of the ten apt
+(vendor, level) totals is the 2026-09-12 total plus the two lane subjects'
+cells, and the eight observed transitions are byte-identical.
+
+**Cost: 51 min wall for the sweep, against 1 m 52 s for the apt-only sweep.**
+Almost all of it is container start-up (user CPU 6 min). That is why
+`cellRows.why` in the sweep record — "rebuildable in under two minutes", a
+literal in the runner written for the apt-only sweep — is wrong about the
+record it sits in. The record was not hand-corrected. The runner's literal now
+says only that the rows are rebuildable.
+
 ## What the corpus sweep found
+
+**2026-12-07: `data/version-ladder-sweep.json` was re-made** with the five docker
+rungs and **without `--no-subjects`**, so the lane's own `vl01` and `vl02` are in
+it beside the 133 corpus files. That gives 135 × 16 × 5 = 10,800 cells, 1,350
+ladder questions (8 `observed` + 833 `none-below` + 509 `NEVER_ELIMINATED`) and
+1,330 anchored. `subjects` in the record still says 133, because it counts what
+is anchorable. **The numbers in this section are the 2026-09-12 run (133 files,
+11 rungs) and they still hold inside the new record.** Each per-(vendor, level)
+total there is the one below plus vl01 and vl02 (vl01 eliminated at -O1 and
+above on every rung, vl02 never), and the eight transitions are the same eight.
+What the docker rungs added is the section above.
 
 Run 2026-09-12. `data/version-ladder-sweep.json` is the record; `--write-sweep`
 is what wrote it and it refuses to write anything else (a run that swept 6 of
@@ -721,6 +801,11 @@ full. `data/version-ladder.json` is still the **smoke** record and is untouched
 by `--write-sweep`; the two records answer different questions and neither
 overwrites the other.
 
+(2026-12-07: the re-made record keeps sixteen identities — the five docker ones
+by image digest, since a container has no host binary to hash — and 10,800 rows
+stand behind it untracked. "Under two minutes" is the apt-only figure; with the
+docker rungs the rebuild is 51 min.)
+
 ## Installing the rungs breaks `clang++` unless you also install their headers
 
 Found 2026-09-12, after the corpus sweep, by running the whole `compiler/` suite
@@ -777,17 +862,28 @@ compilers and it never compiles C++.
 # make-fixtures.sh rather than copying the bytes)
 bash compiler/eval/version-ladder/tools/make-subjects.sh
 
+# the sixteen rungs both records were made with (2026-12-07). The docker ones
+# need the daemon, the five images and the pins file: "Making the docker rung
+# runnable" above. Drop them from CCS to reproduce the apt half alone.
+CCS=clang-15,clang-16,clang-17,clang-18,clang-19,clang-20,gcc-10,gcc-11,gcc-12,gcc-13,gcc-14,docker-gcc-10,docker-gcc-11,docker-gcc-12,docker-gcc-13,docker-gcc-14
+
 # the corpus sweep, exactly as recorded in data/version-ladder-sweep.json
+#   135 subjects (133 corpus + vl01, vl02) x 16 rungs x 5 levels = 10,800 cells; 51 min
+node compiler/eval/version-ladder/run-version-ladder.mjs \
+    --out "$HOME/vg-lab/version-ladder/docker-sweep" --ccs $CCS --ids removable \
+    --docker-pins "$HOME/vg-lab/docker-pins.json" --write-sweep
+
+# the 2026-09-12 apt-only sweep the "What the corpus sweep found" tables are from
 #   133 files x 11 rungs x 5 levels = 7,315 cells; 1 m 52 s at --conc 8
-node compiler/eval/version-ladder/run-version-ladder.mjs     --out "$HOME/vg-lab/version-ladder/rec"     --ids removable --no-subjects --conc 8 --write-sweep
+node compiler/eval/version-ladder/run-version-ladder.mjs     --out "$HOME/vg-lab/version-ladder/rec"     --ids removable --no-subjects --conc 8
 
 # the smoke run, exactly as recorded in data/
 node compiler/eval/version-ladder/run-version-ladder.mjs \
-    --out "$HOME/vg-lab/version-ladder/out" \
+    --out "$HOME/vg-lab/version-ladder/docker-smoke" --ccs $CCS \
     --fixture "$HOME/vg-lab/version-ladder/fixtures/erasure" \
-    --conc 4 --write-data
+    --docker-pins "$HOME/vg-lab/docker-pins.json" --write-data
 
-# the suite: 105 tests, ~4 s (5 skip with a printed reason when no compiler is installed)
+# the suite: 108 tests, ~4 s (5 skip with a printed reason when no compiler is installed)
 node --test compiler/eval/version-ladder/test/*.test.mjs
 
 # what the __memset_chk paragraph above rests on (needs the gcc rungs)
