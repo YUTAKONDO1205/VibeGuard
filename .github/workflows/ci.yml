@@ -601,10 +601,14 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install clang-18, llvm-18-dev, libclang-18-dev, lld-18, gcc-13 and the GCC plugin headers
+      # binutils is named explicitly since 2026-12-07: compiler/link-wrapper's
+      # live-origins suite links with GNU ld (ld.bfd) as well as lld, and it FAILS
+      # rather than skips when ld.bfd is absent. The runner image ships binutils
+      # already; naming it makes that a checked dependency instead of a lucky one.
+      - name: Install clang-18, llvm-18-dev, libclang-18-dev, lld-18, binutils, gcc-13 and the GCC plugin headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18 llvm-18-dev libclang-18-dev lld-18 cmake ninja-build python3 gcc-13 g++-13 gcc-13-plugin-dev
+          sudo apt-get install -y clang-18 llvm-18-dev libclang-18-dev lld-18 binutils cmake ninja-build python3 gcc-13 g++-13 gcc-13-plugin-dev
 
       # Printed, so a red run can be read against the versions the fixture
       # expectations were measured with (clang 18.1.3, gcc 13.3.0).
@@ -613,7 +617,7 @@ jobs:
           set -u
           clang-18 --version | head -1
           gcc-13 --version | head -1
-          for p in clang-18 llvm-18-dev libclang-18-dev lld-18 cmake ninja-build python3 gcc-13 g++-13 gcc-13-plugin-dev; do
+          for p in clang-18 llvm-18-dev libclang-18-dev lld-18 binutils cmake ninja-build python3 gcc-13 g++-13 gcc-13-plugin-dev; do
             dpkg-query -W -f='${Package} ${Version}\n' "$p"
           done
 
@@ -818,7 +822,7 @@ jobs:
       # rather than the tick: these suites pass on the development machine under WSL
       # with clang-18 18.1.3 and LLD 18.1.3, which is a different toolchain from
       # this job's.
-      - name: compiler/fingerprint and compiler/link-wrapper (need clang-18 and ld.lld-18)
+      - name: compiler/fingerprint and compiler/link-wrapper (need clang-18, ld.lld-18 and ld.bfd)
         run: |
           set -eu
           for suite in compiler/fingerprint compiler/link-wrapper; do
