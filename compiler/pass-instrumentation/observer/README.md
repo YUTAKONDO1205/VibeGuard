@@ -304,7 +304,7 @@ alone, the subject reads `ABSENT` until the inliner puts it there, then
 `explicit_bzero` → `__explicit_bzero_chk` lesson again. Add the helper to
 `OBS_EFFECT_SYMBOLS` when its direct call should count too.
 
-`test-compile/effect-vocabulary.test.mjs` holds the four kinds of case for each
+`test-object/effect-vocabulary.test.mjs` holds the four kinds of case for each
 form, all real `clang-18 -O2 -c` compiles: counted and `PRESENT` with the control
 holding; `LOST` with the pass named when the optimiser proves the call or the asm
 dead; an unrelated indirect call / barrier / `pause` / `rep movsb` not counted,
@@ -373,7 +373,7 @@ Two consequences of the tracker no longer being a process-global, both measured:
 The stem form is per **process**. A build system runs one compiler process per
 translation unit, so every one of them is "the first tracker in the process",
 every one truncates `<OBS_OUT>`, and the last compile's log is all that survives
-(`test-compile/per-tu-output.test.mjs` keeps that measured, because it is also
+(`test-object/per-tu-output.test.mjs` keeps that measured, because it is also
 what the stem form must go on doing for every existing caller).
 
 An `OBS_OUT` whose **file name** holds `%m` or `%p` is a template instead:
@@ -558,14 +558,19 @@ filesystem (`interfaces.md` §1):
 
 `lib/` and `test/` are the exception: they read a recorded log and need no
 compiler, so they run anywhere and are tested with `node --test` like the rest
-of the repository. `test-compile/` (2026-12-07, 20 cases) loads the `.so` into
+of the repository. `test-object/` (2026-12-07, 20 cases) loads the `.so` into
 `clang-18 -c` compiles and needs no linker: the opt-in effect forms and the
 `OBS_OUT` template. It takes the plugin from `OBS_PLUGIN` like `test-link/`,
 FAILS without `clang-18` or the plugin, and `VG_OBS_COMPILE_ALLOW_SKIP=1`
-authorises the skip and names each case. **It reaches no CI runner yet**: it
-needs a step in `native-plugins` beside `test-link/`, which is the job that
-builds the plugin. `test-link/` is the exception to the exception — it links,
-with `clang-18` and an `ld.lld`, and until `test-compile/` it was the only suite
+authorises the skip and names each case. It runs in CI as a step in
+`native-plugins` beside `test-link/`, the job that builds the plugin; until that
+step was added the same day, it reached no runner. It was written as
+`test-compile/` and renamed before it was first pushed. Any line that holds a
+`compiler/` path also counts as work-name context for the stem in that word, so
+the CI step that has to spell out the full path was refused by the naming gate.
+`test-object/` is what the suite produces, next to `test-link/`.
+`test-link/` is the exception to the exception — it links,
+with `clang-18` and an `ld.lld`, and until `test-object/` it was the only suite
 here that loaded the `.so` at all. It takes the plugin from `OBS_PLUGIN` (same default as
 `scripts/noninvasive.mjs`) rather than building one, and without the toolchain
 it FAILS; `VG_OBS_LINK_ALLOW_SKIP=1` authorises the skip and names each case.

@@ -21,7 +21,7 @@
  * nothing would have noticed if only one of the three moved.
  *
  * ★ 2026-12-07: a third reader joined them,
- * compiler/pass-instrumentation/observer/test-compile/harness.mjs, so the
+ * compiler/pass-instrumentation/observer/test-object/harness.mjs, so the
  * writers are now written down in four places and TABLES below names three.
  *
  * Nothing here runs a compiler. It reads tracked files.
@@ -41,7 +41,7 @@ const TABLES = [
   'pass-instrumentation/observer/test-link/thinlto-per-module.test.mjs',
   // Added 2026-12-07 with the observer's compile-time suite, which reads its
   // own logs with the same torn-line check.
-  'pass-instrumentation/observer/test-compile/harness.mjs',
+  'pass-instrumentation/observer/test-object/harness.mjs',
 ];
 
 /**
