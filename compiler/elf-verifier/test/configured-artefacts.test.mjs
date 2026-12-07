@@ -120,6 +120,7 @@ function symtab(entries, offsets) {
  *   0x1058 vg_plt    call rel32 -> 0x1060, a PLT stub
  *   0x1060 (stub)    endbr64; bnd jmp *slot(%rip) -> 0x3008  ; JUMP_SLOT -> <pltName>
  *   0x1070 vg_rip    call *slot(%rip) -> 0x3010              ; GLOB_DAT -> <gotName>
+ *   0x1080 vg_mid    call rel32 -> 0x1002                    ; lands INSIDE vg_ctl, not at a start
  */
 function synthCalls({ machine = 62, guard = '__stack_chk_fail', pltName = '__stack_chk_fail', gotName = '__stack_chk_fail', name = 'synth' } = {}) {
   const text = Buffer.alloc(0x90, 0xcc);
@@ -133,6 +134,7 @@ function synthCalls({ machine = 62, guard = '__stack_chk_fail', pltName = '__sta
   put(0x1058, [0xe8, ...rel32(0x1058, 0x1060), 0xc3]);
   put(0x1060, [0xf3, 0x0f, 0x1e, 0xfa, 0xf2, 0xff, 0x25, ...rel32(0x1065, 0x3008, 6)]);
   put(0x1070, [0xff, 0x15, ...rel32(0x1070, 0x3010, 6), 0xc3]);
+  put(0x1080, [0xe8, ...rel32(0x1080, 0x1002), 0xc3]);
 
   const fns = [
     { n: 'vg_ctl', value: 0x1000, size: 16 },
@@ -143,6 +145,7 @@ function synthCalls({ machine = 62, guard = '__stack_chk_fail', pltName = '__sta
     { n: 'puts', value: 0x1050, size: 8 },
     { n: 'vg_plt', value: 0x1058, size: 8 },
     { n: 'vg_rip', value: 0x1070, size: 16 },
+    { n: 'vg_mid', value: 0x1080, size: 16 },
   ];
   const ss = strtab(fns.map((f) => f.n));
   const dyn = strtab([pltName, gotName]);
@@ -192,6 +195,15 @@ describe('SYNTH: call sites', () => {
 
   test('a phantom E8 whose displacement lands nowhere is counted as unresolved, never as a call', () => {
     const r = callsIn(index, functionsNamed(index, 'vg_plain')[0]);
+    assert.equal(r.calls.length, 0);
+    assert.equal(r.unresolvedCandidates, 1);
+  });
+
+  // Added after mutation E4 (accept a rel32 that lands inside a function as a
+  // call to it) survived every tier-A case and was caught only by two clang
+  // sanitizer rows -- which skip on a machine without clang's runtime.
+  test('a rel32 that lands inside a function, not at its first byte, is not a call to it', () => {
+    const r = callsIn(index, functionsNamed(index, 'vg_mid')[0]);
     assert.equal(r.calls.length, 0);
     assert.equal(r.unresolvedCandidates, 1);
   });
