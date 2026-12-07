@@ -107,3 +107,30 @@ test('an already-requested trace is noticed rather than duplicated blindly', () 
   assert.equal(parseLinkCommand(['clang-18', '-Wl,-t', 'main.o']).traceAlreadyRequested, true);
   assert.equal(parseLinkCommand(['clang-18', 'main.o']).traceAlreadyRequested, false);
 });
+
+// Added 2026-12-07. Two ways to pick a linker that are not the -fuse-ld= this
+// parser reads, both measured to change which linker runs: clang's --ld-path
+// beats -fuse-ld= in either order, and gcc's collect2 takes -Wl,-fuse-ld= over
+// the driver's -fuse-ld=. Before this, the first read `lld` for a gold link and
+// the second read `gold` for an lld link.
+test('--ld-path and -Wl,-fuse-ld= make the linker undecided rather than read as -fuse-ld=', () => {
+  for (const argv of [
+    ['clang-18', '-fuse-ld=lld', '--ld-path=/usr/bin/ld.gold', 'main.o', '-o', 'app'],
+    ['clang-18', '--ld-path=/usr/bin/ld.gold', '-fuse-ld=lld', 'main.o', '-o', 'app'],
+    ['clang-18', '-fuse-ld=lld', '--ld-path', '/usr/bin/ld.gold', 'main.o', '-o', 'app'],
+    ['gcc-13', '-fuse-ld=gold', '-Wl,-fuse-ld=lld', 'main.o', '-o', 'app'],
+    ['gcc-13', '-fuse-ld=gold', '-Wl,--as-needed,-fuse-ld=lld', 'main.o', '-o', 'app'],
+  ]) {
+    const p = parseLinkCommand(argv);
+    assert.equal(p.linkerUndecided.length, 1, argv.join(' '));
+    assert.match(p.linkerUndecided[0].why, /linker/);
+    // The separated form's path is the option's value, not an input.
+    assert.deepEqual(p.positionalInputs, ['main.o'], argv.join(' '));
+  }
+});
+
+test('a plain -fuse-ld= link leaves the linker decided', () => {
+  const p = parseLinkCommand(['clang-18', '-fuse-ld=lld', 'main.o', '-o', 'app']);
+  assert.deepEqual(p.linkerUndecided, []);
+  assert.equal(p.linker, 'lld');
+});

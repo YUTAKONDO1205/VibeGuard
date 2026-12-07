@@ -394,6 +394,17 @@ boundary is:
   what it does.
 - **A response file makes the command line unobservable** (`VG-LINK-011`,
   exit 3). Expanding one is not implemented.
+- **The linker is read from `-fuse-ld=` only.** Two other spellings choose it,
+  and both were measured on 2026-12-07 to change which linker ran. clang's
+  `--ld-path=<binary>` wins over `-fuse-ld=` in either order, and gcc's
+  collect2 takes `-Wl,-fuse-ld=` over the driver's `-fuse-ld=`. Until that day
+  this component read `lld` for `-fuse-ld=lld --ld-path=/usr/bin/ld.gold`, and
+  a policy allowing only lld passed a gold link. Either spelling now makes the
+  `allowedLinkers` question incomplete (exit 3), not a finding: a path does
+  not say which linker it is, and `-Wl,-fuse-ld=` means different things
+  under the two drivers. The compiler driver asks the same question of the
+  command line (`VG-CFG-023`, `compiler/driver/lib/configured.mjs`), where
+  `--ld-path` is read as deciding.
 - **`recheck` proves the artefact has not changed since the link, not that it is
   the artefact anyone intended.** It compares with the digest the same run
   sealed; a record and an artefact replaced together would agree with each

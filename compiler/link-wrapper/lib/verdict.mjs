@@ -148,8 +148,19 @@ export function verdict({ observation, policyResult, options = {} }) {
 
   // ---- 3. the linker ---------------------------------------------------------
   const linker = observation.command.linker;
+  // Added 2026-12-07. A record written before this field existed has none, and
+  // reads as before.
+  const linkerUndecided = observation.command.linkerUndecided ?? [];
   if (Array.isArray(link?.allowedLinkers)) {
-    if (linker === null) {
+    if (linkerUndecided.length > 0) {
+      // Something on the line selects the linker in a way that is not a name
+      // (--ld-path=<binary>, -Wl,-fuse-ld=). Comparing `linker` -- the last
+      // -fuse-ld= -- would answer for a linker that may not be the one that ran:
+      // measured, a policy allowing only lld passed a gold link this way.
+      for (const u of linkerUndecided) {
+        incomplete.push({ what: 'linker', why: `${JSON.stringify(u.what)}: ${u.why}, so the linker could not be compared with policy.link.allowedLinkers` });
+      }
+    } else if (linker === null) {
       incomplete.push({ what: 'linker', why: 'the command line does not name a linker (no -fuse-ld=, and the program is not a linker), so it could not be compared with policy.link.allowedLinkers' });
     } else {
       const m = matchRef(linker, link.allowedLinkers, linker);

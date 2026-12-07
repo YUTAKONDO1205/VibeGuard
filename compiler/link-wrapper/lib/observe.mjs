@@ -212,6 +212,7 @@ export function buildObservation({
     command: {
       program: basename(command.program),
       linker: command.linker,
+      linkerUndecided: command.linkerUndecided,
       output: command.output ? makeRef(command.output, root).ref : null,
       options: command.linkerOptions,
       scripts,

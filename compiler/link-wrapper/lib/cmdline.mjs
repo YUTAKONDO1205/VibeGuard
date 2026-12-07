@@ -67,7 +67,8 @@ function scriptArgument(tok) {
  *   positionalInputs: string[],
  *   mapOptions: string[],
  *   responseFiles: string[],
- *   traceAlreadyRequested: boolean
+ *   traceAlreadyRequested: boolean,
+ *   linkerUndecided: {what: string, why: string}[]
  * }}
  */
 export function parseLinkCommand(argv, opts = {}) {
@@ -87,6 +88,11 @@ export function parseLinkCommand(argv, opts = {}) {
     mapOptions: [],
     responseFiles: [],
     traceAlreadyRequested: false,
+    // Tokens that select the linker in a way this parser cannot turn into a
+    // name. While any is present the linker is UNDECIDED, and verdict.mjs
+    // makes the allowedLinkers question incomplete (exit 3) instead of
+    // comparing `linker` with the policy.
+    linkerUndecided: [],
   };
 
   // When the program IS a linker, its own options are not behind `-Wl,`.
@@ -118,6 +124,22 @@ export function parseLinkCommand(argv, opts = {}) {
       continue;
     }
 
+    // clang's --ld-path names the linker BINARY and wins over -fuse-ld=,
+    // whatever their order. Measured 2026-12-07 with clang-18:
+    // `-fuse-ld=lld --ld-path=/usr/bin/ld.gold` and the reverse order both
+    // linked with gold, while this parser used to report `lld` for the first.
+    // A path is not a linker name (it can be a symlink to anything), so the
+    // linker is undecided rather than guessed from the basename.
+    if (!directLinker && (tok === '--ld-path' || tok.startsWith('--ld-path='))) {
+      const value = tok === '--ld-path' ? (rest[i + 1] ?? '') : tok.slice('--ld-path='.length);
+      if (tok === '--ld-path') i += 1;
+      out.linkerUndecided.push({
+        what: tok === '--ld-path' ? `--ld-path ${value}` : tok,
+        why: '--ld-path names the linker binary and overrides -fuse-ld= in either order (measured with clang-18), and a path does not say which linker it is',
+      });
+      continue;
+    }
+
     if (tok.startsWith('-fuse-ld=')) {
       out.linker = tok.slice('-fuse-ld='.length);
       continue;
@@ -129,6 +151,17 @@ export function parseLinkCommand(argv, opts = {}) {
         const p = parts[j];
         const name = optionName(p);
         noteLinkerOption(name, p);
+        // gcc hands -Wl,-fuse-ld= to collect2, which picks the linker from it
+        // over the driver's own -fuse-ld=. Measured 2026-12-07:
+        // `gcc-13 -fuse-ld=gold -Wl,-fuse-ld=lld` linked with lld while this
+        // parser reported gold. clang passes it on to the linker instead. The
+        // two compilers disagree about what it does, so it decides nothing here.
+        if (name === '-fuse-ld') {
+          out.linkerUndecided.push({
+            what: `-Wl,${p}`,
+            why: '-Wl,-fuse-ld= selects the linker under gcc (collect2 reads it; measured with gcc-13) and is passed to the linker under clang, so the linker it implies depends on the driver',
+          });
+        }
         // `-Wl,-T,file`, `-Wl,-T=file` and `-Wl,-Tfile` all reach the linker the same way.
         const arg = scriptArgument(p);
         if (arg !== null) {
