@@ -89,7 +89,7 @@ import { scanPath } from './file-scanner.js';
 /**
  * The pinned value. Changing this line is the deliberate act; see the header.
  */
-const EXPECTED_ENGINE_VERSION = '0.3.3';
+const EXPECTED_ENGINE_VERSION = '0.3.4';
 
 const TEMP_DIRS: string[] = [];
 afterEach(async () => {

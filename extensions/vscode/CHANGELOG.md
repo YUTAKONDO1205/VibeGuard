@@ -5,6 +5,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-07
+
+Engine `0.3.3` → `0.3.4`. **You may see new findings; none you saw before will disappear,
+and none will change severity or confidence.**
+
+**New on save.** Scan-on-save runs `fast` mode, which runs critical- and high-severity
+rules. All of these are high or critical, so they appear without changing any setting:
+
+| Rule | Language | What it reports |
+|---|---|---|
+| `VG-AUTH-009` | JS / TS | An authorization check inside a development-only branch, which a production build removes |
+| `VG-AUTH-010` | JS / TS | `console.assert` used as a guard — it never stops execution, and bundlers drop it |
+| `VG-AUTH-011` | Python | `assert` used as an authorization check — `python -O` removes it |
+| `VG-SEC-005` | any | A model-provider API key (OpenAI, Anthropic, Google, Hugging Face, Groq), recognised by its shape |
+| `VG-SEC-003` | any | Existing rule, widened: now also finds secrets whose names have a prefix, such as `OPENAI_API_KEY` or `DB_PASSWORD` |
+
+`VG-MEM-006` (C/C++, medium) also recognises more secret names. It appears with
+`Scan File`, `Scan Selection`, or on save with `vibeguard.scanOnSaveMode: standard`.
+
+**"Declared protection, UNVERIFIED."** Five rules report a protection that a build step
+can remove: `VG-AUTH-008/009/010/011` and `VG-MEM-006`. In the findings tree their rows are
+now marked `declared protection, UNVERIFIED`, and the status bar tooltip says how many of
+the current file's findings are of this kind. The editor has one file and no build output,
+so it cannot check them. The tooltip points you to the CLI command that can:
+`vibeguard <dir> --after-build <your dist directory>`. These are not new diagnostics and
+add no code actions.
+
+**Export includes the claims.** *Export Findings (SARIF / JSON)* now writes
+`protectionClaims` into the exported report. SARIF readers see them as notes. Previously the
+editor kept these claims and dropped them on export.
+
 ## [0.3.6] - 2026-08-18
 
 **This extension is the surface this release is about.** Engine `0.3.2` → `0.3.3`.

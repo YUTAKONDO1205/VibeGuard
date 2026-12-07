@@ -1,6 +1,6 @@
 {
   "name": "@vibeguard/cli",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -20,13 +20,13 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "@vibeguard/analysis-graph": "0.3.6",
-    "@vibeguard/analyzer-core": "0.3.6",
-    "@vibeguard/artifact-integrity": "0.3.6",
-    "@vibeguard/external-adapters": "0.3.6",
-    "@vibeguard/findings-schema": "0.3.6",
-    "@vibeguard/remediation-engine": "0.3.6",
-    "@vibeguard/sarif-adapter": "0.3.6",
+    "@vibeguard/analysis-graph": "0.3.7",
+    "@vibeguard/analyzer-core": "0.3.7",
+    "@vibeguard/artifact-integrity": "0.3.7",
+    "@vibeguard/external-adapters": "0.3.7",
+    "@vibeguard/findings-schema": "0.3.7",
+    "@vibeguard/remediation-engine": "0.3.7",
+    "@vibeguard/sarif-adapter": "0.3.7",
     "esbuild": "^0.28.2",
     "typescript": "^5.4.5",
     "vitest": "^1.6.0"

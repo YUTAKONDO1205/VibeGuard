@@ -121,7 +121,8 @@ import {
  * is opt-in, the core path never imports it, and it reports its own axis as
  * `engineVersions['analysis-graph']`.
  *
- * ★ That axis reads `0.3.0-beta.4` as of tool 0.3.6 (it moved for #35, which
+ * ★ That axis reads `0.3.0-beta.4` as of tool 0.3.7, unchanged since tool 0.3.6
+ * because nothing under `packages/analysis-graph` moved in between (it moved for #35, which
  * changed what `VG-SMELL-021` counts; again for #41, which stopped the
  * type-erasure filter depending on a defect in how the indexer records exports;
  * and again for the file-route conventions that let `VG-SMELL-013` reach its
@@ -214,8 +215,49 @@ import {
  * meaning changed, and `D4` in the list above ("`confidenceAudit` on findings —
  * values unchanged, schema not") is the precedent that a schema change alone
  * justifies moving this constant.
+ *
+ * 0.3.4 (2026-12-07, shipped in tool 0.3.7) is NOT additive, for the second time
+ * after 0.3.1: two existing rules match more than they did, alongside four new
+ * ones. Every change moves in ONE direction — more findings, never fewer.
+ * Measured by running the 0.3.6 build and this build over the same tree
+ * (`samples/`, `packages/`, `apps/`, `extensions/`, `scripts/`, `bench/`,
+ * `site/src/` and `compiler/eval/ai-generated/`): 0 findings removed, and 0
+ * findings present in both whose severity or confidence moved.
+ *
+ * More findings, from rules that already existed:
+ *   - `VG-SEC-003` began with `\b`, and `_` is a word character, so no boundary
+ *     ever existed between a prefix and the keyword: `API_KEY` was reported and
+ *     `OPENAI_API_KEY`, `MY_API_KEY`, `STRIPE_SECRET` and `DB_PASSWORD` were not.
+ *     Its literal class also excluded the punctuation that makes a password
+ *     strong. Both widened.
+ *   - `VG-MEM-006` gains a second-tier vocabulary (`sk`, `pin`, `seed`,
+ *     `seed_phrase`, `premaster`), each with sibling words that veto it and each
+ *     reported at confidence `low`, and now sees a cast (`memset((void *)password,
+ *     …)`) at the rule's own confidence. On `compiler/eval/ai-generated` it adds
+ *     165 findings and removes none (333 → 498 for that directory, every rule).
+ *
+ * New rules: `VG-AUTH-009` (an authorization check inside a development-only
+ * branch), `VG-AUTH-010` (`console.assert` as a guard), `VG-AUTH-011` (Python
+ * `assert` as a guard) and `VG-SEC-005` (a model-provider key recognised by
+ * shape). None of them fires in the four pinned corpus pairs, which are
+ * identical to 0.3.3; they are measured on the new `samples/build-fragile` pair
+ * (9 findings where 0.3.3 gave 0; the safe side 0 on both).
+ *
+ * Schema, which alone would have moved this constant (`D4` again):
+ * `ScanResponse` gains `unexamined`, `protectionClaims`, `afterBuild` and
+ * `compileLossEvidenceRejections`, and `Finding` gains the consumer-supplied
+ * `compileLossEvidence`.
+ *
+ * ★ This bump is LATE, and that is recorded rather than smoothed over. The rule
+ * changes reached main on 2026-08-23 and 2026-08-30, and this constant stayed at
+ * 0.3.3 until the release close-out on 2026-12-07 — so for three months a build
+ * from main announced the same engine as the shipped 0.3.6 while running four
+ * more rules. No published artefact carried that false claim, because nothing
+ * was released in between. The commit that added `compileLossEvidence` was right
+ * that IT moved no verdict; the rules before it had, and nothing asks whether
+ * this constant is still true when a rule changes without a release.
  */
-export const ENGINE_VERSION = '0.3.3';
+export const ENGINE_VERSION = '0.3.4';
 
 let counter = 0;
 function findingId(): string {
