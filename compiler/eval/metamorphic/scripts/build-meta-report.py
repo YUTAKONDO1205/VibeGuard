@@ -142,9 +142,17 @@ WHAT_THIS_DOES_NOT_MEASURE = (
     "written as a select or as arithmetic, an indirect call -- is not in this "
     "catalogue and belongs to the calibration battery. This lane breaks the "
     "property; that one measures the instrument.",
-    "dominance. compiler/schema/properties.json declares survive.input-validation "
-    "with extractor null, so the two dominance operators are declared and no cell "
-    "is emitted for them. See lanes.",
+    "dominance in the cross-vendor channel. The assembly oracle counts calls, and in "
+    "both dominance specimens the validator is called whether or not it dominates the "
+    "use, so a call count cannot see the relation; both dominance operators carry "
+    "crossVendor false. (Until 2026-12-07 this line read: dominance. "
+    "compiler/schema/properties.json declares survive.input-validation with extractor "
+    "null, so the two dominance operators are declared and no cell is emitted for them. "
+    "That stopped being true when the IR observer gained ir.dominating-call; both "
+    "operators now emit cells read through it on clang.)",
+    "a dominance relation the OPTIMISER moves. Neither dominance operator asks it to: "
+    "one keeps the use inside the dominated region and the other removes the dominance "
+    "in the source. See the catalogue entry for D-R2-HOIST.",
     "pass attribution under gcc: UNSUPPORTED by construction, because gcc cannot "
     "load an LLVM -fpass-plugin at all. Not merely not-observed.",
     "any optimisation level other than the one in `run`. One invocation, one "
@@ -360,7 +368,7 @@ def single_checkpoint_transition(grade_on, base, mutant, readable):
 
 
 def ir_side(path, op, side, specimen_id, specimen_sha, subject, control, extractor,
-            symbols):
+            symbols, use_symbols=(), negative_control=""):
     """Read one ir-checkpoints-v0 record into one side of a cell.
 
     Wiring is checked rather than assumed. A record whose extractor, subject,
@@ -390,6 +398,22 @@ def ir_side(path, op, side, specimen_id, specimen_sha, subject, control, extract
             "record is wired to %s/%s/%s/%s; this cell declares %s/%s/%s/%s"
             % (got[0], got[1], got[2], ",".join(got[3]),
                want[0], want[1], want[2], ",".join(want[3])))
+
+    # ir.dominating-call has two more pieces of wiring, added 2026-12-07: the use
+    # symbols and the negative control. A record whose observer was pointed at
+    # some other use, or at some other negative control, answers a different
+    # question, and the subject/control/symbols check above cannot see it.
+    dominance = extractor == "ir.dominating-call"
+    if dominance:
+        got_use = tuple((rec.get("oracle") or {}).get("useSymbols") or ())
+        got_neg = (rec.get("negativeControl") or {}).get("unit")
+        if got_use != tuple(use_symbols) or got_neg != negative_control:
+            return dominance_side(broken_side(
+                specimen_id, specimen_sha,
+                "record is wired to use symbols %s and negative control %s; this cell "
+                "declares %s and %s" % (",".join(got_use), got_neg,
+                                         ",".join(use_symbols), negative_control)),
+                None, got_neg)
 
     state = (rec.get("verdict") or {}).get("state")
     if state not in KNOWN_STATES:
@@ -422,12 +446,33 @@ def ir_side(path, op, side, specimen_id, specimen_sha, subject, control, extract
     # zero is a broken measurement, not a finding. And a subject that was not in
     # the module at the first checkpoint was never established, so there is no
     # transition to read from it either.
+    neg_held = None
+    neg_unit = None
+    if dominance:
+        neg = rec.get("negativeControl") or {}
+        neg_held = neg.get("held") if isinstance(neg.get("held"), bool) else None
+        neg_unit = neg.get("unit")
+        out = dominance_side(out, neg_held, neg_unit)
+
     if not out["controlHeld"]:
-        broken = broken_side(specimen_id, specimen_sha,
-                             "the control did not hold (%s -> %s), so this side "
-                             "cannot tell a removed effect from an oracle that "
-                             "stopped working (interfaces.md section 4)"
-                             % (out["controlEffectPre"], out["controlEffectPost"]))
+        if dominance and ctl.get("negativeHeld") is False:
+            # control.held is the conjunction of the two halves. When the NEGATIVE
+            # half is what fell, "the control did not hold (1 -> 1)" would name a
+            # count that did not move; what fell is the unit whose use must read
+            # undominated.
+            why = ("the negative control %s did not read its use as undominated with "
+                   "the validator bound to it (positive half %s), so a dominance query "
+                   "that answers 'dominates' too often cannot be ruled out "
+                   "(survive.input-validation oracle.controlRule)"
+                   % (neg_unit, "held" if ctl.get("positiveHeld") else "also fell"))
+        else:
+            why = ("the control did not hold (%s -> %s), so this side "
+                   "cannot tell a removed effect from an oracle that "
+                   "stopped working (interfaces.md section 4)"
+                   % (out["controlEffectPre"], out["controlEffectPost"]))
+        broken = broken_side(specimen_id, specimen_sha, why)
+        if dominance:
+            broken = dominance_side(broken, neg_held, neg_unit)
         # false, not null. This control WAS measured and it DID fall.
         # compiler/envelope/fragility.mjs:306-316 and 366-386 -- the component that
         # scores -- separates the two rather than merging them: `false` excludes the
@@ -447,12 +492,27 @@ def ir_side(path, op, side, specimen_id, specimen_sha, subject, control, extract
         broken = broken_side(specimen_id, specimen_sha,
                              "the subject unit was not in the module at the "
                              "pre-optimisation checkpoint")
+        if dominance:
+            broken = dominance_side(broken, neg_held, neg_unit)
         broken["controlEffectPre"] = out["controlEffectPre"]
         broken["controlEffectPost"] = out["controlEffectPost"]
         broken["recordDigest"] = out["recordDigest"]
         broken["recordDigestRecomputes"] = True
         return broken
     return out
+
+
+def dominance_side(side, negative_held, negative_unit):
+    """The two fields only a dominance side carries, added 2026-12-07.
+
+    `negativeControlHeld` is the record's own negativeControl.held -- null when
+    there is no record to read it from -- and `negativeControlUnit` the unit the
+    RECORD names, so check-meta.py can hold it against the catalogue. They are
+    written on dominance sides only, so every other cell's shape is unchanged.
+    """
+    side["negativeControlHeld"] = negative_held
+    side["negativeControlUnit"] = negative_unit
+    return side
 
 
 def asm_side(path):
@@ -596,8 +656,10 @@ def read_manifest(run_id, catalogue_sha):
     cells = []
     for line in kv.get("cellSpec", []):
         parts = line.split("|")
-        if len(parts) != 11:
-            raise Refused("%s: malformed cellSpec line %r (%d fields, expected 11)"
+        # 13 from 2026-12-07: the use symbols and the negative control were
+        # appended for the dominance shape, and are empty on every other cell.
+        if len(parts) != 13:
+            raise Refused("%s: malformed cellSpec line %r (%d fields, expected 13)"
                           % (run_id, line, len(parts)))
         cells.append(parts)
 
@@ -671,13 +733,14 @@ def build(run_id):
     # a constant -- so two runs of the same catalogue digest identically.
     for parts in manifest["cells"]:
         (op_id, extractor, bspec, mspec, bsubj, msubj, ctl, syms, xv, asmsyms,
-         asmiz) = parts
+         asmiz, usesyms, negctl) = parts
         op = ops.get(op_id)
         if op is None:
             raise Refused("%s: the manifest names cell %s and the catalogue has no "
                           "such operator; the run and the catalogue are two "
                           "different instruments" % (run_id, op_id))
         symbols = [s for s in syms.split(",") if s]
+        use_symbols = [s for s in usesyms.split(",") if s]
 
         for rec_path in (os.path.join(ir_dir, op_id + ".base.json"),
                          os.path.join(ir_dir, op_id + ".mutant.json")):
@@ -688,10 +751,11 @@ def build(run_id):
                     toolchains.add((tc.get("clang"), tc.get("digest")))
 
         base = ir_side(os.path.join(ir_dir, op_id + ".base.json"), op_id, "base",
-                       bspec, spec_sha.get(bspec), bsubj, ctl, extractor, symbols)
+                       bspec, spec_sha.get(bspec), bsubj, ctl, extractor, symbols,
+                       use_symbols, negctl)
         mutant = ir_side(os.path.join(ir_dir, op_id + ".mutant.json"), op_id,
                          "mutant", mspec, spec_sha.get(mspec), msubj, ctl,
-                         extractor, symbols)
+                         extractor, symbols, use_symbols, negctl)
 
         readable = base["measurement"] == "OK" and mutant["measurement"] == "OK"
         cells.append({
@@ -752,6 +816,10 @@ def build(run_id):
                 op.get("gradeOn"), base, mutant, readable),
             "whyUngraded": op.get("whyUngraded"),
         })
+        if extractor == "ir.dominating-call":
+            # Only on dominance cells, so every other cell's shape is unchanged.
+            cells[-1]["negativeControl"] = negctl
+            cells[-1]["useSymbols"] = use_symbols
 
         if xv != "1":
             continue

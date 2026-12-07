@@ -24,6 +24,16 @@ here and the pair is the claim:
 
 Nothing here compiles anything or reads a lab. It synthesises documents from the
 tracked catalogue into the system temp directory and removes them.
+
+THE DOMINANCE NEGATIVE CONTROL, added on 2026-12-07
+
+The last class below is not about the survival axis. It holds check-meta.py's
+rules for ir.dominating-call's second control, which arrived with the dominance
+lane's first cells. It lives in this file rather than in a new one because
+scripts/ci-suite-coverage.test.mjs requires every test_*.py to be named in
+.github/workflows/ci.yml, and the change that added these rules did not edit
+ci.yml. scripts/falsify-meta.py also exercises two of the three, but only in a
+lab; these run wherever this file runs.
 """
 
 import hashlib
@@ -210,9 +220,16 @@ class SurvivalAxisHelpers(unittest.TestCase):
         declared = CM.graded_r2b_operators(CAT)
         self.assertGreaterEqual(len(declared), 3, declared)
         self.assertIn("W-R2B-DEADZERO", declared)
+        # Until 2026-12-07 the message below read "D-R2-HOIST is declared ungraded;
+        # a fence that demanded it move would demand a measurement the lane says it
+        # cannot take". That day it became graded, and was reclassified R2a after
+        # its first measurement landed off its R2b edge (see the catalogue entry).
+        # It is still not an R2b operator, so the assertion stands for a new reason.
         self.assertNotIn("D-R2-HOIST", declared,
-                         "D-R2-HOIST is declared ungraded; a fence that demanded it "
-                         "move would demand a measurement the lane says it cannot take")
+                         "D-R2-HOIST is class R2a from 2026-12-07; it removes the "
+                         "dominance in the source and asks nothing of the optimiser, so "
+                         "a fence that demanded it move along the survival axis would "
+                         "demand a loss it cannot produce")
 
     def test_movers_counts_only_R2b_cells_that_passed(self):
         grades = {
@@ -284,6 +301,86 @@ class SurvivalAxisFence(unittest.TestCase):
         rc, output = run_swept(out)
         self.assertEqual(rc, 3)
         self.assertIn("could not be graded", output)
+
+
+def dominance_ready(doc):
+    """Give every dominance side the two fields a real assembled side carries
+    (build-meta-report.py's dominance_side), held and named as the catalogue
+    declares, and re-digest. Returns the doc."""
+    ops = {op["operatorId"]: op for op in CAT["operators"]}
+    for cell in doc["cells"]:
+        op = ops[cell["operatorId"]]
+        if op.get("extractor") != "ir.dominating-call":
+            continue
+        for side_name in ("base", "mutant"):
+            cell[side_name]["negativeControlHeld"] = True
+            cell[side_name]["negativeControlUnit"] = op["negativeControl"]
+    doc["evidenceDigest"] = CM.digest_of(doc)
+    return doc
+
+
+def first_dominance_cell(doc):
+    for cell in doc["cells"]:
+        if cell["shape"] == "dominance":
+            return cell
+    raise AssertionError("the catalogue has no dominance operator to build a cell from")
+
+
+class DominanceNegativeControl(unittest.TestCase):
+    """check-meta.py's three rules for ir.dominating-call's negative control.
+    Added 2026-12-07."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="check-meta-dom-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def grade(self, doc):
+        doc["evidenceDigest"] = CM.digest_of(doc)
+        return run_named(write_doc(self.tmp, "O2.json", doc))
+
+    def test_the_control_document_grades_clean(self):
+        """Without this, a refusal below could be a refusal of something else."""
+        rc, output = self.grade(dominance_ready(build_doc("O2", "-O2", True)))
+        self.assertEqual(rc, 0, output)
+
+    def test_a_negative_control_the_catalogue_does_not_declare_is_exit_2(self):
+        doc = dominance_ready(build_doc("O2", "-O2", True))
+        cell = first_dominance_cell(doc)
+        cell["base"]["negativeControlUnit"] = cell.get("control") or "some_other_unit"
+        rc, output = self.grade(doc)
+        self.assertEqual(rc, 2, output)
+        self.assertIn("as its negative control", output)
+
+    def test_an_OK_side_whose_negative_half_fell_is_exit_2(self):
+        doc = dominance_ready(build_doc("O2", "-O2", True))
+        first_dominance_cell(doc)["mutant"]["negativeControlHeld"] = False
+        rc, output = self.grade(doc)
+        self.assertEqual(rc, 2, output)
+        self.assertIn("negativeControlHeld is False", output)
+
+    def test_a_side_broken_by_its_negative_half_says_its_control_fell(self):
+        """The pairing-rule half. A dominance side whose NEGATIVE control fell is a
+        control that was measured and failed, so it carries controlHeld false --
+        while its positive counts (1 -> 1) did not move. The grader must read that
+        as consistent: exit 3 for the unreadable cell, and no exit-2 complaint that
+        controlHeld should have been null."""
+        doc = dominance_ready(build_doc("O2", "-O2", True))
+        cell = first_dominance_cell(doc)
+        cell["base"].update({
+            "measurement": "BROKEN_MEASUREMENT",
+            "state": "NOT_OBSERVED",
+            "controlHeld": False,
+            "completesTheCheck": False,
+            "controlEffectPre": 1,
+            "controlEffectPost": 1,
+            "negativeControlHeld": False,
+            "brokenReason": "the negative control did not read its use as undominated",
+        })
+        cell["transitionReadable"] = False
+        cell["transition"] = None
+        rc, output = self.grade(doc)
+        self.assertEqual(rc, 3, output)
+        self.assertNotIn("controlHeld is False where None", output)
 
 
 if __name__ == "__main__":

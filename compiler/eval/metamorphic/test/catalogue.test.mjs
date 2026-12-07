@@ -106,11 +106,16 @@ test('no operator is exempt from grading without a stated reason', () => {
   // converted to an explicit gradeOn instead.
   //
   // A SHORT reason is allowed when it is a cross-reference that RESOLVES. The two
-  // dominance operators say "No extractor. See lanes.dominance." and that is a
+  // dominance operators said "No extractor. See lanes.dominance." and that was a
   // complete argument -- but only while the lane it points at exists and still says
   // it is unmeasured. A demand for length alone would have pushed the same sentence
   // into two places to satisfy a character count; what matters is that the pointer
   // is not dangling.
+  //
+  // 2026-12-07: both dominance operators are graded from that day (the lane gained
+  // ir.dominating-call), so no operator uses a short cross-reference today. Their
+  // old whyUngraded is kept under `until20261207` in the catalogue. This check is
+  // kept for the next operator that defers to a lane.
   const lanes = CATALOGUE.lanes || [];
   const unmeasuredLane = (shape) => lanes.find(
     (l) => l.shape === shape && typeof l.status === 'string' && l.status !== 'MEASURED',
@@ -141,7 +146,14 @@ test('every measured shape carries both an R1 falsifier and an R2 mover', () => 
   // A lane with R2 operators and no R1 operator can report movement it cannot
   // attribute: something moved, and nothing shows it was the property rather than
   // the spelling, the position or a neighbouring function.
-  const measured = new Set(OPS.filter((o) => o.shape !== 'dominance').map((o) => o.shape));
+  //
+  // The measured set is read from the LANES (2026-12-07). It used to be every shape
+  // except 'dominance', written as a literal exclusion; when the dominance lane
+  // became MEASURED that literal would have kept it out of this check for good.
+  const measured = new Set((CATALOGUE.lanes || [])
+    .filter((l) => l.status === 'MEASURED').map((l) => l.shape));
+  assert.ok(measured.size >= 4,
+    `only ${measured.size} lane(s) are MEASURED; four were when this line was written (2026-12-07)`);
   for (const shape of measured) {
     const classes = OPS.filter((o) => o.shape === shape).map((o) => o.class);
     assert.ok(classes.some((c) => c.startsWith('R1')),
@@ -151,18 +163,42 @@ test('every measured shape carries both an R1 falsifier and an R2 mover', () => 
   }
 });
 
-test('the dominance shape is declared and deliberately unmeasured', () => {
+// Until 2026-12-07 this test was 'the dominance shape is declared and deliberately
+// unmeasured', and asserted that the dominance lane named the property whose
+// extractor was null. That day the IR observer gained ir.dominating-call, and the
+// lane became MEASURED. What is held now is what makes a dominance cell a reading
+// at all: the extractor, the use symbols, and a negative control that is a unit
+// of its own.
+test('the dominance shape is measured with ir.dominating-call and carries its negative control', () => {
   const dom = OPS.filter((o) => o.shape === 'dominance');
   assert.ok(dom.length > 0,
-    'the dominance operators must be DECLARED even though nothing measures them: a shape absent '
-    + 'from the catalogue reads as one nobody thought about, which is a different claim from one '
-    + 'with no extractor.');
-  const lane = (CATALOGUE.lanes || []).find((l) => l.shape === 'dominance')
-    || (CATALOGUE.deferred || {});
-  assert.ok(JSON.stringify(lane).includes('survive.input-validation'),
-    'the dominance lane must name the property whose extractor is null '
-    + '(compiler/schema/properties.json, survive.input-validation), so the absence is traceable '
-    + 'to the catalogue that records it rather than being folk knowledge.');
+    'the dominance operators must be DECLARED: a shape absent from the catalogue reads as one '
+    + 'nobody thought about.');
+  const lane = (CATALOGUE.lanes || []).find((l) => l.shape === 'dominance');
+  assert.ok(lane, 'no dominance lane');
+  assert.equal(lane.propertyId, 'survive.input-validation',
+    'the dominance lane must name the property it measures');
+  assert.equal(lane.status, 'MEASURED', `dominance lane status ${JSON.stringify(lane.status)}`);
+  assert.equal(lane.extractor, 'ir.dominating-call',
+    `dominance lane extractor ${JSON.stringify(lane.extractor)}`);
+  for (const op of dom) {
+    assert.equal(op.extractor, 'ir.dominating-call', `${op.operatorId}: extractor`);
+    assert.ok(Array.isArray(op.useSymbols) && op.useSymbols.length > 0,
+      `${op.operatorId}: no useSymbols. ir.dominating-call refuses to install without them, and `
+      + 'the refusal arrives as a compile that succeeds and writes no record.');
+    assert.ok(typeof op.negativeControl === 'string' && op.negativeControl.length > 0,
+      `${op.operatorId}: no negativeControl. Without it nothing catches a query that says `
+      + '"dominates" too often, and the plugin refuses to install.');
+    for (const other of [op.control, op.baseSubject, op.mutantSubject]) {
+      assert.notEqual(op.negativeControl, other,
+        `${op.operatorId}: the negative control ${op.negativeControl} is also the control or a `
+        + 'subject. One unit cannot be required to read dominated and undominated at once; the '
+        + 'plugin refuses this too.');
+    }
+    assert.equal(op.crossVendor, false,
+      `${op.operatorId}: crossVendor must be false. The asm oracle counts calls, and the `
+      + 'validator is called whether or not it dominates (deferred.dominance-asm-blind).');
+  }
 });
 
 test('the instrument-limit boundary is stated: H breaks the property, the battery measures the probe', () => {

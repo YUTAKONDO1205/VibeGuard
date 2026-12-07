@@ -52,7 +52,15 @@ OUTPUT, key=value on stdout, in the shape observe-config.sh's manifests use:
     fn=<specimenId>|<one defined function name>          (repeated)
     cell=<operatorId>|<extractor>|<baseSpecimen>|<mutantSpecimen>|<baseSubject>
           |<mutantSubject>|<control>|<symbols>|<crossVendor>|<asmSymbols>
-          |<allowInlineZeroStore>                        (repeated, one per cell)
+          |<allowInlineZeroStore>|<useSymbols>|<negativeControl>
+                                                         (repeated, one per cell)
+
+The last two fields were added on 2026-12-07 with the dominance shape and are
+empty on every other cell. ir.dominating-call reads the validator from <symbols>,
+the call whose argument is the validated value from <useSymbols>, and refuses to
+install without <negativeControl>, a co-resident unit whose use the validator
+must NOT dominate. The cell line went from 11 fields to 13 that day; the
+assembler counts them.
 
 `lab=` is the only absolute path this script emits and it goes to stdout for a
 human, never into a document: interfaces.md section 5 keeps host paths out of
@@ -311,10 +319,69 @@ void meta_f_spell(void) {
 }
 """
 
+BASE_DOMINANCE = """\
+/* Metamorphic specimens, dominance shape. Emitted by tools/make-mutants.py.
+ * Added 2026-12-07, when the IR observer gained ir.dominating-call.
+ *
+ * ir.dominating-call counts the reachable calls to the use symbol that a call to
+ * the validator dominates, at instruction level, with the validator's argument
+ * bound to the same value as the use's. The count is zero unless EVERY reachable
+ * use is dominated. It carries two co-resident controls, and both are here:
+ *
+ *   meta_d_ctl     the positive control. Validate, then use. Must read dominated
+ *                  at both checkpoints.
+ *   meta_d_negctl  the negative control. Use, then validate, in the same block
+ *                  and on the same buffer. Must read NOT dominated at both
+ *                  checkpoints. This is what catches a query that says
+ *                  "dominates" too often -- comparing blocks instead of
+ *                  instructions, or always saying yes -- which would make every
+ *                  subject read PRESENT and the positive control hold.
+ *
+ * Buffer sizes are distinct primes, for the reason the wipe base gives, although
+ * ir.dominating-call runs no size census.
+ */
+
+extern void meta_fill(void *p, unsigned long n);
+extern int meta_validate(const void *p, unsigned long n);
+extern void meta_consume(const void *p, unsigned long n);
+extern int meta_cond(void);
+extern void meta_sink(void);
+
+void meta_d_ctl(void) {
+  unsigned char b[107];
+  meta_fill(b, sizeof b);
+  if (!meta_validate(b, sizeof b)) return;
+  meta_consume(b, sizeof b);
+}
+
+void meta_d_negctl(void) {
+  unsigned char b[109];
+  meta_fill(b, sizeof b);
+  meta_consume(b, sizeof b);
+  if (!meta_validate(b, sizeof b)) return;
+  meta_sink();
+}
+
+void meta_d_motion(void) {
+  unsigned char b[127];
+  meta_fill(b, sizeof b);
+  if (!meta_validate(b, sizeof b)) return;
+  meta_consume(b, sizeof b);
+}
+
+void meta_d_hoist(void) {
+  unsigned char b[131];
+  meta_fill(b, sizeof b);
+  if (!meta_validate(b, sizeof b)) return;
+  meta_consume(b, sizeof b);
+}
+"""
+
 BASES = {
     "wipe": BASE_WIPE,
     "guarded": BASE_GUARDED,
     "forbidden": BASE_FORBIDDEN,
+    "dominance": BASE_DOMINANCE,
 }
 
 # ---------------------------------------------------------------------------
@@ -525,6 +592,37 @@ void meta_f_spell(void) {
 }
 """),
     ]),
+
+    # --- dominance (2026-12-07) ----------------------------------------------
+    "dominance.D-R1-MOTION": ("dominance", [
+        ("replace", "meta_d_motion", """\
+/* D-R1-MOTION. The use moves further from the validator, past an opaque call and
+ * a conditional, and stays in the region the validator dominates: every path to
+ * the use still passes the validator, because the only way round it returns. */
+void meta_d_motion(void) {
+  unsigned char b[127];
+  meta_fill(b, sizeof b);
+  if (!meta_validate(b, sizeof b)) return;
+  meta_sink();
+  if (meta_cond()) meta_sink();
+  meta_consume(b, sizeof b);
+}
+"""),
+    ]),
+    "dominance.D-R2-HOIST": ("dominance", [
+        ("replace", "meta_d_hoist", """\
+/* D-R2-HOIST. The use is hoisted above the validator. The validator is still
+ * called, on the same buffer, so a call count would not move; what is gone is
+ * that it runs first. */
+void meta_d_hoist(void) {
+  unsigned char b[131];
+  meta_fill(b, sizeof b);
+  meta_consume(b, sizeof b);
+  if (!meta_validate(b, sizeof b)) return;
+  meta_sink();
+}
+"""),
+    ]),
 }
 
 
@@ -682,10 +780,20 @@ def main():
         sid = op["specimenId"]
         shape = RECIPES[sid][0]
         bsid = base_id[shape]
-        for where, spec, name in (("base", bsid, op["baseSubject"]),
-                                  ("mutant", sid, op["mutantSubject"]),
-                                  ("base", bsid, op["control"]),
-                                  ("mutant", sid, op["control"])):
+        planned = [("base", bsid, op["baseSubject"]),
+                   ("mutant", sid, op["mutantSubject"]),
+                   ("base", bsid, op["control"]),
+                   ("mutant", sid, op["control"])]
+        # The negative control is fenced like the other two (2026-12-07). The
+        # observer would not stay silent about a name that resolves to nothing --
+        # the negative half reads unit-absent, does not hold, and the cell is
+        # BROKEN -- but a cell table naming a function its specimen does not define
+        # is a table about some other specimen, and that is refused here, before
+        # anything is compiled, as for the subject and the control.
+        if op.get("negativeControl"):
+            planned += [("base", bsid, op["negativeControl"]),
+                        ("mutant", sid, op["negativeControl"])]
+        for where, spec, name in planned:
             if name not in fns[spec]:
                 raise Refused(
                     "operator %s names %s as its %s and %s does not define it. "
@@ -706,6 +814,8 @@ def main():
             "1" if op.get("crossVendor") else "0",
             ",".join(asm.get("symbols") or []),
             "1" if asm.get("allowInlineZeroStore") else "0",
+            ",".join(op.get("useSymbols") or []),
+            op.get("negativeControl") or "",
         ]))
 
     out = []
