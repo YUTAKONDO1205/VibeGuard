@@ -116,6 +116,30 @@ void wipe_kept(void) {
     sink_bytes(secret, sizeof secret);
 }
 `,
+  // The ThinLTO name of the pointer. When ThinLTO has to make an internal global
+  // visible across modules it renames it `<name>.llvm.<hash>`, and the
+  // configured name is the source-level one. An asm label puts exactly that IR
+  // name on the global in a plain -c compile (measured on clang-18:
+  // `@wipe_ptr.llvm.4242 = external global ptr`), so the lineage half of the
+  // name rule can be tested without a link. Added 2026-12-07: with the lineage
+  // half removed, every other case in this file and in ../test-link stayed green.
+  'ptr-lineage.c': `#include <stddef.h>
+extern void (* volatile wipe_promoted)(volatile void *, size_t) __asm__("wipe_ptr.llvm.4242");
+void fill_bytes(unsigned char *out, size_t n);
+void sink_bytes(const unsigned char *p, size_t n);
+void handle_request(void) {
+    unsigned char secret[32];
+    fill_bytes(secret, sizeof secret);
+    sink_bytes(secret, sizeof secret);
+    wipe_promoted(secret, sizeof secret);
+}
+void wipe_kept(void) {
+    unsigned char secret[32];
+    fill_bytes(secret, sizeof secret);
+    wipe_promoted(secret, sizeof secret);
+    sink_bytes(secret, sizeof secret);
+}
+`,
   // Both idioms in one function, to show the two forms add up.
   'both.c': `#include <stddef.h>
 extern void (* volatile wipe_ptr)(volatile void *, size_t);
@@ -247,6 +271,18 @@ test('pointer, red: a misspelt pointer is reported, and the run is judged broken
   assert.deepEqual(effectRow(m, 'effect-pointer').map((r) => r.resolution), ['not-in-module']);
   assert.equal(m.check.status, 2, m.check.stdout);
   assert.match(m.check.stdout, /wipe_pt/);
+});
+
+test('pointer, lineage: the configured name matches its ThinLTO-promoted global wipe_ptr.llvm.N', {
+  skip: gate('pointer lineage'),
+}, () => {
+  requireToolchain('pointer lineage');
+  const m = observe('ptr-lineage', { src: 'ptr-lineage.c', target: 'handle_request', env: { OBS_EFFECT_POINTERS: 'wipe_ptr' } });
+  healthy(m, 'ptr-lineage');
+  assert.equal(summaryOf(m.log, 'handle_request')?.finalState, 'PRESENT', JSON.stringify(summaryOf(m.log, 'handle_request')));
+  assert.equal(summaryOf(m.log, 'wipe_kept')?.finalState, 'PRESENT');
+  assert.deepEqual(effectRow(m, 'effect-pointer').map((r) => [r.name, r.resolution]), [['wipe_ptr', 'resolved']]);
+  assert.equal(m.check.status, 0, m.check.stdout);
 });
 
 test('pointer, red: a function named as a pointer says it is a function', { skip: gate('pointer function') }, () => {

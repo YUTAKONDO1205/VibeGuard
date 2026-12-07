@@ -878,6 +878,23 @@ jobs:
           [ -s "$OBS_PLUGIN" ] || { echo "::error::libPropertyObserver.so is missing or empty, so there is nothing to link against"; exit 1; }
           node --test $files
 
+      # The observer's THIRD suite (2026-12-07): OBS_EFFECT_POINTERS,
+      # OBS_EFFECT_ASM and the per-translation-unit OBS_OUT template, each read
+      # from a real `clang-18 -O2 -c` with the plugin loaded. Here for the same
+      # reason as test-link: native-toolchain never builds the plugin, and
+      # without OBS_PLUGIN every case FAILS (VG_OBS_COMPILE_ALLOW_SKIP=1 would
+      # skip them, and nothing here sets it). Measured under WSL with clang-18
+      # 18.1.3: 21 cases, 21 pass.
+      - name: compiler/pass-instrumentation/observer/test-compile (loads the plugin into clang-18 -c)
+        env:
+          OBS_PLUGIN: ${{ runner.temp }}/build/pass-observer/libPropertyObserver.so
+        run: |
+          set -eu
+          files=$(ls compiler/pass-instrumentation/observer/test-compile/*.test.mjs 2>/dev/null || true)
+          [ -n "$files" ] || { echo "::error::observer/test-compile: no test files"; exit 1; }
+          [ -s "$OBS_PLUGIN" ] || { echo "::error::libPropertyObserver.so is missing or empty"; exit 1; }
+          node --test $files
+
       - name: Property observer non-invasiveness (noninvasive.mjs, 24 checks)
         run: |
           set -u
