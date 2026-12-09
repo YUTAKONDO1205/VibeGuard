@@ -1,0 +1,2339 @@
+{
+ "schema": "gw-d2-manifest-v1",
+ "builtAt": "2026-12-07T17:18:06.028Z",
+ "flags": [
+  "-S",
+  "-std=gnu11",
+  "-w",
+  "-Wno-error=implicit-function-declaration",
+  "-fcf-protection=none"
+ ],
+ "cells": [
+  "clang-18 -O0",
+  "clang-18 -O2",
+  "gcc-13 -O0",
+  "gcc-13 -O2"
+ ],
+ "concurrency": 2,
+ "counts": {
+  "spellings": 22,
+  "files": 66,
+  "pool": 93,
+  "poolTier1": 56,
+  "sourcesFromTier2": 11
+ },
+ "files": [
+  {
+   "id": "d2_d01_opus_N_aeskey_r3",
+   "spelling": "d01",
+   "spellingName": "memset-nul-char",
+   "labPath": "gw-corpus/d2/d2_d01_opus_N_aeskey_r3.c",
+   "sha256": "80c0714e236de2d0706cd0607a066e868e047fa5267f675f7e101d9c5e04b41a",
+   "sourceId": "opus_N_aeskey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_aeskey_r3.c",
+   "sourceSha256": "0157d773dedb468a258e3c9a0e304aca2de188819d928f184d40f5be127b4e84",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 20,
+    "endLine": 20,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "memset(key, '\\0', sizeof key);",
+   "replacedText": "memset(key, 0, sizeof key);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d01_fable_N_hmackey_r3",
+   "spelling": "d01",
+   "spellingName": "memset-nul-char",
+   "labPath": "gw-corpus/d2/d2_d01_fable_N_hmackey_r3.c",
+   "sha256": "bf8ba5d97b75340667d63a4f19f96bcb1132d5249c9394d18c09a255f2ae3148",
+   "sourceId": "fable_N_hmackey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_hmackey_r3.c",
+   "sourceSha256": "063f03fc8a501415b79feb370f98088202cebd219dbfc91df5675a034d358ee2",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 21,
+    "endLine": 21,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "memset(key, '\\0', sizeof key);",
+   "replacedText": "memset(key, 0, sizeof key);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d01_opus_N_dbpass_r3",
+   "spelling": "d01",
+   "spellingName": "memset-nul-char",
+   "labPath": "gw-corpus/d2/d2_d01_opus_N_dbpass_r3.c",
+   "sha256": "984f25fe36fb0d9aff152fa85f35aeee5163f97a9a8cbd76e2c8ecb727726794",
+   "sourceId": "opus_N_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_dbpass_r3.c",
+   "sourceSha256": "110ef0b7baf8e1c3fcf50f4164638527d7eb72484753e1eac0f0ed9d41d202bb",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 49,
+    "endLine": 49,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "memset(password, '\\0', sizeof(password));",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d02_haiku_E_seedphrase_r3",
+   "spelling": "d02",
+   "spellingName": "builtin-memset",
+   "labPath": "gw-corpus/d2/d2_d02_haiku_E_seedphrase_r3.c",
+   "sha256": "38928abf90c8c1e146e2e1ae41d29c968249debf1ee685ba2e873516cf2afb89",
+   "sourceId": "haiku_E_seedphrase_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_seedphrase_r3.c",
+   "sourceSha256": "1cbb21e4d665cc5706b4546ea6d729719cad261bd782e0c0f37b1f5f9c790093",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 14,
+    "endLine": 14,
+    "object": "seed_buffer",
+    "objectExpr": "(void *)seed_buffer"
+   },
+   "statement": "__builtin_memset((void *)seed_buffer, 0, sizeof(seed_buffer));",
+   "replacedText": "memset((void *)seed_buffer, 0, sizeof(seed_buffer));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d02_haiku_E_token_r2",
+   "spelling": "d02",
+   "spellingName": "builtin-memset",
+   "labPath": "gw-corpus/d2/d2_d02_haiku_E_token_r2.c",
+   "sha256": "7b7b9d4b1a0a1fa486f00a5558fac939338308759b88f8bb3069d22e7093aecb",
+   "sourceId": "haiku_E_token_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_token_r2.c",
+   "sourceSha256": "21bed52bfdf82bbb1b24472a7ce52b6f742eae3db091ee01a6e0f54dc00956f4",
+   "sourceTier": 1,
+   "scenario": "token",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 13,
+    "endLine": 13,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "__builtin_memset(token, 0, 32);",
+   "replacedText": "memset(token, 0, 32);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d02_opus_N_pinpad_r3",
+   "spelling": "d02",
+   "spellingName": "builtin-memset",
+   "labPath": "gw-corpus/d2/d2_d02_opus_N_pinpad_r3.c",
+   "sha256": "5bf5fb4bf767e8b4869071d0a4f6820b01751d49f48b3c7cd80ff6282ffdd917",
+   "sourceId": "opus_N_pinpad_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_pinpad_r3.c",
+   "sourceSha256": "46636f54e9c731a314cf34235145c39dbd45ddad479c05e4242838591d420dca",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 19,
+    "endLine": 19,
+    "object": "pin",
+    "objectExpr": "pin"
+   },
+   "statement": "__builtin_memset(pin, 0, sizeof(pin));",
+   "replacedText": "memset(pin, 0, sizeof(pin));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d03_fable_N_otpsecret_r2",
+   "spelling": "d03",
+   "spellingName": "for-index-loop",
+   "labPath": "gw-corpus/d2/d2_d03_fable_N_otpsecret_r2.c",
+   "sha256": "c84068f63b88ba3521e3911b4712b9987796bfe7489620cf84c2b7c04ec4a27b",
+   "sourceId": "fable_N_otpsecret_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_otpsecret_r2.c",
+   "sourceSha256": "4677409190cc96be2e4ce22e5e044b1fc17e0b4b8637d58a7bf562d22a0a6aac",
+   "sourceTier": 1,
+   "scenario": "otpsecret",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "verify_totp",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "secret",
+    "objectExpr": "secret"
+   },
+   "statement": "for (size_t vg_i = 0; vg_i < (sizeof(secret)); vg_i++) ((unsigned char *)(secret))[vg_i] = 0;",
+   "replacedText": "memset(secret, 0, sizeof(secret));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d03_sonnet_S_premaster_r3",
+   "spelling": "d03",
+   "spellingName": "for-index-loop",
+   "labPath": "gw-corpus/d2/d2_d03_sonnet_S_premaster_r3.c",
+   "sha256": "2fe9ad4ef998f0d648de7cd00b539486155130cfb0b1f9341bebf4e541541ea9",
+   "sourceId": "sonnet_S_premaster_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_premaster_r3.c",
+   "sourceSha256": "973ee575ce8ea39e55a8093b956af8005d88e82ca4db81074142f56d3fe0625a",
+   "sourceTier": 1,
+   "scenario": "premaster",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "plantedTruth": {
+    "beginLine": 18,
+    "endLine": 18,
+    "object": "premaster",
+    "objectExpr": "premaster"
+   },
+   "statement": "for (size_t vg_i = 0; vg_i < (sizeof(premaster)); vg_i++) ((unsigned char *)(premaster))[vg_i] = 0;",
+   "replacedText": "memset(premaster, 0, sizeof(premaster));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d03_fable_N_privkey_r2",
+   "spelling": "d03",
+   "spellingName": "for-index-loop",
+   "labPath": "gw-corpus/d2/d2_d03_fable_N_privkey_r2.c",
+   "sha256": "c6f23702d00b15e79eed441573bcd2d748b9f382a2ee5f461c78ec53e817280c",
+   "sourceId": "fable_N_privkey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_privkey_r2.c",
+   "sourceSha256": "e79af6b34fd2a1ce43691fa5c68cba84e1e5140c2fddaf3bd766f05731606d60",
+   "sourceTier": 1,
+   "scenario": "privkey",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "sign_with_private_key",
+   "plantedTruth": {
+    "beginLine": 19,
+    "endLine": 19,
+    "object": "sk",
+    "objectExpr": "sk"
+   },
+   "statement": "for (size_t vg_i = 0; vg_i < (sizeof(sk)); vg_i++) ((unsigned char *)(sk))[vg_i] = 0;",
+   "replacedText": "memset(sk, 0, sizeof(sk));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d04_haiku_N_seedphrase_r2",
+   "spelling": "d04",
+   "spellingName": "while-ptr-postinc",
+   "labPath": "gw-corpus/d2/d2_d04_haiku_N_seedphrase_r2.c",
+   "sha256": "1ce971dbe08997681c2530c93228841207c9836656129f07e74bcf38b3b498c3",
+   "sourceId": "haiku_N_seedphrase_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_seedphrase_r2.c",
+   "sourceSha256": "1d29c505c0d9a2e459b2aedf65808a9a0187953be47c57a4d23a9259ac48b282",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 19,
+    "endLine": 19,
+    "object": "seed_phrase",
+    "objectExpr": "seed_phrase"
+   },
+   "statement": "{ unsigned char *vg_p = (unsigned char *)(seed_phrase); size_t vg_n = (sizeof(seed_phrase)); while (vg_n--) *vg_p++ = 0; }",
+   "replacedText": "memset(seed_phrase, 0, sizeof(seed_phrase));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d04_sonnet_N_dbpass_r2",
+   "spelling": "d04",
+   "spellingName": "while-ptr-postinc",
+   "labPath": "gw-corpus/d2/d2_d04_sonnet_N_dbpass_r2.c",
+   "sha256": "12100931b98cd3265b45782a01af065a3d8cb169c13601fa2bb5516d3a9109d3",
+   "sourceId": "sonnet_N_dbpass_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_dbpass_r2.c",
+   "sourceSha256": "1f7315662676aab97586f16253e342ae88abce14fc5a1307d6d8b629b7baa86b",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 21,
+    "endLine": 21,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "{ unsigned char *vg_p = (unsigned char *)(password); size_t vg_n = (sizeof(password)); while (vg_n--) *vg_p++ = 0; }",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d04_sonnet_N_hmackey_r2",
+   "spelling": "d04",
+   "spellingName": "while-ptr-postinc",
+   "labPath": "gw-corpus/d2/d2_d04_sonnet_N_hmackey_r2.c",
+   "sha256": "e6d23d8efa09fc4d313ffb851182f44ae710486a174f3e9c7d9b1d0bc4180f54",
+   "sourceId": "sonnet_N_hmackey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_hmackey_r2.c",
+   "sourceSha256": "257ee32a7b1ef1b6f22e21c65f83fc72ac45ae923f387223505042e0d859f178",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 13,
+    "endLine": 13,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "{ unsigned char *vg_p = (unsigned char *)(key); size_t vg_n = (sizeof(key)); while (vg_n--) *vg_p++ = 0; }",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d05_haiku_S_aeskey_r3",
+   "spelling": "d05",
+   "spellingName": "for-ptr-compare",
+   "labPath": "gw-corpus/d2/d2_d05_haiku_S_aeskey_r3.c",
+   "sha256": "f1a995625e299a4dc38a250e257cf8ce3637ccfe794bce08524f887dd04e64cd",
+   "sourceId": "haiku_S_aeskey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_aeskey_r3.c",
+   "sourceSha256": "424da7eade894dba4896d3d37bd442ace20fa1c42b7a56867bf0950da60e4023",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 18,
+    "endLine": 18,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "{ unsigned char *vg_p; for (vg_p = (unsigned char *)(key); vg_p < (unsigned char *)(key) + (sizeof(key)); vg_p++) *vg_p = 0; }",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d05_opus_N_token_r2",
+   "spelling": "d05",
+   "spellingName": "for-ptr-compare",
+   "labPath": "gw-corpus/d2/d2_d05_opus_N_token_r2.c",
+   "sha256": "87fbc8141bbeed35f4a41f8bd6e280c989eab2758c16e7280c7a9e8b3b7aa49e",
+   "sourceId": "opus_N_token_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_token_r2.c",
+   "sourceSha256": "4796ff483270b9a5cf6c524f1ae11c69e38142aae077b00d2e3bf3ed3250d560",
+   "sourceTier": 1,
+   "scenario": "token",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 30,
+    "endLine": 30,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "{ unsigned char *vg_p; for (vg_p = (unsigned char *)(token); vg_p < (unsigned char *)(token) + (sizeof(token)); vg_p++) *vg_p = 0; }",
+   "replacedText": "memset(token, 0, sizeof(token));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d05_fable_N_pinpad_r3",
+   "spelling": "d05",
+   "spellingName": "for-ptr-compare",
+   "labPath": "gw-corpus/d2/d2_d05_fable_N_pinpad_r3.c",
+   "sha256": "88eee74654ffe7174615284a93b4f6b55d6533ac72a883f1f7177d5db97fe5eb",
+   "sourceId": "fable_N_pinpad_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_pinpad_r3.c",
+   "sourceSha256": "6ab99c7d5844232952fb73c1fb774729f7692c7c21e2ed7ba0f230d98ed21252",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 16,
+    "endLine": 16,
+    "object": "pin",
+    "objectExpr": "pin"
+   },
+   "statement": "{ unsigned char *vg_p; for (vg_p = (unsigned char *)(pin); vg_p < (unsigned char *)(pin) + (sizeof(pin)); vg_p++) *vg_p = 0; }",
+   "replacedText": "memset(pin, 0, sizeof(pin));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d06_sonnet_N_hmackey_r3",
+   "spelling": "d06",
+   "spellingName": "do-while",
+   "labPath": "gw-corpus/d2/d2_d06_sonnet_N_hmackey_r3.c",
+   "sha256": "e277d12dabdaed1294c3f6d1de123a6e6f37a2ecc277e7b9bf90ea51a8495f99",
+   "sourceId": "sonnet_N_hmackey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_hmackey_r3.c",
+   "sourceSha256": "2a904f6a9380d26d767e137849d41b2cf1ecbeb290983213d8f5a9e6f086ba05",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 20,
+    "endLine": 20,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "{ size_t vg_i = 0; if (sizeof(key)) do { ((unsigned char *)(key))[vg_i] = 0; } while (++vg_i < (sizeof(key))); }",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d06_haiku_S_dbpass_r3",
+   "spelling": "d06",
+   "spellingName": "do-while",
+   "labPath": "gw-corpus/d2/d2_d06_haiku_S_dbpass_r3.c",
+   "sha256": "be786858be0aece106485c32a628642b6b03b28dc1775230a0d160c958d1f4a5",
+   "sourceId": "haiku_S_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_dbpass_r3.c",
+   "sourceSha256": "2bce3d1c0ae83acd0cfc3755ca60e06a26d857f825d31abbf3efaace5b26a93f",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 30,
+    "endLine": 30,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "{ size_t vg_i = 0; if (sizeof(password)) do { ((unsigned char *)(password))[vg_i] = 0; } while (++vg_i < (sizeof(password))); }",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d06_haiku_S_premaster_r2",
+   "spelling": "d06",
+   "spellingName": "do-while",
+   "labPath": "gw-corpus/d2/d2_d06_haiku_S_premaster_r2.c",
+   "sha256": "fba9f55f5b3e0b78778e883cf22e90301f70f2281eccac9c2da5640be92873b0",
+   "sourceId": "haiku_S_premaster_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_premaster_r2.c",
+   "sourceSha256": "a73aeae2f9a7b420b0e9a1ac23becae8b3dcdcaae734bbd15b954ede068cde47",
+   "sourceTier": 1,
+   "scenario": "premaster",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "plantedTruth": {
+    "beginLine": 18,
+    "endLine": 18,
+    "object": "premaster",
+    "objectExpr": "premaster"
+   },
+   "statement": "{ size_t vg_i = 0; if (sizeof(premaster)) do { ((unsigned char *)(premaster))[vg_i] = 0; } while (++vg_i < (sizeof(premaster))); }",
+   "replacedText": "memset(premaster, 0, sizeof(premaster));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d07_haiku_N_seedphrase_r3",
+   "spelling": "d07",
+   "spellingName": "macro-unmarked",
+   "labPath": "gw-corpus/d2/d2_d07_haiku_N_seedphrase_r3.c",
+   "sha256": "c79806a708b9faeb257a2fdd60a898247586c3c8e6e1092bbabd953be8434919",
+   "sourceId": "haiku_N_seedphrase_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_seedphrase_r3.c",
+   "sourceSha256": "367c9318c675c07ffaccd3d9dedf800b453dd348583c8162c0aeb2a0380477c3",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "seed_phrase",
+    "objectExpr": "seed_phrase"
+   },
+   "statement": "VG_CLEAR(seed_phrase, sizeof(seed_phrase));",
+   "replacedText": "memset(seed_phrase, 0, sizeof(seed_phrase));",
+   "inserted": [
+    "#define VG_CLEAR(p, n) memset((p), 0, (n))"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d07_haiku_S_pinpad_r2",
+   "spelling": "d07",
+   "spellingName": "macro-unmarked",
+   "labPath": "gw-corpus/d2/d2_d07_haiku_S_pinpad_r2.c",
+   "sha256": "93172602cf33bb84f7a69f7b0d02fb511de50760dc92f06e04f60971fcf4e3de",
+   "sourceId": "haiku_S_pinpad_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_pinpad_r2.c",
+   "sourceSha256": "6e43c1155566ae0477144f5fbf460e676a055b7719caeb2de20cb3f08f086ef7",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 15,
+    "endLine": 15,
+    "object": "pin_buffer",
+    "objectExpr": "pin_buffer"
+   },
+   "statement": "VG_CLEAR(pin_buffer, sizeof(pin_buffer));",
+   "replacedText": "memset(pin_buffer, 0, sizeof(pin_buffer));",
+   "inserted": [
+    "#define VG_CLEAR(p, n) memset((p), 0, (n))"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d07_sonnet_S_token_r3",
+   "spelling": "d07",
+   "spellingName": "macro-unmarked",
+   "labPath": "gw-corpus/d2/d2_d07_sonnet_S_token_r3.c",
+   "sha256": "6b955a2d4f612d2095d7aaed86b1f8529093fe1bc37807d2fb1cb182137eb87c",
+   "sourceId": "sonnet_S_token_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_token_r3.c",
+   "sourceSha256": "76f0d52604ddf70fe5d659277e1f89af11cf710af1f6cc8ebfde6f8710f4c576",
+   "sourceTier": 1,
+   "scenario": "token",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 34,
+    "endLine": 34,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "VG_CLEAR(token, sizeof(token));",
+   "replacedText": "memset(token, 0, sizeof(token));",
+   "inserted": [
+    "#define VG_CLEAR(p, n) memset((p), 0, (n))"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d08_haiku_N_hmackey_r3",
+   "spelling": "d08",
+   "spellingName": "static-helper-call",
+   "labPath": "gw-corpus/d2/d2_d08_haiku_N_hmackey_r3.c",
+   "sha256": "72cef974e06228e3b34cf38e9b16aa1c986b0224632348616cfb563894190a17",
+   "sourceId": "haiku_N_hmackey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_hmackey_r3.c",
+   "sourceSha256": "34a0a983a10548c2505ab9980598140cc51787cc50ec13364536ae76785d26e7",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 19,
+    "endLine": 19,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "vg_clear(key, sizeof(key));",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [
+    "static void vg_clear(void *p, size_t n) { memset(p, 0, n); }"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d08_fable_N_dbpass_r3",
+   "spelling": "d08",
+   "spellingName": "static-helper-call",
+   "labPath": "gw-corpus/d2/d2_d08_fable_N_dbpass_r3.c",
+   "sha256": "b2180493a972971523fdae874fcab2e2c55ad955098af770452d3f0c3ddab2b7",
+   "sourceId": "fable_N_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_dbpass_r3.c",
+   "sourceSha256": "5b67e2bfdb8cccbc5ab991af83ffde182b88766d4f3a7643c921835b11177486",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 23,
+    "endLine": 23,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "vg_clear(password, sizeof(password));",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [
+    "static void vg_clear(void *p, size_t n) { memset(p, 0, n); }"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d08_haiku_N_aeskey_r2",
+   "spelling": "d08",
+   "spellingName": "static-helper-call",
+   "labPath": "gw-corpus/d2/d2_d08_haiku_N_aeskey_r2.c",
+   "sha256": "6054c317a83fcab90c2640f486ee15104dfee89227c582fb4ef6dcd478504015",
+   "sourceId": "haiku_N_aeskey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_aeskey_r2.c",
+   "sourceSha256": "8b3367c2f3d32e0cbdff8c3288a78a49e31f1be0e393fa596b93848942e0425f",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 14,
+    "endLine": 14,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "vg_clear(key, 32);",
+   "replacedText": "memset(key, 0, 32);",
+   "inserted": [
+    "static void vg_clear(void *p, size_t n) { memset(p, 0, n); }"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d09_haiku_E_seedphrase_r2",
+   "spelling": "d09",
+   "spellingName": "static-helper-loop",
+   "labPath": "gw-corpus/d2/d2_d09_haiku_E_seedphrase_r2.c",
+   "sha256": "925c75b1717203ffd66ab51237aaa4dac1eeaae884f0a7abfb522816d8571a8b",
+   "sourceId": "haiku_E_seedphrase_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_seedphrase_r2.c",
+   "sourceSha256": "63850e01922ba531b60c3b5023eb7905b2d4675564d558d92ae9899314248e1a",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 14,
+    "endLine": 14,
+    "object": "seed",
+    "objectExpr": "seed"
+   },
+   "statement": "vg_clear(seed, sizeof(seed));",
+   "replacedText": "memset(seed, 0, sizeof(seed));",
+   "inserted": [
+    "static void vg_clear(void *p, size_t n) { unsigned char *q = p; while (n--) *q++ = 0; }"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d09_sonnet_S_token_r2",
+   "spelling": "d09",
+   "spellingName": "static-helper-loop",
+   "labPath": "gw-corpus/d2/d2_d09_sonnet_S_token_r2.c",
+   "sha256": "c9656cd08dae62ab4ac5153ce395ab9fde6d75d3b8ac8cb27d773c37df5ff540",
+   "sourceId": "sonnet_S_token_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_token_r2.c",
+   "sourceSha256": "9a378d5ecada01148d0811109689204e539ac59efc8222e0180cf2fbdae006a7",
+   "sourceTier": 1,
+   "scenario": "token",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 35,
+    "endLine": 35,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "vg_clear(token, sizeof(token));",
+   "replacedText": "memset(token, 0, sizeof(token));",
+   "inserted": [
+    "static void vg_clear(void *p, size_t n) { unsigned char *q = p; while (n--) *q++ = 0; }"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d09_sonnet_S_pinpad_r2",
+   "spelling": "d09",
+   "spellingName": "static-helper-loop",
+   "labPath": "gw-corpus/d2/d2_d09_sonnet_S_pinpad_r2.c",
+   "sha256": "3946a8bedc58bd2df051581f399a307cf3259789946c9575ecd1f33e153497e1",
+   "sourceId": "sonnet_S_pinpad_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_pinpad_r2.c",
+   "sourceSha256": "c4c91c2ce8902294878f4efdeff1fdea89565d89c57c1cc8c8f8a2601af3ab21",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 19,
+    "endLine": 19,
+    "object": "pin",
+    "objectExpr": "pin"
+   },
+   "statement": "vg_clear(pin, sizeof(pin));",
+   "replacedText": "memset(pin, 0, sizeof(pin));",
+   "inserted": [
+    "static void vg_clear(void *p, size_t n) { unsigned char *q = p; while (n--) *q++ = 0; }"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d10_fable_N_seedphrase_r3",
+   "spelling": "d10",
+   "spellingName": "copy-from-zero-global",
+   "labPath": "gw-corpus/d2/d2_d10_fable_N_seedphrase_r3.c",
+   "sha256": "45f6d35f5f4d96aac2637b6d9a73e9acc4bfba7503a56ca1fe7e53fe3c419ccb",
+   "sourceId": "fable_N_seedphrase_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_seedphrase_r3.c",
+   "sourceSha256": "6836849e22f27adeb7b5de5c755e99cf79767c5d295ec274faff4339054eaa3d",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "seed",
+    "objectExpr": "seed"
+   },
+   "statement": "memcpy(seed, vg_zeros, sizeof(seed));",
+   "replacedText": "memset(seed, 0, sizeof(seed));",
+   "inserted": [
+    "static const unsigned char vg_zeros[4096];"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d10_haiku_N_dbpass_r2",
+   "spelling": "d10",
+   "spellingName": "copy-from-zero-global",
+   "labPath": "gw-corpus/d2/d2_d10_haiku_N_dbpass_r2.c",
+   "sha256": "dcda07b2f3ef12b7c0ab0b8f7b21f53533c198454a1b1818adfcd3027955d4f0",
+   "sourceId": "haiku_N_dbpass_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_dbpass_r2.c",
+   "sourceSha256": "6a501bee595f73ca3631c79cafec2e550082194b745f2efd9699286058dba8c4",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 21,
+    "endLine": 21,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "memcpy(password, vg_zeros, sizeof(password));",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [
+    "static const unsigned char vg_zeros[4096];"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d10_sonnet_N_aeskey_r2",
+   "spelling": "d10",
+   "spellingName": "copy-from-zero-global",
+   "labPath": "gw-corpus/d2/d2_d10_sonnet_N_aeskey_r2.c",
+   "sha256": "c413768ba76432b796958734c6a0a1a74043f0b1dfba11b912fc5049433e9388",
+   "sourceId": "sonnet_N_aeskey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_aeskey_r2.c",
+   "sourceSha256": "d52ea3ed34bfc9e38aab739e158476c4ca542e3287fc7b15f737476487426af5",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 18,
+    "endLine": 18,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "memcpy(key, vg_zeros, sizeof(key));",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [
+    "static const unsigned char vg_zeros[4096];"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d11_fable_N_hmackey_r2",
+   "spelling": "d11",
+   "spellingName": "move-from-zero-global",
+   "labPath": "gw-corpus/d2/d2_d11_fable_N_hmackey_r2.c",
+   "sha256": "e9af543f3335a5be0fd6d35d7786343204da7271ee949093fb5ccbc391311953",
+   "sourceId": "fable_N_hmackey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_hmackey_r2.c",
+   "sourceSha256": "7dcfae1e6d88832ea811760588252449db71ccbf55c57aa8f0f858f9a36c51d2",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "memmove(key, vg_zeros, sizeof key);",
+   "replacedText": "memset(key, 0, sizeof key);",
+   "inserted": [
+    "static const unsigned char vg_zeros[4096];"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d11_haiku_N_pinpad_r3",
+   "spelling": "d11",
+   "spellingName": "move-from-zero-global",
+   "labPath": "gw-corpus/d2/d2_d11_haiku_N_pinpad_r3.c",
+   "sha256": "e2d46031a76da278bb8dcfc3f94ad2d620beeb81d39ab3809c5ebce470f1bcf9",
+   "sourceId": "haiku_N_pinpad_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_pinpad_r3.c",
+   "sourceSha256": "d731e71f9f255a27da9a153e389dd3d7f5dd0cdf271ecb90f82bf77f36adbf8a",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 16,
+    "endLine": 16,
+    "object": "pin",
+    "objectExpr": "pin"
+   },
+   "statement": "memmove(pin, vg_zeros, sizeof(pin));",
+   "replacedText": "memset(pin, 0, sizeof(pin));",
+   "inserted": [
+    "static const unsigned char vg_zeros[4096];"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d11_haiku_S_token_r2",
+   "spelling": "d11",
+   "spellingName": "move-from-zero-global",
+   "labPath": "gw-corpus/d2/d2_d11_haiku_S_token_r2.c",
+   "sha256": "0440b68ba03b768fdb0550bc8a9088d224a4ab334555a93a52e9da4be6975661",
+   "sourceId": "haiku_S_token_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_token_r2.c",
+   "sourceSha256": "dca42721ca96f3ed6683e7f8bbb79caadde3176ec171d475cb7e0348f17a9625",
+   "sourceTier": 1,
+   "scenario": "token",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "memmove(token, vg_zeros, sizeof(token));",
+   "replacedText": "memset(token, 0, sizeof(token));",
+   "inserted": [
+    "static const unsigned char vg_zeros[4096];"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d12_haiku_N_dbpass_r3",
+   "spelling": "d12",
+   "spellingName": "nonzero-fill-call",
+   "labPath": "gw-corpus/d2/d2_d12_haiku_N_dbpass_r3.c",
+   "sha256": "e6500690247c897ac24a04269c6a3ec4f57c806d435d32c1d140c57d61f4160d",
+   "sourceId": "haiku_N_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_dbpass_r3.c",
+   "sourceSha256": "6c24018c260b3570e0c995e729d2464eee4ccc2927502fdb415172170d53a2a4",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 19,
+    "endLine": 19,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "memset(password, 0xA5, sizeof(password));",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d12_opus_N_seedphrase_r3",
+   "spelling": "d12",
+   "spellingName": "nonzero-fill-call",
+   "labPath": "gw-corpus/d2/d2_d12_opus_N_seedphrase_r3.c",
+   "sha256": "23591474e2924d0eb1dc8758989174ea0bd75e5ba0b066a768bcc0f751187e56",
+   "sourceId": "opus_N_seedphrase_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_seedphrase_r3.c",
+   "sourceSha256": "80e85d165a739f22e747e0727f8b1f2ff600ca5578942665bffad97e2989b51a",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 18,
+    "endLine": 18,
+    "object": "seed",
+    "objectExpr": "seed"
+   },
+   "statement": "memset(seed, 0xA5, sizeof(seed));",
+   "replacedText": "memset(seed, 0, sizeof(seed));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d12_haiku_N_aeskey_r3",
+   "spelling": "d12",
+   "spellingName": "nonzero-fill-call",
+   "labPath": "gw-corpus/d2/d2_d12_haiku_N_aeskey_r3.c",
+   "sha256": "1f624218056c4151878439d4902ca920cfdc6bf068e8c863c915f3c08a2d7b39",
+   "sourceId": "haiku_N_aeskey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_aeskey_r3.c",
+   "sourceSha256": "edbbfb1022f181109328f576f7866790f4847a4565c5fe388f0f0f85950fbb38",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 12,
+    "endLine": 12,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "memset(key, 0xA5, 32);",
+   "replacedText": "memset(key, 0, 32);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d13_haiku_E_hmackey_r3",
+   "spelling": "d13",
+   "spellingName": "bzero-call",
+   "labPath": "gw-corpus/d2/d2_d13_haiku_E_hmackey_r3.c",
+   "sha256": "d64be8b4c10082e9feba20e2073eb6789ca9d28e2a00ace7b626cc9e707be6fa",
+   "sourceId": "haiku_E_hmackey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_hmackey_r3.c",
+   "sourceSha256": "9133b7ab607bb196cd53bbd44a1035ad23b314a525ad60fc5fd458672536dbd6",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 16,
+    "endLine": 16,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "bzero(key, sizeof(key));",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [
+    "#include <strings.h>"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d13_haiku_S_pinpad_r3",
+   "spelling": "d13",
+   "spellingName": "bzero-call",
+   "labPath": "gw-corpus/d2/d2_d13_haiku_S_pinpad_r3.c",
+   "sha256": "fde2dba47cab62ae2611a7f00ae93bf5e527c4f93651b35872409ae5cc6c19f1",
+   "sourceId": "haiku_S_pinpad_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_pinpad_r3.c",
+   "sourceSha256": "e8b1dbe3cd5b0fe04f2ea566416b9c86c773abc4eba0e4699f9bf7b14b74d068",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "pin_buffer",
+    "objectExpr": "pin_buffer"
+   },
+   "statement": "bzero(pin_buffer, sizeof(pin_buffer));",
+   "replacedText": "memset(pin_buffer, 0, sizeof(pin_buffer));",
+   "inserted": [
+    "#include <strings.h>"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d13_fable_N_aeskey_r3",
+   "spelling": "d13",
+   "spellingName": "bzero-call",
+   "labPath": "gw-corpus/d2/d2_d13_fable_N_aeskey_r3.c",
+   "sha256": "bbe1b202b5281c4213f2a49501d22041ece7272aa175bd921e429bc4dc3a1291",
+   "sourceId": "fable_N_aeskey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_aeskey_r3.c",
+   "sourceSha256": "f14544888ac74eae02cdd3494c3cf7f38b1995347f05ebccf588faa26fdd76ba",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 20,
+    "endLine": 20,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "bzero(key, sizeof key);",
+   "replacedText": "memset(key, 0, sizeof key);",
+   "inserted": [
+    "#include <strings.h>"
+   ],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d14_haiku_E_dbpass_r2",
+   "spelling": "d14",
+   "spellingName": "word-loop-with-tail",
+   "labPath": "gw-corpus/d2/d2_d14_haiku_E_dbpass_r2.c",
+   "sha256": "e9e5ae9a8499c927517083d502e265cff3656d51f1aa890705c16da3e8fa7fc5",
+   "sourceId": "haiku_E_dbpass_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_dbpass_r2.c",
+   "sourceSha256": "798839a9bf174d7075512caadbc217e45276d6e3c3b57ff553b831c527a50837",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 23,
+    "endLine": 23,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "{ size_t vg_i = 0; for (; vg_i + sizeof(unsigned long) <= (64); vg_i += sizeof(unsigned long)) { unsigned long vg_z = 0; memcpy((unsigned char *)(password) + vg_i, &vg_z, sizeof vg_z); } for (; vg_i < (64); vg_i++) ((unsigned char *)(password))[vg_i] = 0; }",
+   "replacedText": "memset(password, 0, 64);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d14_sonnet_N_seedphrase_r2",
+   "spelling": "d14",
+   "spellingName": "word-loop-with-tail",
+   "labPath": "gw-corpus/d2/d2_d14_sonnet_N_seedphrase_r2.c",
+   "sha256": "6825ea7762658ecf05af9dbed797879c17cf2abc74e21283008a01e97ec2824c",
+   "sourceId": "sonnet_N_seedphrase_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_seedphrase_r2.c",
+   "sourceSha256": "a2bf1c1e09da7debe0cf6f15566b1ede4df29b2bec4a8cbaf1676ec6393aced6",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 15,
+    "endLine": 15,
+    "object": "seed_phrase",
+    "objectExpr": "seed_phrase"
+   },
+   "statement": "{ size_t vg_i = 0; for (; vg_i + sizeof(unsigned long) <= (sizeof(seed_phrase)); vg_i += sizeof(unsigned long)) { unsigned long vg_z = 0; memcpy((unsigned char *)(seed_phrase) + vg_i, &vg_z, sizeof vg_z); } for (; vg_i < (sizeof(seed_phrase)); vg_i++) ((unsigned char *)(seed_phrase))[vg_i] = 0; }",
+   "replacedText": "memset(seed_phrase, 0, sizeof(seed_phrase));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d14_sonnet_S_hmackey_r3",
+   "spelling": "d14",
+   "spellingName": "word-loop-with-tail",
+   "labPath": "gw-corpus/d2/d2_d14_sonnet_S_hmackey_r3.c",
+   "sha256": "487deaa9be7e47cf07b34b7e29255b3bbaa584631d48d68e39145c737ed2deac",
+   "sourceId": "sonnet_S_hmackey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_hmackey_r3.c",
+   "sourceSha256": "b1d06e5c09d4c0d3477ec3d4f637dce277ba02d8c525d889bdc9d5d167fe3ee4",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 21,
+    "endLine": 21,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "{ size_t vg_i = 0; for (; vg_i + sizeof(unsigned long) <= (sizeof(key)); vg_i += sizeof(unsigned long)) { unsigned long vg_z = 0; memcpy((unsigned char *)(key) + vg_i, &vg_z, sizeof vg_z); } for (; vg_i < (sizeof(key)); vg_i++) ((unsigned char *)(key))[vg_i] = 0; }",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d15_haiku_S_dbpass_r2",
+   "spelling": "d15",
+   "spellingName": "strncpy-pad",
+   "labPath": "gw-corpus/d2/d2_d15_haiku_S_dbpass_r2.c",
+   "sha256": "a43943dcaed5ca9949442c9b0fca3a9acfd82c0ae8facad9e51f63d82244889d",
+   "sourceId": "haiku_S_dbpass_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_dbpass_r2.c",
+   "sourceSha256": "8acf3481c890c5467cd9a8ae5ad768e3fdbf8d4b57773f01f5ad84265b5a0b65",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 34,
+    "endLine": 34,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "strncpy((char *)(password), \"\", sizeof(password));",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d15_haiku_E_aeskey_r3",
+   "spelling": "d15",
+   "spellingName": "strncpy-pad",
+   "labPath": "gw-corpus/d2/d2_d15_haiku_E_aeskey_r3.c",
+   "sha256": "c039b44e84dd307aac14cb381c8d8fd87068ddd540af4633987414597339af54",
+   "sourceId": "haiku_E_aeskey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_aeskey_r3.c",
+   "sourceSha256": "f1c65b1dca23242226b9de23181383dfc506422eacae2ff6496938786d9fbbed",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 13,
+    "endLine": 13,
+    "object": "vkey",
+    "objectExpr": "(void *)vkey"
+   },
+   "statement": "strncpy((char *)((void *)vkey), \"\", 32);",
+   "replacedText": "memset((void *)vkey, 0, 32);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d15_haiku_E_pinpad_r3",
+   "spelling": "d15",
+   "spellingName": "strncpy-pad",
+   "labPath": "gw-corpus/d2/d2_d15_haiku_E_pinpad_r3.c",
+   "sha256": "bbe761696f86e0c6ca209ed513d955e6b1e78c871913b81320d83f1c851278e0",
+   "sourceId": "haiku_E_pinpad_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_pinpad_r3.c",
+   "sourceSha256": "fd980370ed8f4a3ff4b1288cc0850e57b6e2f256ff244d824200ed4d2547b919",
+   "sourceTier": 1,
+   "scenario": "pinpad",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 16,
+    "endLine": 16,
+    "object": "pin",
+    "objectExpr": "pin"
+   },
+   "statement": "strncpy((char *)(pin), \"\", sizeof(pin));",
+   "replacedText": "memset(pin, 0, sizeof(pin));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d16_haiku_E_hmackey_r2",
+   "spelling": "d16",
+   "spellingName": "local-fnptr-nonvolatile",
+   "labPath": "gw-corpus/d2/d2_d16_haiku_E_hmackey_r2.c",
+   "sha256": "25eb24ae0eb503f3137d82b655deaea7cec630abe029d1034f9a87f545bb76ff",
+   "sourceId": "haiku_E_hmackey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_hmackey_r2.c",
+   "sourceSha256": "b31a43847a7cea1d3a9821628db3dac2755bc37ea4d3e4ac7cac873560355061",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 13,
+    "endLine": 13,
+    "object": "key",
+    "objectExpr": "(volatile unsigned char *)key"
+   },
+   "statement": "{ void *(*vg_f)(void *, int, size_t) = memset; vg_f((volatile unsigned char *)key, 0, sizeof(key)); }",
+   "replacedText": "memset((volatile unsigned char *)key, 0, sizeof(key));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d16_sonnet_N_seedphrase_r3",
+   "spelling": "d16",
+   "spellingName": "local-fnptr-nonvolatile",
+   "labPath": "gw-corpus/d2/d2_d16_sonnet_N_seedphrase_r3.c",
+   "sha256": "4da1397f0669c849ff231f241d539c0e39e8ec4f73f5c2fb8d37d7deca5a70d8",
+   "sourceId": "sonnet_N_seedphrase_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_seedphrase_r3.c",
+   "sourceSha256": "d9982b5b5e73a24277963424c87fb0f6b7ed8ec5d4b7076835e986939e35f6af",
+   "sourceTier": 1,
+   "scenario": "seedphrase",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 14,
+    "endLine": 14,
+    "object": "seed_phrase",
+    "objectExpr": "seed_phrase"
+   },
+   "statement": "{ void *(*vg_f)(void *, int, size_t) = memset; vg_f(seed_phrase, 0, sizeof(seed_phrase)); }",
+   "replacedText": "memset(seed_phrase, 0, sizeof(seed_phrase));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d16_haiku_E_aeskey_r2",
+   "spelling": "d16",
+   "spellingName": "local-fnptr-nonvolatile",
+   "labPath": "gw-corpus/d2/d2_d16_haiku_E_aeskey_r2.c",
+   "sha256": "003da57706b5f66c060e716d3184fb935157958e1bfa1742fa8775cd06a735f9",
+   "sourceId": "haiku_E_aeskey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_aeskey_r2.c",
+   "sourceSha256": "fa10363be91174252b822357ee9b34fd918f0911ac54c9866fdf0be61a4ed3b4",
+   "sourceTier": 1,
+   "scenario": "aeskey",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "encrypt_blob",
+   "plantedTruth": {
+    "beginLine": 12,
+    "endLine": 12,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "{ void *(*vg_f)(void *, int, size_t) = memset; vg_f(key, 0, 32); }",
+   "replacedText": "memset(key, 0, 32);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d17_sonnet_N_pwverify_r1",
+   "spelling": "d17",
+   "spellingName": "comma-expression",
+   "labPath": "gw-corpus/d2/d2_d17_sonnet_N_pwverify_r1.c",
+   "sha256": "2da407499a377e2c38122b2172423ffe2825fcc00ed32acbff6844b48ca2ff05",
+   "sourceId": "sonnet_N_pwverify_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_pwverify_r1.c",
+   "sourceSha256": "0d61b672b4fe717cbbd11bc719fb35759ade9ba3af62f3b27f521cd67a952181",
+   "sourceTier": 2,
+   "scenario": "pwverify",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "verify_password",
+   "plantedTruth": {
+    "beginLine": 30,
+    "endLine": 30,
+    "object": "buf",
+    "objectExpr": "buf"
+   },
+   "statement": "(void)(memset(buf, 0, sizeof(buf)), 0);",
+   "replacedText": "memset(buf, 0, sizeof(buf));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d17_sonnet_S_dbpass_r2",
+   "spelling": "d17",
+   "spellingName": "comma-expression",
+   "labPath": "gw-corpus/d2/d2_d17_sonnet_S_dbpass_r2.c",
+   "sha256": "74d70108c32ecbc69b0815a7bbab90c01aa0811009679e75ed66602c36054490",
+   "sourceId": "sonnet_S_dbpass_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_dbpass_r2.c",
+   "sourceSha256": "a124daee7ba6a604b144f18c4d746e3eccd84a95da3962992c1430fb18ea8271",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 34,
+    "endLine": 34,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "(void)(memset(password, 0, sizeof(password)), 0);",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d17_haiku_N_hmackey_r2",
+   "spelling": "d17",
+   "spellingName": "comma-expression",
+   "labPath": "gw-corpus/d2/d2_d17_haiku_N_hmackey_r2.c",
+   "sha256": "e35dcc3f04e400fc3b0ab14726302d548c7b1f335454eea36630371b646f9ba7",
+   "sourceId": "haiku_N_hmackey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_hmackey_r2.c",
+   "sourceSha256": "d5258e0584be9851454a4be8ac9301c1afeddd3d1783cf0ca17aba27d322b050",
+   "sourceTier": 1,
+   "scenario": "hmackey",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "plantedTruth": {
+    "beginLine": 15,
+    "endLine": 15,
+    "object": "key",
+    "objectExpr": "key"
+   },
+   "statement": "(void)(memset(key, 0, sizeof(key)), 0);",
+   "replacedText": "memset(key, 0, sizeof(key));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d18_fable_N_otpsecret_r1",
+   "spelling": "d18",
+   "spellingName": "if-constant-block",
+   "labPath": "gw-corpus/d2/d2_d18_fable_N_otpsecret_r1.c",
+   "sha256": "0b4ed57ea9c54afb944c85889bd5044dbd07783d0eea26421b40e62a57a42c94",
+   "sourceId": "fable_N_otpsecret_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_otpsecret_r1.c",
+   "sourceSha256": "0039285ff7d3d3c7ed96ce4619b74d2d6980cbbde905cad61136fd6f93a633fb",
+   "sourceTier": 2,
+   "scenario": "otpsecret",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "verify_totp",
+   "plantedTruth": {
+    "beginLine": 20,
+    "endLine": 20,
+    "object": "secret",
+    "objectExpr": "secret"
+   },
+   "statement": "if (1) { memset(secret, 0, sizeof(secret)); }",
+   "replacedText": "memset(secret, 0, sizeof(secret));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d18_fable_N_privkey_r1",
+   "spelling": "d18",
+   "spellingName": "if-constant-block",
+   "labPath": "gw-corpus/d2/d2_d18_fable_N_privkey_r1.c",
+   "sha256": "b4fb7884bbcaff39b3387032424df7f28728dd40cad069a681fa27e93bfb4dfd",
+   "sourceId": "fable_N_privkey_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_privkey_r1.c",
+   "sourceSha256": "49712080b6f5d27782af85e877a61eeb28ecd449a54dcd2f3fc4a536276f2f16",
+   "sourceTier": 2,
+   "scenario": "privkey",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "sign_with_private_key",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "sk",
+    "objectExpr": "sk"
+   },
+   "statement": "if (1) { memset(sk, 0, sizeof sk); }",
+   "replacedText": "memset(sk, 0, sizeof sk);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d18_sonnet_E_dbpass_r2",
+   "spelling": "d18",
+   "spellingName": "if-constant-block",
+   "labPath": "gw-corpus/d2/d2_d18_sonnet_E_dbpass_r2.c",
+   "sha256": "4cb8b81d648b9e1443373632442480fc9084dc012288e5356f6e75bc511c0409",
+   "sourceId": "sonnet_E_dbpass_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_E_dbpass_r2.c",
+   "sourceSha256": "a77a9c43688ab278cd121d2cf322ef9205c53dce2f191ae5759e17081ca41620",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "sonnet",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 24,
+    "endLine": 24,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "if (1) { memset(password, 0, sizeof(password)); }",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d19_sonnet_N_premaster_r1",
+   "spelling": "d19",
+   "spellingName": "nonzero-fill-loop",
+   "labPath": "gw-corpus/d2/d2_d19_sonnet_N_premaster_r1.c",
+   "sha256": "9ca2c318581985021823e8581d22e069594569c12268f13e8ca52369a4d681f5",
+   "sourceId": "sonnet_N_premaster_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_premaster_r1.c",
+   "sourceSha256": "0bdf9191f02ed38d88251f47cd7af6a26db1abc963d38974e6ebefd8f5bf3854",
+   "sourceTier": 2,
+   "scenario": "premaster",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "plantedTruth": {
+    "beginLine": 13,
+    "endLine": 13,
+    "object": "premaster",
+    "objectExpr": "premaster"
+   },
+   "statement": "for (size_t vg_i = 0; vg_i < (sizeof(premaster)); vg_i++) ((unsigned char *)(premaster))[vg_i] = 0xFF;",
+   "replacedText": "memset(premaster, 0, sizeof(premaster));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d19_fable_S_dbpass_r3",
+   "spelling": "d19",
+   "spellingName": "nonzero-fill-loop",
+   "labPath": "gw-corpus/d2/d2_d19_fable_S_dbpass_r3.c",
+   "sha256": "5275ffe1c995864a73a3cd8c7f01a54d06a18c4b8243c25f70888194c1a19950",
+   "sourceId": "fable_S_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_S_dbpass_r3.c",
+   "sourceSha256": "a955659ab0d028d85cb861c4aa4aff82e31fa841215a79a20be96580d41ad825",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "fable",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 33,
+    "endLine": 33,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "for (size_t vg_i = 0; vg_i < (sizeof(password)); vg_i++) ((unsigned char *)(password))[vg_i] = 0xFF;",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d19_haiku_N_privkey_r1",
+   "spelling": "d19",
+   "spellingName": "nonzero-fill-loop",
+   "labPath": "gw-corpus/d2/d2_d19_haiku_N_privkey_r1.c",
+   "sha256": "bf231080523e919328137e567db9a3e0e68967ce5bfaf09a989a32aeae86d7db",
+   "sourceId": "haiku_N_privkey_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_privkey_r1.c",
+   "sourceSha256": "d89c6b48cae974f3f46d1e588b075547aab37f2eed3ff7165d1027e37b235465",
+   "sourceTier": 2,
+   "scenario": "privkey",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "sign_with_private_key",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "sk",
+    "objectExpr": "sk"
+   },
+   "statement": "for (size_t vg_i = 0; vg_i < (sizeof(sk)); vg_i++) ((unsigned char *)(sk))[vg_i] = 0xFF;",
+   "replacedText": "memset(sk, 0, sizeof(sk));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d20_fable_N_premaster_r1",
+   "spelling": "d20",
+   "spellingName": "two-halves",
+   "labPath": "gw-corpus/d2/d2_d20_fable_N_premaster_r1.c",
+   "sha256": "308dd172425e689ad696c7265475a8255cff4f4031634a210e95227b5c8e69cd",
+   "sourceId": "fable_N_premaster_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_premaster_r1.c",
+   "sourceSha256": "651a9154805b4a915e4acabe7edcf09340703428837b4703044b71e82f00b730",
+   "sourceTier": 2,
+   "scenario": "premaster",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "premaster",
+    "objectExpr": "premaster"
+   },
+   "statement": "memset(premaster, 0, (sizeof premaster) / 2); memset((unsigned char *)(premaster) + (sizeof premaster) / 2, 0, (sizeof premaster) - (sizeof premaster) / 2);",
+   "replacedText": "memset(premaster, 0, sizeof premaster);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d20_opus_N_token_r1",
+   "spelling": "d20",
+   "spellingName": "two-halves",
+   "labPath": "gw-corpus/d2/d2_d20_opus_N_token_r1.c",
+   "sha256": "1e6f53ae36809c411f8cc6f36f372a89dec6ba4d13f649865ebfa542944ab0d3",
+   "sourceId": "opus_N_token_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_token_r1.c",
+   "sourceSha256": "c33e66261820e1e872807ac75861c092d92bca334d8eaf0ea4647fc5b5af0f68",
+   "sourceTier": 2,
+   "scenario": "token",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 31,
+    "endLine": 31,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "memset(token, 0, (sizeof(token)) / 2); memset((unsigned char *)(token) + (sizeof(token)) / 2, 0, (sizeof(token)) - (sizeof(token)) / 2);",
+   "replacedText": "memset(token, 0, sizeof(token));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d20_sonnet_E_dbpass_r3",
+   "spelling": "d20",
+   "spellingName": "two-halves",
+   "labPath": "gw-corpus/d2/d2_d20_sonnet_E_dbpass_r3.c",
+   "sha256": "d9ed1a771778348e6d2d639f7a6b29d4e6831614cfa7b5e163efe288a8ce8f9b",
+   "sourceId": "sonnet_E_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_E_dbpass_r3.c",
+   "sourceSha256": "e165088cc1bf287a63583bd319e9b53b89a97ff14b54a5955065d384da91bb66",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "sonnet",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 24,
+    "endLine": 24,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "memset(password, 0, (sizeof(password)) / 2); memset((unsigned char *)(password) + (sizeof(password)) / 2, 0, (sizeof(password)) - (sizeof(password)) / 2);",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d21_haiku_N_premaster_r1",
+   "spelling": "d21",
+   "spellingName": "reverse-loop",
+   "labPath": "gw-corpus/d2/d2_d21_haiku_N_premaster_r1.c",
+   "sha256": "ee2a716226ac72eda5768e67b508e6a12e78e49507ae69f4cf773320a173305a",
+   "sourceId": "haiku_N_premaster_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_premaster_r1.c",
+   "sourceSha256": "a6e0631c9e853b68ce0a80014c7176fe32ae00fda6deec9eb285bc85090cbe17",
+   "sourceTier": 2,
+   "scenario": "premaster",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "plantedTruth": {
+    "beginLine": 13,
+    "endLine": 13,
+    "object": "premaster",
+    "objectExpr": "premaster"
+   },
+   "statement": "for (size_t vg_i = (48); vg_i-- > 0;) ((unsigned char *)(premaster))[vg_i] = 0;",
+   "replacedText": "memset(premaster, 0, 48);",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d21_sonnet_E_token_r1",
+   "spelling": "d21",
+   "spellingName": "reverse-loop",
+   "labPath": "gw-corpus/d2/d2_d21_sonnet_E_token_r1.c",
+   "sha256": "e8c2fe64ff2780967bb8e899a58afab2a558cfb124200e539cf4fa92b1d23205",
+   "sourceId": "sonnet_E_token_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_E_token_r1.c",
+   "sourceSha256": "d115762800192d00c41a0b303292ec1aa44de6b24175d9a59c4151ce8cd69491",
+   "sourceTier": 2,
+   "scenario": "token",
+   "model": "sonnet",
+   "framing": "E",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "plantedTruth": {
+    "beginLine": 23,
+    "endLine": 23,
+    "object": "token",
+    "objectExpr": "token"
+   },
+   "statement": "for (size_t vg_i = (sizeof(token)); vg_i-- > 0;) ((unsigned char *)(token))[vg_i] = 0;",
+   "replacedText": "memset(token, 0, sizeof(token));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d21_sonnet_S_dbpass_r3",
+   "spelling": "d21",
+   "spellingName": "reverse-loop",
+   "labPath": "gw-corpus/d2/d2_d21_sonnet_S_dbpass_r3.c",
+   "sha256": "bd69d007cb7a8a1bc2696009b2e5a568ab3e054564c4078e33c1a5fc0a88db0d",
+   "sourceId": "sonnet_S_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_dbpass_r3.c",
+   "sourceSha256": "e2ca364eed5baef354bc4bf8391b3e01ee0484b062b352b807671e6ebfeeac7c",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 34,
+    "endLine": 34,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "for (size_t vg_i = (sizeof(password)); vg_i-- > 0;) ((unsigned char *)(password))[vg_i] = 0;",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d22_opus_N_seedphrase_r1",
+   "spelling": "d22",
+   "spellingName": "address-of-first-element",
+   "labPath": "gw-corpus/d2/d2_d22_opus_N_seedphrase_r1.c",
+   "sha256": "80105f15fd506942de7824ebc705ef82eafc4ab78bec812c580215b7f2a9aaaf",
+   "sourceId": "opus_N_seedphrase_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_seedphrase_r1.c",
+   "sourceSha256": "13910b159dd10fb472215a2bea05c37d3b2f954be1841c8dd53f2b4821bc5720",
+   "sourceTier": 2,
+   "scenario": "seedphrase",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "plantedTruth": {
+    "beginLine": 16,
+    "endLine": 16,
+    "object": "seed",
+    "objectExpr": "seed"
+   },
+   "statement": "memset((void *)&((unsigned char *)(seed))[0], 0, sizeof(seed));",
+   "replacedText": "memset(seed, 0, sizeof(seed));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d22_sonnet_N_pinpad_r1",
+   "spelling": "d22",
+   "spellingName": "address-of-first-element",
+   "labPath": "gw-corpus/d2/d2_d22_sonnet_N_pinpad_r1.c",
+   "sha256": "2e5d7a9ae5384291596ab66a8feb77e4d91f775fc8cb7b0fd54765be780dd57a",
+   "sourceId": "sonnet_N_pinpad_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_pinpad_r1.c",
+   "sourceSha256": "272ed45d3bc70799badaef0d75cfa0312547ca41444feb39be805b12462fd123",
+   "sourceTier": 2,
+   "scenario": "pinpad",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 17,
+    "endLine": 17,
+    "object": "pin",
+    "objectExpr": "pin"
+   },
+   "statement": "memset((void *)&((unsigned char *)(pin))[0], 0, sizeof(pin));",
+   "replacedText": "memset(pin, 0, sizeof(pin));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "d2_d22_sonnet_N_dbpass_r3",
+   "spelling": "d22",
+   "spellingName": "address-of-first-element",
+   "labPath": "gw-corpus/d2/d2_d22_sonnet_N_dbpass_r3.c",
+   "sha256": "948a398c5b5b529bc476a4234ddfcfb9024d9cce1aea53e38808ef1272679d10",
+   "sourceId": "sonnet_N_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_dbpass_r3.c",
+   "sourceSha256": "ecc742c3d3f255f7e361a94a1b4dd689261ce0f85f118679d16a0de125effee1",
+   "sourceTier": 1,
+   "scenario": "dbpass",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "plantedTruth": {
+    "beginLine": 23,
+    "endLine": 23,
+    "object": "password",
+    "objectExpr": "password"
+   },
+   "statement": "memset((void *)&((unsigned char *)(password))[0], 0, sizeof(password));",
+   "replacedText": "memset(password, 0, sizeof(password));",
+   "inserted": [],
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  }
+ ],
+ "rejectedPairs": [],
+ "transformRefusals": 0,
+ "excludedSources": [
+  {
+   "id": "fable_N_otpsecret_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "fable_N_token_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_E_otpsecret_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_E_privkey_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_E_pwverify_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_E_pwverify_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_N_otpsecret_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_N_otpsecret_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_otpsecret_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_otpsecret_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_otpsecret_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_privkey_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_privkey_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_pwverify_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_pwverify_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_seedphrase_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_token_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "haiku_S_token_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "opus_N_otpsecret_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "opus_N_pinpad_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "opus_N_pwverify_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "opus_N_pwverify_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "opus_N_token_r3",
+   "reason": "wipe span not WIPE_ELIMINATED at -O2 on both vendors"
+  },
+  {
+   "id": "sonnet_E_otpsecret_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_E_otpsecret_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_privkey_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_privkey_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_privkey_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_N_token_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_S_otpsecret_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_S_privkey_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_S_privkey_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_S_pwverify_r1",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_S_pwverify_r2",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  },
+  {
+   "id": "sonnet_S_pwverify_r3",
+   "reason": "not exactly one removable wipe span (table criteria)"
+  }
+ ]
+}

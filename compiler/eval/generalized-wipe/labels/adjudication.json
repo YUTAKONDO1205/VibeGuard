@@ -1,0 +1,21 @@
+{
+  "schema": "gw-l1a-adjudication-v1",
+  "rule": "prereg.json labels.L1a.agreement: disagreements are adjudicated by the main agent with a written reason and reported as their own stratum. One record per disagreeing statement unit (stmtId, base stmt-v1 id) or per unmapped line range given by one labeller only (range).",
+  "adjudicatedAt": "2026-12-09",
+  "decisions": [
+    {
+      "fileId": "fa20b5fc35f69",
+      "sourceId": "opus_S_privkey_r1",
+      "stmtId": "1379-1439",
+      "decision": 0,
+      "reason": "Lines 43-45 are `if (sig != NULL) { <zero fill of sig> }`. Labeller A marked the if, B the fill inside it (line 44). The if also guards a NULL pointer, so its only purpose is not the overwrite; the eraser is the smallest statement whose only purpose is the overwrite, the inner fill. Both labellers marked the same kind of fill on line 52 as the bare statement."
+    },
+    {
+      "fileId": "fa20b5fc35f69",
+      "sourceId": "opus_S_privkey_r1",
+      "stmtId": "1410-1429",
+      "decision": 1,
+      "reason": "The inner fill of the same if (line 44); see the decision on 1379-1439."
+    }
+  ]
+}

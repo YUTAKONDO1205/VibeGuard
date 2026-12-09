@@ -1,0 +1,37 @@
+{
+  "_": "Hand-written expectations for stmts.test.mjs: one entry per enumerated statement in AST pre-order. text = the exact bytes of [beginOffset, endOffset); loop / parent = index of the enclosing loop / parent statement in this list, or null.",
+  "stmts-basic": [
+    { "text": "use(key, sizeof key);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 7 },
+    { "text": "for (i = 0; i < 16; i++) key[i] = 0;", "kind": "for", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 8 },
+    { "text": "key[i] = 0;", "kind": "expr", "macro": null, "ablatable": true, "loop": 1, "parent": 1, "line": 8 },
+    { "text": "if (flag) use(key, 1);", "kind": "if", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 9 },
+    { "text": "use(key, 1);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": 3, "line": 9 },
+    { "text": "use(key, 2);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 10 },
+    { "text": "use(key, 3);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 10 },
+    { "text": "while (flag) { flag--; if (flag == 3) break; }", "kind": "while", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 11 },
+    { "text": "flag--;", "kind": "expr", "macro": null, "ablatable": true, "loop": 7, "parent": 7, "line": 11 },
+    { "text": "if (flag == 3) break;", "kind": "if", "macro": null, "ablatable": true, "loop": 7, "parent": 7, "line": 11 },
+    { "text": "do { flag++; } while (flag < 2);", "kind": "do", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 12 },
+    { "text": "flag++;", "kind": "expr", "macro": null, "ablatable": true, "loop": 10, "parent": 10, "line": 12 },
+    { "text": "(void)out;", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 13 },
+    { "text": "use(key, 5);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 14 },
+    { "text": "memset(key, 0, sizeof key);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 16 }
+  ],
+  "stmts-macro": [
+    { "text": "for (i = 0; i < 8; i++) key[i] = ZERO;", "kind": "for", "macro": "partial", "ablatable": true, "loop": null, "parent": null, "line": 12 },
+    { "text": "key[i] = ZERO;", "kind": "expr", "macro": "partial", "ablatable": true, "loop": 0, "parent": 0, "line": 12 },
+    { "text": "CLR(key, sizeof key);", "kind": "expr", "macro": "whole", "ablatable": true, "loop": null, "parent": null, "line": 13 },
+    { "text": "WIPE(key, sizeof key);", "kind": "do", "macro": "whole", "ablatable": true, "loop": null, "parent": null, "line": 14 },
+    { "text": "WIPE(key, sizeof key);", "kind": "while", "macro": "body", "ablatable": false, "reason": "inside-macro-unit", "loop": 3, "parent": 3, "line": 14 },
+    { "text": "WIPE(key, sizeof key);", "kind": "expr", "macro": "body", "ablatable": false, "reason": "inside-macro-unit", "loop": 4, "parent": 4, "line": 14 },
+    { "text": "ID(use(key, 4));", "kind": "expr", "macro": "whole", "ablatable": true, "loop": null, "parent": null, "line": 15 },
+    { "text": "BOTH(key);", "kind": "expr", "macro": "body", "ablatable": false, "reason": "macro-without-single-root", "loop": null, "parent": null, "line": 16 },
+    { "text": "BOTH(key);", "kind": "expr", "macro": "body", "ablatable": false, "reason": "macro-without-single-root", "loop": null, "parent": null, "line": 16 },
+    { "text": "key[0] = ZERO;", "kind": "expr", "macro": "partial", "ablatable": true, "loop": null, "parent": null, "line": 17 }
+  ],
+  "stmts-utf8": [
+    { "text": "LOG(\"x) /* not a comment\", 1);", "kind": "expr", "macro": "whole", "ablatable": true, "loop": null, "parent": null, "line": 8 },
+    { "text": "use(key, 4);", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 9 },
+    { "text": "key[0] = 0 /* before the semicolon */ ;", "kind": "expr", "macro": null, "ablatable": true, "loop": null, "parent": null, "line": 10 }
+  ]
+}

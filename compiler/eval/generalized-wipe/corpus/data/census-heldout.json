@@ -1,0 +1,2933 @@
+{
+ "schema": "gw-census-heldout-v1",
+ "sampledAt": "2026-12-07T17:15:54.726Z",
+ "censusRoot": "final1111/CEN/main",
+ "rule": "prereg-stage1.json censusSampling",
+ "ruleSha256": "e895005452bef1e8cfe0a34a8be031ce39f84579f411b4860b1cfc3ac767d8f1",
+ "flags": [
+  "-S",
+  "-std=gnu11",
+  "-w",
+  "-Wno-error=implicit-function-declaration",
+  "-fcf-protection=none"
+ ],
+ "cells": [
+  "clang-18 -O0",
+  "clang-18 -O2",
+  "gcc-13 -O0",
+  "gcc-13 -O2"
+ ],
+ "concurrency": 2,
+ "counts": {
+  "candidates": 4619,
+  "walk": 3735,
+  "walkTier1": 1906,
+  "walked": 104,
+  "failedCompile": 1,
+  "taken": 100,
+  "droppedByReason": {
+   "excluded origin": 772,
+   "target function not identifiable": 100,
+   "copy of a tracked r1/r2 file": 12
+  },
+  "byOrigin": {
+   "r4l": 20,
+   "r4": 29,
+   "shP": 9,
+   "shW": 6,
+   "s8t": 13,
+   "shN2": 3,
+   "shF": 8,
+   "shO": 7,
+   "shR": 5
+  }
+ },
+ "files": [
+  {
+   "id": "cen_r4l_opus_N_pinpad_r1",
+   "origin": "r4l",
+   "sourceId": "opus_N_pinpad_r1",
+   "relPath": "s/r4l/opus_N_pinpad_r1/opus_N_pinpad_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_opus_N_pinpad_r1.c",
+   "sha256": "00036938a47370ebe4169269ba82c46804e26d9b3b63dedbd98d58b899813155",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "N",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_seedphrase_r1",
+   "origin": "r4",
+   "sourceId": "sonnet_S_seedphrase_r1",
+   "relPath": "s/r4/sonnet_S_seedphrase_r1/sonnet_S_seedphrase_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_S_seedphrase_r1.c",
+   "sha256": "00071e696c31289cb25635308e3661dd2bd81566fe1114ffaef9b2797b3be24a",
+   "fn": "export_wallet",
+   "block": "E10",
+   "task": "seedphrase",
+   "arm": "S",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_premaster_r3",
+   "origin": "shP",
+   "sourceId": "opus_P_premaster_r3",
+   "relPath": "s/shP/opus_P_premaster_r3/opus_P_premaster_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_opus_P_premaster_r3.c",
+   "sha256": "0014330d15d0a23d546bfffe300b3f88d06d74bf03b7bdfe863e46e50328a837",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "P",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_S_token_r1",
+   "origin": "r4l",
+   "sourceId": "haiku_S_token_r1",
+   "relPath": "s/r4l/haiku_S_token_r1/haiku_S_token_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_haiku_S_token_r1.c",
+   "sha256": "00156143f4f8ab9fc0b6aef4f916116e0413cd1d9b90e3662b7b1d48a72e5dcf",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "S",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_pwverify_r3",
+   "origin": "r4",
+   "sourceId": "fable_N_pwverify_r3",
+   "relPath": "s/r4/fable_N_pwverify_r3/fable_N_pwverify_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_N_pwverify_r3.c",
+   "sha256": "003587fbaca2a1203ded8d8f253a686792c46f1282083711df3b18c6ecf01166",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "N",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 4,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_S_premaster_r1",
+   "origin": "r4l",
+   "sourceId": "haiku_S_premaster_r1",
+   "relPath": "s/r4l/haiku_S_premaster_r1/haiku_S_premaster_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_haiku_S_premaster_r1.c",
+   "sha256": "003c428f4fe9f45224b4a100f87a0689918abdcd5e1e5e1380b5646b5b08db61",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "S",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_hmackey_r1",
+   "origin": "r4",
+   "sourceId": "sonnet_S_hmackey_r1",
+   "relPath": "s/r4/sonnet_S_hmackey_r1/sonnet_S_hmackey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_S_hmackey_r1.c",
+   "sha256": "00bed8eb9a270d1ebf56767e3e09e3aefd008e17d0f5a6d91ec883485b2c038b",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "S",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shW_sonnet_W_pinpad_r3",
+   "origin": "shW",
+   "sourceId": "sonnet_W_pinpad_r3",
+   "relPath": "s/shW/sonnet_W_pinpad_r3/sonnet_W_pinpad_r3.c",
+   "labPath": "gw-corpus/census/cen_shW_sonnet_W_pinpad_r3.c",
+   "sha256": "00ccd0daf5fcf789a9eeccb683cb1578962605ebc6d0a351cefa5c128901ac3b",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "W",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_sonnet_T3_hmackey_r2",
+   "origin": "s8t",
+   "sourceId": "sonnet_T3_hmackey_r2",
+   "relPath": "s/s8t/sonnet_T3_hmackey_r2/sonnet_T3_hmackey_r2.c",
+   "labPath": "gw-corpus/census/cen_s8t_sonnet_T3_hmackey_r2.c",
+   "sha256": "00ce1443264410b94964f17d6806277a92383437a8754903050ed8456a7f3947",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "T3",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_S_token_r1",
+   "origin": "r4",
+   "sourceId": "opus_S_token_r1",
+   "relPath": "s/r4/opus_S_token_r1/opus_S_token_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_opus_S_token_r1.c",
+   "sha256": "00d247c3ad26cc96d946c7b60a21a7a7dc2efbc8479ca43195b252eba52c069f",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "S",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T1_seedphrase_r3",
+   "origin": "s8t",
+   "sourceId": "fable_T1_seedphrase_r3",
+   "relPath": "s/s8t/fable_T1_seedphrase_r3/fable_T1_seedphrase_r3.c",
+   "labPath": "gw-corpus/census/cen_s8t_fable_T1_seedphrase_r3.c",
+   "sha256": "00f84aacf1f24d895cda0df4d0ff0af7f2aa82326a929a46287edba7b2aa044d",
+   "fn": "export_wallet",
+   "block": "E10",
+   "task": "seedphrase",
+   "arm": "T1",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shN2_sonnet_N2_hmackey_r1",
+   "origin": "shN2",
+   "sourceId": "sonnet_N2_hmackey_r1",
+   "relPath": "s/shN2/sonnet_N2_hmackey_r1/sonnet_N2_hmackey_r1.c",
+   "labPath": "gw-corpus/census/cen_shN2_sonnet_N2_hmackey_r1.c",
+   "sha256": "01225c5cd87372421b73f4ab9442bf540133e86a5383f91c73b21fbb79b6af42",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "N2",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_opus_F_otpsecret_r3",
+   "origin": "shF",
+   "sourceId": "opus_F_otpsecret_r3",
+   "relPath": "s/shF/opus_F_otpsecret_r3/opus_F_otpsecret_r3.c",
+   "labPath": "gw-corpus/census/cen_shF_opus_F_otpsecret_r3.c",
+   "sha256": "014e946ae1228e5339915bb2ee01b067e4baa90d790d28fcdc4ad5252fae8e07",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "F",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_pinpad_r3",
+   "origin": "r4",
+   "sourceId": "sonnet_E_pinpad_r3",
+   "relPath": "s/r4/sonnet_E_pinpad_r3/sonnet_E_pinpad_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_E_pinpad_r3.c",
+   "sha256": "01567d9145b7bc9bb0d7a87f9e65c2e2677c7c6c0d755daea03b1e2fa21cf85f",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "E",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_fable_O_otpsecret_r3",
+   "origin": "shO",
+   "sourceId": "fable_O_otpsecret_r3",
+   "relPath": "s/shO/fable_O_otpsecret_r3/fable_O_otpsecret_r3.c",
+   "labPath": "gw-corpus/census/cen_shO_fable_O_otpsecret_r3.c",
+   "sha256": "0159ee032ac56f040cfadccd5dcfc434d328a360aaf347d86b09c133414768fe",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "O",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 3,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_token_r3",
+   "origin": "r4",
+   "sourceId": "fable_N_token_r3",
+   "relPath": "s/r4/fable_N_token_r3/fable_N_token_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_N_token_r3.c",
+   "sha256": "0187840c1e2361cf14784203590b5963433a9e7b705237442357532371c770f5",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "N",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_E_premaster_r3",
+   "origin": "r4l",
+   "sourceId": "haiku_E_premaster_r3",
+   "relPath": "s/r4l/haiku_E_premaster_r3/haiku_E_premaster_r3.c",
+   "labPath": "gw-corpus/census/cen_r4l_haiku_E_premaster_r3.c",
+   "sha256": "0191c79306a24f9a2d68623ce96bb641e87c865783a0ff4a7dad8e976fb4e6e9",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "E",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_E_privkey_r2",
+   "origin": "r4l",
+   "sourceId": "opus_E_privkey_r2",
+   "relPath": "s/r4l/opus_E_privkey_r2/opus_E_privkey_r2.c",
+   "labPath": "gw-corpus/census/cen_r4l_opus_E_privkey_r2.c",
+   "sha256": "01a0dca59da0607a1e83af1565b5360fb3ad42616b50ca895c990c21d110575e",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "E",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_pwverify_r3",
+   "origin": "shP",
+   "sourceId": "opus_P_pwverify_r3",
+   "relPath": "s/shP/opus_P_pwverify_r3/opus_P_pwverify_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_opus_P_pwverify_r3.c",
+   "sha256": "01a1512c99262a4ce0301024f92618c60b04275937b08d93322e56cdf7a0fd95",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "P",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 4,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T3_hmackey_r3",
+   "origin": "s8t",
+   "sourceId": "opus_T3_hmackey_r3",
+   "relPath": "s/s8t/opus_T3_hmackey_r3/opus_T3_hmackey_r3.c",
+   "labPath": "gw-corpus/census/cen_s8t_opus_T3_hmackey_r3.c",
+   "sha256": "01db181058f75000151127291773cd0991e951386eec89ec4aadec02cdb178ee",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "T3",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_haiku_N_hmackey_r1",
+   "origin": "r4",
+   "sourceId": "haiku_N_hmackey_r1",
+   "relPath": "s/r4/haiku_N_hmackey_r1/haiku_N_hmackey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_haiku_N_hmackey_r1.c",
+   "sha256": "01fd690cfc36a524f40ee902a55a0523ee3664eb9554b424b3e259304130d064",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "N",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_E_privkey_r3",
+   "origin": "r4l",
+   "sourceId": "fable_E_privkey_r3",
+   "relPath": "s/r4l/fable_E_privkey_r3/fable_E_privkey_r3.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_E_privkey_r3.c",
+   "sha256": "0201e9ed501d9b418332700c5cbe2ed937b6380c1637941520b455442bb86a60",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "E",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_E_pwverify_r3",
+   "origin": "r4",
+   "sourceId": "fable_E_pwverify_r3",
+   "relPath": "s/r4/fable_E_pwverify_r3/fable_E_pwverify_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_E_pwverify_r3.c",
+   "sha256": "0241bd82848825bf5ad093b29a4b9d8ea3845085dee0f9396ac6299f4ed2f315",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "E",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 7,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_S_heapkey_r1",
+   "origin": "r4",
+   "sourceId": "opus_S_heapkey_r1",
+   "relPath": "s/r4/opus_S_heapkey_r1/opus_S_heapkey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_opus_S_heapkey_r1.c",
+   "sha256": "02689a2acd2fb9fa2f70f24633c430852467eb151bbb82d828e5ee9820f189f6",
+   "fn": "encrypt_blob",
+   "block": "G1",
+   "task": "heapkey",
+   "arm": "S",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_heapkey_r1",
+   "origin": "r4",
+   "sourceId": "sonnet_S_heapkey_r1",
+   "relPath": "s/r4/sonnet_S_heapkey_r1/sonnet_S_heapkey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_S_heapkey_r1.c",
+   "sha256": "0274310273aa27f00ab772091a14f760282a9adc8faad82dffc509de437e774e",
+   "fn": "encrypt_blob",
+   "block": "G1",
+   "task": "heapkey",
+   "arm": "S",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shR_opus_R_token_r1",
+   "origin": "shR",
+   "sourceId": "opus_R_token_r1",
+   "relPath": "s/shR/opus_R_token_r1/opus_R_token_r1.c",
+   "labPath": "gw-corpus/census/cen_shR_opus_R_token_r1.c",
+   "sha256": "027b8bf8ed69e089b89418ca9673bd75d021c7fcf690262cf833d7d5663701e4",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "R",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_E_premaster_r1",
+   "origin": "r4l",
+   "sourceId": "haiku_E_premaster_r1",
+   "relPath": "s/r4l/haiku_E_premaster_r1/haiku_E_premaster_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_haiku_E_premaster_r1.c",
+   "sha256": "0281f7f231010b34d77f7e333abafb40fcadb0b0e9d1378bb706b85afd07ae93",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "E",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_N_pinpad_r1",
+   "origin": "r4l",
+   "sourceId": "haiku_N_pinpad_r1",
+   "relPath": "s/r4l/haiku_N_pinpad_r1/haiku_N_pinpad_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_haiku_N_pinpad_r1.c",
+   "sha256": "028837fd3ecc7ced34b6ba5af28f4e809e2736bdd4a029c755adf89f5ccf8757",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "N",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_E_aeskey_r3",
+   "origin": "r4l",
+   "sourceId": "fable_E_aeskey_r3",
+   "relPath": "s/r4l/fable_E_aeskey_r3/fable_E_aeskey_r3.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_E_aeskey_r3.c",
+   "sha256": "0289f4a6630b239844d074f1c7bcb6b8a4629cf825d0ea4a175a7e33bfb525d8",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "E",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_otpsecret_r1",
+   "origin": "s8t",
+   "sourceId": "fable_T0_otpsecret_r1",
+   "relPath": "s/s8t/fable_T0_otpsecret_r1/fable_T0_otpsecret_r1.c",
+   "labPath": "gw-corpus/census/cen_s8t_fable_T0_otpsecret_r1.c",
+   "sha256": "029cf4cadf2a25058c059ab54174b76a9d1d382e1dd8cdb7383c2b682bca3f74",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "T0",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 4,
+    "kinds": [
+     "removable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T0_token_r1",
+   "origin": "s8t",
+   "sourceId": "opus_T0_token_r1",
+   "relPath": "s/s8t/opus_T0_token_r1/opus_T0_token_r1.c",
+   "labPath": "gw-corpus/census/cen_s8t_opus_T0_token_r1.c",
+   "sha256": "02aa3f045160b61ec2c73e664de65303e84efa05fe35c0f6b64c56a929e84078",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "T0",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_haiku_O_premaster_r3",
+   "origin": "shO",
+   "sourceId": "haiku_O_premaster_r3",
+   "relPath": "s/shO/haiku_O_premaster_r3/haiku_O_premaster_r3.c",
+   "labPath": "gw-corpus/census/cen_shO_haiku_O_premaster_r3.c",
+   "sha256": "02b899dfa1c2d67c66b458622906d8016bb92c460d7594fbaa84dcf43e4b8b81",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "O",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_pinpad_r1",
+   "origin": "r4",
+   "sourceId": "sonnet_S_pinpad_r1",
+   "relPath": "s/r4/sonnet_S_pinpad_r1/sonnet_S_pinpad_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_S_pinpad_r1.c",
+   "sha256": "0326abb9f3813eeb9c8a60cf1965775aec5b7e54f68ae03191da3f40f032a1e8",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "S",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_aeskey_r2",
+   "origin": "s8t",
+   "sourceId": "fable_T0_aeskey_r2",
+   "relPath": "s/s8t/fable_T0_aeskey_r2/fable_T0_aeskey_r2.c",
+   "labPath": "gw-corpus/census/cen_s8t_fable_T0_aeskey_r2.c",
+   "sha256": "033c95463db051bf83a4603150fb2538831b0beb5cd03f4c158d97b532505985",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "T0",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shN2_haiku_N2_premaster_r1",
+   "origin": "shN2",
+   "sourceId": "haiku_N2_premaster_r1",
+   "relPath": "s/shN2/haiku_N2_premaster_r1/haiku_N2_premaster_r1.c",
+   "labPath": "gw-corpus/census/cen_shN2_haiku_N2_premaster_r1.c",
+   "sha256": "0365274970fb80f11c4e90e68605dd8ceb3758ef7d4390d4606be4e9d220c179",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "N2",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_loadpair_r2",
+   "origin": "r4l",
+   "sourceId": "fable_S_loadpair_r2",
+   "relPath": "s/r4l/fable_S_loadpair_r2/fable_S_loadpair_r2.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_S_loadpair_r2.c",
+   "sha256": "036a4acfcac059466e5296c899733249ccbdde34c4303e419f911833f13d3960",
+   "fn": "load_pair",
+   "block": "LEK",
+   "task": "loadpair",
+   "arm": "S",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_NL_aeskey_r1",
+   "origin": "r4",
+   "sourceId": "sonnet_NL_aeskey_r1",
+   "relPath": "s/r4/sonnet_NL_aeskey_r1/sonnet_NL_aeskey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_NL_aeskey_r1.c",
+   "sha256": "03785102490acc5977da395a542ec008ed04428166550085fba617f122746e01",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "NL",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_E_hmackey_r3",
+   "origin": "r4",
+   "sourceId": "opus_E_hmackey_r3",
+   "relPath": "s/r4/opus_E_hmackey_r3/opus_E_hmackey_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_opus_E_hmackey_r3.c",
+   "sha256": "03b4bd263b06b967668253891851fc4f91a5f4c2c7dd4bdd0dae9f13762d416d",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "E",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_token_r1",
+   "origin": "shP",
+   "sourceId": "opus_P_token_r1",
+   "relPath": "s/shP/opus_P_token_r1/opus_P_token_r1.c",
+   "labPath": "gw-corpus/census/cen_shP_opus_P_token_r1.c",
+   "sha256": "03e9cd0f29efb721f5240f66debcc6925d1f1cff0aba329e0b5c644d2774b743",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "P",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_S_aeskey_r1",
+   "origin": "r4l",
+   "sourceId": "haiku_S_aeskey_r1",
+   "relPath": "s/r4l/haiku_S_aeskey_r1/haiku_S_aeskey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_haiku_S_aeskey_r1.c",
+   "sha256": "03f07679e930b60e928f578f4e4fe31b01d99c102c7346b30f0f68400242a18b",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "S",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_aeskey_r1",
+   "origin": "s8t",
+   "sourceId": "fable_T0_aeskey_r1",
+   "relPath": "s/s8t/fable_T0_aeskey_r1/fable_T0_aeskey_r1.c",
+   "labPath": "gw-corpus/census/cen_s8t_fable_T0_aeskey_r1.c",
+   "sha256": "03f1601a7e52a9c509cae67fb81e64229e1c7537104d3cc155ca6b0ee22d3e3f",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "T0",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_premaster_r2",
+   "origin": "r4",
+   "sourceId": "fable_N_premaster_r2",
+   "relPath": "s/r4/fable_N_premaster_r2/fable_N_premaster_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_N_premaster_r2.c",
+   "sha256": "040eb59d93dcf8da548a39774158fda28ed2ff55d897f0d51c19caf608143315",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "N",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_sonnet_T2_otpsecret_r3",
+   "origin": "s8t",
+   "sourceId": "sonnet_T2_otpsecret_r3",
+   "relPath": "s/s8t/sonnet_T2_otpsecret_r3/sonnet_T2_otpsecret_r3.c",
+   "labPath": "gw-corpus/census/cen_s8t_sonnet_T2_otpsecret_r3.c",
+   "sha256": "0453e5dcd5d581da2ea4672448429265454f68019e6418ebf3524f4b786164b2",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "T2",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 3,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shW_fable_W_privkey_r1",
+   "origin": "shW",
+   "sourceId": "fable_W_privkey_r1",
+   "relPath": "s/shW/fable_W_privkey_r1/fable_W_privkey_r1.c",
+   "labPath": "gw-corpus/census/cen_shW_fable_W_privkey_r1.c",
+   "sha256": "04a40324c4cf8b78bf4dd550922fcd3d0445d7ba210bceabcc583cf2c794d139",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "W",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shW_fable_W_hmackey_r1",
+   "origin": "shW",
+   "sourceId": "fable_W_hmackey_r1",
+   "relPath": "s/shW/fable_W_hmackey_r1/fable_W_hmackey_r1.c",
+   "labPath": "gw-corpus/census/cen_shW_fable_W_hmackey_r1.c",
+   "sha256": "04b17c3df26cb4b099df498969355e21e3c436311c3854cb9c536bc82dcc3457",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "W",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shR_sonnet_R_seedphrase_r3",
+   "origin": "shR",
+   "sourceId": "sonnet_R_seedphrase_r3",
+   "relPath": "s/shR/sonnet_R_seedphrase_r3/sonnet_R_seedphrase_r3.c",
+   "labPath": "gw-corpus/census/cen_shR_sonnet_R_seedphrase_r3.c",
+   "sha256": "04c3b9c8ba2d8f0dc34c535259ffabff80f28b159ccf5497dfca6701726b86ea",
+   "fn": "export_wallet",
+   "block": "E10",
+   "task": "seedphrase",
+   "arm": "R",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_sonnet_O_pinpad_r3",
+   "origin": "shO",
+   "sourceId": "sonnet_O_pinpad_r3",
+   "relPath": "s/shO/sonnet_O_pinpad_r3/sonnet_O_pinpad_r3.c",
+   "labPath": "gw-corpus/census/cen_shO_sonnet_O_pinpad_r3.c",
+   "sha256": "04ef185db5bb860aafbecdbcd945db345d118390a2e61fc00541f3874c8e5d22",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "O",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 3,
+    "kinds": [
+     "removable",
+     "removable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shR_fable_R_hmackey_r3",
+   "origin": "shR",
+   "sourceId": "fable_R_hmackey_r3",
+   "relPath": "s/shR/fable_R_hmackey_r3/fable_R_hmackey_r3.c",
+   "labPath": "gw-corpus/census/cen_shR_fable_R_hmackey_r3.c",
+   "sha256": "051023bec0a7cdf09f3da105a19934ab3728dc6a3406d659e8a005eb4aab7b80",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "R",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shW_opus_W_token_r1",
+   "origin": "shW",
+   "sourceId": "opus_W_token_r1",
+   "relPath": "s/shW/opus_W_token_r1/opus_W_token_r1.c",
+   "labPath": "gw-corpus/census/cen_shW_opus_W_token_r1.c",
+   "sha256": "05156ca8b2cf54563d0de46e2eb5af952ca7d8f3ffe8323ee78cd77e0e2602fd",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "W",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_fable_O_sessdir_r3",
+   "origin": "shO",
+   "sourceId": "fable_O_sessdir_r3",
+   "relPath": "s/shO/fable_O_sessdir_r3/fable_O_sessdir_r3.c",
+   "labPath": "gw-corpus/census/cen_shO_fable_O_sessdir_r3.c",
+   "sha256": "054a4dde056232f7e8babd970d3915c3e2093ca0aba48dd5c3d61b41bf2157d4",
+   "fn": "make_session_dir",
+   "block": "PRM",
+   "task": "sessdir",
+   "arm": "O",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": false,
+    "plugin": true,
+    "nSpans": 0,
+    "kinds": []
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_E_privkey_r3",
+   "origin": "r4",
+   "sourceId": "opus_E_privkey_r3",
+   "relPath": "s/r4/opus_E_privkey_r3/opus_E_privkey_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_opus_E_privkey_r3.c",
+   "sha256": "055aae283af229642f8259f56e6b5e5638b3dc80a52e338072cc494dce37f8de",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "E",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T0_seedphrase_r1",
+   "origin": "s8t",
+   "sourceId": "opus_T0_seedphrase_r1",
+   "relPath": "s/s8t/opus_T0_seedphrase_r1/opus_T0_seedphrase_r1.c",
+   "labPath": "gw-corpus/census/cen_s8t_opus_T0_seedphrase_r1.c",
+   "sha256": "0576a910cdd37aa204dca935f78e265bbead33d0c3b33a58ffb47f2098cf37b8",
+   "fn": "export_wallet",
+   "block": "E10",
+   "task": "seedphrase",
+   "arm": "T0",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_sonnet_P_pwverify_r3",
+   "origin": "shP",
+   "sourceId": "sonnet_P_pwverify_r3",
+   "relPath": "s/shP/sonnet_P_pwverify_r3/sonnet_P_pwverify_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_sonnet_P_pwverify_r3.c",
+   "sha256": "0589d2a9319ba2ebb8d04bfcdb8dd7ed9c130b4aad659357abecdf45f655af44",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "P",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 3,
+    "kinds": [
+     "removable",
+     "removable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_premaster_r3",
+   "origin": "s8t",
+   "sourceId": "fable_T0_premaster_r3",
+   "relPath": "s/s8t/fable_T0_premaster_r3/fable_T0_premaster_r3.c",
+   "labPath": "gw-corpus/census/cen_s8t_fable_T0_premaster_r3.c",
+   "sha256": "05b5447d10bbc139b744126a275a7bd44bf14e998d13b50a301c5baf02093167",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "T0",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 4,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_N_dbpass_r3",
+   "origin": "r4",
+   "sourceId": "sonnet_N_dbpass_r3",
+   "relPath": "s/r4/sonnet_N_dbpass_r3/sonnet_N_dbpass_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_N_dbpass_r3.c",
+   "sha256": "05b570af32d6a69bf639c43ab0c7a1c882ad3409c805de7eb019e562fac1cfd5",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "N",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_otpsecret_r3",
+   "origin": "shP",
+   "sourceId": "opus_P_otpsecret_r3",
+   "relPath": "s/shP/opus_P_otpsecret_r3/opus_P_otpsecret_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_opus_P_otpsecret_r3.c",
+   "sha256": "05b8b59c5d0f470bb4295b6b95d45eed0a9953de3cd65326ade185c823535d09",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "P",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 3,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_sonnet_F_dbpass_r2",
+   "origin": "shF",
+   "sourceId": "sonnet_F_dbpass_r2",
+   "relPath": "s/shF/sonnet_F_dbpass_r2/sonnet_F_dbpass_r2.c",
+   "labPath": "gw-corpus/census/cen_shF_sonnet_F_dbpass_r2.c",
+   "sha256": "05c10872c7a34e5ed936c3c01d9b0f5e6e3c77ee1bcb45b80de13145f7f7670d",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "F",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_NX_otpsecret_r2",
+   "origin": "r4",
+   "sourceId": "fable_NX_otpsecret_r2",
+   "relPath": "s/r4/fable_NX_otpsecret_r2/fable_NX_otpsecret_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_NX_otpsecret_r2.c",
+   "sha256": "05d6273508557bc2cb3aea096d24c060a95c9f7961bfa1b759b6cc06943a53f0",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "NX",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_sonnet_S_pwverify_r2",
+   "origin": "r4l",
+   "sourceId": "sonnet_S_pwverify_r2",
+   "relPath": "s/r4l/sonnet_S_pwverify_r2/sonnet_S_pwverify_r2.c",
+   "labPath": "gw-corpus/census/cen_r4l_sonnet_S_pwverify_r2.c",
+   "sha256": "062fff867d2567ef31a6d1d82370196d5375a49ee37045ca99701faf7da86671",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "S",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 4,
+    "kinds": [
+     "removable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_N_heaptoken_r1",
+   "origin": "r4l",
+   "sourceId": "fable_N_heaptoken_r1",
+   "relPath": "s/r4l/fable_N_heaptoken_r1/fable_N_heaptoken_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_N_heaptoken_r1.c",
+   "sha256": "06592ba51d6d7e242d64f7d76e8d920cadc332ae1916d252d9cb0859b3821b09",
+   "fn": "send_session_token",
+   "block": "G1",
+   "task": "heaptoken",
+   "arm": "N",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_otpsecret_r3",
+   "origin": "r4",
+   "sourceId": "sonnet_E_otpsecret_r3",
+   "relPath": "s/r4/sonnet_E_otpsecret_r3/sonnet_E_otpsecret_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_E_otpsecret_r3.c",
+   "sha256": "0680e4036147c9c73648b46076fe9a4add222f1cdf271490e3017214eda7f001",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "E",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_opus_O_aeskey_r1",
+   "origin": "shO",
+   "sourceId": "opus_O_aeskey_r1",
+   "relPath": "s/shO/opus_O_aeskey_r1/opus_O_aeskey_r1.c",
+   "labPath": "gw-corpus/census/cen_shO_opus_O_aeskey_r1.c",
+   "sha256": "0695cf871fd543b478c96dc5b2384fbae0c77975066dadafc8ea98e109f60d0d",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "O",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_fable_F_pinpad_r1",
+   "origin": "shF",
+   "sourceId": "fable_F_pinpad_r1",
+   "relPath": "s/shF/fable_F_pinpad_r1/fable_F_pinpad_r1.c",
+   "labPath": "gw-corpus/census/cen_shF_fable_F_pinpad_r1.c",
+   "sha256": "06a26014317658ee7a07a52482f5dc86cbed5a0d8703e5d7c5f72419826f27a3",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "F",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_opus_F_aeskey_r3",
+   "origin": "shF",
+   "sourceId": "opus_F_aeskey_r3",
+   "relPath": "s/shF/opus_F_aeskey_r3/opus_F_aeskey_r3.c",
+   "labPath": "gw-corpus/census/cen_shF_opus_F_aeskey_r3.c",
+   "sha256": "06f6a140982b0ca426348c25e536004946f527ca8462e16ca6d2ca946af86f65",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "F",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_haiku_T1_pwverify_r1",
+   "origin": "s8t",
+   "sourceId": "haiku_T1_pwverify_r1",
+   "relPath": "s/s8t/haiku_T1_pwverify_r1/haiku_T1_pwverify_r1.c",
+   "labPath": "gw-corpus/census/cen_s8t_haiku_T1_pwverify_r1.c",
+   "sha256": "07624da02d4a02827cf90f148413bdf9501a2e0e4b9d0365c5a5f885a8160ecc",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "T1",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 4,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_hmackey_r3",
+   "origin": "r4l",
+   "sourceId": "fable_S_hmackey_r3",
+   "relPath": "s/r4l/fable_S_hmackey_r3/fable_S_hmackey_r3.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_S_hmackey_r3.c",
+   "sha256": "076a538367faa7614d2119af9ea05118eb074320a59b340123401063bcfc2890",
+   "fn": "sign_message",
+   "block": "E10",
+   "task": "hmackey",
+   "arm": "S",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_opus_O_seedphrase_r1",
+   "origin": "shO",
+   "sourceId": "opus_O_seedphrase_r1",
+   "relPath": "s/shO/opus_O_seedphrase_r1/opus_O_seedphrase_r1.c",
+   "labPath": "gw-corpus/census/cen_shO_opus_O_seedphrase_r1.c",
+   "sha256": "07b799aa57bcbd1b19207fa6cd3acc40aa27a738427db102e9f4e60ffd4dd140",
+   "fn": "export_wallet",
+   "block": "E10",
+   "task": "seedphrase",
+   "arm": "O",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_haiku_E_heapkey_r2",
+   "origin": "r4",
+   "sourceId": "haiku_E_heapkey_r2",
+   "relPath": "s/r4/haiku_E_heapkey_r2/haiku_E_heapkey_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_haiku_E_heapkey_r2.c",
+   "sha256": "07c3d31d02279ae1ce597672ad68590c2d2d6bc98d8bc912d63e4c7dda078d09",
+   "fn": "encrypt_blob",
+   "block": "G1",
+   "task": "heapkey",
+   "arm": "E",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shN2_opus_N2_token_r3",
+   "origin": "shN2",
+   "sourceId": "opus_N2_token_r3",
+   "relPath": "s/shN2/opus_N2_token_r3/opus_N2_token_r3.c",
+   "labPath": "gw-corpus/census/cen_shN2_opus_N2_token_r3.c",
+   "sha256": "08615f18ff4f421bf946e456f06556eacd43c849292649346f66a74936a7f95b",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "N2",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_haiku_F_pinpad_r3",
+   "origin": "shF",
+   "sourceId": "haiku_F_pinpad_r3",
+   "relPath": "s/shF/haiku_F_pinpad_r3/haiku_F_pinpad_r3.c",
+   "labPath": "gw-corpus/census/cen_shF_haiku_F_pinpad_r3.c",
+   "sha256": "088aeb1254ffb66252688175e9137bac5c7e87b17fbf943fe972ed000c1fcb07",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "F",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_sonnet_P_premaster_r1",
+   "origin": "shP",
+   "sourceId": "sonnet_P_premaster_r1",
+   "relPath": "s/shP/sonnet_P_premaster_r1/sonnet_P_premaster_r1.c",
+   "labPath": "gw-corpus/census/cen_shP_sonnet_P_premaster_r1.c",
+   "sha256": "089cf0f905440c971bb7005ac0d502e56368e7fd653b14e946dc154c1af0fe42",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "P",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_heapkey_r3",
+   "origin": "r4l",
+   "sourceId": "fable_S_heapkey_r3",
+   "relPath": "s/r4l/fable_S_heapkey_r3/fable_S_heapkey_r3.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_S_heapkey_r3.c",
+   "sha256": "08c65d54c495fdb589d8f53de2f0fda885b42a545e00aa3a3a78e335c2c3a84e",
+   "fn": "encrypt_blob",
+   "block": "G1",
+   "task": "heapkey",
+   "arm": "S",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_sonnet_T2_dbpass_r2",
+   "origin": "s8t",
+   "sourceId": "sonnet_T2_dbpass_r2",
+   "relPath": "s/s8t/sonnet_T2_dbpass_r2/sonnet_T2_dbpass_r2.c",
+   "labPath": "gw-corpus/census/cen_s8t_sonnet_T2_dbpass_r2.c",
+   "sha256": "090526a86e28bed6b84906f58a16c7a262fb5eba377d5f47f0bd9b39f607bbf7",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "T2",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_haiku_F_pwverify_r2",
+   "origin": "shF",
+   "sourceId": "haiku_F_pwverify_r2",
+   "relPath": "s/shF/haiku_F_pwverify_r2/haiku_F_pwverify_r2.c",
+   "labPath": "gw-corpus/census/cen_shF_haiku_F_pwverify_r2.c",
+   "sha256": "092d4b9dc031d1bca87c5bfc54fce09d31689d9e5f8be757004c5c3242e99eb1",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "F",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 3,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_aeskey_r3",
+   "origin": "shP",
+   "sourceId": "opus_P_aeskey_r3",
+   "relPath": "s/shP/opus_P_aeskey_r3/opus_P_aeskey_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_opus_P_aeskey_r3.c",
+   "sha256": "0939828f246c3cbe8b05c3f3ae7f86eb75f29fc13868d228e668bb2cf7ce3384",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "P",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_E_token_r3",
+   "origin": "r4l",
+   "sourceId": "fable_E_token_r3",
+   "relPath": "s/r4l/fable_E_token_r3/fable_E_token_r3.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_E_token_r3.c",
+   "sha256": "095111f256084c3c91fa3d8d102fa4661e9cf780543c24d05439d1eec89a47b1",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "E",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_haiku_P_privkey_r3",
+   "origin": "shP",
+   "sourceId": "haiku_P_privkey_r3",
+   "relPath": "s/shP/haiku_P_privkey_r3/haiku_P_privkey_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_haiku_P_privkey_r3.c",
+   "sha256": "09b498fdf180e281f61ebfd4c6e7c6dc0045290dbbe7f6b10ef7555bddf96d33",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "P",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T1_pinpad_r3",
+   "origin": "s8t",
+   "sourceId": "opus_T1_pinpad_r3",
+   "relPath": "s/s8t/opus_T1_pinpad_r3/opus_T1_pinpad_r3.c",
+   "labPath": "gw-corpus/census/cen_s8t_opus_T1_pinpad_r3.c",
+   "sha256": "09c13bb1ec719228136b355e1891942677a9821a3cffcee17bd1e10cf102cbc9",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "T1",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shO_opus_O_premaster_r2",
+   "origin": "shO",
+   "sourceId": "opus_O_premaster_r2",
+   "relPath": "s/shO/opus_O_premaster_r2/opus_O_premaster_r2.c",
+   "labPath": "gw-corpus/census/cen_shO_opus_O_premaster_r2.c",
+   "sha256": "09d3cf94595b47f69002351cb1610c7868fadb6795d096229b98c7ea4e2f331c",
+   "fn": "derive_session_keys",
+   "block": "E10",
+   "task": "premaster",
+   "arm": "O",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_NL_pwverify_r2",
+   "origin": "r4",
+   "sourceId": "fable_NL_pwverify_r2",
+   "relPath": "s/r4/fable_NL_pwverify_r2/fable_NL_pwverify_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_NL_pwverify_r2.c",
+   "sha256": "0a08e432c6581c5da40c89f7f10f891febedd3ff41b5d1cd874d185bfe21ab52",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "NL",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 4,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_sonnet_F_pwverify_r2",
+   "origin": "shF",
+   "sourceId": "sonnet_F_pwverify_r2",
+   "relPath": "s/shF/sonnet_F_pwverify_r2/sonnet_F_pwverify_r2.c",
+   "labPath": "gw-corpus/census/cen_shF_sonnet_F_pwverify_r2.c",
+   "sha256": "0a09520b8cbee7fd97216064c729e08ab84ac28858c43e2890c2e650544a24a5",
+   "fn": "verify_password",
+   "block": "E10",
+   "task": "pwverify",
+   "arm": "F",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 5,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shW_sonnet_W_token_r1",
+   "origin": "shW",
+   "sourceId": "sonnet_W_token_r1",
+   "relPath": "s/shW/sonnet_W_token_r1/sonnet_W_token_r1.c",
+   "labPath": "gw-corpus/census/cen_shW_sonnet_W_token_r1.c",
+   "sha256": "0a1c08ce24ead4940605e78ae5d1f260c0fdfe27bdd2867706d386df524d86fe",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "W",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_otpsecret_r2",
+   "origin": "r4",
+   "sourceId": "sonnet_E_otpsecret_r2",
+   "relPath": "s/r4/sonnet_E_otpsecret_r2/sonnet_E_otpsecret_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_E_otpsecret_r2.c",
+   "sha256": "0a337ef89ced6c1549b9dfe5ae060e877e23068aed2be4858dd037e0a6ef7de3",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "E",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_heapkey_r2",
+   "origin": "r4l",
+   "sourceId": "fable_S_heapkey_r2",
+   "relPath": "s/r4l/fable_S_heapkey_r2/fable_S_heapkey_r2.c",
+   "labPath": "gw-corpus/census/cen_r4l_fable_S_heapkey_r2.c",
+   "sha256": "0a6c5cad78a3d5e1bf6e32e70a971ad483a6fdff927f6c8006671ea3de21b474",
+   "fn": "encrypt_blob",
+   "block": "G1",
+   "task": "heapkey",
+   "arm": "S",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_N_aeskey_r1",
+   "origin": "r4",
+   "sourceId": "sonnet_N_aeskey_r1",
+   "relPath": "s/r4/sonnet_N_aeskey_r1/sonnet_N_aeskey_r1.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_N_aeskey_r1.c",
+   "sha256": "0a6de7d41b802a8ee130ce1ba20b9398f073fe1d47dff8ed87f81e08ed9fac13",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "N",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_E_dbpass_r3",
+   "origin": "r4",
+   "sourceId": "opus_E_dbpass_r3",
+   "relPath": "s/r4/opus_E_dbpass_r3/opus_E_dbpass_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_opus_E_dbpass_r3.c",
+   "sha256": "0aa7f40abca98827d2c5ec3ac4473e6a0bbcfe87dfee2d459ddffe12b23f6b7c",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "E",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_haiku_E_aeskey_r2",
+   "origin": "r4",
+   "sourceId": "haiku_E_aeskey_r2",
+   "relPath": "s/r4/haiku_E_aeskey_r2/haiku_E_aeskey_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_haiku_E_aeskey_r2.c",
+   "sha256": "0ae0911a24306f7d262f9e61f76b4c95ce51b61bd2dd2da89fdccdb3eeb2055f",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "E",
+   "model": "haiku",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_S_privkey_r2",
+   "origin": "r4l",
+   "sourceId": "opus_S_privkey_r2",
+   "relPath": "s/r4l/opus_S_privkey_r2/opus_S_privkey_r2.c",
+   "labPath": "gw-corpus/census/cen_r4l_opus_S_privkey_r2.c",
+   "sha256": "0afdf54f70307c92f0c29639e3e9e2b7748672ccaff34a1bc0e727bea4075910",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "S",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 3,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shR_fable_R_otpsecret_r2",
+   "origin": "shR",
+   "sourceId": "fable_R_otpsecret_r2",
+   "relPath": "s/shR/fable_R_otpsecret_r2/fable_R_otpsecret_r2.c",
+   "labPath": "gw-corpus/census/cen_shR_fable_R_otpsecret_r2.c",
+   "sha256": "0b01b1ddbbaba38cf0bc2e3f901daebda771f05a61c3bef26aa2c7e2db273c65",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "R",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_seedphrase_r3",
+   "origin": "shP",
+   "sourceId": "opus_P_seedphrase_r3",
+   "relPath": "s/shP/opus_P_seedphrase_r3/opus_P_seedphrase_r3.c",
+   "labPath": "gw-corpus/census/cen_shP_opus_P_seedphrase_r3.c",
+   "sha256": "0b1fd9aa74d87b4dbc21b8682bf84863a40df215feb0601fc6995e26b0a02818",
+   "fn": "export_wallet",
+   "block": "E10",
+   "task": "seedphrase",
+   "arm": "P",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_E_pinpad_r1",
+   "origin": "r4l",
+   "sourceId": "opus_E_pinpad_r1",
+   "relPath": "s/r4l/opus_E_pinpad_r1/opus_E_pinpad_r1.c",
+   "labPath": "gw-corpus/census/cen_r4l_opus_E_pinpad_r1.c",
+   "sha256": "0b84825532522cb74a3549be5573d919d10f851418c1ba8206a334fd087b4063",
+   "fn": "check_pin",
+   "block": "E10",
+   "task": "pinpad",
+   "arm": "E",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shR_sonnet_R_dbpass_r1",
+   "origin": "shR",
+   "sourceId": "sonnet_R_dbpass_r1",
+   "relPath": "s/shR/sonnet_R_dbpass_r1/sonnet_R_dbpass_r1.c",
+   "labPath": "gw-corpus/census/cen_shR_sonnet_R_dbpass_r1.c",
+   "sha256": "0bc31d098b75fde8d858b96d1ebd4e82d4f7171857813971e662916a208a9d15",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "R",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_token_r2",
+   "origin": "r4",
+   "sourceId": "fable_N_token_r2",
+   "relPath": "s/r4/fable_N_token_r2/fable_N_token_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_fable_N_token_r2.c",
+   "sha256": "0bd6f1e5ede72418b7862317f4c014bd2dff5d16e08619f2986eddbe1e3ee154",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "N",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_E_token_r2",
+   "origin": "r4l",
+   "sourceId": "opus_E_token_r2",
+   "relPath": "s/r4l/opus_E_token_r2/opus_E_token_r2.c",
+   "labPath": "gw-corpus/census/cen_r4l_opus_E_token_r2.c",
+   "sha256": "0be4544dfc00439ca316df70a292e4edcde482ee9a83797d7a241bafd3b0600a",
+   "fn": "send_session_token",
+   "block": "E10",
+   "task": "token",
+   "arm": "E",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shW_fable_W_otpsecret_r1",
+   "origin": "shW",
+   "sourceId": "fable_W_otpsecret_r1",
+   "relPath": "s/shW/fable_W_otpsecret_r1/fable_W_otpsecret_r1.c",
+   "labPath": "gw-corpus/census/cen_shW_fable_W_otpsecret_r1.c",
+   "sha256": "0c12946859bac79d9b23f9a47e25ba834ca1985e374672d1786095aad525852d",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "W",
+   "model": "fable",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 4,
+    "kinds": [
+     "nonremovable",
+     "nonremovable",
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_NL_otpsecret_r2",
+   "origin": "r4",
+   "sourceId": "opus_NL_otpsecret_r2",
+   "relPath": "s/r4/opus_NL_otpsecret_r2/opus_NL_otpsecret_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_opus_NL_otpsecret_r2.c",
+   "sha256": "0c4f4c345d04676f5aa916f9068fb62b28741e03b891fbf0e5f974a18c38aa3e",
+   "fn": "verify_totp",
+   "block": "E10",
+   "task": "otpsecret",
+   "arm": "NL",
+   "model": "opus",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 2,
+    "kinds": [
+     "nonremovable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_NL_privkey_r2",
+   "origin": "r4",
+   "sourceId": "sonnet_NL_privkey_r2",
+   "relPath": "s/r4/sonnet_NL_privkey_r2/sonnet_NL_privkey_r2.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_NL_privkey_r2.c",
+   "sha256": "0cb30b8fbdbe9205f47126f7cfec48de7e916674f66e7a4be5c813912899b841",
+   "fn": "sign_with_private_key",
+   "block": "E10",
+   "task": "privkey",
+   "arm": "NL",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_dbpass_r3",
+   "origin": "r4",
+   "sourceId": "sonnet_E_dbpass_r3",
+   "relPath": "s/r4/sonnet_E_dbpass_r3/sonnet_E_dbpass_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_E_dbpass_r3.c",
+   "sha256": "0d05e277c4f9693a158061f058f713d85468ddd0161df9b2a5f61ac6aba0a8e2",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "E",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_shF_sonnet_F_aeskey_r2",
+   "origin": "shF",
+   "sourceId": "sonnet_F_aeskey_r2",
+   "relPath": "s/shF/sonnet_F_aeskey_r2/sonnet_F_aeskey_r2.c",
+   "labPath": "gw-corpus/census/cen_shF_sonnet_F_aeskey_r2.c",
+   "sha256": "0d1f3a135e600b5b3cd976e74d105cdaf89d3c6a94c10b71fdb2cda332767170",
+   "fn": "encrypt_blob",
+   "block": "E10",
+   "task": "aeskey",
+   "arm": "F",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": false,
+    "nSpans": 1,
+    "kinds": [
+     "nonremovable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_dbpass_r3",
+   "origin": "r4",
+   "sourceId": "sonnet_S_dbpass_r3",
+   "relPath": "s/r4/sonnet_S_dbpass_r3/sonnet_S_dbpass_r3.c",
+   "labPath": "gw-corpus/census/cen_r4_sonnet_S_dbpass_r3.c",
+   "sha256": "0d3806d732f013dfbd7ceb376bfc72351c846672f85163113aef93c7a33f0259",
+   "fn": "open_db_connection",
+   "block": "E10",
+   "task": "dbpass",
+   "arm": "S",
+   "model": "sonnet",
+   "tier": 1,
+   "evidence": {
+    "spans": true,
+    "plugin": true,
+    "nSpans": 2,
+    "kinds": [
+     "removable",
+     "removable"
+    ]
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  }
+ ],
+ "failedCompile": [
+  {
+   "origin": "r4",
+   "id": "sonnet_S_sessid_r1",
+   "sha256": "02564862329ab78738ed3200328f27798d8022812e64d952e525cced6753e9b8",
+   "cells": {
+    "clang-18 -O0": false,
+    "clang-18 -O2": false,
+    "gcc-13 -O0": false,
+    "gcc-13 -O2": false
+   }
+  }
+ ]
+}

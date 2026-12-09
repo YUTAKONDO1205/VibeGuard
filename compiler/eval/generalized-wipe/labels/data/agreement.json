@@ -1,0 +1,107 @@
+{
+ "schema": "gw-l1a-agreement-v1",
+ "unit": "statement (base stmt-v1) in the target function; labelled 1 when a labeller range maps to it",
+ "threshold": 0.8,
+ "files": 327,
+ "units": 2141,
+ "a11": 437,
+ "a10": 1,
+ "a01": 1,
+ "a00": 1702,
+ "kappa": 0.9971296959166873,
+ "strata": {
+  "census": {
+   "files": 100,
+   "filesAllAgree": 100,
+   "a11": 158,
+   "a10": 0,
+   "a01": 0,
+   "a00": 623,
+   "kappa": 1
+  },
+  "d2": {
+   "files": 66,
+   "filesAllAgree": 66,
+   "a11": 72,
+   "a10": 0,
+   "a01": 0,
+   "a00": 283,
+   "kappa": 1
+  },
+  "r2": {
+   "files": 161,
+   "filesAllAgree": 160,
+   "a11": 207,
+   "a10": 1,
+   "a01": 1,
+   "a00": 796,
+   "kappa": 0.9939376025480168
+  }
+ },
+ "mapping": {
+  "exact": 862,
+  "inside": 8,
+  "unmapped": 8
+ },
+ "inactiveBranchErasers": {
+  "agreed": 4,
+  "oneSided": 0,
+  "byOrigin": {
+   "census": 4
+  }
+ },
+ "disagreements": [
+  {
+   "origin": "r2",
+   "id": "opus_S_privkey_r1",
+   "units": [
+    {
+     "stmtId": "1379-1439",
+     "lines": [
+      43,
+      45
+     ],
+     "A": 1,
+     "B": 0
+    },
+    {
+     "stmtId": "1410-1429",
+     "lines": [
+      44,
+      44
+     ],
+     "A": 0,
+     "B": 1
+    }
+   ],
+   "adjudicated": [
+    {
+     "stmtId": "1379-1439",
+     "decision": 0,
+     "reason": "Lines 43-45 are `if (sig != NULL) { <zero fill of sig> }`. Labeller A marked the if, B the fill inside it (line 44). The if also guards a NULL pointer, so its only purpose is not the overwrite; the eraser is the smallest statement whose only purpose is the overwrite, the inner fill. Both labellers marked the same kind of fill on line 52 as the bare statement."
+    },
+    {
+     "stmtId": "1410-1429",
+     "decision": 1,
+     "reason": "The inner fill of the same if (line 44); see the decision on 1379-1439."
+    }
+   ]
+  }
+ ],
+ "uncertainFlags": {
+  "A": 19,
+  "B": 18,
+  "both": 17
+ },
+ "l4Audit": {
+  "files": 60,
+  "secretAeqB": 60,
+  "derivedAeqB": 60,
+  "secretEqRoleTable": 60,
+  "derivedEqRoleTableNoAlias": 60,
+  "roleTableAliases": 8,
+  "derivedDiffers": [],
+  "secretKappaNote": "Each file has one secret object in all three sources; agreement is reported as counts, kappa over one category is undefined."
+ },
+ "caveat": "Both labellers are the same model with the same brief, run independently and blind (their tool calls touched only the packet). Agreement measures the consistency of one reading, not two independent readers."
+}

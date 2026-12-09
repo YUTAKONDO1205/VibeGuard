@@ -1,0 +1,13 @@
+{
+ "schema": "gw-l1a-freeze-v1",
+ "labelsV1Sha256": "7b932ab96f54a4e716a8a3b47ef53e3c8f5965581ed484716a75abe47c763ffd",
+ "heldoutLabelsSha256": "3c7fc826b960bec29caebbb5db00e7400af9135e41692d1eea9909483331daf7",
+ "heldoutFiles": 166,
+ "heldoutErasers": 234,
+ "rawSha256": {
+  "A": "1a10c756f3aa0435a1deabb393dc4514ad9ab0672ccd89c8e5a8e51f0d218d1b",
+  "B": "aa8010c8b197ae6d2573a130d6f1a7c87c025b25f2e1b3907a6d33e715c0ce98"
+ },
+ "adjudicationSha256": "bb6d6ee1a474fc303896b14b0363551400c079ee02dbdf7e4cc7ce65a5c84e93",
+ "packetKeySha256": "3899e9751a77ead8bcab43bde950f09c05c029a14cef8ba44839cd42a6aaa07a"
+}
