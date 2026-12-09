@@ -1,0 +1,1053 @@
+{
+ "schema": "sr-8b-folds-v1",
+ "task": "predict verdictOf (WIPE_ELIMINATED = 1 vs WIPE_SURVIVED = 0) per (erasure file, compiler, level) from features of the as-written build only; rows = base/data/baseline-dev.json T2 rows with one of those two verdicts",
+ "arms": {
+  "8b": "own cell asm features + vendor",
+  "8b+src": "8b + source statement counts of the target function (stmt-v1) and source-call-statements minus asm calls",
+  "8b+O0": "8b + the same file and vendor's -O0 as-written cell (a level difference, not a with/without difference)"
+ },
+ "model": "logistic regression, class-balanced, standardised on the training folds, one model per level, leave-scenario-out",
+ "hyperparameters": {
+  "lambda": 0.01,
+  "lr": 0.5,
+  "steps": 800,
+  "momentum": 0.9
+ },
+ "columns": {
+  "asm": [
+   "log2Insn",
+   "nCall",
+   "nCallPlt",
+   "nCallOther",
+   "nDistinctTargets",
+   "nRet",
+   "nJcc",
+   "nJmp",
+   "nLabel",
+   "log2Frame",
+   "nStackStore",
+   "nImmStackStore",
+   "nVecStackStore",
+   "nStrStore",
+   "nStackLoad",
+   "canary",
+   "nPush",
+   "storesAfterLastCall",
+   "insnAfterLastCall",
+   "fracStackStore"
+  ]
+ },
+ "rows": 1276,
+ "unansweredT2Rows": 8,
+ "skippedNoBody": 0,
+ "rateTable": {
+  "O2": {
+   "n": 638,
+   "tp": 221,
+   "tn": 372,
+   "fp": 45,
+   "fn": 0,
+   "unanswered": 0,
+   "accuracy": 0.9295,
+   "tpr": 1,
+   "tnr": 0.8921,
+   "balancedAccuracy": 0.946
+  },
+  "O0O2": {
+   "n": 1276,
+   "tp": 221,
+   "tn": 1010,
+   "fp": 45,
+   "fn": 0,
+   "unanswered": 0,
+   "accuracy": 0.9647,
+   "tpr": 1,
+   "tnr": 0.9573,
+   "balancedAccuracy": 0.9787
+  },
+  "worstFoldO2": 0.8333,
+  "worstFoldO0O2": 0.9423,
+  "source": "base/data/baseline-dev.json rateTable.predictor.trackedRows.*.both.leaveScenarioOut"
+ },
+ "arms8b": {
+  "8b": {
+   "O2": {
+    "pooled": {
+     "n": 638,
+     "tp": 212,
+     "tn": 332,
+     "fp": 85,
+     "fn": 9,
+     "unanswered": 0,
+     "accuracy": 0.8527,
+     "tpr": 0.9593,
+     "tnr": 0.7962,
+     "balancedAccuracy": 0.8777
+    },
+    "byVendor": {
+     "clang-18": {
+      "n": 319,
+      "tp": 111,
+      "tn": 176,
+      "fp": 30,
+      "fn": 2,
+      "unanswered": 0,
+      "accuracy": 0.8997,
+      "tpr": 0.9823,
+      "tnr": 0.8544,
+      "balancedAccuracy": 0.9183
+     },
+     "gcc-13": {
+      "n": 319,
+      "tp": 101,
+      "tn": 156,
+      "fp": 55,
+      "fn": 7,
+      "unanswered": 0,
+      "accuracy": 0.8056,
+      "tpr": 0.9352,
+      "tnr": 0.7393,
+      "balancedAccuracy": 0.8373
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "n": 66,
+      "tp": 24,
+      "tn": 42,
+      "fp": 0,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 1,
+      "tpr": 1,
+      "tnr": 1,
+      "balancedAccuracy": 1
+     },
+     "dbpass": {
+      "n": 68,
+      "tp": 30,
+      "tn": 33,
+      "fp": 3,
+      "fn": 2,
+      "unanswered": 0,
+      "accuracy": 0.9265,
+      "tpr": 0.9375,
+      "tnr": 0.9167,
+      "balancedAccuracy": 0.9271
+     },
+     "hmackey": {
+      "n": 70,
+      "tp": 24,
+      "tn": 42,
+      "fp": 4,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9429,
+      "tpr": 1,
+      "tnr": 0.913,
+      "balancedAccuracy": 0.9565
+     },
+     "otpsecret": {
+      "n": 68,
+      "tp": 29,
+      "tn": 37,
+      "fp": 1,
+      "fn": 1,
+      "unanswered": 0,
+      "accuracy": 0.9706,
+      "tpr": 0.9667,
+      "tnr": 0.9737,
+      "balancedAccuracy": 0.9702
+     },
+     "pinpad": {
+      "n": 60,
+      "tp": 14,
+      "tn": 13,
+      "fp": 33,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.45,
+      "tpr": 1,
+      "tnr": 0.2826,
+      "balancedAccuracy": 0.6413
+     },
+     "premaster": {
+      "n": 62,
+      "tp": 16,
+      "tn": 28,
+      "fp": 18,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.7097,
+      "tpr": 1,
+      "tnr": 0.6087,
+      "balancedAccuracy": 0.8043
+     },
+     "privkey": {
+      "n": 64,
+      "tp": 18,
+      "tn": 44,
+      "fp": 2,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9688,
+      "tpr": 1,
+      "tnr": 0.9565,
+      "balancedAccuracy": 0.9783
+     },
+     "pwverify": {
+      "n": 58,
+      "tp": 8,
+      "tn": 44,
+      "fp": 0,
+      "fn": 6,
+      "unanswered": 0,
+      "accuracy": 0.8966,
+      "tpr": 0.5714,
+      "tnr": 1,
+      "balancedAccuracy": 0.7857
+     },
+     "seedphrase": {
+      "n": 64,
+      "tp": 26,
+      "tn": 18,
+      "fp": 20,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.6875,
+      "tpr": 1,
+      "tnr": 0.4737,
+      "balancedAccuracy": 0.7368
+     },
+     "token": {
+      "n": 58,
+      "tp": 23,
+      "tn": 31,
+      "fp": 4,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.931,
+      "tpr": 1,
+      "tnr": 0.8857,
+      "balancedAccuracy": 0.9429
+     }
+    },
+    "worstFold": {
+     "fold": "pinpad",
+     "balancedAccuracy": 0.6413
+    },
+    "foldsWithoutBothClasses": []
+   },
+   "O0O2": {
+    "pooled": {
+     "n": 1276,
+     "tp": 212,
+     "tn": 970,
+     "fp": 85,
+     "fn": 9,
+     "unanswered": 0,
+     "accuracy": 0.9263,
+     "tpr": 0.9593,
+     "tnr": 0.9194,
+     "balancedAccuracy": 0.9394
+    },
+    "folds": {
+     "aeskey": {
+      "n": 132,
+      "tp": 24,
+      "tn": 108,
+      "fp": 0,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 1,
+      "tpr": 1,
+      "tnr": 1,
+      "balancedAccuracy": 1
+     },
+     "dbpass": {
+      "n": 136,
+      "tp": 30,
+      "tn": 101,
+      "fp": 3,
+      "fn": 2,
+      "unanswered": 0,
+      "accuracy": 0.9632,
+      "tpr": 0.9375,
+      "tnr": 0.9712,
+      "balancedAccuracy": 0.9543
+     },
+     "hmackey": {
+      "n": 140,
+      "tp": 24,
+      "tn": 112,
+      "fp": 4,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9714,
+      "tpr": 1,
+      "tnr": 0.9655,
+      "balancedAccuracy": 0.9828
+     },
+     "otpsecret": {
+      "n": 136,
+      "tp": 29,
+      "tn": 105,
+      "fp": 1,
+      "fn": 1,
+      "unanswered": 0,
+      "accuracy": 0.9853,
+      "tpr": 0.9667,
+      "tnr": 0.9906,
+      "balancedAccuracy": 0.9786
+     },
+     "pinpad": {
+      "n": 120,
+      "tp": 14,
+      "tn": 73,
+      "fp": 33,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.725,
+      "tpr": 1,
+      "tnr": 0.6887,
+      "balancedAccuracy": 0.8443
+     },
+     "premaster": {
+      "n": 124,
+      "tp": 16,
+      "tn": 90,
+      "fp": 18,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.8548,
+      "tpr": 1,
+      "tnr": 0.8333,
+      "balancedAccuracy": 0.9167
+     },
+     "privkey": {
+      "n": 128,
+      "tp": 18,
+      "tn": 108,
+      "fp": 2,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9844,
+      "tpr": 1,
+      "tnr": 0.9818,
+      "balancedAccuracy": 0.9909
+     },
+     "pwverify": {
+      "n": 116,
+      "tp": 8,
+      "tn": 102,
+      "fp": 0,
+      "fn": 6,
+      "unanswered": 0,
+      "accuracy": 0.9483,
+      "tpr": 0.5714,
+      "tnr": 1,
+      "balancedAccuracy": 0.7857
+     },
+     "seedphrase": {
+      "n": 128,
+      "tp": 26,
+      "tn": 82,
+      "fp": 20,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.8438,
+      "tpr": 1,
+      "tnr": 0.8039,
+      "balancedAccuracy": 0.902
+     },
+     "token": {
+      "n": 116,
+      "tp": 23,
+      "tn": 89,
+      "fp": 4,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9655,
+      "tpr": 1,
+      "tnr": 0.957,
+      "balancedAccuracy": 0.9785
+     }
+    },
+    "worstFold": {
+     "fold": "pwverify",
+     "balancedAccuracy": 0.7857
+    },
+    "foldsWithoutBothClasses": []
+   }
+  },
+  "8b+src": {
+   "O2": {
+    "pooled": {
+     "n": 638,
+     "tp": 208,
+     "tn": 342,
+     "fp": 75,
+     "fn": 13,
+     "unanswered": 0,
+     "accuracy": 0.8621,
+     "tpr": 0.9412,
+     "tnr": 0.8201,
+     "balancedAccuracy": 0.8807
+    },
+    "byVendor": {
+     "clang-18": {
+      "n": 319,
+      "tp": 108,
+      "tn": 176,
+      "fp": 30,
+      "fn": 5,
+      "unanswered": 0,
+      "accuracy": 0.8903,
+      "tpr": 0.9558,
+      "tnr": 0.8544,
+      "balancedAccuracy": 0.9051
+     },
+     "gcc-13": {
+      "n": 319,
+      "tp": 100,
+      "tn": 166,
+      "fp": 45,
+      "fn": 8,
+      "unanswered": 0,
+      "accuracy": 0.8339,
+      "tpr": 0.9259,
+      "tnr": 0.7867,
+      "balancedAccuracy": 0.8563
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "n": 66,
+      "tp": 24,
+      "tn": 40,
+      "fp": 2,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9697,
+      "tpr": 1,
+      "tnr": 0.9524,
+      "balancedAccuracy": 0.9762
+     },
+     "dbpass": {
+      "n": 68,
+      "tp": 30,
+      "tn": 33,
+      "fp": 3,
+      "fn": 2,
+      "unanswered": 0,
+      "accuracy": 0.9265,
+      "tpr": 0.9375,
+      "tnr": 0.9167,
+      "balancedAccuracy": 0.9271
+     },
+     "hmackey": {
+      "n": 70,
+      "tp": 24,
+      "tn": 44,
+      "fp": 2,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9714,
+      "tpr": 1,
+      "tnr": 0.9565,
+      "balancedAccuracy": 0.9783
+     },
+     "otpsecret": {
+      "n": 68,
+      "tp": 29,
+      "tn": 34,
+      "fp": 4,
+      "fn": 1,
+      "unanswered": 0,
+      "accuracy": 0.9265,
+      "tpr": 0.9667,
+      "tnr": 0.8947,
+      "balancedAccuracy": 0.9307
+     },
+     "pinpad": {
+      "n": 60,
+      "tp": 14,
+      "tn": 20,
+      "fp": 26,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.5667,
+      "tpr": 1,
+      "tnr": 0.4348,
+      "balancedAccuracy": 0.7174
+     },
+     "premaster": {
+      "n": 62,
+      "tp": 16,
+      "tn": 31,
+      "fp": 15,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.7581,
+      "tpr": 1,
+      "tnr": 0.6739,
+      "balancedAccuracy": 0.837
+     },
+     "privkey": {
+      "n": 64,
+      "tp": 18,
+      "tn": 45,
+      "fp": 1,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9844,
+      "tpr": 1,
+      "tnr": 0.9783,
+      "balancedAccuracy": 0.9891
+     },
+     "pwverify": {
+      "n": 58,
+      "tp": 4,
+      "tn": 44,
+      "fp": 0,
+      "fn": 10,
+      "unanswered": 0,
+      "accuracy": 0.8276,
+      "tpr": 0.2857,
+      "tnr": 1,
+      "balancedAccuracy": 0.6429
+     },
+     "seedphrase": {
+      "n": 64,
+      "tp": 26,
+      "tn": 20,
+      "fp": 18,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.7188,
+      "tpr": 1,
+      "tnr": 0.5263,
+      "balancedAccuracy": 0.7632
+     },
+     "token": {
+      "n": 58,
+      "tp": 23,
+      "tn": 31,
+      "fp": 4,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.931,
+      "tpr": 1,
+      "tnr": 0.8857,
+      "balancedAccuracy": 0.9429
+     }
+    },
+    "worstFold": {
+     "fold": "pwverify",
+     "balancedAccuracy": 0.6429
+    },
+    "foldsWithoutBothClasses": []
+   },
+   "O0O2": {
+    "pooled": {
+     "n": 1276,
+     "tp": 208,
+     "tn": 980,
+     "fp": 75,
+     "fn": 13,
+     "unanswered": 0,
+     "accuracy": 0.931,
+     "tpr": 0.9412,
+     "tnr": 0.9289,
+     "balancedAccuracy": 0.935
+    },
+    "folds": {
+     "aeskey": {
+      "n": 132,
+      "tp": 24,
+      "tn": 106,
+      "fp": 2,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9848,
+      "tpr": 1,
+      "tnr": 0.9815,
+      "balancedAccuracy": 0.9907
+     },
+     "dbpass": {
+      "n": 136,
+      "tp": 30,
+      "tn": 101,
+      "fp": 3,
+      "fn": 2,
+      "unanswered": 0,
+      "accuracy": 0.9632,
+      "tpr": 0.9375,
+      "tnr": 0.9712,
+      "balancedAccuracy": 0.9543
+     },
+     "hmackey": {
+      "n": 140,
+      "tp": 24,
+      "tn": 114,
+      "fp": 2,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9857,
+      "tpr": 1,
+      "tnr": 0.9828,
+      "balancedAccuracy": 0.9914
+     },
+     "otpsecret": {
+      "n": 136,
+      "tp": 29,
+      "tn": 102,
+      "fp": 4,
+      "fn": 1,
+      "unanswered": 0,
+      "accuracy": 0.9632,
+      "tpr": 0.9667,
+      "tnr": 0.9623,
+      "balancedAccuracy": 0.9645
+     },
+     "pinpad": {
+      "n": 120,
+      "tp": 14,
+      "tn": 80,
+      "fp": 26,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.7833,
+      "tpr": 1,
+      "tnr": 0.7547,
+      "balancedAccuracy": 0.8774
+     },
+     "premaster": {
+      "n": 124,
+      "tp": 16,
+      "tn": 93,
+      "fp": 15,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.879,
+      "tpr": 1,
+      "tnr": 0.8611,
+      "balancedAccuracy": 0.9306
+     },
+     "privkey": {
+      "n": 128,
+      "tp": 18,
+      "tn": 109,
+      "fp": 1,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9922,
+      "tpr": 1,
+      "tnr": 0.9909,
+      "balancedAccuracy": 0.9955
+     },
+     "pwverify": {
+      "n": 116,
+      "tp": 4,
+      "tn": 102,
+      "fp": 0,
+      "fn": 10,
+      "unanswered": 0,
+      "accuracy": 0.9138,
+      "tpr": 0.2857,
+      "tnr": 1,
+      "balancedAccuracy": 0.6429
+     },
+     "seedphrase": {
+      "n": 128,
+      "tp": 26,
+      "tn": 84,
+      "fp": 18,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.8594,
+      "tpr": 1,
+      "tnr": 0.8235,
+      "balancedAccuracy": 0.9118
+     },
+     "token": {
+      "n": 116,
+      "tp": 23,
+      "tn": 89,
+      "fp": 4,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9655,
+      "tpr": 1,
+      "tnr": 0.957,
+      "balancedAccuracy": 0.9785
+     }
+    },
+    "worstFold": {
+     "fold": "pwverify",
+     "balancedAccuracy": 0.6429
+    },
+    "foldsWithoutBothClasses": []
+   }
+  },
+  "8b+O0": {
+   "O2": {
+    "pooled": {
+     "n": 638,
+     "tp": 214,
+     "tn": 345,
+     "fp": 72,
+     "fn": 7,
+     "unanswered": 0,
+     "accuracy": 0.8762,
+     "tpr": 0.9683,
+     "tnr": 0.8273,
+     "balancedAccuracy": 0.8978
+    },
+    "byVendor": {
+     "clang-18": {
+      "n": 319,
+      "tp": 113,
+      "tn": 173,
+      "fp": 33,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.8966,
+      "tpr": 1,
+      "tnr": 0.8398,
+      "balancedAccuracy": 0.9199
+     },
+     "gcc-13": {
+      "n": 319,
+      "tp": 101,
+      "tn": 172,
+      "fp": 39,
+      "fn": 7,
+      "unanswered": 0,
+      "accuracy": 0.8558,
+      "tpr": 0.9352,
+      "tnr": 0.8152,
+      "balancedAccuracy": 0.8752
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "n": 66,
+      "tp": 24,
+      "tn": 42,
+      "fp": 0,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 1,
+      "tpr": 1,
+      "tnr": 1,
+      "balancedAccuracy": 1
+     },
+     "dbpass": {
+      "n": 68,
+      "tp": 29,
+      "tn": 36,
+      "fp": 0,
+      "fn": 3,
+      "unanswered": 0,
+      "accuracy": 0.9559,
+      "tpr": 0.9063,
+      "tnr": 1,
+      "balancedAccuracy": 0.9531
+     },
+     "hmackey": {
+      "n": 70,
+      "tp": 24,
+      "tn": 45,
+      "fp": 1,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9857,
+      "tpr": 1,
+      "tnr": 0.9783,
+      "balancedAccuracy": 0.9891
+     },
+     "otpsecret": {
+      "n": 68,
+      "tp": 30,
+      "tn": 33,
+      "fp": 5,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9265,
+      "tpr": 1,
+      "tnr": 0.8684,
+      "balancedAccuracy": 0.9342
+     },
+     "pinpad": {
+      "n": 60,
+      "tp": 14,
+      "tn": 11,
+      "fp": 35,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.4167,
+      "tpr": 1,
+      "tnr": 0.2391,
+      "balancedAccuracy": 0.6196
+     },
+     "premaster": {
+      "n": 62,
+      "tp": 16,
+      "tn": 40,
+      "fp": 6,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9032,
+      "tpr": 1,
+      "tnr": 0.8696,
+      "balancedAccuracy": 0.9348
+     },
+     "privkey": {
+      "n": 64,
+      "tp": 18,
+      "tn": 37,
+      "fp": 9,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.8594,
+      "tpr": 1,
+      "tnr": 0.8043,
+      "balancedAccuracy": 0.9022
+     },
+     "pwverify": {
+      "n": 58,
+      "tp": 14,
+      "tn": 44,
+      "fp": 0,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 1,
+      "tpr": 1,
+      "tnr": 1,
+      "balancedAccuracy": 1
+     },
+     "seedphrase": {
+      "n": 64,
+      "tp": 26,
+      "tn": 25,
+      "fp": 13,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.7969,
+      "tpr": 1,
+      "tnr": 0.6579,
+      "balancedAccuracy": 0.8289
+     },
+     "token": {
+      "n": 58,
+      "tp": 19,
+      "tn": 32,
+      "fp": 3,
+      "fn": 4,
+      "unanswered": 0,
+      "accuracy": 0.8793,
+      "tpr": 0.8261,
+      "tnr": 0.9143,
+      "balancedAccuracy": 0.8702
+     }
+    },
+    "worstFold": {
+     "fold": "pinpad",
+     "balancedAccuracy": 0.6196
+    },
+    "foldsWithoutBothClasses": []
+   },
+   "O0O2": {
+    "pooled": {
+     "n": 1276,
+     "tp": 214,
+     "tn": 983,
+     "fp": 72,
+     "fn": 7,
+     "unanswered": 0,
+     "accuracy": 0.9381,
+     "tpr": 0.9683,
+     "tnr": 0.9318,
+     "balancedAccuracy": 0.95
+    },
+    "folds": {
+     "aeskey": {
+      "n": 132,
+      "tp": 24,
+      "tn": 108,
+      "fp": 0,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 1,
+      "tpr": 1,
+      "tnr": 1,
+      "balancedAccuracy": 1
+     },
+     "dbpass": {
+      "n": 136,
+      "tp": 29,
+      "tn": 104,
+      "fp": 0,
+      "fn": 3,
+      "unanswered": 0,
+      "accuracy": 0.9779,
+      "tpr": 0.9063,
+      "tnr": 1,
+      "balancedAccuracy": 0.9531
+     },
+     "hmackey": {
+      "n": 140,
+      "tp": 24,
+      "tn": 115,
+      "fp": 1,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9929,
+      "tpr": 1,
+      "tnr": 0.9914,
+      "balancedAccuracy": 0.9957
+     },
+     "otpsecret": {
+      "n": 136,
+      "tp": 30,
+      "tn": 101,
+      "fp": 5,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9632,
+      "tpr": 1,
+      "tnr": 0.9528,
+      "balancedAccuracy": 0.9764
+     },
+     "pinpad": {
+      "n": 120,
+      "tp": 14,
+      "tn": 71,
+      "fp": 35,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.7083,
+      "tpr": 1,
+      "tnr": 0.6698,
+      "balancedAccuracy": 0.8349
+     },
+     "premaster": {
+      "n": 124,
+      "tp": 16,
+      "tn": 102,
+      "fp": 6,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9516,
+      "tpr": 1,
+      "tnr": 0.9444,
+      "balancedAccuracy": 0.9722
+     },
+     "privkey": {
+      "n": 128,
+      "tp": 18,
+      "tn": 101,
+      "fp": 9,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.9297,
+      "tpr": 1,
+      "tnr": 0.9182,
+      "balancedAccuracy": 0.9591
+     },
+     "pwverify": {
+      "n": 116,
+      "tp": 14,
+      "tn": 102,
+      "fp": 0,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 1,
+      "tpr": 1,
+      "tnr": 1,
+      "balancedAccuracy": 1
+     },
+     "seedphrase": {
+      "n": 128,
+      "tp": 26,
+      "tn": 89,
+      "fp": 13,
+      "fn": 0,
+      "unanswered": 0,
+      "accuracy": 0.8984,
+      "tpr": 1,
+      "tnr": 0.8725,
+      "balancedAccuracy": 0.9363
+     },
+     "token": {
+      "n": 116,
+      "tp": 19,
+      "tn": 90,
+      "fp": 3,
+      "fn": 4,
+      "unanswered": 0,
+      "accuracy": 0.9397,
+      "tpr": 0.8261,
+      "tnr": 0.9677,
+      "balancedAccuracy": 0.8969
+     }
+    },
+    "worstFold": {
+     "fold": "pinpad",
+     "balancedAccuracy": 0.8349
+    },
+    "foldsWithoutBothClasses": []
+   }
+  }
+ },
+ "verdicts": {
+  "8b O2": {
+   "balancedAccuracy": 0.8777,
+   "rateTable": 0.946,
+   "bar": 0.996,
+   "pass": false,
+   "reachable": true
+  },
+  "8b O0O2": {
+   "balancedAccuracy": 0.9394,
+   "rateTable": 0.9787,
+   "bar": 1.0287,
+   "pass": false,
+   "reachable": false
+  },
+  "8b+src O2": {
+   "balancedAccuracy": 0.8807,
+   "rateTable": 0.946,
+   "bar": 0.996,
+   "pass": false,
+   "reachable": true
+  },
+  "8b+src O0O2": {
+   "balancedAccuracy": 0.935,
+   "rateTable": 0.9787,
+   "bar": 1.0287,
+   "pass": false,
+   "reachable": false
+  },
+  "8b+O0 O2": {
+   "balancedAccuracy": 0.8978,
+   "rateTable": 0.946,
+   "bar": 0.996,
+   "pass": false,
+   "reachable": true
+  },
+  "8b+O0 O0O2": {
+   "balancedAccuracy": 0.95,
+   "rateTable": 0.9787,
+   "bar": 1.0287,
+   "pass": false,
+   "reachable": false
+  }
+ },
+ "rowsFile": {
+  "name": "8b-rows.jsonl",
+  "rows": 3828,
+  "sha256": "ed67cc07571ecb048855c78f9e398bad6f07ad91a06a4228cd54ccf3030c26c2"
+ }
+}

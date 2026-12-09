@@ -493,6 +493,17 @@ jobs:
           run_suite gw-base               compiler/eval/generalized-wipe/base/test/*.test.mjs
           run_suite gw-corpus             compiler/eval/generalized-wipe/corpus/test/*.test.mjs
           run_suite gw-labels             compiler/eval/generalized-wipe/labels/test/*.test.mjs
+          # The six detector lanes of the same study. Their suites are the
+          # pure halves: classifiers, readers and scorers over synthetic or
+          # recorded inputs, plus argument parsing of the held-out runners on
+          # synthetic manifests. The only child process any of them spawns is
+          # node itself. The plugins and the compile runs stay lab runs.
+          run_suite gw-knockout           compiler/eval/generalized-wipe/knockout/test/*.test.mjs
+          run_suite gw-final-store        compiler/eval/generalized-wipe/final-store/test/*.test.mjs
+          run_suite gw-noninterference    compiler/eval/generalized-wipe/noninterference/test/*.test.mjs
+          run_suite gw-secret-rank        compiler/eval/generalized-wipe/secret-rank/test/*.test.mjs
+          run_suite gw-buffer-sensor      compiler/eval/generalized-wipe/buffer-sensor/test/*.test.mjs
+          run_suite gw-toggle-matrix      compiler/eval/generalized-wipe/toggle-matrix/test/*.test.mjs
 
       # Python suites that need no toolchain. Same rigour as the WipePinGcc
       # Python step further down: non-empty file, exit 0, and unittest's

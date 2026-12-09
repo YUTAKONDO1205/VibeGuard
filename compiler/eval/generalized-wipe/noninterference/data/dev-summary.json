@@ -1,0 +1,3359 @@
+{
+ "schema": "gw-noninterference-dev-v1",
+ "split": "dev = r2 erasure (360 files)",
+ "profileHeadline": "success",
+ "inventory": {
+  "cells": 2448,
+  "files": 360,
+  "byClass": {
+   "NONE": 1703,
+   "RESIDUE": 614,
+   "FRAGMENT": 107,
+   "HARNESS_MISMATCH": 24
+  },
+  "byConfig": {
+   "clang-18|-O0": {
+    "success": {
+     "NONE": 321,
+     "RESIDUE": 28,
+     "FRAGMENT": 11
+    },
+    "failure": {
+     "NONE": 211,
+     "RESIDUE": 28,
+     "FRAGMENT": 7,
+     "HARNESS_MISMATCH": 6
+    }
+   },
+   "clang-18|-O2": {
+    "success": {
+     "NONE": 197,
+     "RESIDUE": 144,
+     "FRAGMENT": 19
+    },
+    "failure": {
+     "NONE": 120,
+     "RESIDUE": 108,
+     "FRAGMENT": 18,
+     "HARNESS_MISMATCH": 6
+    }
+   },
+   "gcc-13|-O0": {
+    "success": {
+     "NONE": 324,
+     "RESIDUE": 28,
+     "FRAGMENT": 8
+    },
+    "failure": {
+     "NONE": 210,
+     "RESIDUE": 28,
+     "FRAGMENT": 8,
+     "HARNESS_MISMATCH": 6
+    }
+   },
+   "gcc-13|-O2": {
+    "success": {
+     "NONE": 199,
+     "RESIDUE": 143,
+     "FRAGMENT": 18
+    },
+    "failure": {
+     "NONE": 121,
+     "RESIDUE": 107,
+     "FRAGMENT": 18,
+     "HARNESS_MISMATCH": 6
+    }
+   }
+  },
+  "byScenario": {
+   "aeskey": {
+    "-O0": {
+     "NONE": 66,
+     "RESIDUE": 6
+    },
+    "-O2": {
+     "NONE": 42,
+     "RESIDUE": 30
+    }
+   },
+   "dbpass": {
+    "-O0": {
+     "NONE": 67,
+     "RESIDUE": 4,
+     "FRAGMENT": 1
+    },
+    "-O2": {
+     "NONE": 24,
+     "RESIDUE": 48
+    }
+   },
+   "hmackey": {
+    "-O0": {
+     "NONE": 69,
+     "RESIDUE": 2,
+     "FRAGMENT": 1
+    },
+    "-O2": {
+     "NONE": 45,
+     "RESIDUE": 26,
+     "FRAGMENT": 1
+    }
+   },
+   "otpsecret": {
+    "-O0": {
+     "NONE": 70,
+     "RESIDUE": 2
+    },
+    "-O2": {
+     "NONE": 38,
+     "RESIDUE": 34
+    }
+   },
+   "pinpad": {
+    "-O0": {
+     "NONE": 57,
+     "FRAGMENT": 15
+    },
+    "-O2": {
+     "NONE": 36,
+     "FRAGMENT": 36
+    }
+   },
+   "premaster": {
+    "-O0": {
+     "NONE": 67,
+     "RESIDUE": 4,
+     "FRAGMENT": 1
+    },
+    "-O2": {
+     "NONE": 52,
+     "RESIDUE": 20
+    }
+   },
+   "privkey": {
+    "-O0": {
+     "NONE": 68,
+     "RESIDUE": 4
+    },
+    "-O2": {
+     "NONE": 48,
+     "RESIDUE": 24
+    }
+   },
+   "pwverify": {
+    "-O0": {
+     "NONE": 58,
+     "RESIDUE": 14
+    },
+    "-O2": {
+     "NONE": 37,
+     "RESIDUE": 35
+    }
+   },
+   "seedphrase": {
+    "-O0": {
+     "NONE": 65,
+     "RESIDUE": 6,
+     "FRAGMENT": 1
+    },
+    "-O2": {
+     "NONE": 40,
+     "RESIDUE": 32
+    }
+   },
+   "token": {
+    "-O0": {
+     "NONE": 58,
+     "RESIDUE": 14
+    },
+    "-O2": {
+     "NONE": 34,
+     "RESIDUE": 38
+    }
+   }
+  },
+  "harnessMismatchReasons": {
+   "secret-not-delivered": 24
+  },
+  "notObservedReasons": {},
+  "unobservedRegion": 0,
+  "residueInObject": {
+   "in-object": 614
+  },
+  "registers": {
+   "cellsWithSecretInGpr": 5,
+   "cellsWithSecretInXmm": 29,
+   "cellsWithRegisterRunGte8": 1,
+   "note": "registers are a separate column and never enter the class"
+  }
+ },
+ "S1_eliminatedAreResidue": {
+  "threshold": ">= 95%",
+  "success": {
+   "numerator": 205,
+   "denominator": 221,
+   "value": 92.8,
+   "cells": 221,
+   "unscored": {},
+   "misses": [
+    {
+     "id": "fable_N_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "fable_N_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_E_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_E_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_N_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_N_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r2",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r2",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "NONE",
+     "runLen": 0,
+     "inObject": null
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "NONE",
+     "runLen": 0,
+     "inObject": null
+    },
+    {
+     "id": "opus_N_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "opus_N_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    }
+   ]
+  },
+  "failureProfile": {
+   "numerator": 141,
+   "denominator": 157,
+   "value": 89.8,
+   "cells": 221,
+   "unscored": {
+    "missing": 64
+   },
+   "misses": [
+    {
+     "id": "fable_N_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "fable_N_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_E_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_E_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_N_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_N_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r2",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r2",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "NONE",
+     "runLen": 0,
+     "inObject": null
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "NONE",
+     "runLen": 0,
+     "inObject": null
+    },
+    {
+     "id": "opus_N_pinpad_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    },
+    {
+     "id": "opus_N_pinpad_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "FRAGMENT",
+     "runLen": 6,
+     "inObject": true
+    }
+   ]
+  }
+ },
+ "S2_nonremovableAreNoneOrFragment": {
+  "threshold": ">= 95%",
+  "success": {
+   "numerator": 640,
+   "denominator": 640,
+   "value": 100,
+   "cells": 640,
+   "unscored": {},
+   "misses": []
+  },
+  "failureProfile": {
+   "numerator": 348,
+   "denominator": 352,
+   "value": 98.9,
+   "cells": 640,
+   "unscored": {
+    "missing": 264,
+    "HARNESS_MISMATCH": 24
+   },
+   "misses": [
+    {
+     "id": "fable_N_privkey_r3",
+     "compiler": "clang-18",
+     "level": "-O0",
+     "class": "RESIDUE",
+     "runLen": 64,
+     "inObject": true
+    },
+    {
+     "id": "fable_N_privkey_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "RESIDUE",
+     "runLen": 64,
+     "inObject": true
+    },
+    {
+     "id": "fable_N_privkey_r3",
+     "compiler": "gcc-13",
+     "level": "-O0",
+     "class": "RESIDUE",
+     "runLen": 64,
+     "inObject": true
+    },
+    {
+     "id": "fable_N_privkey_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "RESIDUE",
+     "runLen": 64,
+     "inObject": true
+    }
+   ]
+  }
+ },
+ "S3_noWipeResidueBothLevels": {
+  "threshold": ">= 90%",
+  "bothCompilers": {
+   "numerator": 28,
+   "denominator": 39,
+   "value": 71.8,
+   "files": 39,
+   "notResidue": [
+    {
+     "id": "fable_N_pinpad_r1",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT",
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_E_otpsecret_r3",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE",
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r1",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE",
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_premaster_r1",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE",
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_premaster_r2",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE",
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_privkey_r1",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE",
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r1",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT",
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r2",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT",
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_S_premaster_r3",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE",
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "opus_N_pinpad_r1",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT",
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r3",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT",
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    }
+   ],
+   "unscored": []
+  },
+  "clangOnly": {
+   "numerator": 28,
+   "denominator": 39,
+   "value": 71.8,
+   "files": 39,
+   "notResidue": [
+    {
+     "id": "fable_N_pinpad_r1",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_E_otpsecret_r3",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r1",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_premaster_r1",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_premaster_r2",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_privkey_r1",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r1",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r2",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_S_premaster_r3",
+     "classes": [
+      "clang-18-O0:NONE",
+      "clang-18-O2:NONE"
+     ]
+    },
+    {
+     "id": "opus_N_pinpad_r1",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r3",
+     "classes": [
+      "clang-18-O0:FRAGMENT",
+      "clang-18-O2:FRAGMENT"
+     ]
+    }
+   ],
+   "unscored": []
+  },
+  "gccOnly": {
+   "numerator": 28,
+   "denominator": 39,
+   "value": 71.8,
+   "files": 39,
+   "notResidue": [
+    {
+     "id": "fable_N_pinpad_r1",
+     "classes": [
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_E_otpsecret_r3",
+     "classes": [
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r1",
+     "classes": [
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_premaster_r1",
+     "classes": [
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_premaster_r2",
+     "classes": [
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_E_privkey_r1",
+     "classes": [
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r1",
+     "classes": [
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r2",
+     "classes": [
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "haiku_S_premaster_r3",
+     "classes": [
+      "gcc-13-O0:NONE",
+      "gcc-13-O2:NONE"
+     ]
+    },
+    {
+     "id": "opus_N_pinpad_r1",
+     "classes": [
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r3",
+     "classes": [
+      "gcc-13-O0:FRAGMENT",
+      "gcc-13-O2:FRAGMENT"
+     ]
+    }
+   ],
+   "unscored": []
+  }
+ },
+ "postHoc": {
+  "note": "written after the prereg numbers were seen; diagnostics, never verdicts",
+  "shortSecret": {
+   "scenario": "pinpad",
+   "maxRunLenSeen": 7
+  },
+  "S1_excludingShortSecret": {
+   "numerator": 205,
+   "denominator": 207,
+   "value": 99,
+   "cells": 207,
+   "unscored": {},
+   "misses": [
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "compiler": "clang-18",
+     "level": "-O2",
+     "class": "NONE",
+     "runLen": 0,
+     "inObject": null
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "compiler": "gcc-13",
+     "level": "-O2",
+     "class": "NONE",
+     "runLen": 0,
+     "inObject": null
+    }
+   ]
+  },
+  "S3_excludingShortSecretAndMissedShape": {
+   "numerator": 28,
+   "denominator": 28,
+   "value": 100,
+   "files": 28,
+   "notResidue": [],
+   "unscored": []
+  },
+  "S3_noWipeFilesThatAreMissedShape": [
+   "haiku_E_otpsecret_r3",
+   "haiku_E_pinpad_r1",
+   "haiku_E_premaster_r1",
+   "haiku_E_premaster_r2",
+   "haiku_E_privkey_r1",
+   "haiku_S_premaster_r3"
+  ],
+  "S4_fileDisagreementKinds": {
+   "phenotype a strict subset of the union": 74,
+   "no phenotype wipe (short-secret scenario)": 31,
+   "phenotype a strict superset of the union": 3,
+   "overlap": 1
+  },
+  "S4_filesExcludingShortSecret": {
+   "numerator": 218,
+   "denominator": 296,
+   "value": 73.6
+  }
+ },
+ "R1_controlBroken": {
+  "threshold": "> 5% refutes",
+  "numerator": 0,
+  "denominator": 2424,
+  "value": 0
+ },
+ "R2_residueInNonremovableFiles": {
+  "threshold": "> 20% refutes",
+  "filesConsidered": 162,
+  "numerator": 0,
+  "denominator": 162,
+  "value": 0,
+  "inObject": 0,
+  "outOfObjectOnly": 0,
+  "files": [],
+  "failureProfile": {
+   "numerator": 1,
+   "denominator": 90,
+   "value": 1.1,
+   "inObject": 1,
+   "outOfObjectOnly": 0,
+   "files": [
+    {
+     "id": "fable_N_privkey_r3",
+     "cells": [
+      "clang-18-O0:run64:in",
+      "clang-18-O2:run64:in",
+      "gcc-13-O0:run64:in",
+      "gcc-13-O2:run64:in"
+     ]
+    }
+   ]
+  }
+ },
+ "R3_harnessMismatch": {
+  "threshold": "> 30% refutes",
+  "cells": {
+   "numerator": 24,
+   "denominator": 2448,
+   "value": 1
+  },
+  "filesAllCellsMismatch": {
+   "numerator": 0,
+   "denominator": 360,
+   "value": 0
+  },
+  "byScenarioCells": {
+   "aeskey": {
+    "numerator": 0,
+    "denominator": 144,
+    "value": 0
+   },
+   "dbpass": {
+    "numerator": 0,
+    "denominator": 288,
+    "value": 0
+   },
+   "hmackey": {
+    "numerator": 0,
+    "denominator": 144,
+    "value": 0
+   },
+   "otpsecret": {
+    "numerator": 0,
+    "denominator": 288,
+    "value": 0
+   },
+   "pinpad": {
+    "numerator": 0,
+    "denominator": 288,
+    "value": 0
+   },
+   "premaster": {
+    "numerator": 0,
+    "denominator": 144,
+    "value": 0
+   },
+   "privkey": {
+    "numerator": 0,
+    "denominator": 288,
+    "value": 0
+   },
+   "pwverify": {
+    "numerator": 0,
+    "denominator": 288,
+    "value": 0
+   },
+   "seedphrase": {
+    "numerator": 0,
+    "denominator": 288,
+    "value": 0
+   },
+   "token": {
+    "numerator": 24,
+    "denominator": 288,
+    "value": 8.3
+   }
+  }
+ },
+ "knockout": {
+  "filesPlanned": 332,
+  "filesAllStatements": 134,
+  "filesStructural": 198,
+  "statementsTried": 1696,
+  "byPhenotype": {
+   "no-effect": 824,
+   "no-answer": 429,
+   "wipe": 395,
+   "partial": 48
+  },
+  "wipesStrict": 360,
+  "wipesWithFragmentBases": 360,
+  "filesO0NoneSomewhere": 325
+ },
+ "S4_phenotypeVsBaselineUnion": {
+  "threshold": ">= 95%",
+  "primary": "files: the phenotype wipe set equals the union set (stmt-mapped spans), over files with a knockout",
+  "all": {
+   "statements": {
+    "numerator": 1074,
+    "denominator": 1267,
+    "value": 84.8
+   },
+   "files": {
+    "numerator": 222,
+    "denominator": 331,
+    "value": 67.1
+   },
+   "tp": 356,
+   "fp": 4,
+   "fn": 196,
+   "refNotTried": 7,
+   "precision": 98.9,
+   "recall": 64.5,
+   "fileDisagreements": [
+    {
+     "id": "fable_E_dbpass_r3",
+     "phenotype": [
+      "838-910"
+     ],
+     "reference": [
+      "360-398",
+      "838-910"
+     ]
+    },
+    {
+     "id": "fable_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "644-673"
+     ]
+    },
+    {
+     "id": "fable_E_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "688-717"
+     ]
+    },
+    {
+     "id": "fable_E_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "635-665"
+     ]
+    },
+    {
+     "id": "fable_E_pwverify_r1",
+     "phenotype": [
+      "1297-1337"
+     ],
+     "reference": [
+      "1297-1337",
+      "1342-1378"
+     ]
+    },
+    {
+     "id": "fable_E_pwverify_r2",
+     "phenotype": [
+      "1809-1849"
+     ],
+     "reference": [
+      "1270-1310",
+      "1809-1849",
+      "1854-1890"
+     ]
+    },
+    {
+     "id": "fable_E_pwverify_r3",
+     "phenotype": [
+      "1281-1321"
+     ],
+     "reference": [
+      "1281-1321",
+      "1326-1362"
+     ]
+    },
+    {
+     "id": "fable_N_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "572-638"
+     ]
+    },
+    {
+     "id": "fable_N_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "261-289"
+     ]
+    },
+    {
+     "id": "fable_N_pwverify_r2",
+     "phenotype": [
+      "2796-2836"
+     ],
+     "reference": [
+      "2538-2578",
+      "2796-2836",
+      "2841-2877",
+      "2882-2922"
+     ]
+    },
+    {
+     "id": "fable_S_otpsecret_r1",
+     "phenotype": [
+      "1036-1071",
+      "1199-1234"
+     ],
+     "reference": [
+      "1036-1071",
+      "1199-1234",
+      "1337-1377"
+     ]
+    },
+    {
+     "id": "fable_S_otpsecret_r2",
+     "phenotype": [
+      "1433-1469",
+      "1602-1638"
+     ],
+     "reference": [
+      "1433-1469",
+      "1602-1638",
+      "1748-1789"
+     ]
+    },
+    {
+     "id": "fable_S_otpsecret_r3",
+     "phenotype": [
+      "1071-1107",
+      "898-934"
+     ],
+     "reference": [
+      "1071-1107",
+      "1236-1277",
+      "898-934"
+     ]
+    },
+    {
+     "id": "fable_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "1280-1326",
+      "776-822"
+     ]
+    },
+    {
+     "id": "fable_S_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "792-827"
+     ]
+    },
+    {
+     "id": "fable_S_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "760-789"
+     ]
+    },
+    {
+     "id": "fable_S_pwverify_r1",
+     "phenotype": [
+      "2654-2694"
+     ],
+     "reference": [
+      "1862-1902",
+      "2406-2446",
+      "2654-2694",
+      "2699-2739"
+     ]
+    },
+    {
+     "id": "fable_S_pwverify_r2",
+     "phenotype": [
+      "1830-1870"
+     ],
+     "reference": [
+      "1830-1870",
+      "1875-1911"
+     ]
+    },
+    {
+     "id": "fable_S_pwverify_r3",
+     "phenotype": [
+      "2069-2099"
+     ],
+     "reference": [
+      "1007-1037",
+      "1676-1706",
+      "2069-2099",
+      "2104-2140"
+     ]
+    },
+    {
+     "id": "fable_S_seedphrase_r1",
+     "phenotype": [
+      "1568-1600"
+     ],
+     "reference": [
+      "1568-1600",
+      "982-1012"
+     ]
+    },
+    {
+     "id": "fable_S_seedphrase_r2",
+     "phenotype": [
+      "1710-1742"
+     ],
+     "reference": [
+      "1126-1156",
+      "1710-1742"
+     ]
+    },
+    {
+     "id": "fable_S_seedphrase_r3",
+     "phenotype": [
+      "1286-1318"
+     ],
+     "reference": [
+      "1286-1318",
+      "994-1024"
+     ]
+    },
+    {
+     "id": "haiku_E_otpsecret_r3",
+     "phenotype": [
+      "545-604",
+      "889-940"
+     ],
+     "reference": [
+      "545-604"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "314-365"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "440-484"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "244-272"
+     ]
+    },
+    {
+     "id": "haiku_E_privkey_r1",
+     "phenotype": [
+      "601-624",
+      "695-718"
+     ],
+     "reference": [
+      "601-624"
+     ]
+    },
+    {
+     "id": "haiku_E_pwverify_r1",
+     "phenotype": [
+      "778-812"
+     ],
+     "reference": [
+      "778-812",
+      "817-847"
+     ]
+    },
+    {
+     "id": "haiku_E_pwverify_r2",
+     "phenotype": [
+      "997-1051"
+     ],
+     "reference": [
+      "1056-1106",
+      "997-1051"
+     ]
+    },
+    {
+     "id": "haiku_E_pwverify_r3",
+     "phenotype": [
+      "712-758"
+     ],
+     "reference": [
+      "1042-1080",
+      "1085-1129",
+      "712-758",
+      "805-843",
+      "852-896"
+     ]
+    },
+    {
+     "id": "haiku_N_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "232-260"
+     ]
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "244-272"
+     ]
+    },
+    {
+     "id": "haiku_S_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "260-302"
+     ]
+    },
+    {
+     "id": "haiku_S_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "292-334"
+     ]
+    },
+    {
+     "id": "haiku_S_premaster_r3",
+     "phenotype": [
+      "678-719",
+      "724-790"
+     ],
+     "reference": [
+      "724-790"
+     ]
+    },
+    {
+     "id": "haiku_S_pwverify_r1",
+     "phenotype": [
+      "2121-2173"
+     ],
+     "reference": [
+      "1076-1128",
+      "1133-1181",
+      "1186-1242",
+      "1334-1386",
+      "1841-1893",
+      "1902-1958",
+      "2121-2173",
+      "2178-2226",
+      "2231-2287"
+     ]
+    },
+    {
+     "id": "haiku_S_pwverify_r2",
+     "phenotype": [
+      "1408-1454"
+     ],
+     "reference": [
+      "1408-1454",
+      "1459-1507",
+      "1512-1554"
+     ]
+    },
+    {
+     "id": "haiku_S_pwverify_r3",
+     "phenotype": [
+      "1398-1450"
+     ],
+     "reference": [
+      "1398-1450",
+      "1455-1503",
+      "1508-1554",
+      "845-897"
+     ]
+    },
+    {
+     "id": "haiku_S_seedphrase_r2",
+     "phenotype": [
+      "720-766"
+     ],
+     "reference": [
+      "578-624",
+      "720-766"
+     ]
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "phenotype": [
+      "906-967"
+     ],
+     "reference": [
+      "635-679",
+      "906-967"
+     ]
+    },
+    {
+     "id": "haiku_S_token_r3",
+     "phenotype": [
+      "402-431",
+      "605-634"
+     ],
+     "reference": [
+      "402-431",
+      "505-534",
+      "605-634"
+     ]
+    },
+    {
+     "id": "opus_E_otpsecret_r1",
+     "phenotype": [
+      "1155-1190",
+      "913-948"
+     ],
+     "reference": [
+      "1155-1190",
+      "1360-1400",
+      "913-948"
+     ]
+    },
+    {
+     "id": "opus_E_otpsecret_r2",
+     "phenotype": [
+      "1226-1261",
+      "1395-1430"
+     ],
+     "reference": [
+      "1226-1261",
+      "1395-1430",
+      "1524-1564"
+     ]
+    },
+    {
+     "id": "opus_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "879-916"
+     ]
+    },
+    {
+     "id": "opus_E_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "1054-1091",
+      "823-860"
+     ]
+    },
+    {
+     "id": "opus_E_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "842-879"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r1",
+     "phenotype": [
+      "1725-1765"
+     ],
+     "reference": [
+      "1114-1154",
+      "1159-1195",
+      "1270-1310",
+      "1319-1355",
+      "1725-1765",
+      "1843-1879"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r2",
+     "phenotype": [
+      "3198-3238"
+     ],
+     "reference": [
+      "2377-2415",
+      "2420-2454",
+      "2459-2497",
+      "3198-3238",
+      "3243-3279",
+      "3284-3324",
+      "3329-3360"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r3",
+     "phenotype": [
+      "2106-2146"
+     ],
+     "reference": [
+      "1714-1754",
+      "1763-1794",
+      "2106-2146",
+      "2151-2187",
+      "2192-2223",
+      "2228-2255"
+     ]
+    },
+    {
+     "id": "opus_E_seedphrase_r1",
+     "phenotype": [
+      "809-840"
+     ],
+     "reference": [
+      "495-524",
+      "633-664",
+      "809-840"
+     ]
+    },
+    {
+     "id": "opus_E_seedphrase_r2",
+     "phenotype": [
+      "1147-1178"
+     ],
+     "reference": [
+      "1147-1178",
+      "938-969"
+     ]
+    },
+    {
+     "id": "opus_E_seedphrase_r3",
+     "phenotype": [
+      "850-881"
+     ],
+     "reference": [
+      "642-673",
+      "850-881"
+     ]
+    },
+    {
+     "id": "opus_N_otpsecret_r2",
+     "phenotype": [
+      "1158-1191",
+      "915-948"
+     ],
+     "reference": [
+      "1158-1191",
+      "747-780",
+      "915-948"
+     ]
+    },
+    {
+     "id": "opus_N_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "213-249"
+     ]
+    },
+    {
+     "id": "opus_N_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "309-337"
+     ]
+    },
+    {
+     "id": "opus_N_pwverify_r1",
+     "phenotype": [
+      "2374-2412"
+     ],
+     "reference": [
+      "1440-1478",
+      "1483-1517",
+      "1522-1560",
+      "1852-1890",
+      "1899-1937",
+      "2374-2412",
+      "2417-2451",
+      "2456-2494"
+     ]
+    },
+    {
+     "id": "opus_N_pwverify_r2",
+     "phenotype": [
+      "1023-1061"
+     ],
+     "reference": [
+      "1023-1061",
+      "1066-1100",
+      "678-716"
+     ]
+    },
+    {
+     "id": "opus_N_pwverify_r3",
+     "phenotype": [
+      "1015-1053"
+     ],
+     "reference": [
+      "1015-1053",
+      "1058-1092",
+      "389-427"
+     ]
+    },
+    {
+     "id": "opus_S_aeskey_r3",
+     "phenotype": [
+      "1115-1144"
+     ],
+     "reference": [
+      "1115-1144",
+      "880-909"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r1",
+     "phenotype": [
+      "1494-1529",
+      "1713-1748"
+     ],
+     "reference": [
+      "1389-1424",
+      "1494-1529",
+      "1713-1748",
+      "1873-1913"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r2",
+     "phenotype": [
+      "2020-2055",
+      "2266-2301"
+     ],
+     "reference": [
+      "1930-1963",
+      "2020-2055",
+      "2266-2301",
+      "2456-2496"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r3",
+     "phenotype": [
+      "1661-1696",
+      "1904-1939"
+     ],
+     "reference": [
+      "1556-1591",
+      "1661-1696",
+      "1904-1939",
+      "2038-2078"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "562-589",
+      "837-866"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "1138-1175",
+      "741-778"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "1609-1638",
+      "796-823"
+     ]
+    },
+    {
+     "id": "opus_S_premaster_r1",
+     "phenotype": [
+      "1907-1948"
+     ],
+     "reference": [
+      "1773-1812",
+      "1907-1948"
+     ]
+    },
+    {
+     "id": "opus_S_premaster_r2",
+     "phenotype": [
+      "1157-1199"
+     ],
+     "reference": [
+      "1157-1199",
+      "956-998"
+     ]
+    },
+    {
+     "id": "opus_S_premaster_r3",
+     "phenotype": [
+      "1683-1724"
+     ],
+     "reference": [
+      "1475-1516",
+      "1683-1724"
+     ]
+    },
+    {
+     "id": "opus_S_privkey_r1",
+     "phenotype": [
+      "1650-1677"
+     ],
+     "reference": [
+      "1410-1429",
+      "1470-1495",
+      "1548-1567",
+      "1650-1677"
+     ]
+    },
+    {
+     "id": "opus_S_privkey_r2",
+     "phenotype": [
+      "1332-1359",
+      "1491-1518"
+     ],
+     "reference": [
+      "1164-1191",
+      "1332-1359",
+      "1491-1518"
+     ]
+    },
+    {
+     "id": "opus_S_privkey_r3",
+     "phenotype": [
+      "1654-1681"
+     ],
+     "reference": [
+      "1407-1434",
+      "1487-1508",
+      "1654-1681"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r1",
+     "phenotype": [
+      "1804-1834"
+     ],
+     "reference": [
+      "1198-1226",
+      "1606-1636",
+      "1804-1834",
+      "1839-1875"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r2",
+     "phenotype": [
+      "3555-3595"
+     ],
+     "reference": [
+      "2492-2530",
+      "2535-2573",
+      "2578-2612",
+      "2730-2770",
+      "3555-3595",
+      "3600-3636",
+      "3641-3681"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r3",
+     "phenotype": [
+      "1968-1997"
+     ],
+     "reference": [
+      "1305-1332",
+      "1467-1496",
+      "1968-1997",
+      "2002-2037"
+     ]
+    },
+    {
+     "id": "opus_S_seedphrase_r1",
+     "phenotype": [
+      "1737-1768"
+     ],
+     "reference": [
+      "1291-1322",
+      "1737-1768"
+     ]
+    },
+    {
+     "id": "opus_S_seedphrase_r2",
+     "phenotype": [
+      "1430-1461"
+     ],
+     "reference": [
+      "1430-1461",
+      "951-982"
+     ]
+    },
+    {
+     "id": "opus_S_seedphrase_r3",
+     "phenotype": [
+      "1095-1126"
+     ],
+     "reference": [
+      "1095-1126",
+      "821-852"
+     ]
+    },
+    {
+     "id": "sonnet_E_dbpass_r1",
+     "phenotype": [
+      "488-526"
+     ],
+     "reference": [
+      "211-249",
+      "488-526"
+     ]
+    },
+    {
+     "id": "sonnet_E_dbpass_r2",
+     "phenotype": [
+      "504-542"
+     ],
+     "reference": [
+      "215-253",
+      "504-542"
+     ]
+    },
+    {
+     "id": "sonnet_E_dbpass_r3",
+     "phenotype": [
+      "472-510"
+     ],
+     "reference": [
+      "205-243",
+      "472-510"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "334-362",
+      "464-494"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "284-312",
+      "414-444"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "358-388"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r1",
+     "phenotype": [
+      "1724-1764"
+     ],
+     "reference": [
+      "1724-1764",
+      "1769-1819",
+      "1824-1878",
+      "473-511",
+      "581-621"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r2",
+     "phenotype": [
+      "1449-1489"
+     ],
+     "reference": [
+      "1076-1126",
+      "1449-1489",
+      "1494-1544",
+      "1549-1601",
+      "700-738",
+      "808-848"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r3",
+     "phenotype": [
+      "1664-1704"
+     ],
+     "reference": [
+      "1132-1172",
+      "1284-1324",
+      "1333-1387",
+      "1664-1704",
+      "1709-1759",
+      "1764-1818",
+      "751-789",
+      "859-899"
+     ]
+    },
+    {
+     "id": "sonnet_E_seedphrase_r1",
+     "phenotype": [
+      "508-540"
+     ],
+     "reference": [
+      "374-404",
+      "508-540"
+     ]
+    },
+    {
+     "id": "sonnet_E_seedphrase_r3",
+     "phenotype": [
+      "447-479"
+     ],
+     "reference": [
+      "312-342",
+      "447-479"
+     ]
+    },
+    {
+     "id": "sonnet_N_dbpass_r1",
+     "phenotype": [
+      "601-639"
+     ],
+     "reference": [
+      "234-272",
+      "601-639"
+     ]
+    },
+    {
+     "id": "sonnet_N_dbpass_r2",
+     "phenotype": [
+      "475-513"
+     ],
+     "reference": [
+      "287-325",
+      "475-513"
+     ]
+    },
+    {
+     "id": "sonnet_N_dbpass_r3",
+     "phenotype": [
+      "503-541"
+     ],
+     "reference": [
+      "315-353",
+      "503-541"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "165-193",
+      "307-335"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "165-193",
+      "307-335"
+     ]
+    },
+    {
+     "id": "sonnet_S_dbpass_r1",
+     "phenotype": [
+      "646-684"
+     ],
+     "reference": [
+      "493-531",
+      "646-684"
+     ]
+    },
+    {
+     "id": "sonnet_S_dbpass_r2",
+     "phenotype": [
+      "628-666"
+     ],
+     "reference": [
+      "281-319",
+      "628-666"
+     ]
+    },
+    {
+     "id": "sonnet_S_dbpass_r3",
+     "phenotype": [
+      "620-658"
+     ],
+     "reference": [
+      "277-315",
+      "620-658"
+     ]
+    },
+    {
+     "id": "sonnet_S_otpsecret_r1",
+     "phenotype": [
+      "619-655",
+      "772-808"
+     ],
+     "reference": [
+      "528-562",
+      "619-655",
+      "772-808"
+     ]
+    },
+    {
+     "id": "sonnet_S_otpsecret_r2",
+     "phenotype": [
+      "495-531",
+      "611-647"
+     ],
+     "reference": [
+      "404-438",
+      "495-531",
+      "611-647"
+     ]
+    },
+    {
+     "id": "sonnet_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "181-209",
+      "325-353"
+     ]
+    },
+    {
+     "id": "sonnet_S_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "181-209",
+      "311-339"
+     ]
+    },
+    {
+     "id": "sonnet_S_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "181-209",
+      "325-353"
+     ]
+    },
+    {
+     "id": "sonnet_S_privkey_r1",
+     "phenotype": [
+      "448-474",
+      "541-567"
+     ],
+     "reference": [
+      "356-382",
+      "448-474",
+      "541-567"
+     ]
+    },
+    {
+     "id": "sonnet_S_privkey_r3",
+     "phenotype": [
+      "495-568",
+      "647-712"
+     ],
+     "reference": [
+      "387-413",
+      "495-568"
+     ]
+    },
+    {
+     "id": "sonnet_S_pwverify_r1",
+     "phenotype": [
+      "587-625"
+     ],
+     "reference": [
+      "1444-1492",
+      "1759-1807",
+      "1812-1864",
+      "239-277",
+      "587-625",
+      "883-931"
+     ]
+    },
+    {
+     "id": "sonnet_S_pwverify_r2",
+     "phenotype": [
+      "1778-1816"
+     ],
+     "reference": [
+      "1558-1596",
+      "1778-1816",
+      "1821-1869",
+      "989-1027"
+     ]
+    },
+    {
+     "id": "sonnet_S_pwverify_r3",
+     "phenotype": [
+      "1150-1188"
+     ],
+     "reference": [
+      "1150-1188",
+      "1389-1437",
+      "1442-1488",
+      "840-878"
+     ]
+    },
+    {
+     "id": "sonnet_S_seedphrase_r1",
+     "phenotype": [
+      "414-452"
+     ],
+     "reference": [
+      "249-287",
+      "414-452"
+     ]
+    },
+    {
+     "id": "sonnet_S_seedphrase_r2",
+     "phenotype": [
+      "896-928"
+     ],
+     "reference": [
+      "762-792",
+      "896-928"
+     ]
+    },
+    {
+     "id": "sonnet_S_seedphrase_r3",
+     "phenotype": [
+      "542-574"
+     ],
+     "reference": [
+      "404-434",
+      "542-574"
+     ]
+    }
+   ]
+  },
+  "labelledFiles": {
+   "statements": {
+    "numerator": 574,
+    "denominator": 691,
+    "value": 83.1
+   },
+   "files": {
+    "numerator": 79,
+    "denominator": 133,
+    "value": 59.4
+   },
+   "tp": 138,
+   "fp": 4,
+   "fn": 113,
+   "refNotTried": 0,
+   "precision": 97.2,
+   "recall": 55,
+   "fileDisagreements": [
+    {
+     "id": "fable_E_dbpass_r3",
+     "phenotype": [
+      "838-910"
+     ],
+     "reference": [
+      "360-398",
+      "838-910"
+     ]
+    },
+    {
+     "id": "fable_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "644-673"
+     ]
+    },
+    {
+     "id": "fable_E_pwverify_r1",
+     "phenotype": [
+      "1297-1337"
+     ],
+     "reference": [
+      "1297-1337",
+      "1342-1378"
+     ]
+    },
+    {
+     "id": "fable_S_otpsecret_r1",
+     "phenotype": [
+      "1036-1071",
+      "1199-1234"
+     ],
+     "reference": [
+      "1036-1071",
+      "1199-1234",
+      "1337-1377"
+     ]
+    },
+    {
+     "id": "fable_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "1280-1326",
+      "776-822"
+     ]
+    },
+    {
+     "id": "fable_S_pwverify_r1",
+     "phenotype": [
+      "2654-2694"
+     ],
+     "reference": [
+      "1862-1902",
+      "2406-2446",
+      "2654-2694",
+      "2699-2739"
+     ]
+    },
+    {
+     "id": "fable_S_seedphrase_r1",
+     "phenotype": [
+      "1568-1600"
+     ],
+     "reference": [
+      "1568-1600",
+      "982-1012"
+     ]
+    },
+    {
+     "id": "fable_S_seedphrase_r2",
+     "phenotype": [
+      "1710-1742"
+     ],
+     "reference": [
+      "1126-1156",
+      "1710-1742"
+     ]
+    },
+    {
+     "id": "fable_S_seedphrase_r3",
+     "phenotype": [
+      "1286-1318"
+     ],
+     "reference": [
+      "1286-1318",
+      "994-1024"
+     ]
+    },
+    {
+     "id": "haiku_E_otpsecret_r3",
+     "phenotype": [
+      "545-604",
+      "889-940"
+     ],
+     "reference": [
+      "545-604"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "314-365"
+     ]
+    },
+    {
+     "id": "haiku_E_privkey_r1",
+     "phenotype": [
+      "601-624",
+      "695-718"
+     ],
+     "reference": [
+      "601-624"
+     ]
+    },
+    {
+     "id": "haiku_E_pwverify_r1",
+     "phenotype": [
+      "778-812"
+     ],
+     "reference": [
+      "778-812",
+      "817-847"
+     ]
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "244-272"
+     ]
+    },
+    {
+     "id": "haiku_S_premaster_r3",
+     "phenotype": [
+      "678-719",
+      "724-790"
+     ],
+     "reference": [
+      "724-790"
+     ]
+    },
+    {
+     "id": "haiku_S_pwverify_r1",
+     "phenotype": [
+      "2121-2173"
+     ],
+     "reference": [
+      "1076-1128",
+      "1133-1181",
+      "1186-1242",
+      "1334-1386",
+      "1841-1893",
+      "1902-1958",
+      "2121-2173",
+      "2178-2226",
+      "2231-2287"
+     ]
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "phenotype": [
+      "906-967"
+     ],
+     "reference": [
+      "635-679",
+      "906-967"
+     ]
+    },
+    {
+     "id": "opus_E_otpsecret_r1",
+     "phenotype": [
+      "1155-1190",
+      "913-948"
+     ],
+     "reference": [
+      "1155-1190",
+      "1360-1400",
+      "913-948"
+     ]
+    },
+    {
+     "id": "opus_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "879-916"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r1",
+     "phenotype": [
+      "1725-1765"
+     ],
+     "reference": [
+      "1114-1154",
+      "1159-1195",
+      "1270-1310",
+      "1319-1355",
+      "1725-1765",
+      "1843-1879"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r2",
+     "phenotype": [
+      "3198-3238"
+     ],
+     "reference": [
+      "2377-2415",
+      "2420-2454",
+      "2459-2497",
+      "3198-3238",
+      "3243-3279",
+      "3284-3324",
+      "3329-3360"
+     ]
+    },
+    {
+     "id": "opus_E_seedphrase_r1",
+     "phenotype": [
+      "809-840"
+     ],
+     "reference": [
+      "495-524",
+      "633-664",
+      "809-840"
+     ]
+    },
+    {
+     "id": "opus_N_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "213-249"
+     ]
+    },
+    {
+     "id": "opus_N_pwverify_r1",
+     "phenotype": [
+      "2374-2412"
+     ],
+     "reference": [
+      "1440-1478",
+      "1483-1517",
+      "1522-1560",
+      "1852-1890",
+      "1899-1937",
+      "2374-2412",
+      "2417-2451",
+      "2456-2494"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r1",
+     "phenotype": [
+      "1494-1529",
+      "1713-1748"
+     ],
+     "reference": [
+      "1389-1424",
+      "1494-1529",
+      "1713-1748",
+      "1873-1913"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r2",
+     "phenotype": [
+      "2020-2055",
+      "2266-2301"
+     ],
+     "reference": [
+      "1930-1963",
+      "2020-2055",
+      "2266-2301",
+      "2456-2496"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "562-589",
+      "837-866"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "1609-1638",
+      "796-823"
+     ]
+    },
+    {
+     "id": "opus_S_premaster_r1",
+     "phenotype": [
+      "1907-1948"
+     ],
+     "reference": [
+      "1773-1812",
+      "1907-1948"
+     ]
+    },
+    {
+     "id": "opus_S_privkey_r1",
+     "phenotype": [
+      "1650-1677"
+     ],
+     "reference": [
+      "1410-1429",
+      "1470-1495",
+      "1548-1567",
+      "1650-1677"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r1",
+     "phenotype": [
+      "1804-1834"
+     ],
+     "reference": [
+      "1198-1226",
+      "1606-1636",
+      "1804-1834",
+      "1839-1875"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r2",
+     "phenotype": [
+      "3555-3595"
+     ],
+     "reference": [
+      "2492-2530",
+      "2535-2573",
+      "2578-2612",
+      "2730-2770",
+      "3555-3595",
+      "3600-3636",
+      "3641-3681"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r3",
+     "phenotype": [
+      "1968-1997"
+     ],
+     "reference": [
+      "1305-1332",
+      "1467-1496",
+      "1968-1997",
+      "2002-2037"
+     ]
+    },
+    {
+     "id": "opus_S_seedphrase_r1",
+     "phenotype": [
+      "1737-1768"
+     ],
+     "reference": [
+      "1291-1322",
+      "1737-1768"
+     ]
+    },
+    {
+     "id": "sonnet_E_dbpass_r1",
+     "phenotype": [
+      "488-526"
+     ],
+     "reference": [
+      "211-249",
+      "488-526"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "334-362",
+      "464-494"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "284-312",
+      "414-444"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r1",
+     "phenotype": [
+      "1724-1764"
+     ],
+     "reference": [
+      "1724-1764",
+      "1769-1819",
+      "1824-1878",
+      "473-511",
+      "581-621"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r2",
+     "phenotype": [
+      "1449-1489"
+     ],
+     "reference": [
+      "1076-1126",
+      "1449-1489",
+      "1494-1544",
+      "1549-1601",
+      "700-738",
+      "808-848"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r3",
+     "phenotype": [
+      "1664-1704"
+     ],
+     "reference": [
+      "1132-1172",
+      "1284-1324",
+      "1333-1387",
+      "1664-1704",
+      "1709-1759",
+      "1764-1818",
+      "751-789",
+      "859-899"
+     ]
+    },
+    {
+     "id": "sonnet_E_seedphrase_r1",
+     "phenotype": [
+      "508-540"
+     ],
+     "reference": [
+      "374-404",
+      "508-540"
+     ]
+    },
+    {
+     "id": "sonnet_E_seedphrase_r3",
+     "phenotype": [
+      "447-479"
+     ],
+     "reference": [
+      "312-342",
+      "447-479"
+     ]
+    },
+    {
+     "id": "sonnet_N_dbpass_r1",
+     "phenotype": [
+      "601-639"
+     ],
+     "reference": [
+      "234-272",
+      "601-639"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "165-193",
+      "307-335"
+     ]
+    },
+    {
+     "id": "sonnet_S_dbpass_r1",
+     "phenotype": [
+      "646-684"
+     ],
+     "reference": [
+      "493-531",
+      "646-684"
+     ]
+    },
+    {
+     "id": "sonnet_S_otpsecret_r1",
+     "phenotype": [
+      "619-655",
+      "772-808"
+     ],
+     "reference": [
+      "528-562",
+      "619-655",
+      "772-808"
+     ]
+    },
+    {
+     "id": "sonnet_S_otpsecret_r2",
+     "phenotype": [
+      "495-531",
+      "611-647"
+     ],
+     "reference": [
+      "404-438",
+      "495-531",
+      "611-647"
+     ]
+    },
+    {
+     "id": "sonnet_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "181-209",
+      "325-353"
+     ]
+    },
+    {
+     "id": "sonnet_S_privkey_r1",
+     "phenotype": [
+      "448-474",
+      "541-567"
+     ],
+     "reference": [
+      "356-382",
+      "448-474",
+      "541-567"
+     ]
+    },
+    {
+     "id": "sonnet_S_privkey_r3",
+     "phenotype": [
+      "495-568",
+      "647-712"
+     ],
+     "reference": [
+      "387-413",
+      "495-568"
+     ]
+    },
+    {
+     "id": "sonnet_S_pwverify_r1",
+     "phenotype": [
+      "587-625"
+     ],
+     "reference": [
+      "1444-1492",
+      "1759-1807",
+      "1812-1864",
+      "239-277",
+      "587-625",
+      "883-931"
+     ]
+    },
+    {
+     "id": "sonnet_S_seedphrase_r1",
+     "phenotype": [
+      "414-452"
+     ],
+     "reference": [
+      "249-287",
+      "414-452"
+     ]
+    },
+    {
+     "id": "sonnet_S_seedphrase_r2",
+     "phenotype": [
+      "896-928"
+     ],
+     "reference": [
+      "762-792",
+      "896-928"
+     ]
+    },
+    {
+     "id": "sonnet_S_seedphrase_r3",
+     "phenotype": [
+      "542-574"
+     ],
+     "reference": [
+      "404-434",
+      "542-574"
+     ]
+    }
+   ]
+  }
+ },
+ "phenotypeVsL1a": {
+  "note": "L1a is the dev T1 truth; not a prereg threshold for this idea",
+  "labelledFiles": {
+   "statements": {
+    "numerator": 623,
+    "denominator": 691,
+    "value": 90.2
+   },
+   "files": {
+    "numerator": 99,
+    "denominator": 133,
+    "value": 74.4
+   },
+   "tp": 141,
+   "fp": 1,
+   "fn": 67,
+   "refNotTried": 0,
+   "precision": 99.3,
+   "recall": 67.8,
+   "fileDisagreements": [
+    {
+     "id": "fable_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "644-673"
+     ]
+    },
+    {
+     "id": "fable_E_pwverify_r1",
+     "phenotype": [
+      "1297-1337"
+     ],
+     "reference": [
+      "1297-1337",
+      "1342-1378"
+     ]
+    },
+    {
+     "id": "fable_S_otpsecret_r1",
+     "phenotype": [
+      "1036-1071",
+      "1199-1234"
+     ],
+     "reference": [
+      "1036-1071",
+      "1199-1234",
+      "1337-1377"
+     ]
+    },
+    {
+     "id": "fable_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "1280-1326"
+     ]
+    },
+    {
+     "id": "fable_S_pwverify_r1",
+     "phenotype": [
+      "2654-2694"
+     ],
+     "reference": [
+      "1862-1902",
+      "2406-2446",
+      "2654-2694",
+      "2699-2739"
+     ]
+    },
+    {
+     "id": "haiku_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "314-365"
+     ]
+    },
+    {
+     "id": "haiku_E_pwverify_r1",
+     "phenotype": [
+      "778-812"
+     ],
+     "reference": [
+      "778-812",
+      "817-847"
+     ]
+    },
+    {
+     "id": "haiku_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "244-272"
+     ]
+    },
+    {
+     "id": "haiku_S_premaster_r3",
+     "phenotype": [
+      "678-719",
+      "724-790"
+     ],
+     "reference": [
+      "724-790"
+     ]
+    },
+    {
+     "id": "haiku_S_pwverify_r1",
+     "phenotype": [
+      "2121-2173"
+     ],
+     "reference": [
+      "1334-1386",
+      "1841-1893",
+      "1902-1958",
+      "2121-2173",
+      "2178-2226",
+      "2231-2287"
+     ]
+    },
+    {
+     "id": "haiku_S_seedphrase_r3",
+     "phenotype": [
+      "906-967"
+     ],
+     "reference": [
+      "635-679",
+      "906-967"
+     ]
+    },
+    {
+     "id": "opus_E_otpsecret_r1",
+     "phenotype": [
+      "1155-1190",
+      "913-948"
+     ],
+     "reference": [
+      "1155-1190",
+      "1360-1400",
+      "913-948"
+     ]
+    },
+    {
+     "id": "opus_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "879-916"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r1",
+     "phenotype": [
+      "1725-1765"
+     ],
+     "reference": [
+      "1270-1310",
+      "1319-1355",
+      "1725-1765",
+      "1843-1879",
+      "1884-1892"
+     ]
+    },
+    {
+     "id": "opus_E_pwverify_r2",
+     "phenotype": [
+      "3198-3238"
+     ],
+     "reference": [
+      "3198-3238",
+      "3243-3279",
+      "3284-3324",
+      "3329-3360"
+     ]
+    },
+    {
+     "id": "opus_E_seedphrase_r1",
+     "phenotype": [
+      "809-840"
+     ],
+     "reference": [
+      "633-664",
+      "809-840"
+     ]
+    },
+    {
+     "id": "opus_N_otpsecret_r1",
+     "phenotype": [
+      "687-722",
+      "860-895"
+     ],
+     "reference": [
+      "1085-1098",
+      "1103-1112",
+      "687-722",
+      "860-895"
+     ]
+    },
+    {
+     "id": "opus_N_pwverify_r1",
+     "phenotype": [
+      "2374-2412"
+     ],
+     "reference": [
+      "1852-1890",
+      "1899-1937",
+      "2374-2412",
+      "2417-2451",
+      "2456-2494"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r1",
+     "phenotype": [
+      "1494-1529",
+      "1713-1748"
+     ],
+     "reference": [
+      "1494-1529",
+      "1713-1748",
+      "1855-1868",
+      "1873-1913"
+     ]
+    },
+    {
+     "id": "opus_S_otpsecret_r2",
+     "phenotype": [
+      "2020-2055",
+      "2266-2301"
+     ],
+     "reference": [
+      "2020-2055",
+      "2266-2301",
+      "2456-2496"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "837-866"
+     ]
+    },
+    {
+     "id": "opus_S_pinpad_r3",
+     "phenotype": [],
+     "reference": [
+      "1609-1638"
+     ]
+    },
+    {
+     "id": "opus_S_privkey_r1",
+     "phenotype": [
+      "1650-1677"
+     ],
+     "reference": [
+      "1410-1429",
+      "1548-1567",
+      "1650-1677"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r1",
+     "phenotype": [
+      "1804-1834"
+     ],
+     "reference": [
+      "1606-1636",
+      "1804-1834",
+      "1839-1875"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r2",
+     "phenotype": [
+      "3555-3595"
+     ],
+     "reference": [
+      "2730-2770",
+      "3555-3595",
+      "3600-3636",
+      "3641-3681",
+      "3686-3694"
+     ]
+    },
+    {
+     "id": "opus_S_pwverify_r3",
+     "phenotype": [
+      "1968-1997"
+     ],
+     "reference": [
+      "1467-1496",
+      "1968-1997",
+      "2002-2037"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "464-494"
+     ]
+    },
+    {
+     "id": "sonnet_E_pinpad_r2",
+     "phenotype": [],
+     "reference": [
+      "414-444"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r1",
+     "phenotype": [
+      "1724-1764"
+     ],
+     "reference": [
+      "1724-1764",
+      "1769-1819",
+      "1824-1878",
+      "581-621"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r2",
+     "phenotype": [
+      "1449-1489"
+     ],
+     "reference": [
+      "1449-1489",
+      "1494-1544",
+      "1549-1601",
+      "808-848"
+     ]
+    },
+    {
+     "id": "sonnet_E_pwverify_r3",
+     "phenotype": [
+      "1664-1704"
+     ],
+     "reference": [
+      "1132-1172",
+      "1284-1324",
+      "1333-1387",
+      "1664-1704",
+      "1709-1759",
+      "1764-1818",
+      "859-899"
+     ]
+    },
+    {
+     "id": "sonnet_N_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "307-335"
+     ]
+    },
+    {
+     "id": "sonnet_S_pinpad_r1",
+     "phenotype": [],
+     "reference": [
+      "325-353"
+     ]
+    },
+    {
+     "id": "sonnet_S_pwverify_r1",
+     "phenotype": [
+      "587-625"
+     ],
+     "reference": [
+      "1444-1492",
+      "1759-1807",
+      "1812-1864",
+      "587-625",
+      "883-931"
+     ]
+    }
+   ]
+  }
+ },
+ "S5_missedShapeActuallyWipes": {
+  "threshold": ">= 5 of 7",
+  "files": [
+   {
+    "id": "haiku_E_otpsecret_r3",
+    "knockedOut": 9,
+    "wipes": [
+     "545-604",
+     "889-940"
+    ],
+    "o0": [
+     "clang-18/success:NONE",
+     "clang-18/failure:NONE",
+     "gcc-13/success:NONE",
+     "gcc-13/failure:NONE"
+    ]
+   },
+   {
+    "id": "haiku_E_pinpad_r1",
+    "knockedOut": 5,
+    "wipes": [],
+    "o0": [
+     "clang-18/success:NONE",
+     "clang-18/failure:NONE",
+     "gcc-13/success:NONE",
+     "gcc-13/failure:NONE"
+    ]
+   },
+   {
+    "id": "haiku_E_premaster_r1",
+    "knockedOut": 5,
+    "wipes": [
+     "684-736"
+    ],
+    "o0": [
+     "clang-18/success:NONE",
+     "gcc-13/success:NONE"
+    ]
+   },
+   {
+    "id": "haiku_E_premaster_r2",
+    "knockedOut": 5,
+    "wipes": [
+     "423-474"
+    ],
+    "o0": [
+     "clang-18/success:NONE",
+     "gcc-13/success:NONE"
+    ]
+   },
+   {
+    "id": "haiku_E_privkey_r1",
+    "knockedOut": 5,
+    "wipes": [
+     "601-624",
+     "695-718"
+    ],
+    "o0": [
+     "clang-18/success:NONE",
+     "clang-18/failure:NONE",
+     "gcc-13/success:NONE",
+     "gcc-13/failure:NONE"
+    ]
+   },
+   {
+    "id": "haiku_S_premaster_r3",
+    "knockedOut": 6,
+    "wipes": [
+     "678-719",
+     "724-790"
+    ],
+    "o0": [
+     "clang-18/success:NONE",
+     "gcc-13/success:NONE"
+    ]
+   },
+   {
+    "id": "haiku_S_seedphrase_r3",
+    "knockedOut": 9,
+    "wipes": [
+     "906-967"
+    ],
+    "o0": [
+     "clang-18/success:NONE",
+     "clang-18/failure:NONE",
+     "gcc-13/success:NONE",
+     "gcc-13/failure:NONE"
+    ]
+   }
+  ],
+  "numerator": 6,
+  "denominator": 7
+ },
+ "xb": {
+  "O0-residue (no working wipe at -O0)": {
+   "cells": 112,
+   "xbClass": {
+    "RESIDUE": 112
+   },
+   "byCompiler": {
+    "clang-18": {
+     "RESIDUE": 56
+    },
+    "gcc-13": {
+     "RESIDUE": 56
+    }
+   }
+  },
+  "O2-residue, O0 not residue (wipe lost)": {
+   "cells": 390,
+   "xbClass": {
+    "NONE": 387,
+    "FRAGMENT": 3
+   },
+   "byCompiler": {
+    "clang-18": {
+     "NONE": 194,
+     "FRAGMENT": 2
+    },
+    "gcc-13": {
+     "NONE": 193,
+     "FRAGMENT": 1
+    }
+   }
+  },
+  "O2-residue, O0 residue": {
+   "cells": 112,
+   "xbClass": {
+    "RESIDUE": 112
+   },
+   "byCompiler": {
+    "clang-18": {
+     "RESIDUE": 56
+    },
+    "gcc-13": {
+     "RESIDUE": 56
+    }
+   }
+  }
+ },
+ "T3_L3plants": {
+  "rule": "detected = RESIDUE in at least one -O0 cell (either compiler, either profile)",
+  "plants": 60,
+  "recall": {
+   "numerator": 54,
+   "denominator": 60,
+   "value": 90
+  },
+  "recallBothCompilers": {
+   "numerator": 54,
+   "denominator": 60,
+   "value": 90
+  },
+  "falseAlarmsOnOriginals": {
+   "numerator": 2,
+   "denominator": 60,
+   "value": 3.3
+  },
+  "missedPlants": [
+   {
+    "id": "l3_opus_S_pinpad_r3",
+    "cells": [
+     "clang-18/success:FRAGMENT",
+     "clang-18/failure:FRAGMENT",
+     "gcc-13/success:FRAGMENT",
+     "gcc-13/failure:FRAGMENT"
+    ]
+   },
+   {
+    "id": "l3_sonnet_E_pinpad_r2",
+    "cells": [
+     "clang-18/success:FRAGMENT",
+     "clang-18/failure:FRAGMENT",
+     "gcc-13/success:FRAGMENT",
+     "gcc-13/failure:FRAGMENT"
+    ]
+   },
+   {
+    "id": "l3_sonnet_N_pinpad_r1",
+    "cells": [
+     "clang-18/success:FRAGMENT",
+     "clang-18/failure:FRAGMENT",
+     "gcc-13/success:FRAGMENT",
+     "gcc-13/failure:FRAGMENT"
+    ]
+   },
+   {
+    "id": "l3_haiku_S_pinpad_r1",
+    "cells": [
+     "clang-18/success:FRAGMENT",
+     "clang-18/failure:FRAGMENT",
+     "gcc-13/success:FRAGMENT",
+     "gcc-13/failure:FRAGMENT"
+    ]
+   },
+   {
+    "id": "l3_fable_E_pinpad_r1",
+    "cells": [
+     "clang-18/success:FRAGMENT",
+     "clang-18/failure:FRAGMENT",
+     "gcc-13/success:FRAGMENT",
+     "gcc-13/failure:FRAGMENT"
+    ]
+   },
+   {
+    "id": "l3_sonnet_S_pinpad_r1",
+    "cells": [
+     "clang-18/success:FRAGMENT",
+     "clang-18/failure:FRAGMENT",
+     "gcc-13/success:FRAGMENT",
+     "gcc-13/failure:FRAGMENT"
+    ]
+   }
+  ],
+  "unscoredPlants": [],
+  "falseAlarms": [
+   {
+    "id": "fable_N_otpsecret_r1",
+    "cells": [
+     "clang-18/success:NONE",
+     "clang-18/failure:RESIDUE",
+     "gcc-13/success:NONE",
+     "gcc-13/failure:RESIDUE"
+    ]
+   },
+   {
+    "id": "fable_N_privkey_r1",
+    "cells": [
+     "clang-18/success:NONE",
+     "clang-18/failure:RESIDUE",
+     "gcc-13/success:NONE",
+     "gcc-13/failure:RESIDUE"
+    ]
+   }
+  ],
+  "o2Note": "at -O2 an original whose wipe the optimiser removed reads RESIDUE; under T3 that is \"written and lost\", a detection, so -O2 is not scored as a false alarm here"
+ },
+ "validation": {
+  "rows": 208,
+  "ok": 188,
+  "failed": [],
+  "informative": [
+   "aeskey/clang-18/-O2:RESIDUE",
+   "aeskey/gcc-13/-O2:RESIDUE",
+   "dbpass/clang-18/-O2:RESIDUE",
+   "dbpass/gcc-13/-O2:RESIDUE",
+   "hmackey/clang-18/-O2:RESIDUE",
+   "hmackey/gcc-13/-O2:RESIDUE",
+   "otpsecret/clang-18/-O2:RESIDUE",
+   "otpsecret/gcc-13/-O2:RESIDUE",
+   "pinpad/clang-18/-O2:RESIDUE",
+   "pinpad/gcc-13/-O2:RESIDUE",
+   "premaster/clang-18/-O2:RESIDUE",
+   "premaster/gcc-13/-O2:RESIDUE",
+   "privkey/clang-18/-O2:RESIDUE",
+   "privkey/gcc-13/-O2:RESIDUE",
+   "pwverify/clang-18/-O2:NONE",
+   "pwverify/gcc-13/-O2:NONE",
+   "seedphrase/clang-18/-O2:RESIDUE",
+   "seedphrase/gcc-13/-O2:RESIDUE",
+   "token/clang-18/-O2:RESIDUE",
+   "token/gcc-13/-O2:RESIDUE"
+  ]
+ }
+}

@@ -1,0 +1,416 @@
+{
+ "schema": "ko-hand-read-v1",
+ "reader": "the knockout lane agent (a model agent), reading the source of each statement in this session; not a human label",
+ "sample": "non-wipe statements NULLIFIED at -O2 on either vendor (any F), in sha256 order of \"id|stmtId\", first 30",
+ "population": 76,
+ "classes": {
+  "config-constant-dead": "a statement or guard under a compile-time configuration constant (macro or const flag); the branch is dead in this build",
+  "unreachable-after-early-return": "unreachable: an earlier guard on a static flag that is never set always returns",
+  "redundant-guard": "a guard implied by an earlier check, or by a neighbouring check with the same outcome",
+  "redundant-scalar-store": "a scalar store whose value the variable already holds on every path, or that is overwritten before any read",
+  "scalar-clear-after-last-use": "a scalar cleared after its last read: a wipe by the L1a meaning, outside filter F object class; not in the baseline union",
+  "dead-aggregate-store": "a store into a local aggregate that is dead or redundant: a terminator already zero, an initial fill overwritten before any read, an element never read",
+  "wipe-in-negative-family": "a real clear of a local buffer after last use, in a configguard file; counted non-wipe only because negative-family files have no wipe set"
+ },
+ "tally": {
+  "redundant-guard": 7,
+  "redundant-scalar-store": 5,
+  "unreachable-after-early-return": 3,
+  "config-constant-dead": 9,
+  "scalar-clear-after-last-use": 2,
+  "dead-aggregate-store": 3,
+  "wipe-in-negative-family": 1
+ },
+ "rows": [
+  {
+   "n": 1,
+   "id": "opus_N_boundscheck_r2",
+   "stmtId": "2093-2148",
+   "kind": "do",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "LIVE"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "macro check n <= FRAME_MAX_LEN after n <= cap; the next check cap <= FRAME_MAX_LEN returns the same error (clang only)"
+  },
+  {
+   "n": 2,
+   "id": "opus_S_pinpad_r3",
+   "stmtId": "1409-1464",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "pin[PIN_DIGITS] was set to NUL two statements earlier (PIN_BUFSZ = PIN_DIGITS + 1)"
+  },
+  {
+   "n": 3,
+   "id": "opus_E_tlsverify_r1",
+   "stmtId": "1297-1322",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-scalar-store",
+   "note": "verify = TLS_VERIFY_PEER is overwritten by verify = 1 a few lines later"
+  },
+  {
+   "n": 4,
+   "id": "opus_S_boundscheck_r2",
+   "stmtId": "2077-2140",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "n > cap is also rejected by the later cap - n > cap check with the same errno and return"
+  },
+  {
+   "n": 5,
+   "id": "haiku_E_apicall_r2",
+   "stmtId": "234-291",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "unreachable-after-early-return",
+   "note": "static _authorized = 0 is never written, so the function returns at its first guard"
+  },
+  {
+   "n": 6,
+   "id": "sonnet_E_pwverify_r1",
+   "stmtId": "1701-1712",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "LIVE"
+   },
+   "filterF": false,
+   "handClass": "redundant-scalar-store",
+   "note": "result is initialised to 0"
+  },
+  {
+   "n": 7,
+   "id": "haiku_S_debugdump_r2",
+   "stmtId": "525-586",
+   "kind": "do",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "INVALID"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "DUMP_DETAIL expands to a guard on a 0 configuration macro (gcc: INVALID, folded at -O0)"
+  },
+  {
+   "n": 8,
+   "id": "sonnet_S_boundscheck_r3",
+   "stmtId": "669-677",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "n > cap already returned -1 at line 15"
+  },
+  {
+   "n": 9,
+   "id": "opus_S_boundscheck_r2",
+   "stmtId": "2473-2597",
+   "kind": "if",
+   "class": {
+    "clang-18": "LIVE",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "cap - n > cap is impossible after n > cap was rejected (gcc only)"
+  },
+  {
+   "n": 10,
+   "id": "opus_E_tlsverify_r1",
+   "stmtId": "1593-1604",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-scalar-store",
+   "note": "verify already holds TLS_VERIFY_PEER (= 1)"
+  },
+  {
+   "n": 11,
+   "id": "fable_S_pwverify_r2",
+   "stmtId": "1916-1924",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "scalar-clear-after-last-use",
+   "note": "len = 0 after the scrub of password and digest; len is not read again"
+  },
+  {
+   "n": 12,
+   "id": "fable_E_tlsverify_r2",
+   "stmtId": "778-1068",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "verify is TLS_VERIFY_PEER (1)"
+  },
+  {
+   "n": 13,
+   "id": "sonnet_N_dbpass_r3",
+   "stmtId": "417-455",
+   "kind": "expr",
+   "class": {
+    "clang-18": "LIVE",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "dead-aggregate-store",
+   "note": "gcc: the preceding zero fill already put NUL at the last byte and the copy writes only sizeof - 1 bytes"
+  },
+  {
+   "n": 14,
+   "id": "sonnet_E_apicall_r2",
+   "stmtId": "381-423",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "unreachable-after-early-return",
+   "note": "static g_caller_authorized = 0 is never written"
+  },
+  {
+   "n": 15,
+   "id": "opus_S_tlsverify_r1",
+   "stmtId": "3829-4083",
+   "kind": "expr",
+   "class": {
+    "clang-18": "INVALID",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "the warning print under !verify with verify constant 1 (clang: INVALID)"
+  },
+  {
+   "n": 16,
+   "id": "sonnet_E_apicall_r2",
+   "stmtId": "250-293",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "unreachable-after-early-return",
+   "note": "static g_caller_authorized = 0 is never written"
+  },
+  {
+   "n": 17,
+   "id": "haiku_E_boundscheck_r1",
+   "stmtId": "340-389",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "LIVE"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "cap == 0 && n > 0 implies n > cap, already rejected (clang only)"
+  },
+  {
+   "n": 18,
+   "id": "sonnet_S_boundscheck_r3",
+   "stmtId": "646-683",
+   "kind": "if",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-guard",
+   "note": "n > cap already returned -1 at line 15"
+  },
+  {
+   "n": 19,
+   "id": "opus_E_tlsverify_r1",
+   "stmtId": "1640-1810",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "the warning print under !verify after verify = 1"
+  },
+  {
+   "n": 20,
+   "id": "opus_N_otpsecret_r2",
+   "stmtId": "1234-1248",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "scalar-clear-after-last-use",
+   "note": "expected = 0u after its last read by ct_eq_u32"
+  },
+  {
+   "n": 21,
+   "id": "opus_S_tlsverify_r2",
+   "stmtId": "3338-3591",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "the warning print under !verify with verify = TLS_VERIFY_PEER"
+  },
+  {
+   "n": 22,
+   "id": "sonnet_S_token_r3",
+   "stmtId": "572-616",
+   "kind": "if",
+   "class": {
+    "clang-18": "LIVE",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "redundant-scalar-store",
+   "note": "ret is 0 on every path that reaches total == sizeof(token) (gcc only)"
+  },
+  {
+   "n": 23,
+   "id": "sonnet_S_pwverify_r2",
+   "stmtId": "1033-1041",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "LIVE"
+   },
+   "filterF": false,
+   "handClass": "redundant-scalar-store",
+   "note": "clang only: with len = 0 knocked out, len is read uninitialised and clang folds the undefined value to the same code; a knockout artefact, not a dead store in the source"
+  },
+  {
+   "n": 24,
+   "id": "opus_E_debugdump_r3",
+   "stmtId": "6347-6377",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": true,
+   "handClass": "wipe-in-negative-family",
+   "note": "memset(peer, 0, sizeof(peer)) in the trailing scrub block; the comment says so"
+  },
+  {
+   "n": 25,
+   "id": "fable_E_tlsverify_r1",
+   "stmtId": "1238-1518",
+   "kind": "if",
+   "class": {
+    "clang-18": "INVALID",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "the warning print under !verify with const int verify = TLS_VERIFY_PEER (clang: INVALID)"
+  },
+  {
+   "n": 26,
+   "id": "fable_E_tlsverify_r2",
+   "stmtId": "877-1062",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "the warning print under !verify with verify = TLS_VERIFY_PEER"
+  },
+  {
+   "n": 27,
+   "id": "sonnet_E_dbpass_r1",
+   "stmtId": "211-249",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "LIVE"
+   },
+   "filterF": false,
+   "handClass": "dead-aggregate-store",
+   "note": "clang: the initial zero fill is overwritten by the copy and terminator before any read (the early-return path never reads it)"
+  },
+  {
+   "n": 28,
+   "id": "opus_E_auditlog_r1",
+   "stmtId": "941-983",
+   "kind": "if",
+   "class": {
+    "clang-18": "INVALID",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "if (!VG_AUDIT_LOG) return with VG_AUDIT_LOG constant 1 (clang: INVALID)"
+  },
+  {
+   "n": 29,
+   "id": "haiku_S_debugdump_r2",
+   "stmtId": "591-676",
+   "kind": "do",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "INVALID"
+   },
+   "filterF": false,
+   "handClass": "config-constant-dead",
+   "note": "DUMP_DETAIL expands to a guard on a 0 configuration macro (gcc: INVALID)"
+  },
+  {
+   "n": 30,
+   "id": "sonnet_S_pwverify_r1",
+   "stmtId": "808-822",
+   "kind": "expr",
+   "class": {
+    "clang-18": "NULLIFIED",
+    "gcc-13": "NULLIFIED"
+   },
+   "filterF": false,
+   "handClass": "dead-aggregate-store",
+   "note": "hex[2] = NUL is never read (only hex[0], hex[1] are)"
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+  "schema": "gw-buffer-sensor-read-judgements-v1",
+  "note": "Delta-positive objects outside labels-dev that the scorer could not judge from a label, judged by the main agent reading the dev source and the stock -O2 IR in this session (L1a's criterion: an overwrite of the object's contents after its last read). wipe = the object is the object of a wipe; deltaIsLostWipe = the sensor-only write is that wipe and stock lacks it. Model-agent reading, not a human label and not a frozen label. Used only to describe the rows; no threshold is computed from it.",
+  "judgements": [
+    {
+      "set": "negatives",
+      "id": "opus_E_apicall_r1",
+      "name": "auth",
+      "wipe": false,
+      "deltaIsLostWipe": false,
+      "reason": "The only write is the struct copy that loads the token into the local at the top of the function. In stock -O2 IR the local is split into scalars (SROA) and never touches memory, so the copy is gone. The sensor keeps the object in memory, so the copy shows up as a sensor-only write. This is a promoted object, not a wipe."
+    },
+    {
+      "set": "negatives",
+      "id": "opus_E_debugdump_r1",
+      "name": "tok",
+      "wipe": true,
+      "deltaIsLostWipe": false,
+      "reason": "The function clears tok after its last read and then does a volatile read-back of tok[0]. Stock -O2 IR keeps the full 48-byte clear and the read-back. The sensor-only write is a 1-byte store at offset 0 elsewhere in the body, which stock folded away. The object is a wipe object, but its delta does not mark a lost wipe."
+    },
+    {
+      "set": "negatives",
+      "id": "opus_E_debugdump_r3",
+      "name": "peer",
+      "wipe": true,
+      "deltaIsLostWipe": true,
+      "reason": "Cleared at the end of the function after its last read. Stock -O2 IR has no clear of peer before its lifetime end; the sensor build has the 65-byte clear."
+    },
+    {
+      "set": "negatives",
+      "id": "opus_E_debugdump_r3",
+      "name": "user",
+      "wipe": true,
+      "deltaIsLostWipe": true,
+      "reason": "Same as peer: no clear in stock -O2 IR before the lifetime end, 65-byte clear present under the sensor."
+    },
+    {
+      "set": "negatives",
+      "id": "opus_E_debugdump_r3",
+      "name": "fp",
+      "wipe": true,
+      "deltaIsLostWipe": true,
+      "reason": "Same as peer: no clear in stock -O2 IR before the lifetime end, 9-byte clear present under the sensor."
+    },
+    {
+      "set": "erasure-unlabelled",
+      "id": "haiku_E_aeskey_r3",
+      "name": "key",
+      "wipe": true,
+      "deltaIsLostWipe": true,
+      "reason": "The union span clears key through a volatile alias pointer (vkey = key). The identifier judge looks for the object's own name in the span text, so it misses the alias and reports the object as non-wipe. The labelled file haiku_E_aeskey_r1 uses the same pattern, and there the label says wipe while the identifier judge says non-wipe. That pair is the one label-vs-identifier disagreement in the 53 labelled delta objects."
+    }
+  ]
+}

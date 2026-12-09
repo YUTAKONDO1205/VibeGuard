@@ -1,0 +1,263 @@
+{
+  "schema": "gw-toggle-spikes-v1",
+  "phase": "spikes",
+  "versions": {
+    "clang-18": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "gcc-13": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+  },
+  "toggles": [
+    {
+      "id": "wrapv",
+      "flags": "-fwrapv",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "non-erasure"
+    },
+    {
+      "id": "no-delete-null-pointer-checks",
+      "flags": "-fno-delete-null-pointer-checks",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "non-erasure"
+    },
+    {
+      "id": "no-strict-aliasing",
+      "flags": "-fno-strict-aliasing",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "non-erasure"
+    },
+    {
+      "id": "no-builtin",
+      "flags": "-fno-builtin",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "erasure"
+    },
+    {
+      "id": "no-tree-dse+no-dse",
+      "flags": "-fno-tree-dse -fno-dse",
+      "compilers": [
+        "gcc-13"
+      ],
+      "side": "erasure"
+    },
+    {
+      "id": "sensor",
+      "flags": "<lab plugin path, not recorded>",
+      "compilers": [
+        "clang-18"
+      ],
+      "side": "erasure"
+    }
+  ],
+  "sensor": "excluded",
+  "mapping": "a list toggle covers a spec flag when the flags are equal, or the spec flag is a \"-f<x>-<y>\" narrowing of the single list flag \"-f<x>\"",
+  "spikes": [
+    {
+      "fixtureId": "erasure",
+      "targetFn": "handle_request",
+      "anchorLine": 13,
+      "stmtId": "443-476",
+      "kind4": "call",
+      "specFlags": [
+        "-fno-builtin-memset"
+      ],
+      "expected": [
+        "no-builtin"
+      ],
+      "sha256": "14023f4b0b53aab2d98eb864a70aec705e5c6f6f54acacdfc81f1f004e0947e7",
+      "perCompiler": {
+        "clang-18": {
+          "stock": "NULLIFIED",
+          "restoring": [
+            "no-builtin"
+          ],
+          "unanswered": [],
+          "outcome": "correct",
+          "unique": true,
+          "supplementary": {
+            "spec:-fno-builtin-memset": true,
+            "-U_FORTIFY_SOURCE -fno-builtin": true
+          },
+          "o0Restoring": null
+        },
+        "gcc-13": {
+          "stock": "NULLIFIED",
+          "restoring": [
+            "no-tree-dse+no-dse"
+          ],
+          "unanswered": [],
+          "outcome": "wrong",
+          "unique": false,
+          "supplementary": {
+            "spec:-fno-builtin-memset": false,
+            "-U_FORTIFY_SOURCE -fno-builtin": true
+          },
+          "o0Restoring": null
+        }
+      }
+    },
+    {
+      "fixtureId": "nullcheck",
+      "targetFn": "process",
+      "anchorLine": 12,
+      "stmtId": "472-505",
+      "kind4": "guarding-if",
+      "specFlags": [
+        "-fno-delete-null-pointer-checks"
+      ],
+      "expected": [
+        "no-delete-null-pointer-checks"
+      ],
+      "sha256": "9e746f02bafe59f01aac6b88f287857559209f3ad96f1f358d07ae40e43cf40e",
+      "perCompiler": {
+        "clang-18": {
+          "stock": "NULLIFIED",
+          "restoring": [
+            "no-delete-null-pointer-checks"
+          ],
+          "unanswered": [],
+          "outcome": "correct",
+          "unique": true,
+          "supplementary": {
+            "-U_FORTIFY_SOURCE -fno-delete-null-pointer-checks": true
+          },
+          "o0Restoring": null
+        },
+        "gcc-13": {
+          "stock": "NULLIFIED",
+          "restoring": [
+            "no-delete-null-pointer-checks"
+          ],
+          "unanswered": [],
+          "outcome": "correct",
+          "unique": true,
+          "supplementary": {
+            "-U_FORTIFY_SOURCE -fno-delete-null-pointer-checks": true
+          },
+          "o0Restoring": null
+        }
+      }
+    },
+    {
+      "fixtureId": "signedovf",
+      "targetFn": "add_guarded",
+      "anchorLine": 8,
+      "stmtId": "326-370",
+      "kind4": "guarding-if",
+      "specFlags": [
+        "-fwrapv"
+      ],
+      "expected": [
+        "wrapv"
+      ],
+      "sha256": "ef26647e249d6e8e147f64291860b5f85cda98dfa695b458a5f209c89ce4f746",
+      "perCompiler": {
+        "clang-18": {
+          "stock": "NULLIFIED",
+          "restoring": [
+            "wrapv"
+          ],
+          "unanswered": [],
+          "outcome": "correct",
+          "unique": true,
+          "supplementary": {
+            "-U_FORTIFY_SOURCE -fwrapv": true
+          },
+          "o0Restoring": null
+        },
+        "gcc-13": {
+          "stock": "INVALID",
+          "restoring": [],
+          "unanswered": [],
+          "outcome": "invalid",
+          "unique": false,
+          "supplementary": {},
+          "o0Restoring": [
+            "wrapv"
+          ]
+        }
+      }
+    }
+  ],
+  "gate": {
+    "perCompiler": {
+      "clang-18": {
+        "attributed": 3,
+        "of": 3,
+        "pass": true
+      },
+      "gcc-13": {
+        "attributed": 1,
+        "of": 3,
+        "pass": false
+      }
+    },
+    "rule": "a compiler passes when all three spikes are NULLIFIED at stock -O2 and an expected toggle restores each (outcome correct)",
+    "strictBothCompilers": {
+      "attributed": 1,
+      "of": 3,
+      "pass": false
+    },
+    "eitherCompiler": {
+      "attributed": 3,
+      "of": 3
+    }
+  },
+  "oneSided": {
+    "rows": 34,
+    "disagree": 0,
+    "falseRestored": 0,
+    "falseNotRestored": 0,
+    "byToggle": {
+      "wrapv": {
+        "rows": 6,
+        "disagree": 0
+      },
+      "no-delete-null-pointer-checks": {
+        "rows": 6,
+        "disagree": 0
+      },
+      "no-strict-aliasing": {
+        "rows": 6,
+        "disagree": 0
+      },
+      "no-builtin": {
+        "rows": 6,
+        "disagree": 0
+      },
+      "spec:-fno-builtin-memset": {
+        "rows": 2,
+        "disagree": 0
+      },
+      "-U_FORTIFY_SOURCE -fno-builtin": {
+        "rows": 2,
+        "disagree": 0
+      },
+      "no-tree-dse+no-dse": {
+        "rows": 3,
+        "disagree": 0
+      },
+      "-U_FORTIFY_SOURCE -fno-delete-null-pointer-checks": {
+        "rows": 2,
+        "disagree": 0
+      },
+      "-U_FORTIFY_SOURCE -fwrapv": {
+        "rows": 1,
+        "disagree": 0
+      }
+    }
+  },
+  "problems": [],
+  "integrity": [],
+  "fault": null
+}

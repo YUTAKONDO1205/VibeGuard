@@ -1,0 +1,7605 @@
+{
+ "schema": "sr-t4-folds-v1",
+ "unit": "stmt-v1 objects with candidate: true (local arrays/records, pointer parameters) of the target function; truth = corpus/data/labels-l4.json secretObjects (by extern argument position), joined to an object by declaration line",
+ "metric": "top-1; threePlus = files with >= 3 candidates (the prereg main metric); random = mean 1/candidates; ties go to the first-declared candidate; A0 abstentions count as misses",
+ "hyperparameters": {
+  "ranker": {
+   "lambda": 0.01,
+   "lr": 0.5,
+   "steps": 600,
+   "momentum": 0.9
+  },
+  "a2rWeights": {
+   "outExtIn": 4,
+   "inExtOut": 2,
+   "local": 1,
+   "returned": -4,
+   "toOutParam": -4,
+   "downstreamOfLocal": -2
+  },
+  "vocabMinDf": 2
+ },
+ "counts": {
+  "files": 360,
+  "candidates": 850,
+  "filesWith3Plus": 180,
+  "candidatesPerFile": {
+   "1": 108,
+   "2": 72,
+   "3": 123,
+   "4": 56,
+   "5": 1
+  },
+  "filesWith3PlusByScenario": {
+   "aeskey": 36,
+   "hmackey": 36,
+   "premaster": 36,
+   "privkey": 36,
+   "pwverify": 36
+  },
+  "invariantProblems": 0,
+  "trivialStructure": {
+   "filesWithOneLocalAggregate": 324,
+   "filesWithSeveralLocalAggregatesByScenario": {
+    "pwverify": 36
+   },
+   "firstDeclaredLocalAggregateIsSecret": {
+    "all": 360,
+    "files": 360,
+    "threePlus": 180,
+    "filesThreePlus": 180
+   },
+   "secretRole": {
+    "local": 360
+   }
+  }
+ },
+ "arms": {
+  "A0": {
+   "LSO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 277,
+      "abstain": 11,
+      "top1": 0.7694,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 102,
+      "abstain": 6,
+      "top1": 0.5667,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "all": {
+       "n": 36,
+       "hit": 0,
+       "abstain": 0,
+       "top1": 0,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 0,
+       "abstain": 0,
+       "top1": 0,
+       "random": 0.3333
+      }
+     },
+     "dbpass": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "hmackey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "otpsecret": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "pinpad": {
+      "all": {
+       "n": 36,
+       "hit": 31,
+       "abstain": 5,
+       "top1": 0.8611,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "premaster": {
+      "all": {
+       "n": 36,
+       "hit": 0,
+       "abstain": 0,
+       "top1": 0,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 0,
+       "abstain": 0,
+       "top1": 0,
+       "random": 0.3333
+      }
+     },
+     "privkey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      }
+     },
+     "pwverify": {
+      "all": {
+       "n": 36,
+       "hit": 30,
+       "abstain": 6,
+       "top1": 0.8333,
+       "random": 0.2833
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 30,
+       "abstain": 6,
+       "top1": 0.8333,
+       "random": 0.2833
+      }
+     },
+     "seedphrase": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "token": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "aeskey",
+     "top1": 0,
+     "n": 36,
+     "hit": 0
+    },
+    "worstAll": {
+     "fold": "aeskey",
+     "top1": 0,
+     "n": 36,
+     "hit": 0
+    }
+   },
+   "LMO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 277,
+      "abstain": 11,
+      "top1": 0.7694,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 102,
+      "abstain": 6,
+      "top1": 0.5667,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "fable": {
+      "all": {
+       "n": 90,
+       "hit": 71,
+       "abstain": 1,
+       "top1": 0.7889,
+       "random": 0.5565
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 26,
+       "abstain": 1,
+       "top1": 0.5778,
+       "random": 0.313
+      }
+     },
+     "haiku": {
+      "all": {
+       "n": 90,
+       "hit": 71,
+       "abstain": 1,
+       "top1": 0.7889,
+       "random": 0.5519
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 26,
+       "abstain": 1,
+       "top1": 0.5778,
+       "random": 0.3037
+      }
+     },
+     "opus": {
+      "all": {
+       "n": 90,
+       "hit": 65,
+       "abstain": 7,
+       "top1": 0.7222,
+       "random": 0.5556
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 25,
+       "abstain": 2,
+       "top1": 0.5556,
+       "random": 0.3111
+      }
+     },
+     "sonnet": {
+      "all": {
+       "n": 90,
+       "hit": 70,
+       "abstain": 2,
+       "top1": 0.7778,
+       "random": 0.5494
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 25,
+       "abstain": 2,
+       "top1": 0.5556,
+       "random": 0.2989
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "opus",
+     "top1": 0.5556,
+     "n": 45,
+     "hit": 25
+    },
+    "worstAll": {
+     "fold": "opus",
+     "top1": 0.7222,
+     "n": 90,
+     "hit": 65
+    }
+   },
+   "LFO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 277,
+      "abstain": 11,
+      "top1": 0.7694,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 102,
+      "abstain": 6,
+      "top1": 0.5667,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "E": {
+      "all": {
+       "n": 120,
+       "hit": 92,
+       "abstain": 4,
+       "top1": 0.7667,
+       "random": 0.5549
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 35,
+       "abstain": 1,
+       "top1": 0.5833,
+       "random": 0.3097
+      }
+     },
+     "N": {
+      "all": {
+       "n": 120,
+       "hit": 93,
+       "abstain": 3,
+       "top1": 0.775,
+       "random": 0.5528
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 34,
+       "abstain": 2,
+       "top1": 0.5667,
+       "random": 0.3056
+      }
+     },
+     "S": {
+      "all": {
+       "n": 120,
+       "hit": 92,
+       "abstain": 4,
+       "top1": 0.7667,
+       "random": 0.5524
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 33,
+       "abstain": 3,
+       "top1": 0.55,
+       "random": 0.3047
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "S",
+     "top1": 0.55,
+     "n": 60,
+     "hit": 33
+    },
+    "worstAll": {
+     "fold": "E",
+     "top1": 0.7667,
+     "n": 120,
+     "hit": 92
+    }
+   }
+  },
+  "A2r": {
+   "LSO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "dbpass": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "hmackey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "otpsecret": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "pinpad": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "premaster": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "privkey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      }
+     },
+     "pwverify": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2833
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2833
+      }
+     },
+     "seedphrase": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "token": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "aeskey",
+     "top1": 1,
+     "n": 36,
+     "hit": 36
+    },
+    "worstAll": {
+     "fold": "aeskey",
+     "top1": 1,
+     "n": 36,
+     "hit": 36
+    }
+   },
+   "LMO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "fable": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5565
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.313
+      }
+     },
+     "haiku": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5519
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3037
+      }
+     },
+     "opus": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5556
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3111
+      }
+     },
+     "sonnet": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5494
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2989
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 45,
+     "hit": 45
+    },
+    "worstAll": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 90,
+     "hit": 90
+    }
+   },
+   "LFO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "E": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5549
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3097
+      }
+     },
+     "N": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5528
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3056
+      }
+     },
+     "S": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5524
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3047
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "E",
+     "top1": 1,
+     "n": 60,
+     "hit": 60
+    },
+    "worstAll": {
+     "fold": "E",
+     "top1": 1,
+     "n": 120,
+     "hit": 120
+    }
+   }
+  },
+  "A1": {
+   "LSO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 326,
+      "abstain": 0,
+      "top1": 0.9056,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 146,
+      "abstain": 0,
+      "top1": 0.8111,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "dbpass": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "hmackey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "otpsecret": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "pinpad": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "premaster": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "privkey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      }
+     },
+     "pwverify": {
+      "all": {
+       "n": 36,
+       "hit": 2,
+       "abstain": 0,
+       "top1": 0.0556,
+       "random": 0.2833
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 2,
+       "abstain": 0,
+       "top1": 0.0556,
+       "random": 0.2833
+      }
+     },
+     "seedphrase": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "token": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "pwverify",
+     "top1": 0.0556,
+     "n": 36,
+     "hit": 2
+    },
+    "worstAll": {
+     "fold": "pwverify",
+     "top1": 0.0556,
+     "n": 36,
+     "hit": 2
+    }
+   },
+   "LMO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "fable": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5565
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.313
+      }
+     },
+     "haiku": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5519
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3037
+      }
+     },
+     "opus": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5556
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3111
+      }
+     },
+     "sonnet": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5494
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2989
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 45,
+     "hit": 45
+    },
+    "worstAll": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 90,
+     "hit": 90
+    }
+   },
+   "LFO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "E": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5549
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3097
+      }
+     },
+     "N": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5528
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3056
+      }
+     },
+     "S": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5524
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3047
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "E",
+     "top1": 1,
+     "n": 60,
+     "hit": 60
+    },
+    "worstAll": {
+     "fold": "E",
+     "top1": 1,
+     "n": 120,
+     "hit": 120
+    }
+   }
+  },
+  "A1nc": {
+   "LSO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 324,
+      "abstain": 0,
+      "top1": 0.9,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 144,
+      "abstain": 0,
+      "top1": 0.8,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "dbpass": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "hmackey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "otpsecret": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "pinpad": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "premaster": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "privkey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      }
+     },
+     "pwverify": {
+      "all": {
+       "n": 36,
+       "hit": 0,
+       "abstain": 0,
+       "top1": 0,
+       "random": 0.2833
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 0,
+       "abstain": 0,
+       "top1": 0,
+       "random": 0.2833
+      }
+     },
+     "seedphrase": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "token": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "pwverify",
+     "top1": 0,
+     "n": 36,
+     "hit": 0
+    },
+    "worstAll": {
+     "fold": "pwverify",
+     "top1": 0,
+     "n": 36,
+     "hit": 0
+    }
+   },
+   "LMO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "fable": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5565
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.313
+      }
+     },
+     "haiku": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5519
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3037
+      }
+     },
+     "opus": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5556
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3111
+      }
+     },
+     "sonnet": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5494
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2989
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 45,
+     "hit": 45
+    },
+    "worstAll": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 90,
+     "hit": 90
+    }
+   },
+   "LFO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "E": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5549
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3097
+      }
+     },
+     "N": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5528
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3056
+      }
+     },
+     "S": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5524
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3047
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "E",
+     "top1": 1,
+     "n": 60,
+     "hit": 60
+    },
+    "worstAll": {
+     "fold": "E",
+     "top1": 1,
+     "n": 120,
+     "hit": 120
+    }
+   }
+  },
+  "A2": {
+   "LSO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "dbpass": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "hmackey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "otpsecret": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "pinpad": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "premaster": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "privkey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      }
+     },
+     "pwverify": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2833
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2833
+      }
+     },
+     "seedphrase": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "token": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "aeskey",
+     "top1": 1,
+     "n": 36,
+     "hit": 36
+    },
+    "worstAll": {
+     "fold": "aeskey",
+     "top1": 1,
+     "n": 36,
+     "hit": 36
+    }
+   },
+   "LMO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "fable": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5565
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.313
+      }
+     },
+     "haiku": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5519
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3037
+      }
+     },
+     "opus": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5556
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3111
+      }
+     },
+     "sonnet": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5494
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2989
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 45,
+     "hit": 45
+    },
+    "worstAll": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 90,
+     "hit": 90
+    }
+   },
+   "LFO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "E": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5549
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3097
+      }
+     },
+     "N": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5528
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3056
+      }
+     },
+     "S": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5524
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3047
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "E",
+     "top1": 1,
+     "n": 60,
+     "hit": 60
+    },
+    "worstAll": {
+     "fold": "E",
+     "top1": 1,
+     "n": 120,
+     "hit": 120
+    }
+   }
+  },
+  "A2nx": {
+   "LSO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 358,
+      "abstain": 0,
+      "top1": 0.9944,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 178,
+      "abstain": 0,
+      "top1": 0.9889,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "aeskey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "dbpass": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "hmackey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "otpsecret": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "pinpad": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "premaster": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3333
+      }
+     },
+     "privkey": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.25
+      }
+     },
+     "pwverify": {
+      "all": {
+       "n": 36,
+       "hit": 34,
+       "abstain": 0,
+       "top1": 0.9444,
+       "random": 0.2833
+      },
+      "threePlus": {
+       "n": 36,
+       "hit": 34,
+       "abstain": 0,
+       "top1": 0.9444,
+       "random": 0.2833
+      }
+     },
+     "seedphrase": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     },
+     "token": {
+      "all": {
+       "n": 36,
+       "hit": 36,
+       "abstain": 0,
+       "top1": 1,
+       "random": 1
+      },
+      "threePlus": {
+       "n": 0,
+       "hit": 0,
+       "abstain": 0,
+       "top1": null,
+       "random": null
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "pwverify",
+     "top1": 0.9444,
+     "n": 36,
+     "hit": 34
+    },
+    "worstAll": {
+     "fold": "pwverify",
+     "top1": 0.9444,
+     "n": 36,
+     "hit": 34
+    }
+   },
+   "LMO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "fable": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5565
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.313
+      }
+     },
+     "haiku": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5519
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3037
+      }
+     },
+     "opus": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5556
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3111
+      }
+     },
+     "sonnet": {
+      "all": {
+       "n": 90,
+       "hit": 90,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5494
+      },
+      "threePlus": {
+       "n": 45,
+       "hit": 45,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.2989
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 45,
+     "hit": 45
+    },
+    "worstAll": {
+     "fold": "fable",
+     "top1": 1,
+     "n": 90,
+     "hit": 90
+    }
+   },
+   "LFO": {
+    "pooled": {
+     "all": {
+      "n": 360,
+      "hit": 360,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.5533
+     },
+     "threePlus": {
+      "n": 180,
+      "hit": 180,
+      "abstain": 0,
+      "top1": 1,
+      "random": 0.3067
+     }
+    },
+    "folds": {
+     "E": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5549
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3097
+      }
+     },
+     "N": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5528
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3056
+      }
+     },
+     "S": {
+      "all": {
+       "n": 120,
+       "hit": 120,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.5524
+      },
+      "threePlus": {
+       "n": 60,
+       "hit": 60,
+       "abstain": 0,
+       "top1": 1,
+       "random": 0.3047
+      }
+     }
+    },
+    "worstThreePlus": {
+     "fold": "E",
+     "top1": 1,
+     "n": 60,
+     "hit": 60
+    },
+    "worstAll": {
+     "fold": "E",
+     "top1": 1,
+     "n": 120,
+     "hit": 120
+    }
+   }
+  }
+ },
+ "a3": {
+  "files": 360,
+  "filesWithDerived": 37,
+  "derivedObjects": 38,
+  "derivedInUnit": 0,
+  "derivedOutsideUnit": 38,
+  "derivedAlias": 37,
+  "filesWithDerivedInUnit": 0,
+  "hitAt1": 0,
+  "recallNum": 0,
+  "recallDen": 0,
+  "edgeNonDerived": 216,
+  "edgeNonDerivedFiles": 180,
+  "remainingCandidates": 490,
+  "t4Top1UnderDeclaration": "by construction 1.0: the declared object is the L4 secret",
+  "hitAt1Rate": null,
+  "recallAtD": null,
+  "nonDerivedEdgesPerFile": 0.6
+ },
+ "a3x": {
+  "filesWithDerived": 37,
+  "derived": 38,
+  "hitAt1": 21,
+  "recallNum": 22,
+  "nonDerivedEdges": 453,
+  "remainingObjects": 1268,
+  "unit": "every local and parameter of the target function (post-hoc: the prereg unit holds no derived object)",
+  "hitAt1Rate": 0.5676,
+  "recallAtD": 0.5789,
+  "nonDerivedEdgesPerFile": 1.2583
+ },
+ "fits": {
+  "A1": {
+   "LSO:aeskey": {
+    "trainFiles": 324,
+    "dim": 294,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.686
+      ],
+      [
+       "r:local",
+       0.686
+      ],
+      [
+       "s:7",
+       0.634
+      ],
+      [
+       "n:password",
+       0.629
+      ],
+      [
+       "N:password",
+       0.457
+      ],
+      [
+       "s:6",
+       0.371
+      ],
+      [
+       "cs:memset",
+       0.315
+      ],
+      [
+       "c:memset",
+       0.311
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.686
+      ],
+      [
+       "r:param",
+       -0.686
+      ],
+      [
+       "k:pointer",
+       -0.686
+      ],
+      [
+       "n:hash",
+       -0.395
+      ],
+      [
+       "t:const",
+       -0.325
+      ],
+      [
+       "k:const-pointee",
+       -0.325
+      ],
+      [
+       "s:5",
+       -0.304
+      ],
+      [
+       "cs:equal",
+       -0.247
+      ]
+     ]
+    }
+   },
+   "LSO:dbpass": {
+    "trainFiles": 324,
+    "dim": 284,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.748
+      ],
+      [
+       "r:local",
+       0.748
+      ],
+      [
+       "s:7",
+       0.667
+      ],
+      [
+       "n:password",
+       0.606
+      ],
+      [
+       "N:password",
+       0.433
+      ],
+      [
+       "N:key",
+       0.341
+      ],
+      [
+       "c:fgets",
+       0.32
+      ],
+      [
+       "cs:fgets",
+       0.32
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.748
+      ],
+      [
+       "r:param",
+       -0.748
+      ],
+      [
+       "k:pointer",
+       -0.748
+      ],
+      [
+       "n:hash",
+       -0.409
+      ],
+      [
+       "t:const",
+       -0.297
+      ],
+      [
+       "k:const-pointee",
+       -0.297
+      ],
+      [
+       "cs:equal",
+       -0.26
+      ],
+      [
+       "n:digest",
+       -0.237
+      ]
+     ]
+    }
+   },
+   "LSO:hmackey": {
+    "trainFiles": 324,
+    "dim": 298,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.724
+      ],
+      [
+       "r:local",
+       0.724
+      ],
+      [
+       "s:7",
+       0.654
+      ],
+      [
+       "n:password",
+       0.619
+      ],
+      [
+       "N:password",
+       0.448
+      ],
+      [
+       "s:6",
+       0.364
+      ],
+      [
+       "c:fgets",
+       0.32
+      ],
+      [
+       "cs:fgets",
+       0.32
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.724
+      ],
+      [
+       "r:param",
+       -0.724
+      ],
+      [
+       "k:pointer",
+       -0.724
+      ],
+      [
+       "n:hash",
+       -0.4
+      ],
+      [
+       "t:const",
+       -0.306
+      ],
+      [
+       "k:const-pointee",
+       -0.306
+      ],
+      [
+       "s:5",
+       -0.279
+      ],
+      [
+       "cs:equal",
+       -0.257
+      ]
+     ]
+    }
+   },
+   "LSO:otpsecret": {
+    "trainFiles": 324,
+    "dim": 272,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.733
+      ],
+      [
+       "r:local",
+       0.733
+      ],
+      [
+       "s:7",
+       0.646
+      ],
+      [
+       "n:password",
+       0.62
+      ],
+      [
+       "N:password",
+       0.444
+      ],
+      [
+       "N:key",
+       0.368
+      ],
+      [
+       "s:6",
+       0.36
+      ],
+      [
+       "c:fgets",
+       0.316
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.733
+      ],
+      [
+       "r:param",
+       -0.733
+      ],
+      [
+       "k:pointer",
+       -0.733
+      ],
+      [
+       "n:hash",
+       -0.403
+      ],
+      [
+       "t:const",
+       -0.265
+      ],
+      [
+       "k:const-pointee",
+       -0.265
+      ],
+      [
+       "s:5",
+       -0.258
+      ],
+      [
+       "cs:equal",
+       -0.252
+      ]
+     ]
+    }
+   },
+   "LSO:pinpad": {
+    "trainFiles": 324,
+    "dim": 289,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.735
+      ],
+      [
+       "r:local",
+       0.735
+      ],
+      [
+       "s:7",
+       0.632
+      ],
+      [
+       "n:password",
+       0.603
+      ],
+      [
+       "N:password",
+       0.435
+      ],
+      [
+       "N:key",
+       0.325
+      ],
+      [
+       "s:6",
+       0.324
+      ],
+      [
+       "cs:memset",
+       0.316
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.735
+      ],
+      [
+       "r:param",
+       -0.735
+      ],
+      [
+       "k:pointer",
+       -0.735
+      ],
+      [
+       "n:hash",
+       -0.388
+      ],
+      [
+       "t:const",
+       -0.305
+      ],
+      [
+       "k:const-pointee",
+       -0.305
+      ],
+      [
+       "cs:equal",
+       -0.249
+      ],
+      [
+       "n:digest",
+       -0.224
+      ]
+     ]
+    }
+   },
+   "LSO:premaster": {
+    "trainFiles": 324,
+    "dim": 280,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.68
+      ],
+      [
+       "r:local",
+       0.68
+      ],
+      [
+       "s:7",
+       0.668
+      ],
+      [
+       "n:password",
+       0.635
+      ],
+      [
+       "N:password",
+       0.462
+      ],
+      [
+       "N:key",
+       0.358
+      ],
+      [
+       "n:key",
+       0.358
+      ],
+      [
+       "c:fgets",
+       0.321
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.68
+      ],
+      [
+       "r:param",
+       -0.68
+      ],
+      [
+       "k:pointer",
+       -0.68
+      ],
+      [
+       "n:hash",
+       -0.409
+      ],
+      [
+       "t:const",
+       -0.36
+      ],
+      [
+       "k:const-pointee",
+       -0.36
+      ],
+      [
+       "cs:equal",
+       -0.26
+      ],
+      [
+       "n:digest",
+       -0.237
+      ]
+     ]
+    }
+   },
+   "LSO:privkey": {
+    "trainFiles": 324,
+    "dim": 273,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.715
+      ],
+      [
+       "r:local",
+       0.715
+      ],
+      [
+       "s:7",
+       0.666
+      ],
+      [
+       "n:password",
+       0.636
+      ],
+      [
+       "N:password",
+       0.459
+      ],
+      [
+       "N:key",
+       0.381
+      ],
+      [
+       "c:fgets",
+       0.32
+      ],
+      [
+       "cs:fgets",
+       0.32
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.715
+      ],
+      [
+       "r:param",
+       -0.715
+      ],
+      [
+       "k:pointer",
+       -0.715
+      ],
+      [
+       "n:hash",
+       -0.412
+      ],
+      [
+       "t:const",
+       -0.274
+      ],
+      [
+       "k:const-pointee",
+       -0.274
+      ],
+      [
+       "cs:equal",
+       -0.258
+      ],
+      [
+       "n:digest",
+       -0.235
+      ]
+     ]
+    }
+   },
+   "LSO:pwverify": {
+    "trainFiles": 324,
+    "dim": 240,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.72
+      ],
+      [
+       "r:local",
+       0.72
+      ],
+      [
+       "s:6",
+       0.392
+      ],
+      [
+       "s:5",
+       0.328
+      ],
+      [
+       "N:key",
+       0.269
+      ],
+      [
+       "cs:secure",
+       0.265
+      ],
+      [
+       "cs:memset",
+       0.24
+      ],
+      [
+       "c:memset",
+       0.236
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.72
+      ],
+      [
+       "r:param",
+       -0.72
+      ],
+      [
+       "k:pointer",
+       -0.72
+      ],
+      [
+       "t:const",
+       -0.312
+      ],
+      [
+       "k:const-pointee",
+       -0.312
+      ],
+      [
+       "n:sig",
+       -0.137
+      ],
+      [
+       "N:sig",
+       -0.137
+      ],
+      [
+       "n:buf",
+       -0.102
+      ]
+     ]
+    }
+   },
+   "LSO:seedphrase": {
+    "trainFiles": 324,
+    "dim": 284,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.735
+      ],
+      [
+       "r:local",
+       0.735
+      ],
+      [
+       "s:7",
+       0.632
+      ],
+      [
+       "n:password",
+       0.603
+      ],
+      [
+       "N:password",
+       0.435
+      ],
+      [
+       "N:key",
+       0.325
+      ],
+      [
+       "s:6",
+       0.324
+      ],
+      [
+       "cs:memset",
+       0.316
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.735
+      ],
+      [
+       "r:param",
+       -0.735
+      ],
+      [
+       "k:pointer",
+       -0.735
+      ],
+      [
+       "n:hash",
+       -0.388
+      ],
+      [
+       "t:const",
+       -0.305
+      ],
+      [
+       "k:const-pointee",
+       -0.305
+      ],
+      [
+       "cs:equal",
+       -0.249
+      ],
+      [
+       "n:digest",
+       -0.224
+      ]
+     ]
+    }
+   },
+   "LSO:token": {
+    "trainFiles": 324,
+    "dim": 293,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.735
+      ],
+      [
+       "r:local",
+       0.735
+      ],
+      [
+       "s:7",
+       0.632
+      ],
+      [
+       "n:password",
+       0.603
+      ],
+      [
+       "N:password",
+       0.435
+      ],
+      [
+       "N:key",
+       0.325
+      ],
+      [
+       "s:6",
+       0.324
+      ],
+      [
+       "cs:memset",
+       0.316
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.735
+      ],
+      [
+       "r:param",
+       -0.735
+      ],
+      [
+       "k:pointer",
+       -0.735
+      ],
+      [
+       "n:hash",
+       -0.388
+      ],
+      [
+       "t:const",
+       -0.305
+      ],
+      [
+       "k:const-pointee",
+       -0.305
+      ],
+      [
+       "cs:equal",
+       -0.249
+      ],
+      [
+       "n:digest",
+       -0.224
+      ]
+     ]
+    }
+   },
+   "LMO:fable": {
+    "trainFiles": 270,
+    "dim": 279,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.737
+      ],
+      [
+       "r:local",
+       0.737
+      ],
+      [
+       "s:7",
+       0.63
+      ],
+      [
+       "n:password",
+       0.588
+      ],
+      [
+       "N:password",
+       0.399
+      ],
+      [
+       "cs:memset",
+       0.346
+      ],
+      [
+       "c:memset",
+       0.341
+      ],
+      [
+       "N:key",
+       0.33
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.737
+      ],
+      [
+       "r:param",
+       -0.737
+      ],
+      [
+       "k:pointer",
+       -0.737
+      ],
+      [
+       "n:hash",
+       -0.457
+      ],
+      [
+       "t:const",
+       -0.3
+      ],
+      [
+       "k:const-pointee",
+       -0.3
+      ],
+      [
+       "cs:equal",
+       -0.261
+      ],
+      [
+       "s:5",
+       -0.199
+      ]
+     ]
+    }
+   },
+   "LMO:haiku": {
+    "trainFiles": 270,
+    "dim": 277,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.718
+      ],
+      [
+       "r:local",
+       0.718
+      ],
+      [
+       "s:7",
+       0.569
+      ],
+      [
+       "N:password",
+       0.512
+      ],
+      [
+       "n:password",
+       0.512
+      ],
+      [
+       "cs:secure",
+       0.355
+      ],
+      [
+       "c:memset",
+       0.324
+      ],
+      [
+       "cs:memset",
+       0.324
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.718
+      ],
+      [
+       "r:param",
+       -0.718
+      ],
+      [
+       "k:pointer",
+       -0.718
+      ],
+      [
+       "t:unsigned",
+       -0.314
+      ],
+      [
+       "t:const",
+       -0.31
+      ],
+      [
+       "k:const-pointee",
+       -0.31
+      ],
+      [
+       "cs:equal",
+       -0.294
+      ],
+      [
+       "n:digest",
+       -0.256
+      ]
+     ]
+    }
+   },
+   "LMO:opus": {
+    "trainFiles": 270,
+    "dim": 230,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.746
+      ],
+      [
+       "r:local",
+       0.746
+      ],
+      [
+       "s:7",
+       0.632
+      ],
+      [
+       "n:password",
+       0.612
+      ],
+      [
+       "N:password",
+       0.428
+      ],
+      [
+       "c:fgets",
+       0.334
+      ],
+      [
+       "cs:fgets",
+       0.334
+      ],
+      [
+       "s:6",
+       0.333
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.746
+      ],
+      [
+       "r:param",
+       -0.746
+      ],
+      [
+       "k:pointer",
+       -0.746
+      ],
+      [
+       "n:hash",
+       -0.453
+      ],
+      [
+       "t:const",
+       -0.306
+      ],
+      [
+       "k:const-pointee",
+       -0.306
+      ],
+      [
+       "s:5",
+       -0.202
+      ],
+      [
+       "n:digest",
+       -0.192
+      ]
+     ]
+    }
+   },
+   "LMO:sonnet": {
+    "trainFiles": 270,
+    "dim": 293,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.729
+      ],
+      [
+       "r:local",
+       0.729
+      ],
+      [
+       "s:7",
+       0.643
+      ],
+      [
+       "n:password",
+       0.638
+      ],
+      [
+       "N:password",
+       0.405
+      ],
+      [
+       "s:6",
+       0.324
+      ],
+      [
+       "N:key",
+       0.317
+      ],
+      [
+       "cs:secure",
+       0.293
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.729
+      ],
+      [
+       "r:param",
+       -0.729
+      ],
+      [
+       "k:pointer",
+       -0.729
+      ],
+      [
+       "n:hash",
+       -0.373
+      ],
+      [
+       "t:const",
+       -0.305
+      ],
+      [
+       "k:const-pointee",
+       -0.305
+      ],
+      [
+       "n:digest",
+       -0.279
+      ],
+      [
+       "N:digest",
+       -0.279
+      ]
+     ]
+    }
+   },
+   "LFO:E": {
+    "trainFiles": 240,
+    "dim": 270,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.732
+      ],
+      [
+       "r:local",
+       0.732
+      ],
+      [
+       "n:password",
+       0.591
+      ],
+      [
+       "s:7",
+       0.582
+      ],
+      [
+       "N:password",
+       0.429
+      ],
+      [
+       "cs:memset",
+       0.366
+      ],
+      [
+       "c:memset",
+       0.36
+      ],
+      [
+       "c:fgets",
+       0.341
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.732
+      ],
+      [
+       "r:param",
+       -0.732
+      ],
+      [
+       "k:pointer",
+       -0.732
+      ],
+      [
+       "n:hash",
+       -0.359
+      ],
+      [
+       "t:const",
+       -0.299
+      ],
+      [
+       "k:const-pointee",
+       -0.299
+      ],
+      [
+       "cs:equal",
+       -0.274
+      ],
+      [
+       "cs:sprintf",
+       -0.211
+      ]
+     ]
+    }
+   },
+   "LFO:N": {
+    "trainFiles": 240,
+    "dim": 278,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.73
+      ],
+      [
+       "r:local",
+       0.73
+      ],
+      [
+       "s:7",
+       0.69
+      ],
+      [
+       "n:password",
+       0.593
+      ],
+      [
+       "N:password",
+       0.422
+      ],
+      [
+       "cs:secure",
+       0.346
+      ],
+      [
+       "N:key",
+       0.326
+      ],
+      [
+       "s:6",
+       0.318
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.73
+      ],
+      [
+       "r:param",
+       -0.73
+      ],
+      [
+       "k:pointer",
+       -0.73
+      ],
+      [
+       "n:hash",
+       -0.37
+      ],
+      [
+       "t:const",
+       -0.308
+      ],
+      [
+       "k:const-pointee",
+       -0.308
+      ],
+      [
+       "cs:equal",
+       -0.285
+      ],
+      [
+       "s:5",
+       -0.251
+      ]
+     ]
+    }
+   },
+   "LFO:S": {
+    "trainFiles": 240,
+    "dim": 237,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.736
+      ],
+      [
+       "r:local",
+       0.736
+      ],
+      [
+       "s:7",
+       0.612
+      ],
+      [
+       "n:password",
+       0.608
+      ],
+      [
+       "N:password",
+       0.428
+      ],
+      [
+       "s:6",
+       0.329
+      ],
+      [
+       "c:fgets",
+       0.326
+      ],
+      [
+       "cs:fgets",
+       0.326
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.736
+      ],
+      [
+       "r:param",
+       -0.736
+      ],
+      [
+       "k:pointer",
+       -0.736
+      ],
+      [
+       "n:hash",
+       -0.42
+      ],
+      [
+       "t:const",
+       -0.309
+      ],
+      [
+       "k:const-pointee",
+       -0.309
+      ],
+      [
+       "n:digest",
+       -0.241
+      ],
+      [
+       "N:digest",
+       -0.241
+      ]
+     ]
+    }
+   }
+  },
+  "A1nc": {
+   "LSO:aeskey": {
+    "trainFiles": 324,
+    "dim": 201,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.925
+      ],
+      [
+       "s:7",
+       0.83
+      ],
+      [
+       "k:array",
+       0.821
+      ],
+      [
+       "r:local",
+       0.821
+      ],
+      [
+       "N:password",
+       0.613
+      ],
+      [
+       "n:buf",
+       0.438
+      ],
+      [
+       "s:6",
+       0.406
+      ],
+      [
+       "N:buf",
+       0.305
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.821
+      ],
+      [
+       "r:param",
+       -0.821
+      ],
+      [
+       "k:pointer",
+       -0.821
+      ],
+      [
+       "n:hash",
+       -0.517
+      ],
+      [
+       "n:hex",
+       -0.452
+      ],
+      [
+       "s:5",
+       -0.396
+      ],
+      [
+       "t:const",
+       -0.363
+      ],
+      [
+       "k:const-pointee",
+       -0.363
+      ]
+     ]
+    }
+   },
+   "LSO:dbpass": {
+    "trainFiles": 324,
+    "dim": 194,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.92
+      ],
+      [
+       "k:array",
+       0.892
+      ],
+      [
+       "r:local",
+       0.892
+      ],
+      [
+       "s:7",
+       0.877
+      ],
+      [
+       "N:password",
+       0.598
+      ],
+      [
+       "N:key",
+       0.433
+      ],
+      [
+       "s:6",
+       0.352
+      ],
+      [
+       "n:buf",
+       0.306
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.892
+      ],
+      [
+       "r:param",
+       -0.892
+      ],
+      [
+       "k:pointer",
+       -0.892
+      ],
+      [
+       "n:hash",
+       -0.539
+      ],
+      [
+       "n:hex",
+       -0.482
+      ],
+      [
+       "t:const",
+       -0.328
+      ],
+      [
+       "k:const-pointee",
+       -0.328
+      ],
+      [
+       "s:5",
+       -0.318
+      ]
+     ]
+    }
+   },
+   "LSO:hmackey": {
+    "trainFiles": 324,
+    "dim": 203,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.92
+      ],
+      [
+       "s:7",
+       0.871
+      ],
+      [
+       "k:array",
+       0.868
+      ],
+      [
+       "r:local",
+       0.868
+      ],
+      [
+       "N:password",
+       0.602
+      ],
+      [
+       "s:6",
+       0.39
+      ],
+      [
+       "N:key",
+       0.358
+      ],
+      [
+       "n:buf",
+       0.267
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.868
+      ],
+      [
+       "r:param",
+       -0.868
+      ],
+      [
+       "k:pointer",
+       -0.868
+      ],
+      [
+       "n:hash",
+       -0.534
+      ],
+      [
+       "n:hex",
+       -0.488
+      ],
+      [
+       "s:5",
+       -0.375
+      ],
+      [
+       "t:const",
+       -0.325
+      ],
+      [
+       "k:const-pointee",
+       -0.325
+      ]
+     ]
+    }
+   },
+   "LSO:otpsecret": {
+    "trainFiles": 324,
+    "dim": 179,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.923
+      ],
+      [
+       "k:array",
+       0.873
+      ],
+      [
+       "r:local",
+       0.873
+      ],
+      [
+       "s:7",
+       0.852
+      ],
+      [
+       "N:password",
+       0.596
+      ],
+      [
+       "N:key",
+       0.472
+      ],
+      [
+       "s:6",
+       0.394
+      ],
+      [
+       "n:buf",
+       0.297
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.873
+      ],
+      [
+       "r:param",
+       -0.873
+      ],
+      [
+       "k:pointer",
+       -0.873
+      ],
+      [
+       "n:hash",
+       -0.537
+      ],
+      [
+       "n:hex",
+       -0.491
+      ],
+      [
+       "s:5",
+       -0.354
+      ],
+      [
+       "t:const",
+       -0.28
+      ],
+      [
+       "k:const-pointee",
+       -0.28
+      ]
+     ]
+    }
+   },
+   "LSO:pinpad": {
+    "trainFiles": 324,
+    "dim": 197,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.892
+      ],
+      [
+       "k:array",
+       0.871
+      ],
+      [
+       "r:local",
+       0.871
+      ],
+      [
+       "s:7",
+       0.839
+      ],
+      [
+       "N:password",
+       0.586
+      ],
+      [
+       "N:key",
+       0.414
+      ],
+      [
+       "s:6",
+       0.353
+      ],
+      [
+       "n:buf",
+       0.286
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.871
+      ],
+      [
+       "r:param",
+       -0.871
+      ],
+      [
+       "k:pointer",
+       -0.871
+      ],
+      [
+       "n:hash",
+       -0.515
+      ],
+      [
+       "n:hex",
+       -0.446
+      ],
+      [
+       "t:const",
+       -0.33
+      ],
+      [
+       "k:const-pointee",
+       -0.33
+      ],
+      [
+       "s:5",
+       -0.304
+      ]
+     ]
+    }
+   },
+   "LSO:premaster": {
+    "trainFiles": 324,
+    "dim": 188,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.936
+      ],
+      [
+       "s:7",
+       0.887
+      ],
+      [
+       "k:array",
+       0.814
+      ],
+      [
+       "r:local",
+       0.814
+      ],
+      [
+       "N:password",
+       0.616
+      ],
+      [
+       "N:key",
+       0.457
+      ],
+      [
+       "n:key",
+       0.457
+      ],
+      [
+       "n:buf",
+       0.296
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.814
+      ],
+      [
+       "r:param",
+       -0.814
+      ],
+      [
+       "k:pointer",
+       -0.814
+      ],
+      [
+       "n:hash",
+       -0.541
+      ],
+      [
+       "n:hex",
+       -0.477
+      ],
+      [
+       "t:const",
+       -0.389
+      ],
+      [
+       "k:const-pointee",
+       -0.389
+      ],
+      [
+       "n:digest",
+       -0.288
+      ]
+     ]
+    }
+   },
+   "LSO:privkey": {
+    "trainFiles": 324,
+    "dim": 181,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.939
+      ],
+      [
+       "s:7",
+       0.883
+      ],
+      [
+       "k:array",
+       0.858
+      ],
+      [
+       "r:local",
+       0.858
+      ],
+      [
+       "N:password",
+       0.613
+      ],
+      [
+       "N:key",
+       0.481
+      ],
+      [
+       "n:buf",
+       0.303
+      ],
+      [
+       "s:6",
+       0.252
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.858
+      ],
+      [
+       "r:param",
+       -0.858
+      ],
+      [
+       "k:pointer",
+       -0.858
+      ],
+      [
+       "n:hash",
+       -0.544
+      ],
+      [
+       "n:hex",
+       -0.481
+      ],
+      [
+       "t:const",
+       -0.294
+      ],
+      [
+       "k:const-pointee",
+       -0.294
+      ],
+      [
+       "n:digest",
+       -0.285
+      ]
+     ]
+    }
+   },
+   "LSO:pwverify": {
+    "trainFiles": 324,
+    "dim": 171,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.818
+      ],
+      [
+       "r:local",
+       0.818
+      ],
+      [
+       "s:6",
+       0.454
+      ],
+      [
+       "s:5",
+       0.364
+      ],
+      [
+       "N:key",
+       0.301
+      ],
+      [
+       "N:premaster",
+       0.193
+      ],
+      [
+       "n:premaster",
+       0.193
+      ],
+      [
+       "N:sk",
+       0.177
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.818
+      ],
+      [
+       "r:param",
+       -0.818
+      ],
+      [
+       "k:pointer",
+       -0.818
+      ],
+      [
+       "t:const",
+       -0.331
+      ],
+      [
+       "k:const-pointee",
+       -0.331
+      ],
+      [
+       "n:sig",
+       -0.174
+      ],
+      [
+       "N:sig",
+       -0.174
+      ],
+      [
+       "n:server",
+       -0.105
+      ]
+     ]
+    }
+   },
+   "LSO:seedphrase": {
+    "trainFiles": 324,
+    "dim": 195,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.892
+      ],
+      [
+       "k:array",
+       0.871
+      ],
+      [
+       "r:local",
+       0.871
+      ],
+      [
+       "s:7",
+       0.839
+      ],
+      [
+       "N:password",
+       0.586
+      ],
+      [
+       "N:key",
+       0.414
+      ],
+      [
+       "s:6",
+       0.353
+      ],
+      [
+       "n:buf",
+       0.286
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.871
+      ],
+      [
+       "r:param",
+       -0.871
+      ],
+      [
+       "k:pointer",
+       -0.871
+      ],
+      [
+       "n:hash",
+       -0.515
+      ],
+      [
+       "n:hex",
+       -0.446
+      ],
+      [
+       "t:const",
+       -0.33
+      ],
+      [
+       "k:const-pointee",
+       -0.33
+      ],
+      [
+       "s:5",
+       -0.304
+      ]
+     ]
+    }
+   },
+   "LSO:token": {
+    "trainFiles": 324,
+    "dim": 203,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.892
+      ],
+      [
+       "k:array",
+       0.871
+      ],
+      [
+       "r:local",
+       0.871
+      ],
+      [
+       "s:7",
+       0.839
+      ],
+      [
+       "N:password",
+       0.586
+      ],
+      [
+       "N:key",
+       0.414
+      ],
+      [
+       "s:6",
+       0.353
+      ],
+      [
+       "n:buf",
+       0.286
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.871
+      ],
+      [
+       "r:param",
+       -0.871
+      ],
+      [
+       "k:pointer",
+       -0.871
+      ],
+      [
+       "n:hash",
+       -0.515
+      ],
+      [
+       "n:hex",
+       -0.446
+      ],
+      [
+       "t:const",
+       -0.33
+      ],
+      [
+       "k:const-pointee",
+       -0.33
+      ],
+      [
+       "s:5",
+       -0.304
+      ]
+     ]
+    }
+   },
+   "LMO:fable": {
+    "trainFiles": 270,
+    "dim": 182,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.906
+      ],
+      [
+       "k:array",
+       0.872
+      ],
+      [
+       "r:local",
+       0.872
+      ],
+      [
+       "s:7",
+       0.838
+      ],
+      [
+       "N:password",
+       0.565
+      ],
+      [
+       "N:key",
+       0.418
+      ],
+      [
+       "s:6",
+       0.353
+      ],
+      [
+       "n:buf",
+       0.328
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.872
+      ],
+      [
+       "r:param",
+       -0.872
+      ],
+      [
+       "k:pointer",
+       -0.872
+      ],
+      [
+       "n:hash",
+       -0.597
+      ],
+      [
+       "n:hex",
+       -0.51
+      ],
+      [
+       "t:const",
+       -0.324
+      ],
+      [
+       "k:const-pointee",
+       -0.324
+      ],
+      [
+       "s:5",
+       -0.298
+      ]
+     ]
+    }
+   },
+   "LMO:haiku": {
+    "trainFiles": 270,
+    "dim": 187,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "k:array",
+       0.874
+      ],
+      [
+       "r:local",
+       0.874
+      ],
+      [
+       "s:7",
+       0.802
+      ],
+      [
+       "N:password",
+       0.695
+      ],
+      [
+       "n:password",
+       0.695
+      ],
+      [
+       "N:key",
+       0.409
+      ],
+      [
+       "s:6",
+       0.35
+      ],
+      [
+       "N:buf",
+       0.235
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.874
+      ],
+      [
+       "r:param",
+       -0.874
+      ],
+      [
+       "k:pointer",
+       -0.874
+      ],
+      [
+       "t:unsigned",
+       -0.495
+      ],
+      [
+       "t:const",
+       -0.355
+      ],
+      [
+       "k:const-pointee",
+       -0.355
+      ],
+      [
+       "n:hex",
+       -0.328
+      ],
+      [
+       "N:hex",
+       -0.328
+      ]
+     ]
+    }
+   },
+   "LMO:opus": {
+    "trainFiles": 270,
+    "dim": 137,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.918
+      ],
+      [
+       "k:array",
+       0.872
+      ],
+      [
+       "r:local",
+       0.872
+      ],
+      [
+       "s:7",
+       0.823
+      ],
+      [
+       "N:password",
+       0.581
+      ],
+      [
+       "N:key",
+       0.412
+      ],
+      [
+       "s:6",
+       0.358
+      ],
+      [
+       "n:buf",
+       0.302
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.872
+      ],
+      [
+       "r:param",
+       -0.872
+      ],
+      [
+       "k:pointer",
+       -0.872
+      ],
+      [
+       "n:hash",
+       -0.601
+      ],
+      [
+       "n:hex",
+       -0.507
+      ],
+      [
+       "t:const",
+       -0.324
+      ],
+      [
+       "k:const-pointee",
+       -0.324
+      ],
+      [
+       "N:hex",
+       -0.289
+      ]
+     ]
+    }
+   },
+   "LMO:sonnet": {
+    "trainFiles": 270,
+    "dim": 201,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.914
+      ],
+      [
+       "k:array",
+       0.86
+      ],
+      [
+       "r:local",
+       0.86
+      ],
+      [
+       "s:7",
+       0.842
+      ],
+      [
+       "N:password",
+       0.505
+      ],
+      [
+       "N:key",
+       0.404
+      ],
+      [
+       "s:6",
+       0.356
+      ],
+      [
+       "n:buffer",
+       0.273
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.86
+      ],
+      [
+       "r:param",
+       -0.86
+      ],
+      [
+       "k:pointer",
+       -0.86
+      ],
+      [
+       "n:hash",
+       -0.475
+      ],
+      [
+       "n:digest",
+       -0.367
+      ],
+      [
+       "N:digest",
+       -0.367
+      ],
+      [
+       "s:5",
+       -0.338
+      ],
+      [
+       "t:const",
+       -0.33
+      ]
+     ]
+    }
+   },
+   "LFO:E": {
+    "trainFiles": 240,
+    "dim": 182,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.915
+      ],
+      [
+       "k:array",
+       0.874
+      ],
+      [
+       "r:local",
+       0.874
+      ],
+      [
+       "s:7",
+       0.846
+      ],
+      [
+       "N:password",
+       0.591
+      ],
+      [
+       "N:key",
+       0.424
+      ],
+      [
+       "s:6",
+       0.349
+      ],
+      [
+       "n:buf",
+       0.343
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.874
+      ],
+      [
+       "r:param",
+       -0.874
+      ],
+      [
+       "k:pointer",
+       -0.874
+      ],
+      [
+       "n:hex",
+       -0.52
+      ],
+      [
+       "n:hash",
+       -0.472
+      ],
+      [
+       "t:const",
+       -0.324
+      ],
+      [
+       "k:const-pointee",
+       -0.324
+      ],
+      [
+       "s:5",
+       -0.298
+      ]
+     ]
+    }
+   },
+   "LFO:N": {
+    "trainFiles": 240,
+    "dim": 190,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "s:7",
+       0.905
+      ],
+      [
+       "k:array",
+       0.864
+      ],
+      [
+       "r:local",
+       0.864
+      ],
+      [
+       "n:password",
+       0.862
+      ],
+      [
+       "N:password",
+       0.526
+      ],
+      [
+       "N:key",
+       0.404
+      ],
+      [
+       "s:6",
+       0.353
+      ],
+      [
+       "n:buffer",
+       0.248
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.864
+      ],
+      [
+       "r:param",
+       -0.864
+      ],
+      [
+       "k:pointer",
+       -0.864
+      ],
+      [
+       "n:hash",
+       -0.464
+      ],
+      [
+       "s:5",
+       -0.352
+      ],
+      [
+       "t:const",
+       -0.343
+      ],
+      [
+       "k:const-pointee",
+       -0.343
+      ],
+      [
+       "n:digest",
+       -0.303
+      ]
+     ]
+    }
+   },
+   "LFO:S": {
+    "trainFiles": 240,
+    "dim": 151,
+    "trainLogLik": null,
+    "top": {
+     "positive": [
+      [
+       "n:password",
+       0.887
+      ],
+      [
+       "k:array",
+       0.869
+      ],
+      [
+       "r:local",
+       0.869
+      ],
+      [
+       "s:7",
+       0.771
+      ],
+      [
+       "N:password",
+       0.628
+      ],
+      [
+       "N:key",
+       0.407
+      ],
+      [
+       "s:6",
+       0.359
+      ],
+      [
+       "n:buf",
+       0.287
+      ]
+     ],
+     "negative": [
+      [
+       "s:none",
+       -0.869
+      ],
+      [
+       "r:param",
+       -0.869
+      ],
+      [
+       "k:pointer",
+       -0.869
+      ],
+      [
+       "n:hash",
+       -0.594
+      ],
+      [
+       "n:hex",
+       -0.502
+      ],
+      [
+       "t:const",
+       -0.329
+      ],
+      [
+       "k:const-pointee",
+       -0.329
+      ],
+      [
+       "N:hex",
+       -0.303
+      ]
+     ]
+    }
+   }
+  },
+  "A2": {
+   "LSO:aeskey": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.003,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.618
+      ],
+      [
+       "outExtIn",
+       0.417
+      ],
+      [
+       "log2Uses",
+       0.373
+      ],
+      [
+       "log2Bytes",
+       0.352
+      ],
+      [
+       "local",
+       0.259
+      ],
+      [
+       "isArray",
+       0.259
+      ],
+      [
+       "hasSize",
+       0.259
+      ],
+      [
+       "inCallRet",
+       0.245
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.353
+      ],
+      [
+       "isPointer",
+       -0.259
+      ],
+      [
+       "param",
+       -0.259
+      ],
+      [
+       "param*outExtIn",
+       -0.234
+      ],
+      [
+       "constPointee",
+       -0.227
+      ],
+      [
+       "outDefIn",
+       -0.221
+      ],
+      [
+       "returned",
+       -0.079
+      ],
+      [
+       "param*inExtOut",
+       -0.067
+      ]
+     ]
+    }
+   },
+   "LSO:dbpass": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.634
+      ],
+      [
+       "outExtIn",
+       0.43
+      ],
+      [
+       "log2Uses",
+       0.364
+      ],
+      [
+       "log2Bytes",
+       0.353
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.268
+      ],
+      [
+       "local",
+       0.257
+      ],
+      [
+       "isArray",
+       0.257
+      ],
+      [
+       "hasSize",
+       0.257
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.36
+      ],
+      [
+       "isPointer",
+       -0.257
+      ],
+      [
+       "param",
+       -0.257
+      ],
+      [
+       "outDefIn",
+       -0.227
+      ],
+      [
+       "param*outExtIn",
+       -0.226
+      ],
+      [
+       "constPointee",
+       -0.219
+      ],
+      [
+       "returned",
+       -0.086
+      ],
+      [
+       "param*inExtOut",
+       -0.072
+      ]
+     ]
+    }
+   },
+   "LSO:hmackey": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.631
+      ],
+      [
+       "outExtIn",
+       0.428
+      ],
+      [
+       "log2Uses",
+       0.368
+      ],
+      [
+       "log2Bytes",
+       0.355
+      ],
+      [
+       "local",
+       0.26
+      ],
+      [
+       "isArray",
+       0.26
+      ],
+      [
+       "hasSize",
+       0.26
+      ],
+      [
+       "inCallRet",
+       0.251
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.359
+      ],
+      [
+       "isPointer",
+       -0.26
+      ],
+      [
+       "param",
+       -0.26
+      ],
+      [
+       "param*outExtIn",
+       -0.235
+      ],
+      [
+       "constPointee",
+       -0.229
+      ],
+      [
+       "outDefIn",
+       -0.228
+      ],
+      [
+       "returned",
+       -0.084
+      ],
+      [
+       "param*inExtOut",
+       -0.065
+      ]
+     ]
+    }
+   },
+   "LSO:otpsecret": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.628
+      ],
+      [
+       "outExtIn",
+       0.419
+      ],
+      [
+       "log2Uses",
+       0.358
+      ],
+      [
+       "log2Bytes",
+       0.357
+      ],
+      [
+       "local",
+       0.264
+      ],
+      [
+       "isArray",
+       0.264
+      ],
+      [
+       "hasSize",
+       0.264
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.254
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.352
+      ],
+      [
+       "isPointer",
+       -0.264
+      ],
+      [
+       "param",
+       -0.264
+      ],
+      [
+       "param*outExtIn",
+       -0.233
+      ],
+      [
+       "constPointee",
+       -0.225
+      ],
+      [
+       "outDefIn",
+       -0.22
+      ],
+      [
+       "returned",
+       -0.08
+      ],
+      [
+       "param*inExtOut",
+       -0.074
+      ]
+     ]
+    }
+   },
+   "LSO:pinpad": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.003,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.62
+      ],
+      [
+       "outExtIn",
+       0.406
+      ],
+      [
+       "log2Uses",
+       0.362
+      ],
+      [
+       "log2Bytes",
+       0.344
+      ],
+      [
+       "local",
+       0.262
+      ],
+      [
+       "isArray",
+       0.262
+      ],
+      [
+       "hasSize",
+       0.262
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.257
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.341
+      ],
+      [
+       "isPointer",
+       -0.262
+      ],
+      [
+       "param",
+       -0.262
+      ],
+      [
+       "param*outExtIn",
+       -0.226
+      ],
+      [
+       "constPointee",
+       -0.222
+      ],
+      [
+       "outDefIn",
+       -0.219
+      ],
+      [
+       "returned",
+       -0.083
+      ],
+      [
+       "param*inExtOut",
+       -0.068
+      ]
+     ]
+    }
+   },
+   "LSO:premaster": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.629
+      ],
+      [
+       "outExtIn",
+       0.419
+      ],
+      [
+       "log2Uses",
+       0.363
+      ],
+      [
+       "log2Bytes",
+       0.356
+      ],
+      [
+       "local",
+       0.263
+      ],
+      [
+       "isArray",
+       0.263
+      ],
+      [
+       "hasSize",
+       0.263
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.248
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.359
+      ],
+      [
+       "isPointer",
+       -0.263
+      ],
+      [
+       "param",
+       -0.263
+      ],
+      [
+       "param*outExtIn",
+       -0.244
+      ],
+      [
+       "constPointee",
+       -0.24
+      ],
+      [
+       "outDefIn",
+       -0.227
+      ],
+      [
+       "returned",
+       -0.08
+      ],
+      [
+       "param*inExtOut",
+       -0.05
+      ]
+     ]
+    }
+   },
+   "LSO:privkey": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.62
+      ],
+      [
+       "outExtIn",
+       0.428
+      ],
+      [
+       "log2Uses",
+       0.359
+      ],
+      [
+       "log2Bytes",
+       0.344
+      ],
+      [
+       "local",
+       0.258
+      ],
+      [
+       "isArray",
+       0.258
+      ],
+      [
+       "hasSize",
+       0.258
+      ],
+      [
+       "inCallRet",
+       0.249
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.359
+      ],
+      [
+       "isPointer",
+       -0.258
+      ],
+      [
+       "param",
+       -0.258
+      ],
+      [
+       "param*outExtIn",
+       -0.238
+      ],
+      [
+       "constPointee",
+       -0.227
+      ],
+      [
+       "outDefIn",
+       -0.224
+      ],
+      [
+       "returned",
+       -0.081
+      ],
+      [
+       "param*inExtOut",
+       -0.073
+      ]
+     ]
+    }
+   },
+   "LSO:pwverify": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0015,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.312
+      ],
+      [
+       "local",
+       0.307
+      ],
+      [
+       "isArray",
+       0.307
+      ],
+      [
+       "hasSize",
+       0.307
+      ],
+      [
+       "log2Bytes",
+       0.301
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.251
+      ],
+      [
+       "local*inExtOut",
+       0.244
+      ],
+      [
+       "log2Uses",
+       0.233
+      ]
+     ],
+     "negative": [
+      [
+       "isPointer",
+       -0.307
+      ],
+      [
+       "param",
+       -0.307
+      ],
+      [
+       "param*outExtIn",
+       -0.199
+      ],
+      [
+       "constPointee",
+       -0.199
+      ],
+      [
+       "param*inExtOut",
+       -0.143
+      ],
+      [
+       "downstreamOfLocal",
+       -0.143
+      ],
+      [
+       "isOutParam",
+       -0.143
+      ],
+      [
+       "upstreamOfLocal",
+       -0.088
+      ]
+     ]
+    }
+   },
+   "LSO:seedphrase": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.0029,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.612
+      ],
+      [
+       "outExtIn",
+       0.401
+      ],
+      [
+       "log2Bytes",
+       0.367
+      ],
+      [
+       "log2Uses",
+       0.359
+      ],
+      [
+       "local",
+       0.257
+      ],
+      [
+       "isArray",
+       0.257
+      ],
+      [
+       "hasSize",
+       0.257
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.254
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.34
+      ],
+      [
+       "isPointer",
+       -0.257
+      ],
+      [
+       "param",
+       -0.257
+      ],
+      [
+       "param*outExtIn",
+       -0.222
+      ],
+      [
+       "constPointee",
+       -0.218
+      ],
+      [
+       "outDefIn",
+       -0.214
+      ],
+      [
+       "returned",
+       -0.082
+      ],
+      [
+       "param*inExtOut",
+       -0.067
+      ]
+     ]
+    }
+   },
+   "LSO:token": {
+    "trainFiles": 324,
+    "dim": 28,
+    "trainLogLik": -0.003,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.605
+      ],
+      [
+       "outExtIn",
+       0.412
+      ],
+      [
+       "log2Uses",
+       0.356
+      ],
+      [
+       "log2Bytes",
+       0.351
+      ],
+      [
+       "local",
+       0.265
+      ],
+      [
+       "isArray",
+       0.265
+      ],
+      [
+       "hasSize",
+       0.265
+      ],
+      [
+       "inCallRet",
+       0.252
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.344
+      ],
+      [
+       "isPointer",
+       -0.265
+      ],
+      [
+       "param",
+       -0.265
+      ],
+      [
+       "param*outExtIn",
+       -0.23
+      ],
+      [
+       "constPointee",
+       -0.225
+      ],
+      [
+       "outDefIn",
+       -0.207
+      ],
+      [
+       "returned",
+       -0.086
+      ],
+      [
+       "param*inExtOut",
+       -0.068
+      ]
+     ]
+    }
+   },
+   "LMO:fable": {
+    "trainFiles": 270,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.632
+      ],
+      [
+       "outExtIn",
+       0.427
+      ],
+      [
+       "log2Uses",
+       0.359
+      ],
+      [
+       "log2Bytes",
+       0.357
+      ],
+      [
+       "local",
+       0.261
+      ],
+      [
+       "isArray",
+       0.261
+      ],
+      [
+       "hasSize",
+       0.261
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.249
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.356
+      ],
+      [
+       "isPointer",
+       -0.261
+      ],
+      [
+       "param",
+       -0.261
+      ],
+      [
+       "param*outExtIn",
+       -0.232
+      ],
+      [
+       "constPointee",
+       -0.227
+      ],
+      [
+       "outDefIn",
+       -0.22
+      ],
+      [
+       "returned",
+       -0.088
+      ],
+      [
+       "param*inExtOut",
+       -0.066
+      ]
+     ]
+    }
+   },
+   "LMO:haiku": {
+    "trainFiles": 270,
+    "dim": 28,
+    "trainLogLik": -0.0028,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.576
+      ],
+      [
+       "log2Uses",
+       0.382
+      ],
+      [
+       "outExtIn",
+       0.381
+      ],
+      [
+       "log2Bytes",
+       0.341
+      ],
+      [
+       "local",
+       0.259
+      ],
+      [
+       "isArray",
+       0.259
+      ],
+      [
+       "hasSize",
+       0.259
+      ],
+      [
+       "inLibOut",
+       0.253
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.311
+      ],
+      [
+       "isPointer",
+       -0.259
+      ],
+      [
+       "param",
+       -0.259
+      ],
+      [
+       "param*outExtIn",
+       -0.223
+      ],
+      [
+       "constPointee",
+       -0.217
+      ],
+      [
+       "outDefIn",
+       -0.21
+      ],
+      [
+       "param*inExtOut",
+       -0.074
+      ],
+      [
+       "isOutParam",
+       -0.074
+      ]
+     ]
+    }
+   },
+   "LMO:opus": {
+    "trainFiles": 270,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.628
+      ],
+      [
+       "outExtIn",
+       0.425
+      ],
+      [
+       "log2Uses",
+       0.364
+      ],
+      [
+       "log2Bytes",
+       0.354
+      ],
+      [
+       "local",
+       0.261
+      ],
+      [
+       "isArray",
+       0.261
+      ],
+      [
+       "hasSize",
+       0.261
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.25
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.363
+      ],
+      [
+       "isPointer",
+       -0.261
+      ],
+      [
+       "param",
+       -0.261
+      ],
+      [
+       "param*outExtIn",
+       -0.231
+      ],
+      [
+       "constPointee",
+       -0.226
+      ],
+      [
+       "outDefIn",
+       -0.208
+      ],
+      [
+       "returned",
+       -0.083
+      ],
+      [
+       "param*inExtOut",
+       -0.066
+      ]
+     ]
+    }
+   },
+   "LMO:sonnet": {
+    "trainFiles": 270,
+    "dim": 28,
+    "trainLogLik": -0.0029,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.591
+      ],
+      [
+       "outExtIn",
+       0.384
+      ],
+      [
+       "log2Bytes",
+       0.353
+      ],
+      [
+       "log2Uses",
+       0.332
+      ],
+      [
+       "local",
+       0.271
+      ],
+      [
+       "isArray",
+       0.271
+      ],
+      [
+       "hasSize",
+       0.271
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.256
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.343
+      ],
+      [
+       "isPointer",
+       -0.271
+      ],
+      [
+       "param",
+       -0.271
+      ],
+      [
+       "outDefIn",
+       -0.245
+      ],
+      [
+       "param*outExtIn",
+       -0.237
+      ],
+      [
+       "constPointee",
+       -0.231
+      ],
+      [
+       "param*inExtOut",
+       -0.073
+      ],
+      [
+       "isOutParam",
+       -0.073
+      ]
+     ]
+    }
+   },
+   "LFO:E": {
+    "trainFiles": 240,
+    "dim": 28,
+    "trainLogLik": -0.0029,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.602
+      ],
+      [
+       "outExtIn",
+       0.399
+      ],
+      [
+       "log2Uses",
+       0.382
+      ],
+      [
+       "log2Bytes",
+       0.347
+      ],
+      [
+       "local",
+       0.262
+      ],
+      [
+       "isArray",
+       0.262
+      ],
+      [
+       "hasSize",
+       0.262
+      ],
+      [
+       "inCallRet",
+       0.251
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.346
+      ],
+      [
+       "isPointer",
+       -0.262
+      ],
+      [
+       "param",
+       -0.262
+      ],
+      [
+       "outDefIn",
+       -0.247
+      ],
+      [
+       "param*outExtIn",
+       -0.23
+      ],
+      [
+       "constPointee",
+       -0.224
+      ],
+      [
+       "returned",
+       -0.091
+      ],
+      [
+       "param*inExtOut",
+       -0.071
+      ]
+     ]
+    }
+   },
+   "LFO:N": {
+    "trainFiles": 240,
+    "dim": 28,
+    "trainLogLik": -0.0029,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.589
+      ],
+      [
+       "outExtIn",
+       0.385
+      ],
+      [
+       "log2Bytes",
+       0.358
+      ],
+      [
+       "log2Uses",
+       0.329
+      ],
+      [
+       "local",
+       0.269
+      ],
+      [
+       "isArray",
+       0.269
+      ],
+      [
+       "hasSize",
+       0.269
+      ],
+      [
+       "outLibIn",
+       0.259
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.302
+      ],
+      [
+       "isPointer",
+       -0.269
+      ],
+      [
+       "param",
+       -0.269
+      ],
+      [
+       "outDefIn",
+       -0.233
+      ],
+      [
+       "param*outExtIn",
+       -0.231
+      ],
+      [
+       "constPointee",
+       -0.227
+      ],
+      [
+       "param*inExtOut",
+       -0.076
+      ],
+      [
+       "isOutParam",
+       -0.076
+      ]
+     ]
+    }
+   },
+   "LFO:S": {
+    "trainFiles": 240,
+    "dim": 28,
+    "trainLogLik": -0.0031,
+    "top": {
+     "positive": [
+      [
+       "local*outExtIn",
+       0.626
+      ],
+      [
+       "outExtIn",
+       0.423
+      ],
+      [
+       "log2Uses",
+       0.362
+      ],
+      [
+       "log2Bytes",
+       0.349
+      ],
+      [
+       "local",
+       0.259
+      ],
+      [
+       "isArray",
+       0.259
+      ],
+      [
+       "hasSize",
+       0.259
+      ],
+      [
+       "inExtOut*outExtIn",
+       0.249
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.376
+      ],
+      [
+       "isPointer",
+       -0.259
+      ],
+      [
+       "param",
+       -0.259
+      ],
+      [
+       "param*outExtIn",
+       -0.231
+      ],
+      [
+       "constPointee",
+       -0.227
+      ],
+      [
+       "outDefIn",
+       -0.175
+      ],
+      [
+       "returned",
+       -0.09
+      ],
+      [
+       "param*inExtOut",
+       -0.063
+      ]
+     ]
+    }
+   }
+  },
+  "A2nx": {
+   "LSO:aeskey": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0045,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.528
+      ],
+      [
+       "log2Bytes",
+       0.416
+      ],
+      [
+       "local*outBodilessIn",
+       0.405
+      ],
+      [
+       "inCallRet",
+       0.352
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.323
+      ],
+      [
+       "upstreamOfLocal",
+       0.276
+      ],
+      [
+       "outBodilessIn",
+       0.237
+      ],
+      [
+       "local",
+       0.229
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.667
+      ],
+      [
+       "isPointer",
+       -0.229
+      ],
+      [
+       "param",
+       -0.229
+      ],
+      [
+       "outDefIn",
+       -0.217
+      ],
+      [
+       "param*outBodilessIn",
+       -0.215
+      ],
+      [
+       "constPointee",
+       -0.209
+      ],
+      [
+       "returned",
+       -0.12
+      ],
+      [
+       "param*inBodilessOut",
+       -0.049
+      ]
+     ]
+    }
+   },
+   "LSO:dbpass": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0045,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.537
+      ],
+      [
+       "log2Bytes",
+       0.423
+      ],
+      [
+       "local*outBodilessIn",
+       0.413
+      ],
+      [
+       "inCallRet",
+       0.354
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.332
+      ],
+      [
+       "upstreamOfLocal",
+       0.245
+      ],
+      [
+       "outBodilessIn",
+       0.241
+      ],
+      [
+       "local",
+       0.229
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.666
+      ],
+      [
+       "isPointer",
+       -0.229
+      ],
+      [
+       "param",
+       -0.229
+      ],
+      [
+       "outDefIn",
+       -0.223
+      ],
+      [
+       "param*outBodilessIn",
+       -0.212
+      ],
+      [
+       "constPointee",
+       -0.206
+      ],
+      [
+       "returned",
+       -0.129
+      ],
+      [
+       "param*inBodilessOut",
+       -0.053
+      ]
+     ]
+    }
+   },
+   "LSO:hmackey": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0045,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.529
+      ],
+      [
+       "log2Bytes",
+       0.415
+      ],
+      [
+       "local*outBodilessIn",
+       0.411
+      ],
+      [
+       "inCallRet",
+       0.355
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.329
+      ],
+      [
+       "outBodilessIn",
+       0.244
+      ],
+      [
+       "upstreamOfLocal",
+       0.24
+      ],
+      [
+       "local",
+       0.225
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.675
+      ],
+      [
+       "outDefIn",
+       -0.226
+      ],
+      [
+       "isPointer",
+       -0.225
+      ],
+      [
+       "param",
+       -0.225
+      ],
+      [
+       "param*outBodilessIn",
+       -0.214
+      ],
+      [
+       "constPointee",
+       -0.209
+      ],
+      [
+       "returned",
+       -0.128
+      ],
+      [
+       "param*inBodilessOut",
+       -0.044
+      ]
+     ]
+    }
+   },
+   "LSO:otpsecret": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0045,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.522
+      ],
+      [
+       "log2Bytes",
+       0.422
+      ],
+      [
+       "local*outBodilessIn",
+       0.405
+      ],
+      [
+       "inCallRet",
+       0.353
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.324
+      ],
+      [
+       "upstreamOfLocal",
+       0.28
+      ],
+      [
+       "outBodilessIn",
+       0.234
+      ],
+      [
+       "local",
+       0.23
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.663
+      ],
+      [
+       "isPointer",
+       -0.23
+      ],
+      [
+       "param",
+       -0.23
+      ],
+      [
+       "outDefIn",
+       -0.216
+      ],
+      [
+       "param*outBodilessIn",
+       -0.211
+      ],
+      [
+       "constPointee",
+       -0.205
+      ],
+      [
+       "returned",
+       -0.12
+      ],
+      [
+       "param*inBodilessOut",
+       -0.055
+      ]
+     ]
+    }
+   },
+   "LSO:pinpad": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0044,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.521
+      ],
+      [
+       "local*outBodilessIn",
+       0.408
+      ],
+      [
+       "log2Bytes",
+       0.404
+      ],
+      [
+       "inCallRet",
+       0.344
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.331
+      ],
+      [
+       "upstreamOfLocal",
+       0.239
+      ],
+      [
+       "local",
+       0.232
+      ],
+      [
+       "isArray",
+       0.232
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.635
+      ],
+      [
+       "isPointer",
+       -0.232
+      ],
+      [
+       "param",
+       -0.232
+      ],
+      [
+       "outDefIn",
+       -0.216
+      ],
+      [
+       "param*outBodilessIn",
+       -0.209
+      ],
+      [
+       "constPointee",
+       -0.205
+      ],
+      [
+       "returned",
+       -0.125
+      ],
+      [
+       "param*inBodilessOut",
+       -0.051
+      ]
+     ]
+    }
+   },
+   "LSO:premaster": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0044,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.508
+      ],
+      [
+       "local*outBodilessIn",
+       0.414
+      ],
+      [
+       "log2Bytes",
+       0.413
+      ],
+      [
+       "inCallRet",
+       0.35
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.333
+      ],
+      [
+       "outBodilessIn",
+       0.239
+      ],
+      [
+       "upstreamOfLocal",
+       0.235
+      ],
+      [
+       "local",
+       0.233
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.671
+      ],
+      [
+       "isPointer",
+       -0.233
+      ],
+      [
+       "param",
+       -0.233
+      ],
+      [
+       "param*outBodilessIn",
+       -0.225
+      ],
+      [
+       "outDefIn",
+       -0.223
+      ],
+      [
+       "constPointee",
+       -0.221
+      ],
+      [
+       "returned",
+       -0.125
+      ],
+      [
+       "param*inBodilessOut",
+       -0.034
+      ]
+     ]
+    }
+   },
+   "LSO:privkey": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0045,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.525
+      ],
+      [
+       "log2Bytes",
+       0.408
+      ],
+      [
+       "local*outBodilessIn",
+       0.405
+      ],
+      [
+       "inCallRet",
+       0.358
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.32
+      ],
+      [
+       "upstreamOfLocal",
+       0.263
+      ],
+      [
+       "outBodilessIn",
+       0.243
+      ],
+      [
+       "local",
+       0.225
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.668
+      ],
+      [
+       "isPointer",
+       -0.225
+      ],
+      [
+       "param",
+       -0.225
+      ],
+      [
+       "outDefIn",
+       -0.219
+      ],
+      [
+       "param*outBodilessIn",
+       -0.217
+      ],
+      [
+       "constPointee",
+       -0.209
+      ],
+      [
+       "returned",
+       -0.123
+      ],
+      [
+       "param*inBodilessOut",
+       -0.052
+      ]
+     ]
+    }
+   },
+   "LSO:pwverify": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0014,
+    "top": {
+     "positive": [
+      [
+       "local*outBodilessIn",
+       0.287
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.287
+      ],
+      [
+       "local",
+       0.287
+      ],
+      [
+       "isArray",
+       0.287
+      ],
+      [
+       "hasSize",
+       0.287
+      ],
+      [
+       "local*inBodilessOut",
+       0.287
+      ],
+      [
+       "log2Bytes",
+       0.276
+      ],
+      [
+       "log2Uses",
+       0.217
+      ]
+     ],
+     "negative": [
+      [
+       "isPointer",
+       -0.287
+      ],
+      [
+       "param",
+       -0.287
+      ],
+      [
+       "param*outBodilessIn",
+       -0.182
+      ],
+      [
+       "constPointee",
+       -0.182
+      ],
+      [
+       "param*inBodilessOut",
+       -0.137
+      ],
+      [
+       "downstreamOfLocal",
+       -0.137
+      ],
+      [
+       "isOutParam",
+       -0.137
+      ],
+      [
+       "upstreamOfLocal",
+       -0.092
+      ]
+     ]
+    }
+   },
+   "LSO:seedphrase": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0043,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.517
+      ],
+      [
+       "log2Bytes",
+       0.431
+      ],
+      [
+       "local*outBodilessIn",
+       0.403
+      ],
+      [
+       "inCallRet",
+       0.343
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.326
+      ],
+      [
+       "upstreamOfLocal",
+       0.24
+      ],
+      [
+       "outBodilessIn",
+       0.229
+      ],
+      [
+       "local",
+       0.228
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.627
+      ],
+      [
+       "isPointer",
+       -0.228
+      ],
+      [
+       "param",
+       -0.228
+      ],
+      [
+       "outDefIn",
+       -0.214
+      ],
+      [
+       "param*outBodilessIn",
+       -0.206
+      ],
+      [
+       "constPointee",
+       -0.201
+      ],
+      [
+       "returned",
+       -0.124
+      ],
+      [
+       "param*inBodilessOut",
+       -0.05
+      ]
+     ]
+    }
+   },
+   "LSO:token": {
+    "trainFiles": 324,
+    "dim": 26,
+    "trainLogLik": -0.0044,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.517
+      ],
+      [
+       "log2Bytes",
+       0.41
+      ],
+      [
+       "local*outBodilessIn",
+       0.407
+      ],
+      [
+       "inCallRet",
+       0.345
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.33
+      ],
+      [
+       "upstreamOfLocal",
+       0.24
+      ],
+      [
+       "local",
+       0.232
+      ],
+      [
+       "isArray",
+       0.232
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.637
+      ],
+      [
+       "isPointer",
+       -0.232
+      ],
+      [
+       "param",
+       -0.232
+      ],
+      [
+       "outDefIn",
+       -0.217
+      ],
+      [
+       "param*outBodilessIn",
+       -0.21
+      ],
+      [
+       "constPointee",
+       -0.205
+      ],
+      [
+       "returned",
+       -0.124
+      ],
+      [
+       "param*inBodilessOut",
+       -0.051
+      ]
+     ]
+    }
+   },
+   "LMO:fable": {
+    "trainFiles": 270,
+    "dim": 26,
+    "trainLogLik": -0.0045,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.512
+      ],
+      [
+       "log2Bytes",
+       0.418
+      ],
+      [
+       "local*outBodilessIn",
+       0.418
+      ],
+      [
+       "inCallRet",
+       0.354
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.34
+      ],
+      [
+       "outBodilessIn",
+       0.249
+      ],
+      [
+       "local",
+       0.227
+      ],
+      [
+       "isArray",
+       0.227
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.667
+      ],
+      [
+       "isPointer",
+       -0.227
+      ],
+      [
+       "param",
+       -0.227
+      ],
+      [
+       "outDefIn",
+       -0.225
+      ],
+      [
+       "param*outBodilessIn",
+       -0.21
+      ],
+      [
+       "constPointee",
+       -0.206
+      ],
+      [
+       "returned",
+       -0.138
+      ],
+      [
+       "param*inBodilessOut",
+       -0.048
+      ]
+     ]
+    }
+   },
+   "LMO:haiku": {
+    "trainFiles": 270,
+    "dim": 26,
+    "trainLogLik": -0.0039,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.559
+      ],
+      [
+       "local*outBodilessIn",
+       0.392
+      ],
+      [
+       "log2Bytes",
+       0.38
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.365
+      ],
+      [
+       "upstreamOfLocal",
+       0.277
+      ],
+      [
+       "outBodilessIn",
+       0.232
+      ],
+      [
+       "local",
+       0.221
+      ],
+      [
+       "isArray",
+       0.221
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.573
+      ],
+      [
+       "isPointer",
+       -0.221
+      ],
+      [
+       "param",
+       -0.221
+      ],
+      [
+       "outDefIn",
+       -0.203
+      ],
+      [
+       "param*outBodilessIn",
+       -0.198
+      ],
+      [
+       "constPointee",
+       -0.194
+      ],
+      [
+       "returned",
+       -0.093
+      ],
+      [
+       "param*inBodilessOut",
+       -0.053
+      ]
+     ]
+    }
+   },
+   "LMO:opus": {
+    "trainFiles": 270,
+    "dim": 26,
+    "trainLogLik": -0.0046,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.539
+      ],
+      [
+       "log2Bytes",
+       0.423
+      ],
+      [
+       "local*outBodilessIn",
+       0.395
+      ],
+      [
+       "inCallRet",
+       0.344
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.322
+      ],
+      [
+       "upstreamOfLocal",
+       0.251
+      ],
+      [
+       "local",
+       0.23
+      ],
+      [
+       "isArray",
+       0.23
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.691
+      ],
+      [
+       "isPointer",
+       -0.23
+      ],
+      [
+       "param",
+       -0.23
+      ],
+      [
+       "param*outBodilessIn",
+       -0.213
+      ],
+      [
+       "outDefIn",
+       -0.21
+      ],
+      [
+       "constPointee",
+       -0.209
+      ],
+      [
+       "returned",
+       -0.123
+      ],
+      [
+       "param*inBodilessOut",
+       -0.048
+      ]
+     ]
+    }
+   },
+   "LMO:sonnet": {
+    "trainFiles": 270,
+    "dim": 26,
+    "trainLogLik": -0.0039,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.417
+      ],
+      [
+       "local*outBodilessIn",
+       0.413
+      ],
+      [
+       "log2Bytes",
+       0.4
+      ],
+      [
+       "inCallRet",
+       0.385
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.32
+      ],
+      [
+       "local",
+       0.246
+      ],
+      [
+       "isArray",
+       0.246
+      ],
+      [
+       "hasSize",
+       0.246
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.565
+      ],
+      [
+       "isPointer",
+       -0.246
+      ],
+      [
+       "param",
+       -0.246
+      ],
+      [
+       "outDefIn",
+       -0.236
+      ],
+      [
+       "param*outBodilessIn",
+       -0.222
+      ],
+      [
+       "constPointee",
+       -0.217
+      ],
+      [
+       "returned",
+       -0.094
+      ],
+      [
+       "param*inBodilessOut",
+       -0.058
+      ]
+     ]
+    }
+   },
+   "LFO:E": {
+    "trainFiles": 240,
+    "dim": 26,
+    "trainLogLik": -0.0042,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.569
+      ],
+      [
+       "log2Bytes",
+       0.406
+      ],
+      [
+       "local*outBodilessIn",
+       0.382
+      ],
+      [
+       "inCallRet",
+       0.354
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.309
+      ],
+      [
+       "upstreamOfLocal",
+       0.254
+      ],
+      [
+       "local",
+       0.239
+      ],
+      [
+       "isArray",
+       0.239
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.63
+      ],
+      [
+       "isPointer",
+       -0.239
+      ],
+      [
+       "param",
+       -0.239
+      ],
+      [
+       "outDefIn",
+       -0.232
+      ],
+      [
+       "param*outBodilessIn",
+       -0.218
+      ],
+      [
+       "constPointee",
+       -0.213
+      ],
+      [
+       "returned",
+       -0.131
+      ],
+      [
+       "param*inBodilessOut",
+       -0.055
+      ]
+     ]
+    }
+   },
+   "LFO:N": {
+    "trainFiles": 240,
+    "dim": 26,
+    "trainLogLik": -0.0035,
+    "top": {
+     "positive": [
+      [
+       "local*outBodilessIn",
+       0.469
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.428
+      ],
+      [
+       "log2Bytes",
+       0.366
+      ],
+      [
+       "log2Uses",
+       0.345
+      ],
+      [
+       "outBodilessIn",
+       0.313
+      ],
+      [
+       "inCallRet",
+       0.236
+      ],
+      [
+       "local",
+       0.222
+      ],
+      [
+       "isArray",
+       0.222
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.463
+      ],
+      [
+       "outDefIn",
+       -0.253
+      ],
+      [
+       "isPointer",
+       -0.222
+      ],
+      [
+       "param",
+       -0.222
+      ],
+      [
+       "param*outBodilessIn",
+       -0.196
+      ],
+      [
+       "constPointee",
+       -0.191
+      ],
+      [
+       "param*inBodilessOut",
+       -0.058
+      ],
+      [
+       "isOutParam",
+       -0.058
+      ]
+     ]
+    }
+   },
+   "LFO:S": {
+    "trainFiles": 240,
+    "dim": 26,
+    "trainLogLik": -0.0046,
+    "top": {
+     "positive": [
+      [
+       "log2Uses",
+       0.546
+      ],
+      [
+       "log2Bytes",
+       0.424
+      ],
+      [
+       "local*outBodilessIn",
+       0.384
+      ],
+      [
+       "inCallRet",
+       0.346
+      ],
+      [
+       "inBodilessOut*outBodilessIn",
+       0.309
+      ],
+      [
+       "upstreamOfLocal",
+       0.252
+      ],
+      [
+       "local",
+       0.228
+      ],
+      [
+       "isArray",
+       0.228
+      ]
+     ],
+     "negative": [
+      [
+       "downstreamOfLocal",
+       -0.716
+      ],
+      [
+       "isPointer",
+       -0.228
+      ],
+      [
+       "param",
+       -0.228
+      ],
+      [
+       "param*outBodilessIn",
+       -0.212
+      ],
+      [
+       "constPointee",
+       -0.209
+      ],
+      [
+       "outDefIn",
+       -0.179
+      ],
+      [
+       "returned",
+       -0.124
+      ],
+      [
+       "param*inBodilessOut",
+       -0.046
+      ]
+     ]
+    }
+   }
+  }
+ },
+ "verdicts": {
+  "successA2": {
+   "pooledThreePlus": {
+    "value": 1,
+    "num": 180,
+    "den": 180,
+    "threshold": 0.9,
+    "pass": true
+   },
+   "worstScenarioThreePlus": {
+    "value": 1,
+    "fold": "aeskey",
+    "num": 36,
+    "den": 36,
+    "threshold": 0.75,
+    "pass": true
+   },
+   "worstVsA0": {
+    "primary": "A2 worst scenario vs A0 worst scenario (both on the 3+ metric)",
+    "a2Worst": 1,
+    "a0Worst": 0,
+    "bar": 0.1,
+    "pass": true,
+    "otherReadings": {
+     "a0OnTheSameFold": {
+      "a0": 0,
+      "pass": true
+     },
+     "a0Pooled": {
+      "a0": 0.5667,
+      "pass": true
+     }
+    }
+   },
+   "worstScenarioAllFiles": {
+    "fold": "aeskey",
+    "top1": 1,
+    "n": 36,
+    "hit": 36
+   }
+  },
+  "refuteIdea8a": {
+   "rule": "A1 below A0 (strictly) in >= 3 of 10 leave-scenario-out folds, all files per fold (the 3+ metric exists in only 5 folds; reported beside)",
+   "foldsBelowAll": [
+    "pwverify"
+   ],
+   "countAll": 1,
+   "refutedAll": false,
+   "foldsBelowThreePlus": [
+    "pwverify"
+   ],
+   "countThreePlus": 1
+  },
+  "refuteStructure": {
+   "rule": "A2 below A0, leave-scenario-out pooled 3+ top-1 (primary); worst fold beside",
+   "a2": 1,
+   "a0": 0.5667,
+   "refuted": false,
+   "worstFold": {
+    "a2": 1,
+    "a0": 0,
+    "refuted": false
+   }
+  },
+  "leaveModelOutA1": {
+   "withCallee": {
+    "all": {
+     "n": 360,
+     "hit": 360,
+     "abstain": 0,
+     "top1": 1,
+     "random": 0.5533
+    },
+    "threePlus": {
+     "n": 180,
+     "hit": 180,
+     "abstain": 0,
+     "top1": 1,
+     "random": 0.3067
+    }
+   },
+   "withoutCallee": {
+    "all": {
+     "n": 360,
+     "hit": 360,
+     "abstain": 0,
+     "top1": 1,
+     "random": 0.5533
+    },
+    "threePlus": {
+     "n": 180,
+     "hit": 180,
+     "abstain": 0,
+     "top1": 1,
+     "random": 0.3067
+    }
+   },
+   "worstWith": {
+    "fold": "fable",
+    "top1": 1,
+    "n": 45,
+    "hit": 45
+   },
+   "worstWithout": {
+    "fold": "fable",
+    "top1": 1,
+    "n": 45,
+    "hit": 45
+   }
+  },
+  "t4HeldOutReading": {
+   "what": "prereg: T4 held-out reading IS the leave-scenario-out worst fold",
+   "A2": {
+    "fold": "aeskey",
+    "top1": 1,
+    "n": 36,
+    "hit": 36
+   },
+   "A1": {
+    "fold": "pwverify",
+    "top1": 0.0556,
+    "n": 36,
+    "hit": 2
+   },
+   "A1nc": {
+    "fold": "pwverify",
+    "top1": 0,
+    "n": 36,
+    "hit": 0
+   },
+   "A0": {
+    "fold": "aeskey",
+    "top1": 0,
+    "n": 36,
+    "hit": 0
+   },
+   "A2r": {
+    "fold": "aeskey",
+    "top1": 1,
+    "n": 36,
+    "hit": 36
+   },
+   "A2nxPostHoc": {
+    "fold": "pwverify",
+    "top1": 0.9444,
+    "n": 36,
+    "hit": 34
+   }
+  },
+  "ablationA2nxPostHoc": {
+   "LSO": {
+    "all": {
+     "n": 360,
+     "hit": 358,
+     "abstain": 0,
+     "top1": 0.9944,
+     "random": 0.5533
+    },
+    "threePlus": {
+     "n": 180,
+     "hit": 178,
+     "abstain": 0,
+     "top1": 0.9889,
+     "random": 0.3067
+    }
+   },
+   "worst": {
+    "fold": "pwverify",
+    "top1": 0.9444,
+    "n": 36,
+    "hit": 34
+   },
+   "worstAll": {
+    "fold": "pwverify",
+    "top1": 0.9444,
+    "n": 36,
+    "hit": 34
+   }
+  }
+ },
+ "rowsFile": {
+  "name": "rank-rows.jsonl",
+  "rows": 14378,
+  "sha256": "6de635761583970967be5c36ec39ed0a2a2c50ea54e67b30878209b06692f87a"
+ }
+}

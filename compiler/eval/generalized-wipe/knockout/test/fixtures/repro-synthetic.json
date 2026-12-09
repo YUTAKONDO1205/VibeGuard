@@ -1,0 +1,26 @@
+{
+  "note": "Synthetic input of baseline/repro-set.mjs (the T1 file entries carry the spelling table's own field name, so they live in fixtures/).",
+  "t1Files": [
+    { "id": "one", "wipeSpans": [{ "begin": 10, "end": 30, "kind": "removable", "match": "exact", "stmtId": "10-30" }] },
+    { "id": "multi", "wipeSpans": [
+      { "begin": 5, "end": 9, "kind": "removable", "match": "exact", "stmtId": "5-9" },
+      { "begin": 50, "end": 60, "kind": "nonremovable", "match": "exact", "stmtId": "50-60" },
+      { "begin": 70, "end": 80, "kind": "removable", "match": "no-stmt" }
+    ] },
+    { "id": "kept", "wipeSpans": [{ "begin": 1, "end": 4, "kind": "removable", "match": "exact", "stmtId": "1-4" }] },
+    { "id": "none", "wipeSpans": [] }
+  ],
+  "buildRows": [
+    { "id": "one", "kind": "erasure", "cc": "clang-18", "opt": "-O2", "n_spans": 1, "verdict": "WIPE_ELIMINATED" },
+    { "id": "one", "kind": "erasure", "cc": "gcc-13", "opt": "-O2", "n_spans": 1, "verdict": "WIPE_ELIMINATED" },
+    { "id": "one", "kind": "erasure", "cc": "gcc-13", "opt": "-O0", "n_spans": 1, "verdict": "WIPE_SURVIVED" },
+    { "id": "kept", "kind": "erasure", "cc": "clang-18", "opt": "-O2", "n_spans": 1, "verdict": "WIPE_ELIMINATED" },
+    { "id": "kept", "kind": "erasure", "cc": "gcc-13", "opt": "-O2", "n_spans": 1, "verdict": "WIPE_SURVIVED" }
+  ],
+  "spanRows": [
+    { "id": "multi", "cc": "clang-18", "opt": "-O2", "measured": true, "spans": [
+      { "index": 0, "off": "WIPE_ELIMINATED", "source": "span" }, { "index": 1, "off": null, "source": "not-measured" }, { "index": 2, "off": "WIPE_ELIMINATED", "source": "span" } ] },
+    { "id": "multi", "cc": "gcc-13", "opt": "-O2", "measured": true, "spans": [
+      { "index": 0, "off": "WIPE_ELIMINATED", "source": "span" }, { "index": 1, "off": null, "source": "not-measured" }, { "index": 2, "off": "WIPE_ELIMINATED", "source": "span" } ] }
+  ]
+}
