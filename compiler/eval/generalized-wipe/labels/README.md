@@ -14,11 +14,17 @@ returns into one frozen label set and records the agreement.
 | `data/agreement.json` | the counts, kappa per origin, the disagreements, the L4 audit |
 | `data/labels-dev.json` | the frozen labels of the dev split (r2), by r2 id, with the statement id of each eraser |
 | `data/freeze.json` | sha256 of the frozen lab file, of its held-out part, of both raw returns, of the adjudication and of the packet key |
+| `lib/l2prime.mjs` | pure: the L2' cell label, multi-category kappa, plant accuracy, the consensus |
+| `run-freeze-l2prime.mjs` | freezes L2' from the two readers' returns; `--check` recomputes and writes nothing |
+| `adjudication-l2prime.json` | L2' adjudications (none were needed) |
+| `data/l2prime-agreement.json` | L2' kappa, the A x B confusion, plant accuracy, labels per stratum |
+| `data/l2prime-freeze.json` | sha256 of the L2' lab label file, both raw returns, the key and the adjudication file |
 | `test/` | `node:test`, pure |
 
 ```sh
 # WSL, export LAB=... first; needs clang-18 (the statement enumerator)
 node run-freeze.mjs --check     # recompute; exit 5 on any difference
+node run-freeze-l2prime.mjs --check
 node --test test/               # node 18; on node >= 21: node --test "test/*.test.mjs"
 ```
 
@@ -84,6 +90,53 @@ The role table's `derived` list also holds pointers set to the secret, flagged
 one-step copy of the content, so aliases are compared apart. Each file has one
 secret object in all three sources; kappa over one category is undefined, so
 the agreement is given as counts.
+
+## L2' (T2 for idea 3 and C6; stage 3, 2026-12-10)
+
+The rule is `../corpus/prereg-stage1.json` `l2prime`. It was committed
+before any cell was drawn, and the packet is built by
+`../corpus/build-l2prime.mjs`.
+
+**Readers.** Each of the 4 batches of 13 cells was read by two fresh model
+agents, A and B: 8 runs in all.
+- Each run saw only `src.c`, `art.s` and `cell.json` of its own batch. It was
+  told not to compile, run or diff anything.
+- The main agent audited the transcripts. Every one of the 8 runs opened only
+  files of its own batch, and none ran a shell. The returns were written to
+  the lab by the main agent.
+
+| | result |
+|---|---|
+| cell label, A vs B (40 sampled) | 40 / 40, kappa 1 (bar 0.8) |
+| eraser verdict, A vs B | 56 / 56, kappa 1 |
+| plants, reader A | 12 / 12 (lostDeleted 6/6, keptNoBuiltin 4/4, keptExplicitBzero 2/2) |
+| plants, reader B | 12 / 12 |
+| adjudications | 0 |
+
+Labels per stratum (kept / lost):
+
+| | clang-18 -O2 | gcc-13 -O2 | clang-18 -O0 | gcc-13 -O0 |
+|---|---|---|---|---|
+| D2 | 0 / 8 | 0 / 8 | 2 / 0 | 2 / 0 |
+| census | 8 / 0 | 7 / 1 | 2 / 0 | 2 / 0 |
+
+How to read this:
+
+- **The main agent read 4 of the 40 cells itself, and all 4 agree.** They are
+  the one census -O2 lost cell (gcc, `dbpass`), D2 d16 and d09 at clang -O2
+  (lost), and a census `pinpad` clang -O2 cell (kept: seven 1-byte zero stores
+  after the last read).
+- **The readers are the same model.** So kappa measures consistency, not
+  independence, exactly as for L1a.
+- **The plants are the check that does not depend on that.** They catch a
+  reader that says "kept" too often or "lost" too often.
+- **The labels are skewed.** 39 of 40 are predicted by (origin, level) alone:
+  D2 at -O2 is lost, everything else is kept.
+  - The D2 sources were chosen with a removable wipe that both compilers
+    eliminate (corpus README §2). Every respelling at -O2 is lost too.
+  - Census -O2 is 15 of 16 kept. Why was not tallied; one example is the
+    pinpad cell above.
+  - With 17 lost cells, the T2 bar "false still there <= 1%" allows no error.
 
 ## Post-hoc / deviations
 

@@ -1,0 +1,5 @@
+{
+ "schema": "gw-l2prime-adjudication-v1",
+ "note": "Disagreements of readers A and B on sampled L2' cells, settled by the main agent reading the listing (../corpus/prereg-stage1.json l2prime readers.adjudication). Plant cells are never adjudicated. cellIds resolve only through the lab key.",
+ "adjudications": []
+}

@@ -1,0 +1,9 @@
+{
+ "schema": "gw-l2prime-freeze-v1",
+ "labelsSha256": "dfcc6774d79f5238589ed287dbf7aa869fdf40cffbfe31dc663b6d4342c34a7e",
+ "rawASha256": "2d70f4ca16e89a7d0feb1aaa08a63be41575f57486b1427e089b4e3a09c6bb5b",
+ "rawBSha256": "71cb12386df35a07bd26bb70e087683fc505cd2f5e7bc2a87aa2572504ce7111",
+ "keySha256": "9196bfb4585d117cd7d19d3b646f6b4fbbe96c9d60d7ecbfc9d57811bbef4933",
+ "adjudicationSha256": "b0445546ab2074d98c6ee36acd8f03c536722d0afb3f11e52281ce146845c22b",
+ "labels": 40
+}

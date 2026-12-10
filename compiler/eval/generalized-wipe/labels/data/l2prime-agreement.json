@@ -1,0 +1,116 @@
+{
+ "schema": "gw-l2prime-agreement-v1",
+ "rule": "../corpus/prereg-stage1.json l2prime",
+ "ruleSha256": "7fa2713b11e923743d193a0e7e3106a15098db408b9e299bacce31287fc3af3a",
+ "labeller": "model-agent x2 (A, B), one fresh agent per reader per batch; independent, blind to each other and to the key",
+ "sampled": 40,
+ "cellKappa": 1,
+ "cellAgreement": "40/40",
+ "kappaBar": 0.8,
+ "reachesBar": true,
+ "confusionAxB": {
+  "kept": {
+   "kept": 23,
+   "lost": 0,
+   "no-label": 0
+  },
+  "lost": {
+   "kept": 0,
+   "lost": 17,
+   "no-label": 0
+  },
+  "no-label": {
+   "kept": 0,
+   "lost": 0,
+   "no-label": 0
+  }
+ },
+ "eraserKappa": 1,
+ "eraserAgreement": "56/56",
+ "plants": {
+  "bar": "11 of 12 per reader",
+  "A": {
+   "correct": 12,
+   "n": 12,
+   "byKind": {
+    "lostDeleted": {
+     "correct": 6,
+     "n": 6
+    },
+    "keptNoBuiltin": {
+     "correct": 4,
+     "n": 4
+    },
+    "keptExplicitBzero": {
+     "correct": 2,
+     "n": 2
+    }
+   },
+   "under": false
+  },
+  "B": {
+   "correct": 12,
+   "n": 12,
+   "byKind": {
+    "lostDeleted": {
+     "correct": 6,
+     "n": 6
+    },
+    "keptNoBuiltin": {
+     "correct": 4,
+     "n": 4
+    },
+    "keptExplicitBzero": {
+     "correct": 2,
+     "n": 2
+    }
+   },
+   "under": false
+  }
+ },
+ "consensusSources": {
+  "agreed": 40
+ },
+ "labelsPerStratum": {
+  "census gcc-13 -O2": {
+   "kept": 7,
+   "lost": 1,
+   "no-label": 0
+  },
+  "d2 gcc-13 -O2": {
+   "kept": 0,
+   "lost": 8,
+   "no-label": 0
+  },
+  "census clang-18 -O2": {
+   "kept": 8,
+   "lost": 0,
+   "no-label": 0
+  },
+  "d2 clang-18 -O2": {
+   "kept": 0,
+   "lost": 8,
+   "no-label": 0
+  },
+  "census gcc-13 -O0": {
+   "kept": 2,
+   "lost": 0,
+   "no-label": 0
+  },
+  "d2 clang-18 -O0": {
+   "kept": 2,
+   "lost": 0,
+   "no-label": 0
+  },
+  "census clang-18 -O0": {
+   "kept": 2,
+   "lost": 0,
+   "no-label": 0
+  },
+  "d2 gcc-13 -O0": {
+   "kept": 2,
+   "lost": 0,
+   "no-label": 0
+  }
+ }
+}
