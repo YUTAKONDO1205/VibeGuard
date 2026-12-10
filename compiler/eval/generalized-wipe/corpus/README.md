@@ -25,6 +25,7 @@ manifest is repo-relative (`pathBase: "repo"`) or LAB-relative (`pathBase: "lab"
 | `build-packet.mjs` | the L1a / L4-audit label packet and its lab-only key; refuses (exit 2) when a packet exists | `LAB/gw-corpus/label-packet/`, `LAB/gw-corpus/label-packet-key.json` |
 | `build-manifest.mjs` | corpus-v1 and the held-out seal; `--check` recomputes and writes nothing | `data/corpus-manifest.json`, `prereg-stage1.json` `seal` |
 | `plant-missing.mjs` | the L3 tool: deletes the frozen L1a erasers from 60 r2 files (dev), or with `--origin census` from 60 census held-out files | `LAB/gw-corpus/l3/`, `LAB/gw-corpus/l3-heldout/` |
+| `build-l2prime.mjs` | the L2' reader packet (40 sampled held-out cells + 12 plant cells), by `prereg-stage1.json` `l2prime`; refuses (exit 2) if that rule's hash moved; `--check` rebuilds in memory (exit 5 on a difference) | `LAB/gw-corpus/l2p-packet/`, `LAB/gw-corpus/l2p-key.json` |
 | `check-lab.mjs` | read-only check of the lab against the manifests, the key and the recomputed selections; `--compile`, `--roles` | nothing (a scratch dir under `LAB/gw-corpus/tmp/`, removed) |
 | `lib/` | the pure parts (selection, transforms, sampler, roles, AST summary, packet, seal) | — |
 | `test/` | `node:test`, pure: no compiler, no lab | — |
@@ -147,6 +148,34 @@ deleted erasers are scalar clears after the last read (`expected = 0;`,
 `diff = 0;` in the TOTP files), which the L1a criterion counts. The pure parts
 are tested in `test/plant.test.mjs` (the round-robin selection included), the
 runner end to end in `test/runners.test.mjs`.
+
+### 6b. L2' reader packet (stage 3)
+
+`build-l2prime.mjs`, by `prereg-stage1.json` `l2prime` (rule hash
+`7fa2713b…`, committed before anything was drawn). Built on 2026-12-10:
+
+| kind | cells | truth |
+|---|---:|---|
+| sampled, D2 | 20 (8 clang -O2, 8 gcc -O2, 2 + 2 at -O0; 20 distinct spellings) | read by the readers |
+| sampled, census | 20 (same strata; 13 distinct tasks) | read by the readers |
+| keptNoBuiltin | 4 (-O2; clang `-fno-builtin-memset`, gcc `-U_FORTIFY_SOURCE -fno-builtin-memset`) | kept |
+| keptExplicitBzero | 2 (-O2) | kept |
+| lostDeleted | 6 (4 at -O2, 2 at -O0; l3-heldout plants shown with the original source) | lost |
+
+- **The packet.** Each cell is the lanes' own artifact: `compileCell`
+  of `../base/lib/cells.mjs`, with the shared FLAGS and the co-resident
+  control. The control held in 52/52 cells. The cells are dealt by cell id
+  into 4 batches of 13. A reader sees only `src.c`, `art.s` and
+  `cell.json` (fn and the active erasers).
+- **The key.** It is lab-only (`LAB/gw-corpus/l2p-key.json`).
+- **`--check`.** It rebuilds the selection and the artifacts in memory and
+  matched the written key and packet (52/52).
+- **Construction checks on the plants.** In every gcc keptNoBuiltin cell the
+  listing calls `memset@PLT`, and so does every clang one. The explicit_bzero
+  cells call `explicit_bzero@PLT` (clang) and `__explicit_bzero_chk@PLT`
+  (gcc). One clang -O0 lostDeleted cell still calls `memset@PLT`: it is not
+  the deleted eraser, which is gone from the compiled bytes.
+- **Tests.** The pure parts are in `test/l2prime.test.mjs`.
 
 ### 7. corpus-v1 and the seal
 
