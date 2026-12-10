@@ -504,6 +504,7 @@ jobs:
           run_suite gw-secret-rank        compiler/eval/generalized-wipe/secret-rank/test/*.test.mjs
           run_suite gw-buffer-sensor      compiler/eval/generalized-wipe/buffer-sensor/test/*.test.mjs
           run_suite gw-toggle-matrix      compiler/eval/generalized-wipe/toggle-matrix/test/*.test.mjs
+          run_suite gw-fate-ledger        compiler/eval/generalized-wipe/fate-ledger/test/*.test.mjs
 
       # Python suites that need no toolchain. Same rigour as the WipePinGcc
       # Python step further down: non-empty file, exit 0, and unittest's
