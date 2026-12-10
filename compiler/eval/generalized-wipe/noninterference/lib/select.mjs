@@ -82,6 +82,7 @@ export function parseArgs(argv) {
   const PHASES = ['census', 'validate', 'cells', 'knockout', 'xb', 'l3', 'summary', 'all'];
   if (!a.check && !a.dryRows && !PHASES.includes(a.phase)) bad(`--phase must be one of ${PHASES.join(', ')}`);
   if (!['dev', 'heldout'].includes(a.split)) bad('--split must be dev or heldout');
+  if (a.phase === 'l3' && a.split === 'heldout' && !a.plants) bad('--phase l3 --split heldout needs --plants (the held-out L3 plants file)');
   if (a.conc !== null && !(Number.isInteger(a.conc) && a.conc >= 1)) bad('--conc must be a positive integer');
   if (a.limit !== null && !(Number.isInteger(a.limit) && a.limit >= 1)) bad('--limit must be a positive integer');
   if (!(Number.isInteger(a.sample) && a.sample >= 1)) bad('--sample must be a positive integer');

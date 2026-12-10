@@ -67,6 +67,12 @@ const PLUGIN = T.pluginPath;
 
 // ---- rows --------------------------------------------------------------------
 function loadRows() {
+  if (o.split === 'heldout' && o.set === 'l3h') {
+    const tp = join(LAB, 'gw-corpus', 'l3-heldout', 'truth.json');
+    if (!existsSync(tp)) die(5, 'LAB/gw-corpus/l3-heldout/truth.json is missing');
+    const t = JSON.parse(readFileSync(tp, 'utf8'));
+    return t.plants.map((p) => ({ id: p.id, path: p.labPath, pathBase: 'lab', fn: p.fn })).sort((a, b) => (a.id < b.id ? -1 : 1));
+  }
   if (o.split === 'heldout' || o.set === 'erasure' || o.set === 'negatives') {
     const mpath = o.manifest || join(HERE, '..', 'corpus', 'data', 'corpus-manifest.json');
     if (!existsSync(mpath)) die(5, `manifest not found: ${mpath}`);

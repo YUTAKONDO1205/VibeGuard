@@ -13,6 +13,7 @@
  *   node run-noninterference.mjs --phase knockout --conc 2       # step 4: phenotype at -O0
  *   node run-noninterference.mjs --phase xb       --conc 2       # step 5: WipePin / WipePinGcc on RESIDUE cells
  *   node run-noninterference.mjs --phase l3       --conc 2 [--plants gw-corpus/l3/truth.json]
+ *   node run-noninterference.mjs --phase l3 --split heldout --plants gw-corpus/l3-heldout/truth.json
  *   node run-noninterference.mjs --phase summary                 # data/dev-summary.json
  *   node run-noninterference.mjs --check [--index <rows.jsonl>] [--sample 10]
  *   node run-noninterference.mjs --rows --split heldout          # print the selected rows, run nothing
@@ -732,7 +733,8 @@ async function main() {
   if (ph === 'cells' || ph === 'all') await phaseCells(args, units);
   if (ph === 'knockout' || ph === 'all') await phaseKnockout(args, units);
   if (ph === 'xb' || ph === 'all') await phaseXb(args, units);
-  if ((ph === 'l3' || ph === 'all') && args.split === 'dev') await phaseL3(args);
+  // held-out: only with an explicit --plants (the held-out L3 plants, added in stage 3; an input path only)
+  if ((ph === 'l3' || ph === 'all') && (args.split === 'dev' || (ph === 'l3' && args.plants))) await phaseL3(args);
   if (ph === 'summary' || ph === 'all') {
     const R = (n) => readJsonl(join(OUT, 'rows', n));
     const J = (path, dflt) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : dflt);

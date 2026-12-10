@@ -344,6 +344,14 @@ its `lib/scan.mjs` and `lib/frame.mjs`. The observer copy is built in
 
 ## Post-hoc / deviations
 
+**Stage 3, main agent, 2026-12-11: the held-out L3 plants.** `../prereg.json`
+scores T3 on held-out. The held-out plants (`LAB/gw-corpus/l3-heldout`,
+`../corpus/prereg-stage1.json` `l3heldout`) were built after this lane was
+written, and the lane could read only the dev plants. `--split heldout --set l3h` now reads them and writes under `heldout/l3h/`. This change adds
+an input path and nothing else: no detector, reader or threshold changed, and
+the dev paths are untouched. It was made after the lanes were frozen at
+`22a9f50`, before any held-out run of any lane.
+
 1. **Empty `unreachable` blocks.** Changed after seeing dev data. Held-out not
    seen.
    - Old: the plugin as first built refused an object whose lifetime walk

@@ -35,6 +35,14 @@ test('parseArgs: held-out takes every row, only -O2 by default, and refuses a se
   assert.equal(parseArgs(['--split', 'heldout', '--levels', '-O2,-O0']).levels.length, 2);
 });
 
+test('parseArgs: --set l3h is the held-out L3 plants and exists only with --split heldout', () => {
+  const o = parseArgs(['--split', 'heldout', '--set', 'l3h']);
+  assert.equal(o.set, 'l3h');
+  assert.deepEqual(o.levels, ['-O2']);
+  assert.equal(parseArgs(['--split', 'heldout', '--set', 'all']).set, 'all');
+  assert.equal(parseArgs(['--set', 'l3h']).exit, 4);
+});
+
 test('parseArgs: refusals exit 4', () => {
   for (const argv of [['--split', 'test'], ['--set', 'nope'], ['--levels', '-O9'], ['--conc', '0'], ['--conc', '3'], ['--conc'], ['--frobnicate'],
     ['--check-against', 'x.jsonl'], ['--sample', '-1'], ['--split'], ['--levels', '']]) {

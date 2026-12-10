@@ -376,6 +376,14 @@ reproducible and should be read as noise.
 
 ## Post-hoc / deviations
 
+**Stage 3, main agent, 2026-12-11: the held-out L3 plants.** `../prereg.json`
+scores T3 on held-out. The held-out plants (`LAB/gw-corpus/l3-heldout`,
+`../corpus/prereg-stage1.json` `l3heldout`) were built after this lane was
+written, and the lane could read only the dev plants. `--phase l3 --split heldout --plants gw-corpus/l3-heldout/truth.json` now runs them into `heldout/rows/l3.jsonl`. Before, phase l3 ran on dev only, and the held-out split refuses it without an explicit `--plants`. This change adds
+an input path and nothing else: no detector, reader or threshold changed, and
+the dev paths are untouched. It was made after the lanes were frozen at
+`22a9f50`, before any held-out run of any lane.
+
 Every item here was decided or written after the preregistration.
 
 1. **`-Wl,-z,now`.** Lazy PLT binding put secret-*independent* but run-varying

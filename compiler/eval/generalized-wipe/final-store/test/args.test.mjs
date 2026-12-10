@@ -28,6 +28,15 @@ test('--split heldout selects the held-out set only', () => {
   assert.throws(() => parseArgs(['--split', 'heldout', '--check']), ArgError, '--check is dev only');
 });
 
+test('--split heldout --set l3h selects the held-out L3 plants, alone, without labels or manifest', () => {
+  assert.deepEqual(parseArgs(['--split', 'heldout', '--set', 'l3h']).sets, ['l3h']);
+  assert.deepEqual(parseArgs(['--split', 'heldout', '--set', 'heldout']).sets, ['heldout']);
+  for (const argv of [['--set', 'l3h,heldout'], ['--set', 'l3'], ['--set', 'l3h', '--labels', 'l.json'], ['--set', 'l3h', '--manifest', 'm.json']]) {
+    assert.throws(() => parseArgs(['--split', 'heldout', ...argv]), ArgError, argv.join(' '));
+  }
+  assert.throws(() => parseArgs(['--set', 'l3h']), ArgError, 'l3h is a held-out set');
+});
+
 test('bad arguments are exit-4 errors', () => {
   for (const argv of [['--split', 'test'], ['--level', '-O9'], ['--conc', '0'], ['--conc', 'x'], ['--set', 'd2'], ['--bogus'], ['--plugin'], ['--limit', '-1'], ['--check-n', '0']]) {
     assert.throws(() => parseArgs(argv), (e) => e instanceof ArgError && e.exitCode === 4, argv.join(' '));

@@ -74,6 +74,12 @@ test('parseArgs: phases, the split, and refusals with exit code 4', () => {
   }
 });
 
+test('parseArgs: held-out L3 needs an explicit plants file', () => {
+  assert.throws(() => parseArgs(['--phase', 'l3', '--split', 'heldout']), (e) => e.exitCode === 4);
+  assert.equal(parseArgs(['--phase', 'l3', '--split', 'heldout', '--plants', 'gw-corpus/l3-heldout/truth.json']).plants, 'gw-corpus/l3-heldout/truth.json');
+  assert.equal(parseArgs(['--phase', 'l3']).plants, null);
+});
+
 test('the runner: --rows --split heldout on a synthetic manifest lists id/path-base/fn only, without touching the lab', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gw-ni-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -251,6 +251,14 @@ alarms ≤ 5%, `adoption.perTaskOnHeldOut.T3`) is stage 3.
 
 ## Post-hoc / deviations
 
+**Stage 3, main agent, 2026-12-11: the held-out L3 plants.** `../prereg.json`
+scores T3 on held-out. The held-out plants (`LAB/gw-corpus/l3-heldout`,
+`../corpus/prereg-stage1.json` `l3heldout`) were built after this lane was
+written, and the lane could read only the dev plants. `--split heldout --set l3h` now reads them and writes `l3h-<level>/` and `summary-heldout-l3h-<level>.json`. This change adds
+an input path and nothing else: no detector, reader or threshold changed, and
+the dev paths are untouched. It was made after the lanes were frozen at
+`22a9f50`, before any held-out run of any lane.
+
 Rule changes made on dev after looking at dev results (all are why the dev
 numbers are in-sample):
 

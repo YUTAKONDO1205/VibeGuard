@@ -191,7 +191,12 @@ async function main() {
     const mpath = o.manifest || join(GW, 'corpus', 'data', 'corpus-manifest.json');
     try { manifest = JSON.parse(readFileSync(mpath, 'utf8')); } catch { die(5, 'the corpus manifest cannot be read'); }
     let rows;
-    try { rows = heldOutRows(manifest).map((r) => ({ set: 'heldout', id: r.id, file: r.path, path: resolveRowPath(r, { repo: REPO, lab }), fn: r.fn })); } catch (e) { die(e.exitCode || 5, e.message); }
+    if (o.sets[0] === 'l3h') {
+      const tp = join(lab, 'gw-corpus', 'l3-heldout', 'truth.json');
+      if (!existsSync(tp)) die(5, 'the held-out L3 plants are missing (gw-corpus/l3-heldout/truth.json in LAB)');
+      const t = JSON.parse(readFileSync(tp, 'utf8'));
+      rows = t.plants.map((p) => ({ set: 'l3h', id: p.id, file: p.labPath, path: join(lab, p.labPath), fn: p.fn, sourceId: p.sourceId }));
+    } else try { rows = heldOutRows(manifest).map((r) => ({ set: 'heldout', id: r.id, file: r.path, path: resolveRowPath(r, { repo: REPO, lab }), fn: r.fn })); } catch (e) { die(e.exitCode || 5, e.message); }
     jobs = narrow(rows, o);
   } else {
     jobs = narrow(devJobs(o, lab), o);
@@ -222,7 +227,7 @@ async function main() {
 
   if (o.split === 'heldout') {
     const hs = { meta, files: results.map((x) => ({ id: x.r.id, ok: x.r.ok, rows: x.r.rows.length, rowsFiltered: applyValueFilter(x.r.rows).length })) };
-    const outPath = join(store, `summary-heldout-${levelTag}.json`);
+    const outPath = join(store, o.sets[0] === 'l3h' ? `summary-heldout-l3h-${levelTag}.json` : `summary-heldout-${levelTag}.json`);
     if (o.labels) {
       let doc;
       try { doc = JSON.parse(readFileSync(o.labels, 'utf8')); } catch { die(5, 'the --labels file cannot be read'); }

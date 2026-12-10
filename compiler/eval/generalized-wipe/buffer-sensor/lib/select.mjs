@@ -19,6 +19,7 @@ const fail = (msg) => ({ error: msg, exit: 4 });
  * argv (without node and the script) -> options, or {error, exit: 4}.
  *   --split dev|heldout          default dev
  *   --set erasure|negatives|l3|probe   dev only, default erasure
+ *   --set l3h                    held-out only: the held-out L3 plants (stage 3, an input path only)
  *   --levels -O2,-O0             default: dev erasure -O2,-O0; otherwise -O2
  *   --conc N                     1 or 2, default 2 (the lane worker budget)
  *   --limit N                    the first N rows only (a smoke run)
@@ -48,8 +49,8 @@ export function parseArgs(argv) {
   }
   if (!SPLITS.includes(o.split)) return fail(`--split must be one of ${SPLITS.join(', ')}`);
   if (o.split === 'heldout') {
-    if (o.set !== null && o.set !== 'all') return fail('--set does not apply to --split heldout (every held-out row is run)');
-    o.set = 'all';
+    if (o.set !== null && o.set !== 'all' && o.set !== 'l3h') return fail('--set with --split heldout is all (every held-out row) or l3h (the held-out L3 plants)');
+    if (o.set === null) o.set = 'all';
   } else {
     if (o.set === null) o.set = 'erasure';
     if (!DEV_SETS.includes(o.set)) return fail(`--set must be one of ${DEV_SETS.join(', ')}`);

@@ -9,6 +9,8 @@ import { isAbsolute, join } from 'node:path';
 
 export const SPLITS = Object.freeze(['dev', 'heldout']);
 export const DEV_SETS = Object.freeze(['r2', 'l3', 'cxx']);
+/** Held-out sets: the sealed manifest rows, or the held-out L3 plants (LAB gw-corpus/l3-heldout; added in stage 3, an input path only). */
+export const HELDOUT_SETS = Object.freeze(['heldout', 'l3h']);
 export const LEVELS = Object.freeze(['-O0', '-O1', '-O2', '-O3', '-Os']);
 
 export class ArgError extends Error {
@@ -49,8 +51,9 @@ export function parseArgs(argv) {
   if (o.manifest && o.split !== 'heldout') throw new ArgError('--manifest is used with --split heldout only');
   if (o.check && o.split !== 'dev') throw new ArgError('--check samples the dev split');
   if (o.split === 'heldout') {
-    if (o.sets && o.sets.some((s) => s !== 'heldout')) throw new ArgError('--set is not used with --split heldout');
-    o.sets = ['heldout'];
+    o.sets = o.sets || ['heldout'];
+    if (o.sets.length !== 1 || !HELDOUT_SETS.includes(o.sets[0])) throw new ArgError(`--set with --split heldout must be one of ${HELDOUT_SETS.join(', ')}`);
+    if (o.sets[0] === 'l3h' && (o.labels || o.manifest)) throw new ArgError('--labels and --manifest apply to the manifest rows, not to --set l3h');
   } else {
     o.sets = o.sets || [...DEV_SETS];
     for (const s of o.sets) if (!DEV_SETS.includes(s)) throw new ArgError(`--set must name ${DEV_SETS.join(', ')}`);
