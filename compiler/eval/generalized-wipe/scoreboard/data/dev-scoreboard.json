@@ -1,0 +1,6842 @@
+{
+ "schema": "gw-scoreboard-v1",
+ "generatedBy": "compiler/eval/generalized-wipe/scoreboard/run-scoreboard.mjs --split dev",
+ "split": "dev",
+ "inputs": [
+  {
+   "name": "baseline",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/base/data/baseline-dev.json",
+   "sha256": "8f71f3b6be3a0afdbacc2135b25f5ae8db7891095ba9b8699f14cbc7f6d78f51"
+  },
+  {
+   "name": "bsDir",
+   "where": "lab",
+   "path": "LAB/gw-buffer-sensor/dev/erasure",
+   "sha256": "054f7a3466281f94aa4364bdf6624d99f9d9f35ac38f746418acf61d09acec77",
+   "files": 2
+  },
+  {
+   "name": "fateDir",
+   "where": "lab",
+   "path": "LAB/gw-fate-ledger/dev",
+   "sha256": "06d9285fe0d4905f35b5e05c691ebb7fd180d1aed744787e6eb50617080745b9",
+   "files": 3
+  },
+  {
+   "name": "fsDir",
+   "where": "lab",
+   "path": "LAB/gw-final-store/r2-O2",
+   "sha256": "d9897440adfb02653983962da448a88a243512ce715931e8a631ed3ff45379e3",
+   "files": 720
+  },
+  {
+   "name": "fsL3Dir",
+   "where": "lab",
+   "path": "LAB/gw-final-store/l3-O2",
+   "sha256": "19f47414a3d01d88c3aa41208d36b97580f2f7c7c0d3d0744c3caf0c32ef4ebd",
+   "files": 60
+  },
+  {
+   "name": "koF",
+   "where": "lab",
+   "path": "LAB/gw-knockout/f",
+   "sha256": "23880037f384044b0e49619f560e76af5fbae83700d5ca7db4393892d8031983",
+   "files": 296
+  },
+  {
+   "name": "koRows",
+   "where": "lab",
+   "path": "LAB/gw-knockout/ko-rows.jsonl",
+   "sha256": "3649a2c2c12e7de6a2301a13b37ea73e7a3127bef8574ba8c242033d0d80bf3c"
+  },
+  {
+   "name": "l5",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/toggle-matrix/data/l5-dev.json",
+   "sha256": "a5265d74c719aca176ee2e7ad942052cd0053e4ce1f659de5a51fd671c075e56"
+  },
+  {
+   "name": "labelsDev",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/labels/data/labels-dev.json",
+   "sha256": "fb9006966308b0b62a7a67c887d5d90faa776b7de143e298b69379a30ea4c9fe"
+  },
+  {
+   "name": "labelsL4",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/corpus/data/labels-l4.json",
+   "sha256": "bfa9dd8f216e770dfd6c47d7ffdc9e76b1aae8ca6ba634fe2b36bbd2c187aa30"
+  },
+  {
+   "name": "manifest",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/corpus/data/corpus-manifest.json",
+   "sha256": "a43b6e542b7bcc6029c140a4d93f09be90523325ad7f2f0c00f521b1d349dc9a"
+  },
+  {
+   "name": "niDir",
+   "where": "lab",
+   "path": "LAB/gw-noninterference/rows",
+   "sha256": "8d8502eeb16fcd390d7ce88f00a60a9b53851606309b4d339bf2c5a529180122",
+   "files": 4
+  },
+  {
+   "name": "plants",
+   "where": "lab",
+   "path": "LAB/gw-corpus/l3/truth.json",
+   "sha256": "9e4d2ff5976b957b7b07ce43cd7f4656de576559dfff5579bed4ac65f4ae4437"
+  },
+  {
+   "name": "rankRows",
+   "where": "lab",
+   "path": "LAB/gw-secret-rank/rank-rows.jsonl",
+   "sha256": "6de635761583970967be5c36ec39ed0a2a2c50ea54e67b30878209b06692f87a"
+  },
+  {
+   "name": "rows8b",
+   "where": "lab",
+   "path": "LAB/gw-secret-rank/8b-rows.jsonl",
+   "sha256": "ed67cc07571ecb048855c78f9e398bad6f07ad91a06a4228cd54ccf3030c26c2"
+  },
+  {
+   "name": "spikes",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/toggle-matrix/data/spikes-dev.json",
+   "sha256": "21c665abe410c562aaab39a97eb65cec0ac845fdbf3f78f9bcbc44eee33d3cb9"
+  }
+ ],
+ "bootstrap": {
+  "resamples": 2000,
+  "seedPrefix": "gw-scoreboard-v1|",
+  "unit": "cluster = manifest scenario (census: its task), resampled whole with replacement (D9)",
+  "interval": "percentile 2.5 / 97.5, linear interpolation"
+ },
+ "counts": {
+  "labelledFiles": 161,
+  "activeErasers": 208,
+  "inactiveErasers": 0,
+  "t2": {
+   "L2": {
+    "cells": 512,
+    "lost": 81,
+    "kept": 431,
+    "excludedNoActiveEraser": 928
+   }
+  },
+  "t3": {
+   "plants": 60,
+   "originals": 60
+  },
+  "t4": {
+   "files": 360,
+   "filesWith3Plus": 180,
+   "truthAmbiguous": 0,
+   "noTruth": 0
+  },
+  "c1": {
+   "files": 713,
+   "compilesWithPrefilter": 4656
+  }
+ },
+ "rows": [
+  {
+   "method": "C1",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 67,
+   "answered": 67,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 1,
+   "num": 67,
+   "den": 67,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "idea 1 restricted to final-store statements (value filter, exact)",
+   "extra": {
+    "nonWipe": 0,
+    "files": 161,
+    "nonWipePerFile": 0
+   }
+  },
+  {
+   "method": "C1",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.3221,
+   "num": 67,
+   "den": 208,
+   "ciLow": 0.2832,
+   "ciHigh": 0.3833,
+   "note": "idea 1 restricted to final-store statements (value filter, exact)"
+  },
+  {
+   "method": "base-hook",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 167,
+   "answered": 167,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 0.9641,
+   "num": 161,
+   "den": 167,
+   "ciLow": 0.9162,
+   "ciHigh": 0.9931,
+   "note": "baseline: the hook's statement finder (unanswered unless how = detected)",
+   "extra": {
+    "nonWipe": 6,
+    "files": 161,
+    "nonWipePerFile": 0.0373
+   }
+  },
+  {
+   "method": "base-hook",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.7788,
+   "num": 162,
+   "den": 208,
+   "ciLow": 0.6834,
+   "ciHigh": 0.9497,
+   "note": "baseline: the hook's statement finder (unanswered unless how = detected)"
+  },
+  {
+   "method": "base-union",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 261,
+   "answered": 261,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 0.7663,
+   "num": 200,
+   "den": 261,
+   "ciLow": 0.7081,
+   "ciHigh": 0.8421,
+   "note": "baseline: spelling table union missed-wipes",
+   "extra": {
+    "nonWipe": 61,
+    "files": 161,
+    "nonWipePerFile": 0.3789
+   }
+  },
+  {
+   "method": "base-union",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.9615,
+   "num": 200,
+   "den": 208,
+   "ciLow": 0.9324,
+   "ciHigh": 0.9903,
+   "note": "baseline: spelling table union missed-wipes"
+  },
+  {
+   "method": "idea1",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 67,
+   "answered": 67,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 1,
+   "num": 67,
+   "den": 67,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "NULLIFIED at -O2 on >= 1 vendor and filter F (knockout headline rule, D3)",
+   "extra": {
+    "nonWipe": 0,
+    "files": 161,
+    "nonWipePerFile": 0
+   }
+  },
+  {
+   "method": "idea1",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.3221,
+   "num": 67,
+   "den": 208,
+   "ciLow": 0.2827,
+   "ciHigh": 0.3799,
+   "note": "NULLIFIED at -O2 on >= 1 vendor and filter F (knockout headline rule, D3)"
+  },
+  {
+   "method": "idea2",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 203,
+   "answered": 203,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 0.9655,
+   "num": 196,
+   "den": 203,
+   "ciLow": 0.8848,
+   "ciHigh": 1,
+   "note": "final-store -O2, value-constant filter (pre-registered row set)",
+   "extra": {
+    "nonWipe": 7,
+    "files": 161,
+    "nonWipePerFile": 0.0435
+   }
+  },
+  {
+   "method": "idea2",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.9423,
+   "num": 196,
+   "den": 208,
+   "ciLow": 0.8872,
+   "ciHigh": 1,
+   "note": "final-store -O2, value-constant filter (pre-registered row set)"
+  },
+  {
+   "method": "idea2-unfiltered",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 225,
+   "answered": 225,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 0.8711,
+   "num": 196,
+   "den": 225,
+   "ciLow": 0.8125,
+   "ciHigh": 0.9095,
+   "note": "final-store -O2 without the value filter (report)",
+   "extra": {
+    "nonWipe": 29,
+    "files": 161,
+    "nonWipePerFile": 0.1801
+   }
+  },
+  {
+   "method": "idea2-unfiltered",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.9423,
+   "num": 196,
+   "den": 208,
+   "ciLow": 0.885,
+   "ciHigh": 1,
+   "note": "final-store -O2 without the value filter (report)"
+  },
+  {
+   "method": "idea3",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 142,
+   "answered": 142,
+   "answerRate": 1,
+   "metric": "precision",
+   "value": 0.993,
+   "num": 141,
+   "den": 142,
+   "ciLow": 0.9769,
+   "ciHigh": 1,
+   "note": "phenotype statements with wipe:true, scored against L1a (L1b is never a label)",
+   "extra": {
+    "nonWipe": 1,
+    "files": 161,
+    "nonWipePerFile": 0.0062
+   }
+  },
+  {
+   "method": "idea3",
+   "task": "T1",
+   "split": "dev",
+   "labelSet": "L1a",
+   "scope": "all",
+   "n": 208,
+   "answered": 208,
+   "answerRate": 1,
+   "metric": "recall",
+   "value": 0.6779,
+   "num": 141,
+   "den": 208,
+   "ciLow": 0.4392,
+   "ciHigh": 0.9422,
+   "note": "phenotype statements with wipe:true, scored against L1a (L1b is never a label)"
+  },
+  {
+   "method": "base-rateTable",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 256,
+   "answered": 244,
+   "answerRate": 0.9531,
+   "metric": "agreement",
+   "value": 0.9549,
+   "num": 233,
+   "den": 244,
+   "ciLow": 0.8984,
+   "ciHigh": 0.9916,
+   "note": "baseline rate table, leave-scenario-out on dev"
+  },
+  {
+   "method": "base-rateTable",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 81,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "baseline rate table, leave-scenario-out on dev"
+  },
+  {
+   "method": "base-verdictOf",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 256,
+   "answered": 242,
+   "answerRate": 0.9453,
+   "metric": "agreement",
+   "value": 0.9298,
+   "num": 225,
+   "den": 242,
+   "ciLow": 0.8871,
+   "ciHigh": 0.9739,
+   "note": "baseline verdictOf (the spelling table's spans ablated)"
+  },
+  {
+   "method": "base-verdictOf",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0.1605,
+   "num": 13,
+   "den": 81,
+   "ciLow": 0.0294,
+   "ciHigh": 0.2771,
+   "note": "baseline verdictOf (the spelling table's spans ablated)"
+  },
+  {
+   "method": "idea1",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 256,
+   "answered": 256,
+   "answerRate": 1,
+   "metric": "agreement",
+   "value": 0.9414,
+   "num": 241,
+   "den": 256,
+   "ciLow": 0.8905,
+   "ciHigh": 0.9847,
+   "note": "knockout row 'changed' per eraser statement (D7)"
+  },
+  {
+   "method": "idea1",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 81,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "knockout row 'changed' per eraser statement (D7)"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 256,
+   "answered": 119,
+   "answerRate": 0.4648,
+   "metric": "agreement",
+   "value": 0.9664,
+   "num": 115,
+   "den": 119,
+   "ciLow": 0.9145,
+   "ciHigh": 1,
+   "note": "delta on the eraser object, clang-18 only"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 81,
+   "answered": 41,
+   "answerRate": 0.5062,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 41,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "delta on the eraser object, clang-18 only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 256,
+   "answered": 119,
+   "answerRate": 0.4648,
+   "metric": "agreement",
+   "value": 0.9664,
+   "num": 115,
+   "den": 119,
+   "ciLow": 0.9091,
+   "ciHigh": 1,
+   "note": "fate-ledger t2Reading, clang-18 only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 81,
+   "answered": 41,
+   "answerRate": 0.5062,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 41,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "fate-ledger t2Reading, clang-18 only"
+  },
+  {
+   "method": "idea8b",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 256,
+   "answered": 242,
+   "answerRate": 0.9453,
+   "metric": "agreement",
+   "value": 0.7934,
+   "num": 192,
+   "den": 242,
+   "ciLow": 0.6666,
+   "ciHigh": 0.9087,
+   "note": "arm '8b', pred 1 = lost"
+  },
+  {
+   "method": "idea8b",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "-O2",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0.1481,
+   "num": 12,
+   "den": 81,
+   "ciLow": 0.0278,
+   "ciHigh": 0.2727,
+   "note": "arm '8b', pred 1 = lost"
+  },
+  {
+   "method": "base-rateTable",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 512,
+   "answered": 488,
+   "answerRate": 0.9531,
+   "metric": "agreement",
+   "value": 0.9775,
+   "num": 477,
+   "den": 488,
+   "ciLow": 0.9504,
+   "ciHigh": 0.9959,
+   "note": "baseline rate table, leave-scenario-out on dev"
+  },
+  {
+   "method": "base-rateTable",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 81,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "baseline rate table, leave-scenario-out on dev"
+  },
+  {
+   "method": "base-verdictOf",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 512,
+   "answered": 484,
+   "answerRate": 0.9453,
+   "metric": "agreement",
+   "value": 0.9649,
+   "num": 467,
+   "den": 484,
+   "ciLow": 0.9444,
+   "ciHigh": 0.9867,
+   "note": "baseline verdictOf (the spelling table's spans ablated)"
+  },
+  {
+   "method": "base-verdictOf",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0.1605,
+   "num": 13,
+   "den": 81,
+   "ciLow": 0.05,
+   "ciHigh": 0.284,
+   "note": "baseline verdictOf (the spelling table's spans ablated)"
+  },
+  {
+   "method": "idea1",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 512,
+   "answered": 512,
+   "answerRate": 1,
+   "metric": "agreement",
+   "value": 0.9707,
+   "num": 497,
+   "den": 512,
+   "ciLow": 0.9429,
+   "ciHigh": 0.9924,
+   "note": "knockout row 'changed' per eraser statement (D7)"
+  },
+  {
+   "method": "idea1",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 81,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "knockout row 'changed' per eraser statement (D7)"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 512,
+   "answered": 238,
+   "answerRate": 0.4648,
+   "metric": "agreement",
+   "value": 0.9832,
+   "num": 234,
+   "den": 238,
+   "ciLow": 0.9571,
+   "ciHigh": 1,
+   "note": "delta on the eraser object, clang-18 only"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 81,
+   "answered": 41,
+   "answerRate": 0.5062,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 41,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "delta on the eraser object, clang-18 only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 512,
+   "answered": 238,
+   "answerRate": 0.4648,
+   "metric": "agreement",
+   "value": 0.9832,
+   "num": 234,
+   "den": 238,
+   "ciLow": 0.9565,
+   "ciHigh": 1,
+   "note": "fate-ledger t2Reading, clang-18 only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 81,
+   "answered": 41,
+   "answerRate": 0.5062,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 41,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "fate-ledger t2Reading, clang-18 only"
+  },
+  {
+   "method": "idea8b",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 512,
+   "answered": 484,
+   "answerRate": 0.9453,
+   "metric": "agreement",
+   "value": 0.8967,
+   "num": 434,
+   "den": 484,
+   "ciLow": 0.8333,
+   "ciHigh": 0.9509,
+   "note": "arm '8b', pred 1 = lost"
+  },
+  {
+   "method": "idea8b",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "all",
+   "n": 81,
+   "answered": 81,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0.1481,
+   "num": 12,
+   "den": 81,
+   "ciLow": 0.0303,
+   "ciHigh": 0.2727,
+   "note": "arm '8b', pred 1 = lost"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "clang-18",
+   "n": 256,
+   "answered": 238,
+   "answerRate": 0.9297,
+   "metric": "agreement",
+   "value": 0.9832,
+   "num": 234,
+   "den": 238,
+   "ciLow": 0.9561,
+   "ciHigh": 1,
+   "note": "delta on the eraser object, clang-18 only"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "clang-18",
+   "n": 41,
+   "answered": 41,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 41,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "delta on the eraser object, clang-18 only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "clang-18",
+   "n": 256,
+   "answered": 238,
+   "answerRate": 0.9297,
+   "metric": "agreement",
+   "value": 0.9832,
+   "num": 234,
+   "den": 238,
+   "ciLow": 0.9573,
+   "ciHigh": 1,
+   "note": "fate-ledger t2Reading, clang-18 only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "split": "dev",
+   "labelSet": "L2",
+   "scope": "clang-18",
+   "n": 41,
+   "answered": 41,
+   "answerRate": 1,
+   "metric": "falseStillThere",
+   "value": 0,
+   "num": 0,
+   "den": 41,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "fate-ledger t2Reading, clang-18 only"
+  },
+  {
+   "method": "C5-A1-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.0167,
+   "num": 1,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 2 AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0.0167,
+   "num": 1,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0.05,
+   "note": "idea 2 AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 2 AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.8,
+   "num": 48,
+   "den": 60,
+   "ciLow": 0.5,
+   "ciHigh": 1,
+   "note": "idea 2 AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.0167,
+   "num": 1,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 7 left AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0.0167,
+   "num": 1,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0.05,
+   "note": "idea 7 left AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 7 left AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A1-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.8,
+   "num": 48,
+   "den": 60,
+   "ciLow": 0.5,
+   "ciHigh": 1,
+   "note": "idea 7 left AND A1 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 2 no final overwrite AND A2 top-1 (primary, D13; not blind)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "idea 2 no final overwrite AND A2 top-1 (primary, D13; not blind)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 2 no final overwrite AND A2 top-1 (primary, D13; not blind)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-a",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.8,
+   "num": 48,
+   "den": 60,
+   "ciLow": 0.5,
+   "ciHigh": 1,
+   "note": "idea 2 no final overwrite AND A2 top-1 (primary, D13; not blind)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 7 left AND A2 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "idea 7 left AND A2 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 7 left AND A2 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "C5-A2-b",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.8,
+   "num": 48,
+   "den": 60,
+   "ciLow": 0.5,
+   "ciHigh": 1,
+   "note": "idea 7 left AND A2 top-1 (beside)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-VG-MEM-006",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.45,
+   "num": 27,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline VG-MEM-006 in the target body (headline)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "baseline VG-MEM-006 in the target body (headline)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 27,
+   "num": 27,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline VG-MEM-006 in the target body (headline)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.25,
+   "num": 15,
+   "den": 60,
+   "ciLow": 0.1167,
+   "ciHigh": 0.3833,
+   "note": "baseline VG-MEM-006 in the target body (headline)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006-inFile",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.45,
+   "num": 27,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline VG-MEM-006 anywhere in the file (secondary)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006-inFile",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "baseline VG-MEM-006 anywhere in the file (secondary)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006-inFile",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 27,
+   "num": 27,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline VG-MEM-006 anywhere in the file (secondary)",
+   "level": "source"
+  },
+  {
+   "method": "base-VG-MEM-006-inFile",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.25,
+   "num": 15,
+   "den": 60,
+   "ciLow": 0.1167,
+   "ciHigh": 0.3833,
+   "note": "baseline VG-MEM-006 anywhere in the file (secondary)",
+   "level": "source"
+  },
+  {
+   "method": "base-hook",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.3333,
+   "num": 20,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline hook: ELIMINATED or NO_WIPE_FOUND (headline)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0.0167,
+   "num": 1,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0.05,
+   "note": "baseline hook: ELIMINATED or NO_WIPE_FOUND (headline)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 19,
+   "num": 19,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline hook: ELIMINATED or NO_WIPE_FOUND (headline)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.75,
+   "num": 45,
+   "den": 60,
+   "ciLow": 0.5667,
+   "ciHigh": 0.9167,
+   "note": "baseline hook: ELIMINATED or NO_WIPE_FOUND (headline)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook-strict",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.3167,
+   "num": 19,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline hook: ELIMINATED only (secondary)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook-strict",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "baseline hook: ELIMINATED only (secondary)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook-strict",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 19,
+   "num": 19,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline hook: ELIMINATED only (secondary)",
+   "level": "-O2"
+  },
+  {
+   "method": "base-hook-strict",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.05,
+   "num": 3,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0.15,
+   "note": "baseline hook: ELIMINATED only (secondary)",
+   "level": "-O2"
+  },
+  {
+   "method": "idea3",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.0333,
+   "num": 2,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "RESIDUE in any -O0 cell, either compiler, either profile (its item 11)",
+   "level": "-O0"
+  },
+  {
+   "method": "idea3",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0.0333,
+   "num": 2,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0.0833,
+   "note": "RESIDUE in any -O0 cell, either compiler, either profile (its item 11)",
+   "level": "-O0"
+  },
+  {
+   "method": "idea3",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "RESIDUE in any -O0 cell, either compiler, either profile (its item 11)",
+   "level": "-O0"
+  },
+  {
+   "method": "idea3",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.9,
+   "num": 54,
+   "den": 60,
+   "ciLow": 0.7,
+   "ciHigh": 1,
+   "note": "RESIDUE in any -O0 cell, either compiler, either profile (its item 11)",
+   "level": "-O0"
+  },
+  {
+   "method": "idea7",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "anyFlagOriginal",
+   "value": 0.3167,
+   "num": 19,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "fate of the L4 object at clang-18 -O2; flag = left or overwritten-deleted",
+   "level": "-O2"
+  },
+  {
+   "method": "idea7",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "falseAlarm",
+   "value": 0,
+   "num": 0,
+   "den": 60,
+   "ciLow": 0,
+   "ciHigh": 0,
+   "note": "fate of the L4 object at clang-18 -O2; flag = left or overwritten-deleted",
+   "level": "-O2"
+  },
+  {
+   "method": "idea7",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "o2OnlyFlags",
+   "value": 19,
+   "num": 19,
+   "den": 60,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "fate of the L4 object at clang-18 -O2; flag = left or overwritten-deleted",
+   "level": "-O2"
+  },
+  {
+   "method": "idea7",
+   "task": "T3",
+   "split": "dev",
+   "labelSet": "L3",
+   "scope": "all",
+   "n": 60,
+   "answered": 60,
+   "answerRate": 1,
+   "metric": "plantRecall",
+   "value": 0.8,
+   "num": 48,
+   "den": 60,
+   "ciLow": 0.5,
+   "ciHigh": 1,
+   "note": "fate of the L4 object at clang-18 -O2; flag = left or overwritten-deleted",
+   "level": "-O2"
+  },
+  {
+   "method": "C2-A1-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.8111,
+   "num": 146,
+   "den": 180,
+   "ciLow": 0.4333,
+   "ciHigh": 1,
+   "note": "A1 top-1, idea 3 confirmed first (D14); beside; 146/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A1-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.0556,
+   "num": 2,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 top-1, idea 3 confirmed first (D14); beside; worst pwverify; over all files: worst pwverify 2/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 2,
+      "value": 0.0556,
+      "allFiles": 0.0556
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A1-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9167,
+   "num": 165,
+   "den": 180,
+   "ciLow": 0.75,
+   "ciHigh": 1,
+   "note": "A1 top-2, idea 3 confirmed first (D14); beside; 165/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A1-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.5833,
+   "num": 21,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 top-2, idea 3 confirmed first (D14); beside; worst pwverify; over all files: worst pwverify 21/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 21,
+      "value": 0.5833,
+      "allFiles": 0.5833
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A1-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9611,
+   "num": 173,
+   "den": 180,
+   "ciLow": 0.8833,
+   "ciHigh": 1,
+   "note": "A1 top-3, idea 3 confirmed first (D14); beside; 173/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A1-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.8056,
+   "num": 29,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 top-3, idea 3 confirmed first (D14); beside; worst pwverify; over all files: worst pwverify 29/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 29,
+      "value": 0.8056,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 180,
+   "den": 180,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 top-1, idea 3 confirmed first (D14); 180/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 top-1, idea 3 confirmed first (D14); worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k1-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "top1",
+   "value": 1,
+   "num": 165,
+   "den": 165,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "first confirmed object within A2 top-1; unanswered if none; 165/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k1-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "first confirmed object within A2 top-1; unanswered if none; worst aeskey; over all files: worst pwverify 29/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 180,
+   "den": 180,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 top-2, idea 3 confirmed first (D14); 180/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 top-2, idea 3 confirmed first (D14); worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k2-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "top1",
+   "value": 1,
+   "num": 165,
+   "den": 165,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "first confirmed object within A2 top-2; unanswered if none; 165/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k2-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "first confirmed object within A2 top-2; unanswered if none; worst aeskey; over all files: worst pwverify 29/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 180,
+   "den": 180,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 top-3, idea 3 confirmed first (D14); 180/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 top-3, idea 3 confirmed first (D14); worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k3-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "top1",
+   "value": 1,
+   "num": 165,
+   "den": 165,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "first confirmed object within A2 top-3; unanswered if none; 165/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k3-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "first confirmed object within A2 top-3; unanswered if none; worst aeskey; over all files: worst pwverify 29/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "base-A0",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 174,
+   "answerRate": 0.9667,
+   "metric": "top1",
+   "value": 0.5862,
+   "num": 102,
+   "den": 174,
+   "ciLow": 0.1724,
+   "ciHigh": 1,
+   "note": "baseline A0 rule pick; abstention unanswered (as a miss: 277/360); 102/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "base-A0",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 174,
+   "answerRate": 0.9667,
+   "metric": "worstScenarioTop1",
+   "value": 0,
+   "num": 0,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline A0 rule pick; abstention unanswered (as a miss: 277/360); worst aeskey; over all files: worst aeskey 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 0,
+      "value": 0,
+      "allFiles": 0
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 0,
+      "value": 0,
+      "allFiles": 0
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 30,
+      "hits": 30,
+      "value": 1,
+      "allFiles": 0.8333
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "top1",
+   "value": 1,
+   "num": 165,
+   "den": 165,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "idea 3 alone: first-declared confirmed candidate (D14); idea 3's delivery shares secret-roles.json with L4; 165/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 165,
+   "answerRate": 0.9167,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 3 alone: first-declared confirmed candidate (D14); idea 3's delivery shares secret-roles.json with L4; worst aeskey; over all files: worst pwverify 29/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea4-A2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 180,
+   "den": 180,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 structure only; shares the extern-contract construction with L4 (D24); leave-scenario-out fold of the file; 180/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea4-A2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 structure only; shares the extern-contract construction with L4 (D24); leave-scenario-out fold of the file; worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea4-A2nx",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9889,
+   "num": 178,
+   "den": 180,
+   "ciLow": 0.9667,
+   "ciHigh": 1,
+   "note": "A2 without extern features (post-hoc arm of the lane); leave-scenario-out fold of the file; 178/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea4-A2nx",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.9444,
+   "num": 34,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 without extern features (post-hoc arm of the lane); leave-scenario-out fold of the file; worst pwverify; over all files: worst pwverify 34/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 34,
+      "value": 0.9444,
+      "allFiles": 0.9444
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea4-A2r",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 180,
+   "den": 180,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 fixed rule (secondary); leave-scenario-out fold of the file; 180/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea4-A2r",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 fixed rule (secondary); leave-scenario-out fold of the file; worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea8a-A1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.8111,
+   "num": 146,
+   "den": 180,
+   "ciLow": 0.4333,
+   "ciHigh": 1,
+   "note": "A1 (idea 8a); leave-scenario-out fold of the file; 146/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea8a-A1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.0556,
+   "num": 2,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 (idea 8a); leave-scenario-out fold of the file; worst pwverify; over all files: worst pwverify 2/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 2,
+      "value": 0.0556,
+      "allFiles": 0.0556
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea8a-A1nc",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.8,
+   "num": 144,
+   "den": 180,
+   "ciLow": 0.4,
+   "ciHigh": 1,
+   "note": "A1 without callee names; leave-scenario-out fold of the file; 144/180 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea8a-A1nc",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "3plus",
+   "n": 180,
+   "answered": 180,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0,
+   "num": 0,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 without callee names; leave-scenario-out fold of the file; worst pwverify; over all files: worst pwverify 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 0,
+      "value": 0,
+      "allFiles": 0
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A1-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9056,
+   "num": 326,
+   "den": 360,
+   "ciLow": 0.7167,
+   "ciHigh": 1,
+   "note": "A1 top-1, idea 3 confirmed first (D14); beside; 326/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A1-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.0556,
+   "num": 2,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 top-1, idea 3 confirmed first (D14); beside; worst pwverify; over all files: worst pwverify 2/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 2,
+      "value": 0.0556,
+      "allFiles": 0.0556
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A1-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9583,
+   "num": 345,
+   "den": 360,
+   "ciLow": 0.875,
+   "ciHigh": 1,
+   "note": "A1 top-2, idea 3 confirmed first (D14); beside; 345/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A1-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.5833,
+   "num": 21,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 top-2, idea 3 confirmed first (D14); beside; worst pwverify; over all files: worst pwverify 21/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 21,
+      "value": 0.5833,
+      "allFiles": 0.5833
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A1-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9806,
+   "num": 353,
+   "den": 360,
+   "ciLow": 0.9417,
+   "ciHigh": 1,
+   "note": "A1 top-3, idea 3 confirmed first (D14); beside; 353/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A1-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.8056,
+   "num": 29,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 top-3, idea 3 confirmed first (D14); beside; worst pwverify; over all files: worst pwverify 29/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 29,
+      "value": 0.8056,
+      "allFiles": 0.8056
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 360,
+   "den": 360,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 top-1, idea 3 confirmed first (D14); 360/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 top-1, idea 3 confirmed first (D14); worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k1-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "top1",
+   "value": 1,
+   "num": 296,
+   "den": 296,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "first confirmed object within A2 top-1; unanswered if none; 296/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k1-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "first confirmed object within A2 top-1; unanswered if none; worst aeskey; no answered file in pinpad; over all files: worst pinpad 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 0,
+      "hits": 0,
+      "value": null,
+      "allFiles": 0
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 360,
+   "den": 360,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 top-2, idea 3 confirmed first (D14); 360/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 top-2, idea 3 confirmed first (D14); worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k2-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "top1",
+   "value": 1,
+   "num": 296,
+   "den": 296,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "first confirmed object within A2 top-2; unanswered if none; 296/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k2-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "first confirmed object within A2 top-2; unanswered if none; worst aeskey; no answered file in pinpad; over all files: worst pinpad 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 0,
+      "hits": 0,
+      "value": null,
+      "allFiles": 0
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 360,
+   "den": 360,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 top-3, idea 3 confirmed first (D14); 360/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 top-3, idea 3 confirmed first (D14); worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "C2-A2-k3-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "top1",
+   "value": 1,
+   "num": 296,
+   "den": 296,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "first confirmed object within A2 top-3; unanswered if none; 296/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "C2-A2-k3-confirmedOnly",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "first confirmed object within A2 top-3; unanswered if none; worst aeskey; no answered file in pinpad; over all files: worst pinpad 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 0,
+      "hits": 0,
+      "value": null,
+      "allFiles": 0
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "base-A0",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 349,
+   "answerRate": 0.9694,
+   "metric": "top1",
+   "value": 0.7937,
+   "num": 277,
+   "den": 349,
+   "ciLow": 0.493,
+   "ciHigh": 1,
+   "note": "baseline A0 rule pick; abstention unanswered (as a miss: 277/360); 277/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "base-A0",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 349,
+   "answerRate": 0.9694,
+   "metric": "worstScenarioTop1",
+   "value": 0,
+   "num": 0,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "baseline A0 rule pick; abstention unanswered (as a miss: 277/360); worst aeskey; over all files: worst aeskey 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 0,
+      "value": 0,
+      "allFiles": 0
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 31,
+      "hits": 31,
+      "value": 1,
+      "allFiles": 0.8611
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 0,
+      "value": 0,
+      "allFiles": 0
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 30,
+      "hits": 30,
+      "value": 1,
+      "allFiles": 0.8333
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "top1",
+   "value": 1,
+   "num": 296,
+   "den": 296,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "idea 3 alone: first-declared confirmed candidate (D14); idea 3's delivery shares secret-roles.json with L4; 296/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea3",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 296,
+   "answerRate": 0.8222,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 33,
+   "den": 33,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "idea 3 alone: first-declared confirmed candidate (D14); idea 3's delivery shares secret-roles.json with L4; worst aeskey; no answered file in pinpad; over all files: worst pinpad 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 35,
+      "hits": 35,
+      "value": 1,
+      "allFiles": 0.9722
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 0,
+      "hits": 0,
+      "value": null,
+      "allFiles": 0
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 34,
+      "hits": 34,
+      "value": 1,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 33,
+      "hits": 33,
+      "value": 1,
+      "allFiles": 0.9167
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 29,
+      "hits": 29,
+      "value": 1,
+      "allFiles": 0.8056
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea4-A2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 360,
+   "den": 360,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 structure only; shares the extern-contract construction with L4 (D24); leave-scenario-out fold of the file; 360/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea4-A2",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 structure only; shares the extern-contract construction with L4 (D24); leave-scenario-out fold of the file; worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea4-A2nx",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9944,
+   "num": 358,
+   "den": 360,
+   "ciLow": 0.9833,
+   "ciHigh": 1,
+   "note": "A2 without extern features (post-hoc arm of the lane); leave-scenario-out fold of the file; 358/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea4-A2nx",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.9444,
+   "num": 34,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 without extern features (post-hoc arm of the lane); leave-scenario-out fold of the file; worst pwverify; over all files: worst pwverify 34/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 34,
+      "value": 0.9444,
+      "allFiles": 0.9444
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea4-A2r",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 1,
+   "num": 360,
+   "den": 360,
+   "ciLow": 1,
+   "ciHigh": 1,
+   "note": "A2 fixed rule (secondary); leave-scenario-out fold of the file; 360/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea4-A2r",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 1,
+   "num": 36,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A2 fixed rule (secondary); leave-scenario-out fold of the file; worst aeskey; over all files: worst aeskey 36/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea8a-A1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9056,
+   "num": 326,
+   "den": 360,
+   "ciLow": 0.7167,
+   "ciHigh": 1,
+   "note": "A1 (idea 8a); leave-scenario-out fold of the file; 326/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea8a-A1",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0.0556,
+   "num": 2,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 (idea 8a); leave-scenario-out fold of the file; worst pwverify; over all files: worst pwverify 2/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 2,
+      "value": 0.0556,
+      "allFiles": 0.0556
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea8a-A1nc",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "top1",
+   "value": 0.9,
+   "num": 324,
+   "den": 360,
+   "ciLow": 0.7,
+   "ciHigh": 1,
+   "note": "A1 without callee names; leave-scenario-out fold of the file; 324/360 over all files (unanswered as a miss)"
+  },
+  {
+   "method": "idea8a-A1nc",
+   "task": "T4",
+   "split": "dev",
+   "labelSet": "L4",
+   "scope": "all",
+   "n": 360,
+   "answered": 360,
+   "answerRate": 1,
+   "metric": "worstScenarioTop1",
+   "value": 0,
+   "num": 0,
+   "den": 36,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "A1 without callee names; leave-scenario-out fold of the file; worst pwverify; over all files: worst pwverify 0/36; no interval for a minimum over clusters",
+   "extra": {
+    "perScenario": [
+     {
+      "cluster": "aeskey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "dbpass",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "hmackey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "otpsecret",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pinpad",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "premaster",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "privkey",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "pwverify",
+      "n": 36,
+      "answered": 36,
+      "hits": 0,
+      "value": 0,
+      "allFiles": 0
+     },
+     {
+      "cluster": "seedphrase",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     },
+     {
+      "cluster": "token",
+      "n": 36,
+      "answered": 36,
+      "hits": 36,
+      "value": 1,
+      "allFiles": 1
+     }
+    ]
+   }
+  },
+  {
+   "method": "idea6",
+   "task": "T5",
+   "split": "dev",
+   "labelSet": "L5-dev",
+   "scope": "both-compilers",
+   "n": 3,
+   "answered": 3,
+   "answerRate": 1,
+   "metric": "spikes",
+   "value": 0.3333,
+   "num": 1,
+   "den": 3,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "dev numbers (no held-out L5 exists); strict reading, beside"
+  },
+  {
+   "method": "idea6",
+   "task": "T5",
+   "split": "dev",
+   "labelSet": "L5-dev",
+   "scope": "clang-18",
+   "n": 30,
+   "answered": 30,
+   "answerRate": 1,
+   "metric": "injected",
+   "value": 1,
+   "num": 30,
+   "den": 30,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "dev numbers (no held-out L5 exists)"
+  },
+  {
+   "method": "idea6",
+   "task": "T5",
+   "split": "dev",
+   "labelSet": "L5-dev",
+   "scope": "clang-18",
+   "n": 3,
+   "answered": 3,
+   "answerRate": 1,
+   "metric": "spikes",
+   "value": 1,
+   "num": 3,
+   "den": 3,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "dev numbers (no held-out L5 exists)"
+  },
+  {
+   "method": "idea6",
+   "task": "T5",
+   "split": "dev",
+   "labelSet": "L5-dev",
+   "scope": "gcc-13",
+   "n": 30,
+   "answered": 30,
+   "answerRate": 1,
+   "metric": "injected",
+   "value": 0.5,
+   "num": 15,
+   "den": 30,
+   "ciLow": null,
+   "ciHigh": null,
+   "note": "dev numbers (no held-out L5 exists); second vendor, descriptive"
+  }
+ ],
+ "absent": [
+  {
+   "method": "idea1",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "idea2",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "idea2-unfiltered",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "idea3",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "C1",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "base-union",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "base-hook",
+   "task": "T1",
+   "labelSet": "L1a",
+   "scope": "d2",
+   "metric": "d2Recall",
+   "why": "D2 is held-out only"
+  },
+  {
+   "method": "idea3",
+   "task": "T2",
+   "labelSet": "L2",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "label rule: idea 3 and C6 are never scored on L2 (L2 is idea 3's own reading)"
+  },
+  {
+   "method": "idea1",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "idea3",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "idea5",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "idea7",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "idea8b",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "base-verdictOf",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "base-rateTable",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "C6-AND",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  },
+  {
+   "method": "C6-OR",
+   "task": "T2",
+   "labelSet": "L2p",
+   "scope": "all",
+   "metric": "agreement",
+   "why": "L2' exists on held-out only"
+  }
+ ],
+ "combinations": [
+  {
+   "combination": "C1",
+   "method": "C1",
+   "task": "T1",
+   "labelSet": "L1a",
+   "split": "dev",
+   "metric": "recall over all erasers (unanswered = not found)",
+   "value": 0.3221,
+   "vsBestMethod": {
+    "method": "idea2",
+    "value": 0.9423,
+    "diff": -0.6202,
+    "ciLow": -0.671,
+    "ciHigh": -0.5657,
+    "halfWidth": 0.0526,
+    "units": 208,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": {
+    "method": "idea2",
+    "value": 0.9423,
+    "diff": -0.6202,
+    "ciLow": -0.671,
+    "ciHigh": -0.5657,
+    "halfWidth": 0.0526,
+    "units": 208,
+    "missing": 0,
+    "dropped": 0
+   },
+   "errorCorrelation": {
+    "bothAnswered": 208,
+    "aWrong": 12,
+    "bWrong": 141,
+    "bothWrong": 12,
+    "pBWrongGivenAWrong": 1,
+    "pAWrongGivenBWrong": 0.0851,
+    "assessable": true,
+    "independent": false
+   },
+   "errorCorrelationMembers": "A = idea 2 (value filter) misses an answered eraser, B = idea 1 misses it",
+   "inventory": {
+    "combination": "C1",
+    "families": [
+     "O2",
+     "O1"
+    ],
+    "twoInstruments": false,
+    "sharedParts": [
+     "statementEnumerator",
+     "flags"
+    ],
+    "labelShared": false,
+    "why": "one instrument by the prereg (same final oracle)"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": -0.6202,
+      "halfWidth": 0.0526
+     },
+     "twoInstruments": {
+      "ok": false,
+      "why": "one instrument by the prereg (same final oracle)"
+     },
+     "errorCorrelation": {
+      "ok": false,
+      "why": "a direction >= 0.8"
+     },
+     "labelNotFromMember": {
+      "ok": true,
+      "why": "the label is produced by neither member"
+     }
+    },
+    "claim": false
+   },
+   "ownCriteria": {
+    "rule": "prereg C1: compiles <= 1/5 of idea 1 and recall loss <= 1pt (D32: compiles with the prefilter)",
+    "compileRatioWithPrefilter": 0.2799,
+    "compileRatio": 0.1934,
+    "recallLossPoints": 0,
+    "idea1Compiles": 16632,
+    "c1Compiles": 3216,
+    "prefilterCompiles": 1440,
+    "compilesMet": false,
+    "recallMet": true,
+    "jaccardWithIdea1": {
+     "intersection": 191,
+     "union": 480,
+     "onlyFirst": 289,
+     "onlySecond": 0,
+     "value": 0.39791666666666664
+    },
+    "met": false
+   },
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C6",
+   "method": "C6-AND",
+   "task": "T2",
+   "labelSet": "L2p",
+   "split": "dev",
+   "absent": "L2' exists on held-out only (C6 is scored on L2' only)"
+  },
+  {
+   "combination": "C6",
+   "method": "C6-OR",
+   "task": "T2",
+   "labelSet": "L2p",
+   "split": "dev",
+   "absent": "L2' exists on held-out only (C6 is scored on L2' only)"
+  },
+  {
+   "combination": "C5",
+   "method": "C5-A2-a",
+   "task": "T3",
+   "labelSet": "L3",
+   "split": "dev",
+   "metric": "plant recall over all plants minus false-alarm rate over all originals (D-T3FA)",
+   "value": 0.8,
+   "vsBestMethod": {
+    "method": "idea3",
+    "value": 0.8667,
+    "diff": -0.0667,
+    "ciLow": -0.25,
+    "ciHigh": 0.05,
+    "halfWidth": 0.15,
+    "units": 120,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": null,
+   "vsBaselines": {
+    "hook": {
+     "method": "base-hook",
+     "value": 0.7333,
+     "diff": 0.0667,
+     "ciLow": -0.2,
+     "ciHigh": 0.3167,
+     "halfWidth": 0.2583,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    },
+    "VG-MEM-006": {
+     "method": "base-VG-MEM-006",
+     "value": 0.25,
+     "diff": 0.55,
+     "ciLow": 0.2,
+     "ciHigh": 0.85,
+     "halfWidth": 0.325,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    }
+   },
+   "bestSingleMemberNote": "C5's members (idea 2 / idea 7 and the ranking arm) have no T3 reading of their own",
+   "errorCorrelation": {
+    "bothAnswered": 115,
+    "aWrong": 0,
+    "bWrong": 10,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": null,
+    "pAWrongGivenBWrong": 0,
+    "assessable": true,
+    "independent": true
+   },
+   "errorCorrelationMembers": "A = A2 top-1 is not a deleted object; B = final-store given-object reading on the deleted object(s) contradicts L3 (D27)",
+   "inventory": {
+    "combination": "C5",
+    "families": [
+     "O2",
+     "lexical"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator"
+    ],
+    "labelShared": false,
+    "why": "deciding readers O2 vs lexical"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": -0.0667,
+      "halfWidth": 0.15
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers O2 vs lexical"
+     },
+     "errorCorrelation": {
+      "ok": true,
+      "why": "every direction < 0.8"
+     },
+     "labelNotFromMember": {
+      "ok": true,
+      "why": "the label is produced by neither member"
+     }
+    },
+    "claim": false
+   },
+   "primary": true,
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C5",
+   "method": "C5-A1-a",
+   "task": "T3",
+   "labelSet": "L3",
+   "split": "dev",
+   "metric": "plant recall over all plants minus false-alarm rate over all originals (D-T3FA)",
+   "value": 0.7833,
+   "vsBestMethod": {
+    "method": "idea3",
+    "value": 0.8667,
+    "diff": -0.0833,
+    "ciLow": -0.25,
+    "ciHigh": 0.0333,
+    "halfWidth": 0.1417,
+    "units": 120,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": null,
+   "vsBaselines": {
+    "hook": {
+     "method": "base-hook",
+     "value": 0.7333,
+     "diff": 0.05,
+     "ciLow": -0.2167,
+     "ciHigh": 0.2837,
+     "halfWidth": 0.2502,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    },
+    "VG-MEM-006": {
+     "method": "base-VG-MEM-006",
+     "value": 0.25,
+     "diff": 0.5333,
+     "ciLow": 0.1667,
+     "ciHigh": 0.8167,
+     "halfWidth": 0.325,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    }
+   },
+   "bestSingleMemberNote": "C5's members (idea 2 / idea 7 and the ranking arm) have no T3 reading of their own",
+   "errorCorrelation": {
+    "bothAnswered": 115,
+    "aWrong": 2,
+    "bWrong": 10,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": 0,
+    "pAWrongGivenBWrong": 0,
+    "assessable": true,
+    "independent": true
+   },
+   "errorCorrelationMembers": "A = A1 top-1 is not a deleted object; B = final-store given-object reading on the deleted object(s) contradicts L3 (D27)",
+   "inventory": {
+    "combination": "C5",
+    "families": [
+     "O2",
+     "lexical"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator"
+    ],
+    "labelShared": false,
+    "why": "deciding readers O2 vs lexical"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": -0.0833,
+      "halfWidth": 0.1417
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers O2 vs lexical"
+     },
+     "errorCorrelation": {
+      "ok": true,
+      "why": "every direction < 0.8"
+     },
+     "labelNotFromMember": {
+      "ok": true,
+      "why": "the label is produced by neither member"
+     }
+    },
+    "claim": false
+   },
+   "primary": false,
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C5",
+   "method": "C5-A2-b",
+   "task": "T3",
+   "labelSet": "L3",
+   "split": "dev",
+   "metric": "plant recall over all plants minus false-alarm rate over all originals (D-T3FA)",
+   "value": 0.8,
+   "vsBestMethod": {
+    "method": "idea3",
+    "value": 0.8667,
+    "diff": -0.0667,
+    "ciLow": -0.25,
+    "ciHigh": 0.05,
+    "halfWidth": 0.15,
+    "units": 120,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": null,
+   "vsBaselines": {
+    "hook": {
+     "method": "base-hook",
+     "value": 0.7333,
+     "diff": 0.0667,
+     "ciLow": -0.2,
+     "ciHigh": 0.3333,
+     "halfWidth": 0.2667,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    },
+    "VG-MEM-006": {
+     "method": "base-VG-MEM-006",
+     "value": 0.25,
+     "diff": 0.55,
+     "ciLow": 0.2,
+     "ciHigh": 0.8333,
+     "halfWidth": 0.3167,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    }
+   },
+   "bestSingleMemberNote": "C5's members (idea 2 / idea 7 and the ranking arm) have no T3 reading of their own",
+   "errorCorrelation": {
+    "bothAnswered": 115,
+    "aWrong": 0,
+    "bWrong": 10,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": null,
+    "pAWrongGivenBWrong": 0,
+    "assessable": true,
+    "independent": true
+   },
+   "errorCorrelationMembers": "A = A2 top-1 is not a deleted object; B = fate-ledger given-object reading on the deleted object(s) contradicts L3 (D27)",
+   "inventory": {
+    "combination": "C5",
+    "families": [
+     "O2",
+     "lexical"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator"
+    ],
+    "labelShared": false,
+    "why": "deciding readers O2 vs lexical"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": -0.0667,
+      "halfWidth": 0.15
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers O2 vs lexical"
+     },
+     "errorCorrelation": {
+      "ok": true,
+      "why": "every direction < 0.8"
+     },
+     "labelNotFromMember": {
+      "ok": true,
+      "why": "the label is produced by neither member"
+     }
+    },
+    "claim": false
+   },
+   "primary": false,
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C5",
+   "method": "C5-A1-b",
+   "task": "T3",
+   "labelSet": "L3",
+   "split": "dev",
+   "metric": "plant recall over all plants minus false-alarm rate over all originals (D-T3FA)",
+   "value": 0.7833,
+   "vsBestMethod": {
+    "method": "idea3",
+    "value": 0.8667,
+    "diff": -0.0833,
+    "ciLow": -0.2667,
+    "ciHigh": 0.0333,
+    "halfWidth": 0.15,
+    "units": 120,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": null,
+   "vsBaselines": {
+    "hook": {
+     "method": "base-hook",
+     "value": 0.7333,
+     "diff": 0.05,
+     "ciLow": -0.2167,
+     "ciHigh": 0.2667,
+     "halfWidth": 0.2417,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    },
+    "VG-MEM-006": {
+     "method": "base-VG-MEM-006",
+     "value": 0.25,
+     "diff": 0.5333,
+     "ciLow": 0.2,
+     "ciHigh": 0.8333,
+     "halfWidth": 0.3167,
+     "units": 120,
+     "missing": 0,
+     "dropped": 0
+    }
+   },
+   "bestSingleMemberNote": "C5's members (idea 2 / idea 7 and the ranking arm) have no T3 reading of their own",
+   "errorCorrelation": {
+    "bothAnswered": 115,
+    "aWrong": 2,
+    "bWrong": 10,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": 0,
+    "pAWrongGivenBWrong": 0,
+    "assessable": true,
+    "independent": true
+   },
+   "errorCorrelationMembers": "A = A1 top-1 is not a deleted object; B = fate-ledger given-object reading on the deleted object(s) contradicts L3 (D27)",
+   "inventory": {
+    "combination": "C5",
+    "families": [
+     "O2",
+     "lexical"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator"
+    ],
+    "labelShared": false,
+    "why": "deciding readers O2 vs lexical"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": -0.0833,
+      "halfWidth": 0.15
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers O2 vs lexical"
+     },
+     "errorCorrelation": {
+      "ok": true,
+      "why": "every direction < 0.8"
+     },
+     "labelNotFromMember": {
+      "ok": true,
+      "why": "the label is produced by neither member"
+     }
+    },
+    "claim": false
+   },
+   "primary": false,
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C2",
+   "method": "C2-A2-k1",
+   "task": "T4",
+   "labelSet": "L4",
+   "split": "dev",
+   "metric": "top-1 over all files (unanswered = miss)",
+   "value": 1,
+   "vsBestMethod": {
+    "method": "idea4-A2",
+    "value": 1,
+    "diff": 0,
+    "ciLow": 0,
+    "ciHigh": 0,
+    "halfWidth": 0,
+    "units": 360,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": {
+    "method": "idea4-A2",
+    "value": 1,
+    "diff": 0,
+    "ciLow": 0,
+    "ciHigh": 0,
+    "halfWidth": 0,
+    "units": 360,
+    "missing": 0,
+    "dropped": 0
+   },
+   "errorCorrelation": {
+    "bothAnswered": 296,
+    "aWrong": 0,
+    "bWrong": 0,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": null,
+    "pAWrongGivenBWrong": null,
+    "assessable": false,
+    "independent": null
+   },
+   "errorCorrelationMembers": "A = A2 top-1 wrong, B = idea 3 alone wrong (files both answered)",
+   "inventory": {
+    "combination": "C2",
+    "families": [
+     "lexical",
+     "O4"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator",
+     "labelSource"
+    ],
+    "labelShared": true,
+    "why": "deciding readers lexical vs O4"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": 0,
+      "halfWidth": 0
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers lexical vs O4"
+     },
+     "errorCorrelation": {
+      "ok": null,
+      "why": "not assessable: no member wrong on a unit both answered"
+     },
+     "labelNotFromMember": {
+      "ok": false,
+      "why": "the label shares its source with a member"
+     }
+    },
+    "claim": false
+   },
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C2",
+   "method": "C2-A2-k2",
+   "task": "T4",
+   "labelSet": "L4",
+   "split": "dev",
+   "metric": "top-1 over all files (unanswered = miss)",
+   "value": 1,
+   "vsBestMethod": {
+    "method": "idea4-A2",
+    "value": 1,
+    "diff": 0,
+    "ciLow": 0,
+    "ciHigh": 0,
+    "halfWidth": 0,
+    "units": 360,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": {
+    "method": "idea4-A2",
+    "value": 1,
+    "diff": 0,
+    "ciLow": 0,
+    "ciHigh": 0,
+    "halfWidth": 0,
+    "units": 360,
+    "missing": 0,
+    "dropped": 0
+   },
+   "errorCorrelation": {
+    "bothAnswered": 296,
+    "aWrong": 0,
+    "bWrong": 0,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": null,
+    "pAWrongGivenBWrong": null,
+    "assessable": false,
+    "independent": null
+   },
+   "errorCorrelationMembers": "A = A2 top-1 wrong, B = idea 3 alone wrong (files both answered)",
+   "inventory": {
+    "combination": "C2",
+    "families": [
+     "lexical",
+     "O4"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator",
+     "labelSource"
+    ],
+    "labelShared": true,
+    "why": "deciding readers lexical vs O4"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": 0,
+      "halfWidth": 0
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers lexical vs O4"
+     },
+     "errorCorrelation": {
+      "ok": null,
+      "why": "not assessable: no member wrong on a unit both answered"
+     },
+     "labelNotFromMember": {
+      "ok": false,
+      "why": "the label shares its source with a member"
+     }
+    },
+    "claim": false
+   },
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  },
+  {
+   "combination": "C2",
+   "method": "C2-A2-k3",
+   "task": "T4",
+   "labelSet": "L4",
+   "split": "dev",
+   "metric": "top-1 over all files (unanswered = miss)",
+   "value": 1,
+   "vsBestMethod": {
+    "method": "idea4-A2",
+    "value": 1,
+    "diff": 0,
+    "ciLow": 0,
+    "ciHigh": 0,
+    "halfWidth": 0,
+    "units": 360,
+    "missing": 0,
+    "dropped": 0
+   },
+   "vsBestMember": {
+    "method": "idea4-A2",
+    "value": 1,
+    "diff": 0,
+    "ciLow": 0,
+    "ciHigh": 0,
+    "halfWidth": 0,
+    "units": 360,
+    "missing": 0,
+    "dropped": 0
+   },
+   "errorCorrelation": {
+    "bothAnswered": 296,
+    "aWrong": 0,
+    "bWrong": 0,
+    "bothWrong": 0,
+    "pBWrongGivenAWrong": null,
+    "pAWrongGivenBWrong": null,
+    "assessable": false,
+    "independent": null
+   },
+   "errorCorrelationMembers": "A = A2 top-1 wrong, B = idea 3 alone wrong (files both answered)",
+   "inventory": {
+    "combination": "C2",
+    "families": [
+     "lexical",
+     "O4"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator",
+     "labelSource"
+    ],
+    "labelShared": true,
+    "why": "deciding readers lexical vs O4"
+   },
+   "betterThanSingle": {
+    "conditions": {
+     "exceedsHalfWidth": {
+      "ok": false,
+      "diff": 0,
+      "halfWidth": 0
+     },
+     "twoInstruments": {
+      "ok": true,
+      "why": "deciding readers lexical vs O4"
+     },
+     "errorCorrelation": {
+      "ok": null,
+      "why": "not assessable: no member wrong on a unit both answered"
+     },
+     "labelNotFromMember": {
+      "ok": false,
+      "why": "the label shares its source with a member"
+     }
+    },
+    "claim": false
+   },
+   "note": "dev: descriptive; the prereg decides betterThanSingle on held-out"
+  }
+ ],
+ "inventory": [
+  {
+   "combination": "C1",
+   "task": "T1",
+   "label": "L1a",
+   "members": [
+    {
+     "method": "idea2",
+     "role": "proposes statements"
+    },
+    {
+     "method": "idea1",
+     "role": "decides (knockout of the proposed statements)"
+    }
+   ],
+   "oneInstrumentByPrereg": true,
+   "parts": {
+    "statementEnumerator": {
+     "shared": true,
+     "why": "final-store maps rows to base stmt-v1 statements (enumerateStmts); knockout ablates the same stmt-v1 statements"
+    },
+    "knockout": {
+     "shared": false,
+     "why": "only idea 1 knocks out"
+    },
+    "compileLauncher": {
+     "shared": false,
+     "why": "final-store compiles through its own plugin runner; knockout through base cells compileCell"
+    },
+    "flags": {
+     "shared": true,
+     "why": "both take FLAGS from base/lib/cells.mjs"
+    },
+    "bodyExtraction": {
+     "shared": false,
+     "why": "final-store reads IR; knockout reads the asm body (bodyOf)"
+    },
+    "labelSource": {
+     "shared": false,
+     "why": "L1a is a frozen hand label produced by neither member"
+    }
+   },
+   "verdict": {
+    "combination": "C1",
+    "families": [
+     "O2",
+     "O1"
+    ],
+    "twoInstruments": false,
+    "sharedParts": [
+     "statementEnumerator",
+     "flags"
+    ],
+    "labelShared": false,
+    "why": "one instrument by the prereg (same final oracle)"
+   }
+  },
+  {
+   "combination": "C5",
+   "task": "T3",
+   "label": "L3",
+   "members": [
+    {
+     "method": "idea2",
+     "role": "'no final overwrite' of the object (variant a; variant b: idea 7 'left')"
+    },
+    {
+     "method": "idea4-A2",
+     "role": "top-1 object (primary arm A2)"
+    }
+   ],
+   "oneInstrumentByPrereg": false,
+   "parts": {
+    "statementEnumerator": {
+     "shared": true,
+     "why": "final-store and secret-rank both read the base stmt-v1 enumeration (statements / candidate objects)"
+    },
+    "knockout": {
+     "shared": false,
+     "why": "neither member knocks out"
+    },
+    "compileLauncher": {
+     "shared": false,
+     "why": "A2 does not compile (one clang AST dump per file)"
+    },
+    "flags": {
+     "shared": false,
+     "why": "A2 builds nothing"
+    },
+    "bodyExtraction": {
+     "shared": false,
+     "why": "A2 reads the AST; final-store reads IR"
+    },
+    "labelSource": {
+     "shared": false,
+     "why": "L3 plants delete frozen L1a erasers mechanically; neither member produced them"
+    }
+   },
+   "verdict": {
+    "combination": "C5",
+    "families": [
+     "O2",
+     "lexical"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator"
+    ],
+    "labelShared": false,
+    "why": "deciding readers O2 vs lexical"
+   }
+  },
+  {
+   "combination": "C6",
+   "task": "T2",
+   "label": "L2'",
+   "members": [
+    {
+     "method": "idea1",
+     "role": "cell reading from the knockout row (changed)"
+    },
+    {
+     "method": "idea3",
+     "role": "cell reading from the residue class"
+    }
+   ],
+   "oneInstrumentByPrereg": false,
+   "parts": {
+    "statementEnumerator": {
+     "shared": false,
+     "why": "idea 3's cell reading needs no statement (its knockout is used for T1/L1b only)"
+    },
+    "knockout": {
+     "shared": false,
+     "why": "idea 3's T2 reading is the as-written cell, not a knockout"
+    },
+    "compileLauncher": {
+     "shared": true,
+     "why": "both compile through base cells compileCell"
+    },
+    "flags": {
+     "shared": true,
+     "why": "both take FLAGS from base/lib/cells.mjs"
+    },
+    "bodyExtraction": {
+     "shared": false,
+     "why": "idea 1 compares bodyOf shas; idea 3 runs the judged listing and reads memory"
+    },
+    "labelSource": {
+     "shared": false,
+     "why": "L2' is a hand reading of the disassembly (O3), produced by neither member"
+    }
+   },
+   "verdict": {
+    "combination": "C6",
+    "families": [
+     "O1",
+     "O4"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "compileLauncher",
+     "flags"
+    ],
+    "labelShared": false,
+    "why": "deciding readers O1 vs O4"
+   }
+  },
+  {
+   "combination": "C2",
+   "task": "T4",
+   "label": "L4",
+   "members": [
+    {
+     "method": "idea4-A2",
+     "role": "ranks the objects (primary arm A2; A1 beside)"
+    },
+    {
+     "method": "idea3",
+     "role": "confirms top-k objects (phenotype wipe statements and their filter-F objects)"
+    }
+   ],
+   "oneInstrumentByPrereg": false,
+   "parts": {
+    "statementEnumerator": {
+     "shared": true,
+     "why": "secret-rank candidates and the noninterference knockout statements both come from base stmt-v1"
+    },
+    "knockout": {
+     "shared": false,
+     "why": "only idea 3 knocks out (the object resolver W(S) is the knockout lane's filter-F record)"
+    },
+    "compileLauncher": {
+     "shared": false,
+     "why": "A2 does not compile"
+    },
+    "flags": {
+     "shared": false,
+     "why": "A2 builds nothing"
+    },
+    "bodyExtraction": {
+     "shared": false,
+     "why": "A2 reads the AST; idea 3 reads runtime memory"
+    },
+    "labelSource": {
+     "shared": true,
+     "why": "L4 is built from secret-roles.json; idea 3's secret delivery is built from the same role table, and A2 shares the extern-contract construction (secret-rank README)"
+    }
+   },
+   "verdict": {
+    "combination": "C2",
+    "families": [
+     "lexical",
+     "O4"
+    ],
+    "twoInstruments": true,
+    "sharedParts": [
+     "statementEnumerator",
+     "labelSource"
+    ],
+    "labelShared": true,
+    "why": "deciding readers lexical vs O4"
+   }
+  }
+ ],
+ "notBuilt": [
+  {
+   "combination": "C7",
+   "why": "optional in the prereg (idea 5 delta-positive repair -> idea 3 confirms); no lane built it"
+  }
+ ],
+ "refutes": [
+  {
+   "id": "idea1.reproduction",
+   "experiment": "idea1-knockout",
+   "kind": "refute",
+   "applies": [
+    "idea1"
+   ],
+   "text": "reproduction < 95%",
+   "hit": false,
+   "value": "186/186",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea1.nonWipe",
+   "experiment": "idea1-knockout",
+   "kind": "refute",
+   "applies": [
+    "idea1"
+   ],
+   "text": "after F, > 1 non-wipe candidate per file",
+   "hit": false,
+   "value": "0/161",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea1.d2Capture",
+   "experiment": "idea1-knockout",
+   "kind": "refute",
+   "applies": [
+    "idea1"
+   ],
+   "text": "D2 capture < 50%",
+   "hit": null,
+   "value": "held-out only",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea2.recall",
+   "experiment": "idea2-final-store",
+   "kind": "refute",
+   "applies": [
+    "idea2",
+    "idea2-unfiltered"
+   ],
+   "text": "r2 recall < 90%",
+   "hit": false,
+   "value": "196/208",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea2.candidates",
+   "experiment": "idea2-final-store",
+   "kind": "refute",
+   "applies": [
+    "idea2",
+    "idea2-unfiltered"
+   ],
+   "text": "> 3 candidates per file after the filter",
+   "hit": false,
+   "value": "203/161",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea3.R1",
+   "experiment": "idea3-noninterference",
+   "kind": "control",
+   "applies": [
+    "idea3"
+   ],
+   "text": "control broken in > 5% of cells",
+   "hit": false,
+   "value": "0/2424",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea3.R2",
+   "experiment": "idea3-noninterference",
+   "kind": "refute",
+   "applies": [
+    "idea3"
+   ],
+   "text": "RESIDUE in > 20% of non-removable files",
+   "hit": false,
+   "value": "0/162",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea3.R3",
+   "experiment": "idea3-noninterference",
+   "kind": "refute",
+   "applies": [
+    "idea3"
+   ],
+   "text": "HARNESS_MISMATCH > 30%",
+   "hit": false,
+   "value": "24/2448",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea4.refuteIdea8a",
+   "experiment": "idea4-declare-audit-offline",
+   "kind": "refute",
+   "applies": [
+    "idea8a-A1",
+    "idea8a-A1nc"
+   ],
+   "text": "A1 below A0 in >= 3 of 10 scenario folds",
+   "hit": false,
+   "value": "1 fold (pwverify)",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea4.refuteStructure",
+   "experiment": "idea4-declare-audit-offline",
+   "kind": "refute",
+   "applies": [
+    "idea4-A2",
+    "idea4-A2nx",
+    "idea4-A2r"
+   ],
+   "text": "A2 below A0",
+   "hit": false,
+   "value": "1.0 vs 0.5667",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea5.fill",
+   "experiment": "idea5-buffer-sensor",
+   "kind": "refute",
+   "applies": [
+    "idea5"
+   ],
+   "text": "fill < 3/4",
+   "hit": false,
+   "value": "4/4",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea5.nonWipe",
+   "experiment": "idea5-buffer-sensor",
+   "kind": "refute",
+   "applies": [
+    "idea5"
+   ],
+   "text": "> 1 non-wipe delta per file",
+   "hit": false,
+   "value": "1/161",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea6.spikes",
+   "experiment": "idea6-toggle-matrix",
+   "kind": "control",
+   "applies": [
+    "idea6"
+   ],
+   "text": "spikes not attributed (machine fault)",
+   "hit": false,
+   "value": "clang-18 3/3",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea6.refute1",
+   "experiment": "idea6-toggle-matrix",
+   "kind": "refute",
+   "applies": [
+    "idea6"
+   ],
+   "text": "spikes pass and < 3 non-erasure statements explained over 720 files",
+   "hit": true,
+   "value": "0 statements (gated clang-18)",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea6.refute2",
+   "experiment": "idea6-toggle-matrix",
+   "kind": "refute",
+   "applies": [
+    "idea6"
+   ],
+   "text": "unrestored NULLIFIED > 80% of non-wipe NULLIFIED",
+   "hit": false,
+   "value": "primary 10/14 (secondary set 39/46 refuted, beside)",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea7.unknown",
+   "experiment": "idea7-fate-ledger",
+   "kind": "refute",
+   "applies": [
+    "idea7"
+   ],
+   "text": "unknown > 20%",
+   "hit": false,
+   "value": "0/720",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea7.exactlyOne",
+   "experiment": "idea7-fate-ledger",
+   "kind": "refute",
+   "applies": [
+    "idea7"
+   ],
+   "text": "> 5% rows without exactly one fate",
+   "hit": false,
+   "value": "0/917",
+   "basis": "dev (lane README)"
+  },
+  {
+   "id": "idea8b.refute",
+   "experiment": "idea8-feature-classifier",
+   "kind": "refute",
+   "applies": [
+    "idea8b"
+   ],
+   "text": "leave-scenario-out balanced accuracy below rate table + 5pt",
+   "hit": true,
+   "value": "0.9394 vs bar 1.0287 (O0+O2); -O2 0.8777 vs 0.996",
+   "basis": "dev (lane README)"
+  }
+ ],
+ "refuteRecompute": {
+  "idea1.nonWipe": {
+   "hit": false,
+   "value": "0/161 labelled files",
+   "fraction": {
+    "n": 0,
+    "d": 161,
+    "value": 0
+   }
+  },
+  "idea2.candidates": {
+   "hit": false,
+   "value": "203/161 labelled files with a usable record",
+   "fraction": {
+    "n": 203,
+    "d": 161,
+    "value": 1.2609
+   }
+  },
+  "idea3.R1": {
+   "hit": false,
+   "value": "0/2448 cells",
+   "fraction": {
+    "n": 0,
+    "d": 2448,
+    "value": 0
+   }
+  },
+  "idea3.R3": {
+   "hit": false,
+   "value": "24/2448 cells (cells of files in the 10 dev scenarios: 24/2448)",
+   "fraction": {
+    "n": 24,
+    "d": 2448,
+    "value": 0.0098
+   },
+   "fittingScenarios": {
+    "n": 24,
+    "d": 2448,
+    "value": 0.0098
+   }
+  },
+  "idea4.refuteIdea8a": {
+   "hit": false,
+   "value": "A1 below A0 in 1 of 10 scenarios (pwverify); A0 abstention as a miss",
+   "scenarios": [
+    "pwverify"
+   ]
+  },
+  "idea4.refuteStructure": {
+   "hit": false,
+   "value": "A2 360/360 vs A0 277/360 (A0 abstention as a miss)"
+  },
+  "idea5.nonWipe": {
+   "hit": false,
+   "value": "1/161 labelled files with a usable -O2 sensor record",
+   "fraction": {
+    "n": 1,
+    "d": 161,
+    "value": 0.0062
+   }
+  },
+  "idea7.exactlyOne": {
+   "hit": false,
+   "value": "0/917 rows",
+   "fraction": {
+    "n": 0,
+    "d": 917,
+    "value": 0
+   }
+  },
+  "idea7.unknown": {
+   "hit": false,
+   "value": "0/720 truth objects x levels -O0,-O2 (clang-18)",
+   "fraction": {
+    "n": 0,
+    "d": 720,
+    "value": 0
+   }
+  }
+ },
+ "costs": {
+  "idea1": {
+   "perFile": 23.3268,
+   "source": "knockout ko-rows: compiled knockout cells + as-written cells (fate-ledger compileCount)",
+   "plugin": false
+  },
+  "idea2": {
+   "perFile": 2,
+   "source": "final-store: 2 plugin compiles per file per level (1 level(s) read)",
+   "plugin": true
+  },
+  "idea2-unfiltered": {
+   "perFile": 2,
+   "source": "final-store: 2 plugin compiles per file per level (1 level(s) read)",
+   "plugin": true
+  },
+  "idea3@T1": {
+   "perFile": 13.4222,
+   "source": "noninterference cells + knockout rows: distinct builds (a profile reuses its build)",
+   "plugin": false
+  },
+  "idea3": {
+   "perFile": 4,
+   "source": "noninterference cells: distinct (compiler, level) builds per file (profiles share a build)",
+   "plugin": false
+  },
+  "idea5": {
+   "perFile": 12,
+   "source": "buffer-sensor files.jsonl: 6 builds per (file, level) read",
+   "plugin": true
+  },
+  "idea7": {
+   "perFile": 14,
+   "source": "idea 2 + idea 5 (no build of its own)",
+   "plugin": true
+  },
+  "idea8b": {
+   "perFile": 4,
+   "source": "4 as-written cells per file (read from the base cache; counted as work)",
+   "plugin": false
+  },
+  "idea4-A2": {
+   "perFile": 0,
+   "source": "one clang AST dump per file (counted 0)",
+   "plugin": false
+  },
+  "idea4-A2nx": {
+   "perFile": 0,
+   "source": "AST only",
+   "plugin": false
+  },
+  "idea4-A2r": {
+   "perFile": 0,
+   "source": "AST only",
+   "plugin": false
+  },
+  "idea8a-A1": {
+   "perFile": 0,
+   "source": "AST only",
+   "plugin": false
+  },
+  "idea8a-A1nc": {
+   "perFile": 0,
+   "source": "AST only",
+   "plugin": false
+  },
+  "idea6": {
+   "perFile": null,
+   "source": "not computed: T5 has no reference baseline",
+   "plugin": false
+  },
+  "C1": {
+   "perFile": 6.5302,
+   "source": "fate-ledger c1Summary: restricted knockout cells + as-written + 2 final-store compiles per analysed file",
+   "plugin": true
+  },
+  "C5-A2-a": {
+   "perFile": 2,
+   "source": "idea 2 (A2 builds nothing)",
+   "plugin": true
+  },
+  "C5-A1-a": {
+   "perFile": 2,
+   "source": "idea 2 (A1 builds nothing)",
+   "plugin": true
+  },
+  "C5-A2-b": {
+   "perFile": 14,
+   "source": "idea 7",
+   "plugin": true
+  },
+  "C5-A1-b": {
+   "perFile": 14,
+   "source": "idea 7",
+   "plugin": true
+  },
+  "C6-AND": {
+   "perFile": 27.3268,
+   "source": "idea 1 + idea 3 cells",
+   "plugin": false
+  },
+  "C6-OR": {
+   "perFile": 27.3268,
+   "source": "idea 1 + idea 3 cells",
+   "plugin": false
+  },
+  "C2": {
+   "perFile": 13.4222,
+   "source": "idea 3 cells + knockout (the ranking builds nothing)",
+   "plugin": false
+  },
+  "base-union": {
+   "perFile": 0,
+   "source": "lexical",
+   "plugin": false
+  },
+  "base-hook": {
+   "perFile": 4,
+   "source": "hook: with / without x 2 compilers at -O2",
+   "plugin": false
+  },
+  "base-verdictOf": {
+   "perFile": 8,
+   "source": "with / without x 2 compilers x 2 levels",
+   "plugin": false
+  },
+  "base-rateTable": {
+   "perFile": 0,
+   "source": "reads the idiom",
+   "plugin": false
+  },
+  "base-VG-MEM-006": {
+   "perFile": 0,
+   "source": "lexical",
+   "plugin": false
+  },
+  "base-A0": {
+   "perFile": 0,
+   "source": "lexical",
+   "plugin": false
+  }
+ },
+ "adoption": {
+  "basis": "dev preview with the held-out logic (D29); the prereg decides on held-out",
+  "t5Basis": "T5 is decided on dev numbers in every split: no held-out L5 exists",
+  "tasks": [
+   {
+    "task": "T1",
+    "adopted": null,
+    "reason": "no candidate meets every bar (see candidates)",
+    "candidates": [
+     {
+      "method": "idea1",
+      "cost": 23.3268,
+      "plugin": false,
+      "status": "barsNotEvaluable",
+      "reasons": [
+       "not evaluable: D2 recall >= 0.8",
+       "fails: recall >= baseline recall (0.3221; needs >= 0.9615)"
+      ],
+      "bars": [
+       {
+        "name": "recall >= baseline recall",
+        "value": 0.3221,
+        "ok": false,
+        "need": ">= 0.9615"
+       },
+       {
+        "name": "D2 recall >= 0.8",
+        "value": null,
+        "ok": null,
+        "need": ">= 0.8"
+       },
+       {
+        "name": "precision >= 0.9",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.9"
+       }
+      ]
+     },
+     {
+      "method": "idea2",
+      "cost": 2,
+      "plugin": true,
+      "status": "barsNotEvaluable",
+      "reasons": [
+       "not evaluable: D2 recall >= 0.8",
+       "fails: recall >= baseline recall (0.9423; needs >= 0.9615)"
+      ],
+      "bars": [
+       {
+        "name": "recall >= baseline recall",
+        "value": 0.9423,
+        "ok": false,
+        "need": ">= 0.9615"
+       },
+       {
+        "name": "D2 recall >= 0.8",
+        "value": null,
+        "ok": null,
+        "need": ">= 0.8"
+       },
+       {
+        "name": "precision >= 0.9",
+        "value": 0.9655,
+        "ok": true,
+        "need": ">= 0.9"
+       }
+      ]
+     },
+     {
+      "method": "idea3",
+      "cost": 13.4222,
+      "plugin": false,
+      "status": "barsNotEvaluable",
+      "reasons": [
+       "not evaluable: D2 recall >= 0.8",
+       "fails: recall >= baseline recall (0.6779; needs >= 0.9615)"
+      ],
+      "bars": [
+       {
+        "name": "recall >= baseline recall",
+        "value": 0.6779,
+        "ok": false,
+        "need": ">= 0.9615"
+       },
+       {
+        "name": "D2 recall >= 0.8",
+        "value": null,
+        "ok": null,
+        "need": ">= 0.8"
+       },
+       {
+        "name": "precision >= 0.9",
+        "value": 0.993,
+        "ok": true,
+        "need": ">= 0.9"
+       }
+      ]
+     },
+     {
+      "method": "C1",
+      "cost": 6.5302,
+      "plugin": true,
+      "status": "barsNotEvaluable",
+      "reasons": [
+       "not evaluable: D2 recall >= 0.8",
+       "fails: recall >= baseline recall (0.3221; needs >= 0.9615)"
+      ],
+      "bars": [
+       {
+        "name": "recall >= baseline recall",
+        "value": 0.3221,
+        "ok": false,
+        "need": ">= 0.9615"
+       },
+       {
+        "name": "D2 recall >= 0.8",
+        "value": null,
+        "ok": null,
+        "need": ">= 0.8"
+       },
+       {
+        "name": "precision >= 0.9",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.9"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "task": "T2",
+    "adopted": "idea1",
+    "reason": "the only candidate that meets every bar",
+    "candidates": [
+     {
+      "method": "idea1",
+      "cost": 23.3268,
+      "plugin": false,
+      "status": "adopted",
+      "reasons": [
+       "every bar met"
+      ],
+      "bars": [
+       {
+        "name": "L2: false still there <= 0.01",
+        "value": 0,
+        "ok": true,
+        "need": "<= 0.01"
+       },
+       {
+        "name": "L2: agreement >= 0.97",
+        "value": 0.9707,
+        "ok": true,
+        "need": ">= 0.97"
+       },
+       {
+        "name": "L2: answer rate >= 0.9",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.9"
+       }
+      ],
+      "costUnknown": false
+     },
+     {
+      "method": "idea3",
+      "cost": 4,
+      "plugin": false,
+      "status": "notScored",
+      "reasons": [
+       "no row in this split"
+      ]
+     },
+     {
+      "method": "idea5",
+      "cost": 12,
+      "plugin": true,
+      "status": "failsBars",
+      "reasons": [
+       "fails: L2: answer rate >= 0.9 (0.4648; needs >= 0.9)"
+      ],
+      "bars": [
+       {
+        "name": "L2: false still there <= 0.01",
+        "value": 0,
+        "ok": true,
+        "need": "<= 0.01"
+       },
+       {
+        "name": "L2: agreement >= 0.97",
+        "value": 0.9832,
+        "ok": true,
+        "need": ">= 0.97"
+       },
+       {
+        "name": "L2: answer rate >= 0.9",
+        "value": 0.4648,
+        "ok": false,
+        "need": ">= 0.9"
+       }
+      ]
+     },
+     {
+      "method": "idea7",
+      "cost": 14,
+      "plugin": true,
+      "status": "failsBars",
+      "reasons": [
+       "fails: L2: answer rate >= 0.9 (0.4648; needs >= 0.9)"
+      ],
+      "bars": [
+       {
+        "name": "L2: false still there <= 0.01",
+        "value": 0,
+        "ok": true,
+        "need": "<= 0.01"
+       },
+       {
+        "name": "L2: agreement >= 0.97",
+        "value": 0.9832,
+        "ok": true,
+        "need": ">= 0.97"
+       },
+       {
+        "name": "L2: answer rate >= 0.9",
+        "value": 0.4648,
+        "ok": false,
+        "need": ">= 0.9"
+       }
+      ]
+     },
+     {
+      "method": "idea8b",
+      "cost": 4,
+      "plugin": false,
+      "status": "notAdopted",
+      "reasons": [
+       "refute idea8b.refute: leave-scenario-out balanced accuracy below rate table + 5pt (0.9394 vs bar 1.0287 (O0+O2); -O2 0.8777 vs 0.996; dev (lane README))"
+      ]
+     },
+     {
+      "method": "C6-AND",
+      "cost": 27.3268,
+      "plugin": false,
+      "status": "notScored",
+      "reasons": [
+       "no row in this split"
+      ]
+     },
+     {
+      "method": "C6-OR",
+      "cost": 27.3268,
+      "plugin": false,
+      "status": "notScored",
+      "reasons": [
+       "no row in this split"
+      ]
+     }
+    ]
+   },
+   {
+    "task": "T3",
+    "adopted": null,
+    "reason": "no candidate meets every bar (see candidates)",
+    "candidates": [
+     {
+      "method": "idea3",
+      "cost": 4,
+      "plugin": false,
+      "status": "failsBars",
+      "reasons": [
+       "fails: plant recall >= 0.95 (0.9; needs >= 0.95)"
+      ],
+      "bars": [
+       {
+        "name": "plant recall >= 0.95",
+        "value": 0.9,
+        "ok": false,
+        "need": ">= 0.95"
+       },
+       {
+        "name": "false alarms <= 0.05 (D-T3FA)",
+        "value": 0.0333,
+        "ok": true,
+        "need": "<= 0.05"
+       }
+      ]
+     },
+     {
+      "method": "idea7",
+      "cost": 14,
+      "plugin": true,
+      "status": "failsBars",
+      "reasons": [
+       "fails: plant recall >= 0.95 (0.8; needs >= 0.95)"
+      ],
+      "bars": [
+       {
+        "name": "plant recall >= 0.95",
+        "value": 0.8,
+        "ok": false,
+        "need": ">= 0.95"
+       },
+       {
+        "name": "false alarms <= 0.05 (D-T3FA)",
+        "value": 0,
+        "ok": true,
+        "need": "<= 0.05"
+       }
+      ]
+     },
+     {
+      "method": "C5-A2-a",
+      "cost": 2,
+      "plugin": true,
+      "status": "failsBars",
+      "reasons": [
+       "fails: plant recall >= 0.95 (0.8; needs >= 0.95)"
+      ],
+      "bars": [
+       {
+        "name": "plant recall >= 0.95",
+        "value": 0.8,
+        "ok": false,
+        "need": ">= 0.95"
+       },
+       {
+        "name": "false alarms <= 0.05 (D-T3FA)",
+        "value": 0,
+        "ok": true,
+        "need": "<= 0.05"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "task": "T4",
+    "adopted": "idea4-A2",
+    "reason": "the only candidate that meets every bar",
+    "candidates": [
+     {
+      "method": "idea4-A2",
+      "cost": 0,
+      "plugin": false,
+      "status": "adopted",
+      "reasons": [
+       "every bar met"
+      ],
+      "bars": [
+       {
+        "name": "worst scenario top-1 >= 0.75",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.75"
+       },
+       {
+        "name": "worst scenario >= A0 worst + 10pt",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.1"
+       }
+      ],
+      "costUnknown": false
+     },
+     {
+      "method": "idea8a-A1",
+      "cost": 0,
+      "plugin": false,
+      "status": "failsBars",
+      "reasons": [
+       "fails: worst scenario top-1 >= 0.75 (0.0556; needs >= 0.75)",
+       "fails: worst scenario >= A0 worst + 10pt (0.0556; needs >= 0.1)"
+      ],
+      "bars": [
+       {
+        "name": "worst scenario top-1 >= 0.75",
+        "value": 0.0556,
+        "ok": false,
+        "need": ">= 0.75"
+       },
+       {
+        "name": "worst scenario >= A0 worst + 10pt",
+        "value": 0.0556,
+        "ok": false,
+        "need": ">= 0.1"
+       }
+      ]
+     },
+     {
+      "method": "C2-A2-k1",
+      "cost": 13.4222,
+      "plugin": false,
+      "status": "secondaryDiagnosticOnly",
+      "reasons": [
+       "cost 13.4222 compiles/file > 10x the reference"
+      ],
+      "bars": [
+       {
+        "name": "worst scenario top-1 >= 0.75",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.75"
+       },
+       {
+        "name": "worst scenario >= A0 worst + 10pt",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.1"
+       }
+      ]
+     },
+     {
+      "method": "C2-A2-k2",
+      "cost": 13.4222,
+      "plugin": false,
+      "status": "secondaryDiagnosticOnly",
+      "reasons": [
+       "cost 13.4222 compiles/file > 10x the reference"
+      ],
+      "bars": [
+       {
+        "name": "worst scenario top-1 >= 0.75",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.75"
+       },
+       {
+        "name": "worst scenario >= A0 worst + 10pt",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.1"
+       }
+      ]
+     },
+     {
+      "method": "C2-A2-k3",
+      "cost": 13.4222,
+      "plugin": false,
+      "status": "secondaryDiagnosticOnly",
+      "reasons": [
+       "cost 13.4222 compiles/file > 10x the reference"
+      ],
+      "bars": [
+       {
+        "name": "worst scenario top-1 >= 0.75",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.75"
+       },
+       {
+        "name": "worst scenario >= A0 worst + 10pt",
+        "value": 1,
+        "ok": true,
+        "need": ">= 0.1"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "task": "T5",
+    "adopted": null,
+    "reason": "no candidate meets every bar (see candidates)",
+    "candidates": [
+     {
+      "method": "idea6",
+      "cost": null,
+      "plugin": false,
+      "status": "notAdopted",
+      "reasons": [
+       "refute idea6.refute1: spikes pass and < 3 non-erasure statements explained over 720 files (0 statements (gated clang-18); dev (lane README))"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "problems": []
+}
