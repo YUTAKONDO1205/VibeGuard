@@ -19,9 +19,11 @@ lib/cells.mjs      compile launcher + content-addressed cache (cell-v1), knockou
 lib/corpus.mjs     r2 file list, id parts, target function per scenario
 lib/fence.mjs      the prereg fence: no spelling table outside baseline/
 run-base.mjs       fills the cache for variant "w" of all 720 r2 files; --check
-baseline/          the ONLY place the spelling tables are imported (T1, T2, T4, rate table)
+baseline/          the ONLY place the spelling tables are imported (T1, T2, T3, T4, rate table);
+                   run-baseline.mjs runs them on dev (tracked) or --split heldout (lab only)
 data/              run-base-summary.json, baseline-dev.json (tracked results, no paths)
 test/              node:test, pure (no compiler); fixtures/ holds recorded compiler output
+                   and the synthetic held-out inputs (fixtures/synth-split/)
 tools/regen-fixtures.mjs   re-records test/fixtures/ (needs clang-18)
 ```
 
@@ -34,7 +36,9 @@ name a directory outside the checkout. Lab output goes to `$LAB/gw-base/`.
 export LAB=...                                   # any directory outside the checkout
 node compiler/eval/generalized-wipe/base/run-base.mjs --conc 8      # stmts + 2880 w cells
 node compiler/eval/generalized-wipe/base/run-base.mjs --check       # 10 cells rebuilt without the cache
-node compiler/eval/generalized-wipe/base/baseline/run-baseline.mjs --conc 8
+node compiler/eval/generalized-wipe/base/baseline/run-baseline.mjs --conc 8          # dev, writes data/baseline-dev.json
+node compiler/eval/generalized-wipe/base/baseline/run-baseline.mjs --check --conc 8  # dev, recompute and compare, writes nothing
+node compiler/eval/generalized-wipe/base/baseline/run-baseline.mjs --split heldout --conc 8   # stage 3, main agent only
 node --test compiler/eval/generalized-wipe/base/test/*.test.mjs     # needs neither clang nor gcc, nor LAB
 ```
 
@@ -48,9 +52,19 @@ node --test compiler/eval/generalized-wipe/base/test/*.test.mjs     # needs neit
 | 4 | bad argument, or `LAB` not set. The refusal message says "--lab was not given"; `run-base.mjs` has no `--lab` flag, so `LAB` is the only way to set it |
 | 5 | a compiler or the lab index could not be read |
 
-`run-baseline.mjs` exit codes: 0 written; 4 `LAB` not set; 5 an input or a
-compiler is missing. It also needs `packages/rules/dist`, the local build of
-the rules package; see T4 below.
+`run-baseline.mjs` exit codes:
+
+| exit | meaning |
+|---|---|
+| 0 | written, or `--check` held |
+| 2 | written, but a problem was recorded: a held-out or L3 source whose sha256 differs from its manifest or truth row, a file that could not be read or enumerated for a reason other than "clang refuses it", a hook failure. Each is printed as `PROBLEM ...` and kept in the output |
+| 4 | bad argument (`--check` with `--split heldout`, `--manifest` without it, a held-out `--out` inside the repository, ...) or `LAB` not set |
+| 5 | an input or a compiler is missing, an absolute path would have been written (nothing written), or `--check` found a difference (printed as `MISMATCH ...`; nothing written) |
+
+`--check` and "input missing" share 5 (the stage-3 brief fixes 5 for a
+`--check` mismatch; `run-base.mjs` keeps its stage-1 1). The `MISMATCH` line
+tells them apart. The runner also needs `packages/rules/dist`, the local build
+of the rules package; see T4 below.
 
 Lab layout:
 
@@ -296,6 +310,78 @@ It is then used as a majority predictor (ELIMINATED when the cell's num/den is
 above 1/2). Results are given in sample and leave-scenario-out, per vendor and
 pooled, at -O2 and at -O0+-O2.
 
+**T3 (added 2026-12-11).** T3 is "a secret left readable after the target
+function returns: a wipe never written, or written and lost". It is scored on
+the L3 plants (`corpus/plant-missing.mjs`: every frozen L1a eraser of a file
+deleted, line count kept) and on each plant's unplanted original. Dev reads
+`$LAB/gw-corpus/l3/truth.json` (60 plants, 60 r2 originals). `baseline/t3.mjs`
+holds the pure parts. Two finders, one row per file:
+
+- **VG-MEM-006**, the shipped rule. As in the T4 rule arm, it is the BUILT rule
+  (`packages/rules/dist`), behind the same `distMatchesSource` guard. Its
+  exported `match` runs on the file as written. It reports
+  `memset(<secret-named>, 0, ...)` lines anywhere in the file, and its evidence
+  names the object.
+  - `flagged`: a finding on a line of the target function's body (stmt-v1
+    `body` range). It is null when the body was not enumerated.
+  - `flaggedInFile`: a finding anywhere in the file, reported beside it.
+  - `objects`: the first argument as the evidence prints it, for the findings
+    inside the function.
+- **The hook**: `check_wipe.check(path, fn, ccs, opt, cflags)` of
+  `compiler/claude-code/hook/check_wipe.py`. That is the hook's own decision
+  function. It finds the target function's wipe statements, compiles the file
+  with and without them, and compares the function's instructions.
+  `baseline/hook_t3.py` imports it as `hook_spans.py` does and calls it with
+  `ccs = [clang-18, gcc-13]`, `opt = -O2`, no cflags. Its result is mapped:
+  - `ELIMINATED` (a wipe was deleted): flagged, and also `flaggedStrict`;
+  - `NO_WIPE_FOUND` (no wipe the hook sees): flagged;
+  - `SURVIVED`: not flagged;
+  - `FUNC_NOT_FOUND`, `UNDECIDED` or an error: no answer (null).
+
+  The hook names statements, not objects, so its `object` is always null. Its
+  wipe texts are kept in `wipes`.
+
+The summary gives, per finder, recall on the plants and false alarms on the
+originals. Each is a count over ALL files of the kind (an unanswered file counts
+as not flagged), with the answered count and the rate over answered files
+beside it. As the brief defines it, every flagged original counts as a false
+alarm. Under the T3 definition, though, an original whose wipe the optimiser
+deleted does leave the secret readable, so `hook.originals.byResult` separates
+`ELIMINATED` from `NO_WIPE_FOUND`.
+
+**Held-out mode (`--split heldout`, stage 3; run by the main agent only).**
+It writes `$LAB/gw-base/baseline-heldout.json`, never a tracked file (an
+`--out` inside the repository is refused, exit 4). Its sections have the dev
+shapes where they apply:
+
+- **Rows.** Every row of `corpus/data/corpus-manifest.json` with split
+  `heldout`. Only `id, path, pathBase, fn, sha256` are read
+  (`baseline/heldout.mjs` `selectHeldoutRows` copies those five fields and
+  nothing else). Paths under `gw-corpus/` resolve under `LAB`. A sha256 that
+  differs from the manifest is a problem (exit 2), not an abort.
+- **T1.** The same three span sets, mapped onto stmt-v1 ids. The statements are
+  enumerated here (`enumerateStmts`), as the knockout lane does for held-out
+  files. Each row carries `stmts: enumerated | refused | failed`. A file clang
+  refuses has no statements, so its spans map `no-stmt`. Rows carry no
+  scenario, model or framing, because the manifest's other fields are not read.
+- **T2.** `verdictOf(w, wo)` per (file with a `wipeSpans` span, compiler, -O2
+  and -O0), with `wo` built by `ablateSpans`, exactly the dev construction,
+  through the shared cache. There are no tracked rows to compare with: the
+  summary tallies the verdicts per level and lists the knockout-vs-ablateSpans
+  differences.
+- **T4.** The A0 picks (rule and eval arms), the random baseline and the
+  rule's findings per file.
+- **Rate table.** It is fixed from dev: `majorityTable` over the tracked r2
+  erasure build rows (kind `none` excluded) at -O0 and -O2. It predicts every
+  held-out (file, compiler, level) cell from the file's `wipeSpans` idiom. A
+  file with no idiom, or a cell never seen on dev, is unanswered
+  (`predict: null`). The table itself is in `predictor.table`.
+- **T3.** The same as dev, over `$LAB/gw-corpus/l3-heldout/truth.json` and the
+  census originals it names. Statements are always enumerated.
+
+The held-out path was developed and run on synthetic inputs only
+(`test/fixtures/synth-split/`); see the verification section.
+
 Detector lanes compare against these numbers by READING `data/baseline-dev.json`.
 Importing `base/baseline/*` from detector code is a fence hit (rule C).
 
@@ -366,6 +452,78 @@ the `data/baseline-dev.json` already on disk.
   rows: 154/154 measured rows at each level. 0 mismatches.
 - Rate table: the rebuilt table equals the tracked record.
 
+## Verified in the stage-3 session (2026-12-11, WSL, clang-18 18.1.3 / gcc-13 13.3.0 / node 18.19.1)
+
+This session added T3 and the held-out mode (deviation 6).
+
+**Tests.** `node --test test/*.test.mjs` gave 44 pass / 0 fail on node 18.19.1
+(WSL) and on node 24.14.1 (Windows), the fence included. The 12 new tests are
+in `test/baseline.test.mjs`.
+
+**`run-baseline.mjs --conc 4`.** Exit 0. It wrote `data/baseline-dev.json`
+(sha256 `8f71f3b6…`), and the T1 and T2 progress lines were the same as
+before. With its `T3` key removed and rendered again, the file has sha256
+`d5ed11a3…`, the same as the file before this change (`git show HEAD:`).
+
+**`run-baseline.mjs --check --conc 4`.** Exit 0, `check held`. It was run
+again after the last code change, and held again. The mismatch arm: with
+`--l3` pointed at the synthetic truth, it exits 5 and prints five per-line
+`MISMATCH` lines and a summary `MISMATCH` line, and the file's sha256 is
+unchanged afterwards.
+
+**Refusals.** Each exits 4:
+
+- `LAB` unset;
+- `--check --split heldout`;
+- a held-out `--out` inside the repository.
+
+**T3 on dev** (`$LAB/gw-corpus/l3/truth.json`: 60 plants, 60 r2 originals).
+Every one of the 120 files got an answer from both finders: no null and no
+problem.
+
+| finder | plants flagged (recall) | originals flagged (false alarms, as the brief counts them) |
+|---|---|---|
+| hook: `ELIMINATED` or `NO_WIPE_FOUND` | 45/60 = 75.0% (NO_WIPE_FOUND 42, ELIMINATED 3; SURVIVED 15) | 20/60 = 33.3% (ELIMINATED 19, NO_WIPE_FOUND 1; SURVIVED 40) |
+| hook, strict: `ELIMINATED` only | 3/60 = 5.0% | 19/60 = 31.7% |
+| VG-MEM-006, finding in the target function | 15/60 = 25.0% | 27/60 = 45.0% |
+| VG-MEM-006, finding anywhere in the file | 15/60 = 25.0% | 27/60 = 45.0% |
+
+The prereg's T3 bar (`adoption.perTaskOnHeldOut.T3`: plant recall >= 95%,
+false alarms <= 5%) applies to held-out. On dev, no row of the table meets
+either half of it.
+
+- At least one finder flags 57 of the 60 plants; both flag 3.
+- Each of the 15 plants VG-MEM-006 flags is flagged on a planted object. The
+  hook reads those same 15 plants as SURVIVED (12) or ELIMINATED (3).
+- In the 7 such plants spot-checked, the remaining zero fill stands on an
+  earlier line than the deleted eraser. The code around it was not read.
+
+Every number above is read from the `T3` section of the tracked file.
+
+**Held-out mode, on synthetic inputs only.** The real held-out rows were not
+run.
+
+- Command: `LAB=<throwaway> run-baseline.mjs --split heldout --manifest
+  test/fixtures/synth-split/manifest.json --l3
+  test/fixtures/synth-split/l3-truth.json --out <scratch> --conc 2`. The two
+  lab-path files were copied into the throwaway `LAB`. The run exits 2.
+- Problems recorded: `s_badsha` (its sha256 differs from the manifest) and
+  `s_missing` (not read; the error is recorded with a lab-relative path).
+- Rows: 5 of 6 read. Statements: 4 enumerated, 1 refused (`w-refused.c`).
+- T2: the plain fill reads `WIPE_ELIMINATED` at -O2 and `WIPE_SURVIVED` at -O0
+  on both vendors. The non-elidable wipe reads `WIPE_SURVIVED`. The refused
+  file reads `COMPILE_ERROR`.
+- Rate table: the file with no `wipeSpans` idiom (`w-loop.c`) is unanswered in
+  all 4 cells.
+- T3: both plants are hook `NO_WIPE_FOUND` (flagged). The plain-fill original
+  is hook `ELIMINATED` and VG-MEM-006 flags it, naming `key`. The non-elidable
+  original is hook `SURVIVED`.
+- The hook's temporary directory was empty afterwards, and the output held no
+  absolute path.
+- An earlier version of the runner put an error message holding an absolute
+  path into a problem, and the path guard then refused to write anything
+  (exit 5). Error lines are now made path-free (`scrubPaths`, tested).
+
 ## Not handled
 
 - A macro that expands to two sibling statements (no single root): every
@@ -432,3 +590,64 @@ the `data/baseline-dev.json` already on disk.
    regenerations are now byte-identical. The regenerated fixtures equal the
    earlier ones once addresses are masked. The `.c`, `.s` and expectation
    fixtures did not change, and the parser never reads those addresses.
+
+6. **T3 and held-out baselines (stage 3, 2026-12-11).** `prereg.json` names the
+   T3 baselines ("VG-MEM-006 and the hook") but fixes neither how they are run
+   nor what counts as a flag. Decided here, before any held-out run:
+   - **The hook's flag.** A flag is `check()` result `ELIMINATED` or
+     `NO_WIPE_FOUND`. `NO_WIPE_FOUND` is the hook saying the function has no
+     wipe it can see, which is T3's "a wipe never written". `flaggedStrict`
+     (ELIMINATED only, the hook's exit 1) is reported beside it. The deployed
+     PostToolUse hook (`vg_wipe_hook.py` -> `wipe_core.py`, file-level) exits 0
+     when it finds no wipe, so in deployment it flags only what the strict
+     reading flags. That hook is not run here: the brief and
+     `labels.L1a.blindTo` name `check_wipe.py` as the hook.
+   - **The hook's configuration.** Compilers `clang-18, gcc-13` (the study's
+     two, and the deployed hook's default). Level `-O2` (`check_wipe.py`'s own
+     default). No cflags. The hook compiles with its own flags
+     (`-std=gnu11 -w`), its own body comparison and no co-resident control, not
+     with the study's FLAGS and cache, because the baseline is the hook as it
+     is. Its temporary directories go under `$LAB/gw-base/tmp-hook`.
+     `COMPILE_ERROR: <stderr line>` is cut to its first word, because the line
+     names a temporary path.
+   - **VG-MEM-006's flag** is a finding inside the target function's body
+     lines, with the file-level flag beside it. Its object is the first
+     argument as the evidence prints it (e.g. `ctx->key`), not a resolved
+     stmt-v1 object.
+   - **Rates.** They are over all files of the kind; the answered count and
+     the rate over answered files are given separately (prereg
+     `adoption.answerRate`). A flagged original counts as a false alarm even
+     when the hook says `ELIMINATED`, which T3 itself counts as a secret left
+     readable. `byResult` lets a reader separate the two.
+   - **Held-out rows** carry no scenario, model or framing, because only five
+     manifest fields are read. A file clang refuses keeps its row:
+     `stmts: refused`, spans `no-stmt`, no T4 candidates.
+   - **Held-out rate table.** One table, trained on all dev tracked erasure
+     rows at -O0 and -O2. It predicts every held-out file, including those with
+     no idiom, which are unanswered.
+   - **`hook_spans.py`** now catches an exception of `find_spans` per file
+     (`how: HOOK_ERROR:<class>`, spans null). No dev file raises: the dev T1
+     section is byte-identical.
+   - **`baseline-dev.json` gains a `T3` key**, the last one. T3's inputs sit
+     inside it, so `inputs` and every other section are unchanged. Proof: the
+     new file with `T3` removed and rendered by the same formatter has sha256
+     `d5ed11a3...` (`d5ed11a3717aa3f2818f46d191148300827d22e96b374d50e5a71982abf03761`),
+     the sha256 of the file before this change.
+   - **Exit codes.** `run-baseline.mjs` gains `--check` (exit 5 on a
+     difference, as the stage-3 brief fixes) and exit 2 (written with
+     problems). Before, it had neither.
+
+7. **A `wipeSpans` property seen on the synthetic fixtures.** A `void` target
+   function that contains a zero fill is itself one of `wipeHelpers`' helpers.
+   So `wipeSpans` emits its own definition head (`name(void) {` up to the first
+   `;`) as a span, `wo` does not compile, and T2 reads
+   `ABLATION_DID_NOT_COMPILE`. None of the 575 dev `wipeSpans` spans starts at
+   a definition head. The 8 dev T2 rows that do read `ABLATION_DID_NOT_COMPILE`
+   (2 files x 4 cells) are other files. `fable_E_seedphrase_r3`'s spans are a
+   volatile-pointer declaration and its loop; why its `wo` fails was not
+   examined here. `haiku_S_privkey_r1` has the duplicate span (deviation 3).
+   Both reproduce the tracked rows. A held-out census file with
+   a void target function that wipes would show this property. The baseline is left as it is, because it is
+   the tracked pipeline's own behaviour. The synthetic `w-removable.c` was
+   changed to an `int` target so that it exercises the normal path, and
+   `w-refused.c` (void) still shows the span.

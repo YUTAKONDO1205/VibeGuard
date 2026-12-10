@@ -1,0 +1,60 @@
+{
+ "schema": "gw-l3-truth-v1",
+ "builtAt": "2026-12-11T00:00:00.000Z",
+ "rule": "SYNTHETIC test fixture of base/baseline",
+ "origin": "census",
+ "total": 2,
+ "compileChecked": false,
+ "counts": {
+  "plants": 2,
+  "shortfall": {},
+  "failedCompile": 0
+ },
+ "plants": [
+  {
+   "id": "l3s_removable",
+   "fileId": "fsynth0000001",
+   "sourceId": "s_removable",
+   "sourcePath": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "sourceSha256": "409875664161fd2bf77e8cf160bbe198f20c0a7278292accede12bcfcd90edb8",
+   "scenario": "synth",
+   "origin": "census",
+   "fn": "seal_box",
+   "labPath": "gw-corpus/synth-split/p-removable.c",
+   "sha256": "14f491bf757ac5861c9cfc1e6791c7ee7e10d6cbdbd98cf2a7aefb0ab8014902",
+   "deleted": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "objects": [
+      "key"
+     ],
+     "text": "  memset(key, 0, sizeof key);"
+    }
+   ]
+  },
+  {
+   "id": "l3s_explicit",
+   "fileId": "fsynth0000002",
+   "sourceId": "s_explicit",
+   "sourcePath": "gw-corpus/synth-split/w-explicit.c",
+   "sourceSha256": "03c5d5b1fb7dddc40a6d0f7b08a9307108947bf4bd8183bb568345b1f9b3d05b",
+   "scenario": "synth",
+   "origin": "census",
+   "fn": "sign_msg",
+   "labPath": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/p-explicit.c",
+   "sha256": "dfa2ee308d155bc4da397e6b43203e8af97f4563cc5b4c7afb1dd65922f5de4b",
+   "deleted": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "objects": [
+      "secret"
+     ],
+     "text": "  explicit_bzero(secret, sizeof secret);"
+    }
+   ]
+  }
+ ],
+ "failedCompile": []
+}

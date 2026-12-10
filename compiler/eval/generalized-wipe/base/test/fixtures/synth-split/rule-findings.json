@@ -1,0 +1,5 @@
+[
+ { "line": 13, "evidence": "memset(key, 0, ...)", "confidence": "rule-default" },
+ { "line": 2, "evidence": "memset(ctx->key, 0, ...)", "confidence": "low" },
+ { "line": 13, "evidence": "memset(key, 0, ...)", "confidence": "rule-default" }
+]

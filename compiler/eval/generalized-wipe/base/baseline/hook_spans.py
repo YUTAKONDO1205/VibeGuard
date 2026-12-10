@@ -8,6 +8,9 @@ span to BYTE offsets of the UTF-8 file, the unit the rest of this study uses.
 
 stdin : JSON list of {"id", "path", "fn"}
 stdout: JSON list of {"id", "how", "spans": [[begin, end], ...] | null}
+        how is find_spans' own word, or "HOOK_ERROR:<exception class>" when
+        find_spans raised on that file (spans null; added for the held-out run,
+        where one file must not end the run; no dev file raises).
 
 The module is imported with the hook directory put first on sys.path; nothing
 else of the hook (its compile step, its verdict) is run.
@@ -32,7 +35,10 @@ def main():
     for j in jobs:
         # check_wipe.check() reads the file this way; the same here.
         src = open(j['path'], encoding='utf-8', errors='replace').read()
-        spans, how = check_wipe.find_spans(src, j['fn'])
+        try:
+            spans, how = check_wipe.find_spans(src, j['fn'])
+        except Exception as e:  # noqa: BLE001  (one file's failure is that file's row)
+            spans, how = None, 'HOOK_ERROR:' + e.__class__.__name__
         out.append({
             'id': j['id'],
             'how': how,

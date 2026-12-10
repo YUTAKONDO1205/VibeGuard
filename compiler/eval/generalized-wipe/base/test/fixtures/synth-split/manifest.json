@@ -1,0 +1,85 @@
+{
+ "schema": "corpus-v1",
+ "note": "SYNTHETIC test fixture of base/baseline (run-baseline.mjs --split heldout). Not the corpus.",
+ "rows": [
+  {
+   "id": "d_ignored",
+   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "pathBase": "repo",
+   "sha256": "409875664161fd2bf77e8cf160bbe198f20c0a7278292accede12bcfcd90edb8",
+   "origin": "r2",
+   "split": "dev",
+   "scenario": "synth",
+   "fam": "erasure",
+   "fn": "seal_box",
+   "plantedTruth": null
+  },
+  {
+   "id": "s_removable",
+   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "pathBase": "repo",
+   "sha256": "409875664161fd2bf77e8cf160bbe198f20c0a7278292accede12bcfcd90edb8",
+   "origin": "census",
+   "split": "heldout",
+   "scenario": "DECOY-scenario",
+   "fn": "seal_box",
+   "plantedTruth": {
+    "object": "DECOY-planted-object"
+   }
+  },
+  {
+   "id": "s_explicit",
+   "path": "gw-corpus/synth-split/w-explicit.c",
+   "pathBase": "lab",
+   "sha256": "03c5d5b1fb7dddc40a6d0f7b08a9307108947bf4bd8183bb568345b1f9b3d05b",
+   "origin": "census",
+   "split": "heldout",
+   "fn": "sign_msg",
+   "plantedTruth": null
+  },
+  {
+   "id": "s_loop",
+   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-loop.c",
+   "pathBase": "repo",
+   "sha256": "72a047ff223db86990266a24c8740d3d0e9b338945f7777218289e1fb322b0dc",
+   "origin": "d2",
+   "split": "heldout",
+   "fn": "check_pin",
+   "plantedTruth": {
+    "beginLine": 10,
+    "endLine": 10,
+    "object": "pin"
+   }
+  },
+  {
+   "id": "s_refused",
+   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-refused.c",
+   "pathBase": "repo",
+   "sha256": "8820a380eecae874f4575159e32de73bc748925f77b0a334138fcf98f37ebefb",
+   "origin": "census",
+   "split": "heldout",
+   "fn": "broken",
+   "plantedTruth": null
+  },
+  {
+   "id": "s_missing",
+   "path": "gw-corpus/synth-split/absent.c",
+   "pathBase": "lab",
+   "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+   "origin": "census",
+   "split": "heldout",
+   "fn": "nothing",
+   "plantedTruth": null
+  },
+  {
+   "id": "s_badsha",
+   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "pathBase": "repo",
+   "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "origin": "census",
+   "split": "heldout",
+   "fn": "seal_box",
+   "plantedTruth": null
+  }
+ ]
+}

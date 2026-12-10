@@ -46,6 +46,24 @@ export function scorePredictions(pairs) {
   return { n, tp, tn, fp, fn, unanswered, accuracy: n ? (tp + tn) / n : null, tpr, tnr, balancedAccuracy: balanced };
 }
 
+/** Pure: a majority table as a list sorted by cell key, [{key, num, den, predict}]. */
+export function tableCells(table) {
+  return [...table.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, c]) => ({ key, num: c.num, den: c.den, predict: c.predict }));
+}
+
+/**
+ * Pure: the table's prediction for one cell {idiom, cc, opt}. `predict` is null
+ * (unanswered) when the file has no idiom (wipeSpans sees no wipe) or the
+ * (idiom, vendor, level) cell never occurred in the rows the table was built on.
+ */
+export function predictCell(table, row) {
+  if (!row.idiom) return { cell: null, predict: null };
+  const key = cellKeyOf(row);
+  const c = table.get(key);
+  return { cell: key, predict: c ? c.predict : null };
+}
+
 const scored = (rows) => rows.filter((r) => r.verdict === ELIM || r.verdict === SURV);
 
 /** In-sample: the table built on `rows` predicts `rows`. */
