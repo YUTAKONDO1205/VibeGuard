@@ -531,12 +531,13 @@ does stand, measured on LLVM 18.1.3:
 | compile (unchanged) | `PipelineStart` | `OptimizerLast` |
 | full LTO backend, every level | `FullLinkTimeOptimizationEarly` | `FullLinkTimeOptimizationLast` |
 | ThinLTO backend, `-O1` and up | `PipelineEarlySimplification`, only when `PipelineStart` did not fire, and only in the module that defines the subject | `OptimizerLast` |
-| ThinLTO backend, `-O0` | none | none |
+| ThinLTO backend, `-O0` (since 2026-12-11) | the before-pass callback of the first module pass, only when no extension point scheduled a pre-opt observer, and only in the module that defines the subject | the after-pass callback of every module pass; the record is rewritten each time, so the last write is the one after the last pass |
 
 `buildThinLTODefaultPipeline` returns at `-O0` before invoking any extension
-point, so there is nowhere to stand. Those three cells stay declared broken, now
-with the reason `thin-backend-O0-invokes-no-extension-point`, and
-`check-envelope.py` fails the declaration the day one of them produces a record.
+point. Until 2026-12-11 that left nowhere to stand, and those three cells were
+declared broken with the reason `thin-backend-O0-invokes-no-extension-point`.
+See [The ThinLTO backend at `-O0`](#the-thinlto-backend-at--o0-2026-12-11) for
+how they are read now.
 
 lld runs the plugin's registration once per backend, so a ThinLTO link gives
 every module a session of its own writing to one `OBS_OUT`. The pre-opt
@@ -581,6 +582,74 @@ Fragility is 0.293, 17 of 58 eligible cells. What the backend adds:
 The graded envelope, its grade table and the fragility text are kept in
 [`data/`](data/), so `compiler/driver/test/derive-fallback-table.test.mjs` reads
 a real measured envelope without the lab. Re-measuring replaces them.
+
+### The ThinLTO backend at `-O0` (2026-12-11)
+
+The `-O0` backend invokes no extension point, but two other things still happen
+there. Measured on LLVM 18.1.3 with a lab probe plugin that printed every
+extension-point invocation and every pass-instrumentation callback, on the
+`erasure` fixture linked as `observe-config.sh` links it:
+
+- lld runs the plugin's registration once per backend module (twice here,
+  `target.o` and `main.o`) and hands it a `PassBuilder` whose instrumentation
+  callbacks are set;
+- no extension-point callback is invoked, not one of the six module-level ones;
+- the before-pass and after-pass callbacks fire for the backend's seven module
+  passes: `VerifierPass`, `WholeProgramDevirtPass`, `LowerTypeTestsPass` twice,
+  `EliminateAvailableExternallyPass`, `GlobalDCEPass`, `VerifierPass`.
+
+So the observer takes both checkpoints from those callbacks in a pipeline whose
+construction scheduled none of its pre-opt observers. The pre-opt reading is the
+module as the first pass receives it. Nothing tells a callback that a pass is the
+last one, so the post-opt reading is taken after every module pass and the record
+is rewritten each time. The module gate is the ThinLTO backend's own: only the
+module holding the subject's definition is selected, and the subject is linked
+first, so a broken gate leaves a record about `main.o`.
+
+Every other pipeline schedules a pre-opt observer and is read exactly as before.
+On the full envelope the 67 records the old plugin writes are identical to the new
+plugin's, `context` aside and evidence digests included. The three new records:
+
+| subject | module | after-pass observations | subject effect | control | state |
+|---|---|---|---|---|---|
+| `erasure` | `target.o` | 7 | 1 → 1 | held, 1 → 1 | `PRESENT` |
+| `authz-folded` | `target.o` | 7 | 1 → 1 | held, 1 → 1 | `PRESENT` |
+| `ndebug-guard` | `target.o` | 7 | 1 → 1 | held, 1 → 1 | `PRESENT` |
+
+`check-envelope.py` now holds each of these against the thin-prelink `-O0` cell of
+the same source. At `-O0` the thin link imports nothing and the backend has no
+pass that edits a function body, so the backend's first checkpoint must read the
+effect count the prelink compile's last checkpoint left in the bitcode, its last
+checkpoint must read the same count, and the two states must agree. The rule was
+written before the first reading existed.
+
+The linked executable is byte-identical with and without the plugin for all three
+cells; two plugin-free links agree, and a link with one more exported symbol does
+not. `test-link/thin-backend-o0.test.mjs` links the three cells through
+`observe-config.sh` and asserts all of the above. It needs clang-18, an lld and
+the built plugin, and fails rather than skips without them. ci.yml runs it in the
+`native-plugins` job.
+
+Two mutations were measured, each on the full envelope and on that test:
+
+| mutation | envelope | `check-envelope.py` | link test |
+|---|---|---|---|
+| the before-pass registration removed | the three cells `BROKEN_MEASUREMENT` (the link succeeds and no record is written) | exit 2, three disagreements | 9 of 13 fail |
+| the module gate removed (`RequireSubject`) | all six thin-backend cells `BROKEN_MEASUREMENT`: their record names `main.o` | exit 2, six disagreements | 9 of 13 fail |
+
+Two things changed with it. A compile under `-Xclang -disable-llvm-passes -S
+-emit-llvm` builds no pipeline but runs the IR printer as a pass, so the plugin
+now writes a record there whose checkpoints straddle that one pass (one
+observation, nothing optimised). Before, it wrote none. The same compile with `-c`
+runs no pass and still writes none. And because a link that dies part way now
+leaves a well-formed record of an earlier pass, `build-envelope.py` no longer
+grades a record from a cell whose toolchain exited non-zero. No cell in the
+envelope had both, so no cell moved.
+
+Result of the full envelope run on 2026-12-11 (`node
+compiler/envelope/envelope-pipeline.mjs`, exit 0): 74 cells, 70 graded,
+3 unsupported, 1 broken (the `pce2` control, by design). Fragility is 0.279,
+17 of 61 eligible cells. The three new cells are eligible and all hold.
 
 ## What this component does not do
 

@@ -5,7 +5,7 @@ authz-folded  -O0  off     full-prelink  host              off   PRESENT        
 authz-folded  -O0  off     none          aarch64-none-elf  off   PRESENT             -           ok  -            -
 authz-folded  -O0  off     none          arm-none-eabi     off   PRESENT             -           ok  -            -
 authz-folded  -O0  off     none          host              off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     thin-backend  host              off   NOT_OBSERVED        -           NO  -            -
+authz-folded  -O0  off     thin-backend  host              off   PRESENT             -           ok  -            -
 authz-folded  -O0  off     thin-prelink  host              off   PRESENT             -           ok  -            -
 authz-folded  -O0  on      none          host              off   PRESENT             -           ok  -            -
 authz-folded  -O1  off     none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
@@ -35,7 +35,7 @@ erasure       -O0  off     none          arm-none-eabi     off   PRESENT        
 erasure       -O0  off     none          arm-none-eabi     on    PRESENT             -           ok  -            -
 erasure       -O0  off     none          host              off   PRESENT             -           ok  -            -
 erasure       -O0  off     none          host              on    PRESENT             -           ok  -            -
-erasure       -O0  off     thin-backend  host              off   NOT_OBSERVED        -           NO  -            -
+erasure       -O0  off     thin-backend  host              off   PRESENT             -           ok  -            -
 erasure       -O0  off     thin-prelink  host              off   PRESENT             -           ok  -            -
 erasure       -O0  on      none          host              off   PRESENT             -           ok  -            -
 erasure       -O1  off     none          host              off   PRESENT             -           ok  -            -
@@ -59,7 +59,7 @@ ndebug-guard  -O0  off     full-prelink  host              off   PRESENT        
 ndebug-guard  -O0  off     none          aarch64-none-elf  off   PRESENT             -           ok  -            -
 ndebug-guard  -O0  off     none          arm-none-eabi     off   PRESENT             -           ok  -            -
 ndebug-guard  -O0  off     none          host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     thin-backend  host              off   NOT_OBSERVED        -           NO  -            -
+ndebug-guard  -O0  off     thin-backend  host              off   PRESENT             -           ok  -            -
 ndebug-guard  -O0  off     thin-prelink  host              off   PRESENT             -           ok  -            -
 ndebug-guard  -O0  on      none          host              off   ABSENT              -           ok  -            -
 ndebug-guard  -O1  off     none          host              off   PRESENT             -           ok  -            -
@@ -75,6 +75,6 @@ ndebug-guard  -O2  on      none          host              off   ABSENT         
 ndebug-guard  -O3  off     none          host              off   PRESENT             -           ok  -            -
 ndebug-guard  -O3  on      none          host              off   ABSENT              -           ok  -            -
 
-74 cells: 67 graded, 3 unsupported, 4 broken-measurement, 67 with a handshake
+74 cells: 70 graded, 3 unsupported, 1 broken-measurement, 70 with a handshake
 
 all 74 cells agree with the expectations in this file.

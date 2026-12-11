@@ -686,6 +686,34 @@ jobs:
             bash compiler/llvm-pass/scripts/run-properties.sh
           python3 compiler/llvm-pass/scripts/check-properties.py --lab "$RUNNER_TEMP/lab/llvm-pass-properties"
 
+      # Added 2026-12-11 with the observer's reading of lld's ThinLTO backend at
+      # -O0, the one envelope pipeline with no extension point: both checkpoints
+      # come from pass-instrumentation callbacks there. The suite links the
+      # envelope's three -O0 thin-backend cells through observe-config.sh with
+      # the plugin built above and asserts the record names target.o, its effect
+      # count matches the thin-prelink -O0 compile of the same source, and the
+      # executable is byte-identical without the plugin. HERE and not in
+      # native-toolchain's run_suite list because it spawns a linker and needs
+      # this job's plugin; with either missing it FAILS (VG_IRCK_LINK_ALLOW_SKIP
+      # is the only way to skip, and nothing here sets it). Measured under WSL
+      # with clang-18 18.1.3 and LLD 18.1.3: 13 cases, 13 pass, 0 skipped; not
+      # yet seen on a runner when this step was added.
+      - name: compiler/llvm-pass/test-link (the ThinLTO backend at -O0, needs ld.lld-18)
+        env:
+          IRCK_PLUGIN: ${{ runner.temp }}/build/llvm-pass/libIrCheckpoints.so
+        run: |
+          set -eu
+          run_suite() {
+            name=$1; shift
+            n=$#
+            for f in "$@"; do [ -e "$f" ] || { echo "::error::${name}: pattern matched no file (${f})"; exit 1; }; done
+            [ "$n" -gt 0 ] || { echo "::error::${name}: no test files"; exit 1; }
+            echo "--- ${name}: ${n} file(s)"
+            node --test "$@"
+          }
+          [ -s "$IRCK_PLUGIN" ] || { echo "::error::libIrCheckpoints.so is missing or empty, so there is nothing to link with"; exit 1; }
+          run_suite llvm-pass-link compiler/llvm-pass/test-link/*.test.mjs
+
       - name: Build the property observer (pass-instrumentation/observer)
         run: |
           set -u
