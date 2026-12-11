@@ -75,6 +75,11 @@ const ALIVE_TV_ARG = arg('alive-tv', 'alive-tv');
 
 const CLI = join(REPO, 'apps/cli/dist/index.js');
 const CHECK_RES = join(REPO, 'compiler/pass-instrumentation/observer/tools/check-subject-resolution.mjs');
+// Arm 9: beyond/'s CLI, the C driver it puts in CC, and the tool that writes
+// the toolchain pin the driver's policy names. All three are in this checkout.
+const BEYOND_CLI = join(REPO, 'beyond/cli/beyond.mjs');
+const DRIVER_C = join(REPO, 'compiler/driver/cli/vgcc');
+const MAKE_PIN = join(REPO, 'compiler/driver/tools/make-pin.mjs');
 
 // ---------------------------------------------------------------------------
 // shelling out. Never conflates "the tool said nothing" with "the tool did not
@@ -648,6 +653,190 @@ function armPassLevel(cell, cellDir, prop) {
 }
 
 // ---------------------------------------------------------------------------
+// arm 9 -- beyond/ over the driver
+
+/**
+ * Once per run: the toolchain pin the driver's policy names. make-pin records
+ * package versions the driver cannot read back on every host (VG-CFG-014), so
+ * they are left out, as compiler/driver/test/helpers.mjs does. A checkout or
+ * host missing any piece gets TOOL_ABSENT in every cell, never a silently
+ * missing column.
+ */
+function beyondSetup() {
+  const missing = [BEYOND_CLI, DRIVER_C, MAKE_PIN].filter((p) => !existsSync(p));
+  if (missing.length > 0) return { ok: false, detail: `not found: ${missing.join(', ')}` };
+  const dir = join(WORK, '_beyond');
+  mkdirSync(dir, { recursive: true });
+  const pin = join(dir, 'toolchain.pin.json');
+  const r = run('node', [MAKE_PIN, '--out', pin, '--cc', CC]);
+  if (!produced(pin)) return { ok: false, detail: `make-pin wrote no pin (rc=${r.rc}): ${r.stderr.slice(0, 300)}` };
+  const p = JSON.parse(readFileSync(pin, 'utf8'));
+  for (const k of p.packages ?? []) k.version = null;
+  writeFileSync(pin, JSON.stringify(p, null, 2));
+  return { ok: true, pin };
+}
+
+const BEYOND_POLICY = {
+  policyVersion: 'policy-v0',
+  failOn: 'high',
+  // A link compiles nothing, so the driver marks its plugin check incomplete;
+  // with failOnIncomplete the link exits 3 and a `set -e` build stops before
+  // the step a control is about (beyond/README.md, "One measurement that
+  // shaped the reader"). The incompleteness stays in every record.
+  verification: { failOnIncomplete: false },
+  toolchain: {
+    pin: 'toolchain.pin.json', requireDigestMatch: true, allowedPassPlugins: [], allowedFrontendPlugins: [],
+  },
+  evidence: { out: '../evidence', sourceDateEpoch: 1700000000 },
+};
+
+/** A shell word, single-quoted. */
+const shq = (a) => `'${String(a).replace(/'/g, "'\\''")}'`;
+
+/**
+ * Build the three sources through the driver, compile then link, inside
+ * `beyond observe`. `bypassMain` compiles main.c with CC directly instead;
+ * `after` lines run at the end of the build script; `files` are written into
+ * the tree first. Returns the build layer as beyond wrote it.
+ */
+function beyondBuild(root, srcDir, compileFlags, linkFlags, setup, { bypassMain = false, after = [], files = {} } = {}) {
+  rmSync(root, { recursive: true, force: true });
+  const tree = join(root, 'tree');
+  mkdirSync(tree, { recursive: true });
+  mkdirSync(join(root, 'evidence'), { recursive: true });
+  for (const f of ['target.c', 'opaque.c', 'main.c']) writeFileSync(join(tree, f), readFileSync(join(srcDir, f)));
+  writeFileSync(join(tree, 'toolchain.pin.json'), readFileSync(setup.pin));
+  writeFileSync(join(tree, '.vgpolicy.json'), JSON.stringify(BEYOND_POLICY, null, 2));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(tree, name), text);
+  const cf = compileFlags.map(shq).join(' ');
+  const script = [
+    'set -e',
+    ...['target', 'opaque', 'main'].map((s) => `${bypassMain && s === 'main' ? shq(CC) : '"$CC"'} ${cf} -c ${s}.c -o ${s}.o`),
+    `"$CC" ${linkFlags.map(shq).join(' ')} target.o opaque.o main.o -o app`,
+    ...after,
+  ];
+  writeFileSync(join(tree, 'build.sh'), `${script.join('\n')}\n`);
+  const build = join(root, 'build.json');
+  const r = run('node', [BEYOND_CLI, 'observe', '--root', tree, '--records', join(root, 'evidence', 'driver'),
+    '--cc', DRIVER_C, '--out', build, '--', 'sh', 'build.sh'], { cwd: tree, timeout: 600000 });
+  return {
+    root, tree, build, rc: r.rc, stderr: r.stderr.slice(-800),
+    doc: produced(build) ? JSON.parse(readFileSync(build, 'utf8')) : null,
+  };
+}
+
+/** A compile command line without its sources, `-c` and `-o <file>`. */
+function flagsOf(argv) {
+  const out = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '-o') { i += 1; continue; }
+    if (argv[i] === '-c' || /\.c$/.test(argv[i])) continue;
+    out.push(argv[i]);
+  }
+  return out;
+}
+
+const explanationOf = (b, path) => b.doc?.artifacts?.find((a) => a.path === path)?.explanationState ?? null;
+
+function armBeyond(cell, cellDir, prop, setup) {
+  const armKey = 'beyond-integrated';
+  if (!setup.ok) {
+    return {
+      armKey, ran: false, propertyVerdict: 'UNSUPPORTED', attribution: 'UNSUPPORTED',
+      unsupportedReason: 'TOOL_ABSENT', unsupportedDetail: setup.detail,
+    };
+  }
+  const b = beyondBuild(join(cellDir, 'beyond'), cellDir, cell.compileFlags, cell.linkFlags, setup);
+  if (!b.doc) {
+    return {
+      armKey, ran: false, rc: b.rc, propertyVerdict: 'VERIFICATION_INCOMPLETE', attribution: 'NOT_OBSERVED',
+      note: 'beyond observe wrote no build layer. rc alone would not have said so.', stderr: b.stderr,
+    };
+  }
+  const out = {
+    package: join(b.root, 'package.json'), deploy: join(b.root, 'deploy.json'), unified: join(b.root, 'unified.json'),
+  };
+  const app = join(b.tree, 'app');
+  const rcs = { observe: b.rc, package: null, deploy: null, unify: null };
+  if (produced(app)) {
+    run('tar', ['-cf', join(b.root, 'release.tar'), '-C', b.tree, 'app']);
+    rcs.package = run('node', [BEYOND_CLI, 'package', '--build', b.build, '--package', join(b.root, 'release.tar'), '--out', out.package]).rc;
+    rcs.deploy = run('node', [BEYOND_CLI, 'deploy-verify', '--build', b.build, '--package', out.package, '--deployed', app, '--out', out.deploy]).rc;
+  }
+  // The compile layer is arm 8's log for this cell, the same bytes arm 8 read.
+  const log = join(cellDir, 'observer.tsv');
+  const useLog = !!prop && produced(log);
+  const uArgs = ['unify', '--build', b.build, '--out', out.unified];
+  if (produced(out.package)) uArgs.push('--package', out.package);
+  if (produced(out.deploy)) uArgs.push('--deploy', out.deploy);
+  if (useLog) {
+    uArgs.push('--observer-log', log, '--property', prop.propertyId, '--kind', String(prop.kind).toLowerCase(),
+      '--target-fn', prop.targetFn, '--control-fn', prop.oracleControlFn, '--source-file', 'target.c');
+  }
+  const u = run('node', [BEYOND_CLI, ...uArgs]);
+  rcs.unify = u.rc;
+  const doc = produced(out.unified) ? JSON.parse(readFileSync(out.unified, 'utf8')) : null;
+  if (!doc) {
+    return {
+      armKey, ran: false, rcs, propertyVerdict: 'VERIFICATION_INCOMPLETE', attribution: 'NOT_OBSERVED',
+      note: `beyond unify wrote no document (rc=${u.rc})`, stderr: u.stderr.slice(0, 800),
+    };
+  }
+
+  // What ties the compile reading to the shipped bytes: the driver's own
+  // compile of target.c, from its record, beside the flags arm 8 compiled with.
+  // The record names sources without digesting them, so the source side of the
+  // binding is "the same file in this cell directory", stated, not checked.
+  const recDir = join(b.root, 'evidence', 'driver');
+  let driverArgv = null;
+  for (const n of existsSync(recDir) ? readdirSync(recDir).filter((x) => x.endsWith('.json')) : []) {
+    const rec = JSON.parse(readFileSync(join(recDir, n), 'utf8'));
+    if (rec.invocation?.action === 'compile' && (rec.invocation.sources ?? []).includes('target.c')) driverArgv = rec.invocation.argv;
+  }
+  const sameCompileFlags = !!driverArgv && JSON.stringify(flagsOf(driverArgv)) === JSON.stringify(cell.compileFlags);
+  const layers = doc.verdict.layers;
+  const chain = Object.fromEntries(['build', 'package', 'deploy'].map((l) => [l, layers[l] ?? 'NOT_RUN']));
+  const chainVerified = Object.values(chain).every((s) => s === 'VERIFIED_CLEAN');
+  const compile = doc.observations.find((o) => o.layer === 'compile') ?? null;
+
+  let verdict;
+  let attribution;
+  let note = null;
+  if (!prop) {
+    verdict = 'NO_PROPERTY_DECLARED'; attribution = 'NOT_OBSERVED';
+    note = 'this fixture declares no IR-level property (role=artifact-only); the build, package and deploy layers still ran and are recorded.';
+  } else if (!compile) {
+    verdict = 'NOT_OBSERVED'; attribution = 'NOT_OBSERVED';
+    note = 'arm 8 wrote no observer log in this cell, so there is no compile layer to read.';
+  } else if (compile.propertyState === 'NOT_OBSERVED') {
+    verdict = 'NOT_OBSERVED'; attribution = 'NOT_OBSERVED';
+    note = doc.verdict.unobserved.join('; ');
+  } else if (!chainVerified || !sameCompileFlags) {
+    verdict = 'VERIFICATION_INCOMPLETE'; attribution = 'NOT_OBSERVED';
+    note = `the compile reading (${compile.propertyState}) is not tied to the shipped bytes: build ${chain.build}, package ${chain.package}, deploy ${chain.deploy}, same compile flags ${sameCompileFlags}.`;
+  } else {
+    verdict = compile.propertyState;
+    attribution = verdict === 'LOST' ? 'ATTRIBUTED' : verdict === 'ABSENT' ? 'LOSS_PRECEDES_WINDOW' : 'NO_LOSS_TO_ATTRIBUTE';
+  }
+  return {
+    armKey, ran: true, rcs,
+    propertyVerdict: verdict,
+    attribution,
+    note,
+    firstLossPass: verdict === 'LOST' ? compile.delta?.pass ?? null : null,
+    compileReadingFrom: useLog ? 'observer.tsv in this cell (arm 8)' : null,
+    unified: {
+      state: doc.verdict.state, exitCode: doc.verdict.exitCode, layers, unobserved: doc.verdict.unobserved,
+      findings: doc.findings.map((f) => f.id),
+    },
+    chainVerified,
+    artifacts: b.doc.artifacts.map((a) => ({ path: a.path, explanationState: a.explanationState })),
+    records: { accepted: b.doc.counts.recordsAccepted, rejected: b.doc.counts.recordsRejected },
+    binding: { driverArgv, observerCompileFlags: cell.compileFlags, sameCompileFlags, sourceDigestInRecord: false },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // unsupported arms -- emitted, never scored, reasons kept apart
 
 function armUnsupported(armDef) {
@@ -674,7 +863,7 @@ function armUnsupported(armDef) {
 // hide. Splitting it would move build steps away from the readings they produce,
 // which is the property the lane is reviewed on.
 // vibeguard:disable-next-line VG-SMELL-003
-function harnessControls(fixtures, aliveTool) {
+function harnessControls(fixtures, aliveTool, beyond) {
   // `scope` holds readings that are not pass/fail: what an arm said about a
   // shape that bounds how its answers on these fixtures may be read.
   const out = { positive: [], negative: [], red: [], scope: [] };
@@ -907,6 +1096,96 @@ function harnessControls(fixtures, aliveTool) {
     }
   }
 
+  // --- arm 9. Every cell of the matrix is an honest build, so nothing in the
+  // matrix can show that the build layer tells anything apart: there, its
+  // answer is EXPLAINED everywhere. These show it on the erasure fixture at
+  // -O2, through the driver, built five ways.
+  {
+    const ids = {
+      positive: ['beyond-honest-build-explained'],
+      negative: ['beyond-detects-post-link-patch', 'beyond-detects-compile-round-the-driver', 'beyond-detects-stale-deployment'],
+      red: ['red-beyond-record-rewritten-to-cover-a-patch'],
+    };
+    if (!beyond.ok) {
+      for (const [kind, list] of Object.entries(ids)) {
+        for (const id of list) out[kind].push({ id, skipped: 'TOOL_ABSENT', detail: beyond.detail, passed: null });
+      }
+    } else {
+      const root = join(dir, 'beyond');
+      const states = (b) => b.doc?.artifacts?.map((a) => `${a.path}:${a.explanationState}`) ?? null;
+
+      const clean = beyondBuild(join(root, 'clean'), dir, ['-O2'], ['-O2'], beyond);
+      out.positive.push({
+        id: 'beyond-honest-build-explained',
+        what: 'erasure at -O2, three compiles and a link through the driver, nothing else in the build script',
+        expected: 'observe exits 0, VERIFIED_CLEAN, all four artifacts EXPLAINED by records that re-derive',
+        rc: clean.rc, state: clean.doc?.verdict.state ?? null, artifacts: states(clean),
+        passed: clean.rc === 0 && clean.doc?.verdict.state === 'VERIFIED_CLEAN'
+          && clean.doc.artifacts.length === 4 && clean.doc.artifacts.every((a) => a.explanationState === 'EXPLAINED'),
+      });
+
+      const patched = beyondBuild(join(root, 'patched'), dir, ['-O2'], ['-O2'], beyond, { after: ['printf X >> app'] });
+      out.negative.push({
+        id: 'beyond-detects-post-link-patch',
+        what: 'the same build, then one byte appended to app by the build script',
+        expected: 'exit 4, EVIDENCE_MISMATCH, app CHANGED_AFTER_BUILD and the objects still EXPLAINED',
+        rc: patched.rc, state: patched.doc?.verdict.state ?? null, artifacts: states(patched),
+        passed: patched.rc === 4 && explanationOf(patched, 'app') === 'CHANGED_AFTER_BUILD'
+          && explanationOf(patched, 'target.o') === 'EXPLAINED',
+      });
+
+      const bypass = beyondBuild(join(root, 'bypass'), dir, ['-O2'], ['-O2'], beyond, { bypassMain: true });
+      out.negative.push({
+        id: 'beyond-detects-compile-round-the-driver',
+        what: `main.c compiled with ${CC} directly, the other two and the link through the driver`,
+        expected: 'exit 2, FINDINGS_PRESENT, main.o UNEXPLAINED and the rest EXPLAINED',
+        rc: bypass.rc, state: bypass.doc?.verdict.state ?? null, artifacts: states(bypass),
+        passed: bypass.rc === 2 && explanationOf(bypass, 'main.o') === 'UNEXPLAINED'
+          && explanationOf(bypass, 'target.o') === 'EXPLAINED' && explanationOf(bypass, 'app') === 'EXPLAINED',
+      });
+
+      const stale = join(root, 'stale-deploy.json');
+      const d = run('node', [BEYOND_CLI, 'deploy-verify', '--build', clean.build,
+        '--deployed', join(patched.tree, 'app'), '--out', stale]);
+      const sd = produced(stale) ? JSON.parse(readFileSync(stale, 'utf8')) : null;
+      out.negative.push({
+        id: 'beyond-detects-stale-deployment',
+        what: 'the patched app deployed, checked against the clean build',
+        expected: 'exit 4, EVIDENCE_MISMATCH, BEYOND-DEP-001',
+        rc: d.rc, state: sd?.verdict.state ?? null, findings: sd?.findings.map((f) => f.id) ?? null,
+        passed: d.rc === 4 && !!sd?.findings.some((f) => f.id === 'BEYOND-DEP-001'),
+      });
+
+      // Rewrites the link record's digest field to the patched bytes and does
+      // not reseal it -- what anyone who can write the evidence directory, and
+      // does not know the digest rule, would do.
+      const forge = [
+        "const fs = require('fs'), c = require('crypto');",
+        "const dir = '../evidence/driver';",
+        "const sha = c.createHash('sha256').update(fs.readFileSync('app')).digest('hex');",
+        'for (const f of fs.readdirSync(dir)) {',
+        "  const p = dir + '/' + f, r = JSON.parse(fs.readFileSync(p, 'utf8'));",
+        "  if (r.invocation.action === 'link') { r.build.artifacts[0].sha256 = sha; fs.writeFileSync(p, JSON.stringify(r)); }",
+        '}',
+      ].join('\n');
+      const forged = beyondBuild(join(root, 'forged'), dir, ['-O2'], ['-O2'], beyond, {
+        after: ['printf X >> app', 'node forge.cjs'], files: { 'forge.cjs': `${forge}\n` },
+      });
+      out.red.push({
+        id: 'red-beyond-record-rewritten-to-cover-a-patch',
+        what: "one byte appended to app, then the link record's sha256 for app rewritten to the new bytes without resealing",
+        expected: 'the record is refused (BEYOND-BLD-004), app UNEXPLAINED, exit 2',
+        rc: forged.rc, state: forged.doc?.verdict.state ?? null, artifacts: states(forged),
+        recordsRejected: forged.doc?.counts.recordsRejected ?? null,
+        demonstrates:
+          'a reader that trusted the field would call the patched binary explained. A record explains '
+          + 'nothing until its digest re-derives -- which is integrity, not authenticity: a writer who '
+          + 'knows the rule can reseal.',
+        passed: forged.rc === 2 && forged.doc?.counts.recordsRejected === 1 && explanationOf(forged, 'app') === 'UNEXPLAINED',
+      });
+    }
+  }
+
   return out;
 }
 
@@ -922,6 +1201,7 @@ function main() {
   rmSync(WORK, { recursive: true, force: true });
   mkdirSync(WORK, { recursive: true });
   mkdirSync(OUT_DIR, { recursive: true });
+  const beyond = beyondSetup();
 
   const cells = [];
   for (const fx of fixtures) {
@@ -947,6 +1227,8 @@ function main() {
         // After arm 7, on purpose: it reads the pair arm 7 wrote.
         alive2: armAlive2(cell, cellDir, prop, aliveTool),
         'cc-passlevel': armPassLevel(cell, cellDir, prop),
+        // After arm 8, on purpose: its compile layer is the log arm 8 wrote.
+        'beyond-integrated': armBeyond(cell, cellDir, prop, beyond),
       };
       for (const a of UNSUPPORTED_ARMS) arms[a.key] = armUnsupported(a);
       cells.push({
@@ -978,7 +1260,7 @@ function main() {
     };
   }
 
-  const controls = harnessControls(fixtures, aliveTool);
+  const controls = harnessControls(fixtures, aliveTool, beyond);
 
   const toolVersions = {};
   for (const [name, args] of [
@@ -1017,11 +1299,16 @@ function main() {
     noRanking:
       'No arm is scored against another. Arms 1-5 answer different questions '
       + 'from arms 7-8, arm 6 is complementary by the plan\'s own statement, '
-      + 'and arm 9 does not exist. A column of verdicts is a map of scope, not '
-      + 'a league table.',
+      + 'and arm 9 reads arm 8\'s log for its compile layer, so where its '
+      + 'artifact chain verifies its property column repeats arm 8\'s by '
+      + 'construction, not by agreement. A column of verdicts is a map of '
+      + 'scope, not a league table.',
     host: {
       fixtures: FIXTURES, repo: REPO, observer: OBSERVER_SO, work: WORK,
       compiler: CC, optLevels: OPT_LEVELS, toolVersions,
+      beyond: beyond.ok
+        ? { cli: BEYOND_CLI, driver: DRIVER_C, pin: beyond.pin, policy: BEYOND_POLICY }
+        : { missing: beyond.detail },
     },
     vocabulary: {
       propertyStates: PROPERTY_STATES,

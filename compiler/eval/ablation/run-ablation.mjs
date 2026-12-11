@@ -440,7 +440,7 @@ const report = {
   evidenceVerifierTamperMatrix: tamper,
   attemptedNotUsed: attempted,
   notMeasured: [
-    'Configuration I is not the Beyond integrated system: no beyond/ directory exists in this repository, so I is the union of the five components that do exist and is labelled as such.',
+    'Configuration I is not the Beyond integrated system: I is the union of the five components and is labelled as such. beyond/ (added 2026-12-11) is measured as arm 9 of the comparison lane, not as a configuration here; runs of this lane before that date said "no beyond/ directory exists", which was true when they ran.',
     'Column E and the ground-truth oracle ask nearly the same question one layer apart — "is the effect still in the subject at the end" — so E\'s recall is close to tautological and is not evidence that an artefact check is the best detector. Its informative columns are the nine cells it refused (VERIFICATION_INCOMPLETE) and the zero passes it named.',
     'gcc-13 cells produce no AST, no IR and no pass observation; the three clang-only components are UNSUPPORTED there rather than missing.',
     'The AST gate ran only where its rule table has an entry. Coverage is reported in perComponent.astGate.outcomes; nothing was added to the rule table for this run.',

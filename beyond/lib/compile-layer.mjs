@@ -25,6 +25,57 @@ import {
 import { RESOLUTIONS } from '../../compiler/pass-instrumentation/observer/lib/subject-resolution.mjs';
 
 /**
+ * Property kinds (policy.schema.json) whose violation is the effect being
+ * missing, which is what an effect count can show. For these, LOST and ABSENT
+ * are findings. For any other kind the observer's count answers a different
+ * question (a must-not-appear property is violated by presence, and is read
+ * from the artifact, not from IR), so the reading is carried but not judged.
+ */
+export const PRESENCE_KINDS = Object.freeze(['must-survive', 'must-be-configured']);
+
+/**
+ * The observer's own rules for when its subject reading is not evidence, in
+ * the order they are checked. Each turns the state to NOT_OBSERVED and says why.
+ */
+function gateReading(parsed, subject, control, resolution, property) {
+  const no = (why) => ({ state: 'NOT_OBSERVED', confidence: 'not-measured', unobserved: [why] });
+  if (parsed.evRecordCount === 0) return no('the observer log has no EV record: the observer saw no pass boundary');
+  if (subject.state === 'NOT_OBSERVED') return no(subject.reason);
+  // Strict on purpose, `not-scanned` included: a log with no SUBJECTRES row
+  // never said the name had a referent, and saying less than was measured is
+  // never a lie.
+  if (resolution.resolution !== RESOLUTIONS.RESOLVED) {
+    return no(`the subject name ${property.targetFn} is ${resolution.resolution} in this module, not ${RESOLUTIONS.RESOLVED}`);
+  }
+  if (control.state !== 'PRESENT') return no(`the control ${property.controlFn} is ${control.state}, so the reading disowns itself`);
+  return { state: subject.state, confidence: 'measured-with-control', unobserved: [] };
+}
+
+/**
+ * Findings for a gated reading. Manifests spell kinds `Must-Survive` and the
+ * policy schema `must-survive`; both mean the same, so the comparison is on the
+ * lower case. A kind outside PRESENCE_KINDS adds a reason to `unobserved`.
+ */
+function judge(state, subject, property, unobserved) {
+  const kind = String(property.kind ?? 'must-survive').toLowerCase();
+  if (!PRESENCE_KINDS.includes(kind)) {
+    if (state !== 'NOT_OBSERVED') {
+      unobserved.push(`${property.id} is a ${kind} property; an effect count does not decide whether it holds, so this reading is carried, not judged`);
+    }
+    return [];
+  }
+  if (state !== 'LOST' && state !== 'ABSENT') return [];
+  const how = state === 'LOST'
+    ? `, first lost at ${subject.firstLossPass} (seq ${subject.firstLossSeq})`
+    : ', never present at any IR boundary';
+  return [{
+    id: 'BEYOND-CMP-001', severity: 'high', artifact: null,
+    title: `A ${kind} property is missing after compilation (read from VibeGuard Compiler)`,
+    detail: `${property.id} on ${property.targetFn} is ${state}${how}; control ${property.controlFn} PRESENT.`,
+  }];
+}
+
+/**
  * @param {string} text  the observer's TSV log
  * @param {{id: string, kind?: string, targetFn: string, controlFn: string,
  *          sourceFile?: string|null, toolIdentity?: object}} property
@@ -42,30 +93,7 @@ export function compileLayer(text, property) {
   const control = roleVerdict(parsed, 'control');
   const resolution = resolutionFor(parsed, 'subject');
   const stats = parsed.stats[0] ?? null;
-
-  let state = subject.state;
-  let confidence = 'measured-with-control';
-  const unobserved = [];
-  if (parsed.evRecordCount === 0) {
-    state = 'NOT_OBSERVED';
-    confidence = 'not-measured';
-    unobserved.push('the observer log has no EV record: the observer saw no pass boundary');
-  } else if (subject.state === 'NOT_OBSERVED') {
-    confidence = 'not-measured';
-    unobserved.push(subject.reason);
-  } else if (resolution.resolution !== RESOLUTIONS.RESOLVED) {
-    // Strict on purpose, `not-scanned` included: a log with no SUBJECTRES row
-    // never said the name had a referent, and saying less than was measured is
-    // never a lie.
-    state = 'NOT_OBSERVED';
-    confidence = 'not-measured';
-    unobserved.push(`the subject name ${property.targetFn} is ${resolution.resolution} in this module, not ${RESOLUTIONS.RESOLVED}`);
-  } else if (control.state !== 'PRESENT') {
-    state = 'NOT_OBSERVED';
-    confidence = 'not-measured';
-    unobserved.push(`the control ${property.controlFn} is ${control.state}, so the reading disowns itself`);
-  }
-
+  const { state, confidence, unobserved } = gateReading(parsed, subject, control, resolution, property);
   const lost = state === 'LOST';
   const observation = {
     layer: 'compile',
@@ -84,14 +112,7 @@ export function compileLayer(text, property) {
     subjectResolution: resolution.resolution,
   };
 
-  const findings = [];
-  if ((state === 'LOST' || state === 'ABSENT') && (property.kind ?? 'must-survive') === 'must-survive') {
-    findings.push({
-      id: 'BEYOND-CMP-001', severity: 'high', artifact: null,
-      title: 'A must-survive property did not survive compilation (read from VibeGuard Compiler)',
-      detail: `${property.id} on ${property.targetFn} is ${state}${lost ? `, first lost at ${subject.firstLossPass} (seq ${subject.firstLossSeq})` : ''}; control ${property.controlFn} PRESENT.`,
-    });
-  }
+  const findings = judge(state, subject, property, unobserved);
   return {
     layer: 'compile',
     verdict: {

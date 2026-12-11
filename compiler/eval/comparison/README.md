@@ -39,7 +39,8 @@ default was the literal string `$LAB/...` and a run without the flags created a
 directory named `$LAB` wherever it was started (`../lib/lab.mjs`).
 
 Linux only: it drives `clang-18`, `scan-build-18`, `checksec`, `strings`,
-the LLVM pass plugin and `alive-tv`.
+the LLVM pass plugin and `alive-tv`, and, for arm ⑨, the C driver, its
+`make-pin` tool, `tar` and `beyond/cli/beyond.mjs` from the same checkout.
 
 ## The one rule about input
 
@@ -67,7 +68,7 @@ label.
 | ⑥ | Alive2 | runs (needs `alive-tv`, see below) | IR, the pair ⑦ writes |
 | ⑦ | compiler-side pre/post IR only | runs | IR, two endpoints |
 | ⑧ | compiler-side pass-level tracking | runs | IR, every boundary |
-| ⑨ | Beyond integrated | **`UNSUPPORTED` / `SUBJECT_ABSENT`** | — |
+| ⑨ | Beyond integrated (`beyond/` over the driver) | runs | build, package, deployment + ⑧'s compile reading |
 
 ### The two absence codes stay apart
 
@@ -75,11 +76,11 @@ label.
 did not have it. **A fact about the machine.** Arm ⑥ on a host with no
 `alive-tv` says this in every cell.
 
-`SUBJECT_ABSENT` — there is no `beyond/` directory in this repository and
-nothing imports such a component. There is no installation that would fix it;
-**the comparison subject does not exist yet.** Verified by search: the only two
-occurrences of `beyond/` in the tree are this lane and the ablation lane, each
-recording that it does not exist.
+`SUBJECT_ABSENT` — there is no implementation to point the runner at, and no
+installation would fix that: **the comparison subject does not exist yet.**
+Arm ⑨ carried this code until 2026-12-11, when `beyond/` was added at the
+repository root. No arm carries it now. The code stays for the next arm that
+needs it.
 
 Collapsing both into one "unavailable" would destroy the only information the
 distinction carries — that one is a gap in our setup and the other is a gap in
@@ -156,6 +157,45 @@ control below). Every wipe in this fixture set is on a stack buffer, so here a
 `REFINES` is not evidence that the wipe was dead. Why Alive2 reads the stack
 case that way was not established, and this README does not call it a bug.
 
+### ⑨ Beyond integrated asks a different question from ⑧, and reads ⑧'s answer
+
+Arm ⑨ builds the cell again, through the C driver, inside
+`beyond observe`. It compiles each source with the cell's compile flags and
+links with its link flags. It then puts `app` in a tar and runs
+`beyond package` on it, runs `beyond deploy-verify` on the built `app`, and
+runs `beyond unify` with the cell's `observer.tsv` as the compile layer. The
+policy is written into the cell (`host.beyond.policy`). It uses
+`failOnIncomplete: false`, for the reason `beyond/README.md` gives: under
+`true`, a link-only invocation exits 3.
+
+**Its compile layer is ⑧'s log for the cell** — the same bytes, read again.
+The driver's shipping compile loads no observer, and the driver's own
+observation (`compiler/driver/lib/run.mjs`) is a separate invocation too. So
+the reading always comes from a second compile of the same source with the
+same flags. The flags are compared and recorded under
+`binding.sameCompileFlags`. The source cannot be compared, because a driver
+record names its sources without digesting them. Here both compiles read the
+same file in the cell directory, and that is stated, not checked.
+
+**A property state only when the chain holds.** ⑨ reports ⑧'s state only when
+three conditions hold:
+
+- the build, package and deploy layers are all `VERIFIED_CLEAN`;
+- every artifact the build left was written, with those bytes, by a driver
+  invocation whose record re-derives its digest;
+- the flags match.
+
+Otherwise it reports `VERIFICATION_INCOMPLETE`. Where the chain holds, its
+column equals ⑧'s **by construction**. That is not agreement. A difference
+there would be a defect in the join, not a finding about the property.
+
+**The cells cannot show what it adds.** Every cell is an honest build, so its
+build layer says `EXPLAINED` for every artifact in every cell. What the build
+layer can tell apart appears only in the five harness controls below: a
+post-link patch, a compile that goes round the driver, a stale deployment and
+a record rewritten to cover a patch, against an honest build that must come
+out clean.
+
 ## Vocabulary
 
 Two vocabularies, kept apart. The first is
@@ -181,7 +221,7 @@ where" are different: `ATTRIBUTED`, `NO_LOSS_TO_ATTRIBUTE`,
 ## Controls
 
 Every run writes a `controls` block, and no arm's output should be read without
-it. All eight pass in the recorded run.
+it. All thirteen pass in the recorded run.
 
 **Positive.** `observer-fully-configured` — the fully configured observer on a
 cell where the loss is known, expected to write a log, resolve both names,
@@ -194,12 +234,28 @@ everywhere would look impressive and be worthless.
 `DOES_NOT_REFINE`. An arm that answers `REFINES` in every cell has to be shown
 able to answer anything else. With no `alive-tv` it is recorded as skipped
 (`TOOL_ABSENT`), not as passed.
+`beyond-honest-build-explained` — `erasure` at -O2, three compiles and a link
+through the driver and nothing else, expected `VERIFIED_CLEAN` with all four
+artifacts `EXPLAINED`. Without it, the three arm ⑨ negatives below could pass
+for a build layer that flags everything.
 
 **Negative.** `checksec-discriminates` — the same sources linked hardened and
 unhardened must produce different checksec output. If nothing in the harness
 can change those bytes, then "they did not change" is not information.
+Three for arm ⑨, on the same build as its positive control:
 
-**Red.** Four demonstrations of the harness lying if a fence were removed:
+- `beyond-detects-post-link-patch`: the build script appends a byte to `app`.
+  Expected exit 4, `app` `CHANGED_AFTER_BUILD`, the objects still `EXPLAINED`.
+- `beyond-detects-compile-round-the-driver`: `main.c` is compiled with
+  `clang-18` directly. Expected exit 2, `main.o` `UNEXPLAINED`, the rest
+  `EXPLAINED`.
+- `beyond-detects-stale-deployment`: the patched `app` is checked against the
+  clean build. Expected exit 4, `BEYOND-DEP-001`.
+
+Without a beyond/ checkout, all five arm ⑨ controls are recorded as skipped
+(`TOOL_ABSENT`).
+
+**Red.** Five demonstrations of the harness lying if a fence were removed:
 
 - `red-missing-env-var` — `OBS_CONTROL_FN` unset. The compiler exits **0**, the
   plugin prints `refusing to install`, and **no log is written**. An harness
@@ -219,6 +275,12 @@ can change those bytes, then "they did not change" is not information.
   must be found in the same scan that reports other markers absent. A strings
   scan that finds nothing has two explanations, and only a found positive
   control removes one of them.
+- `red-beyond-record-rewritten-to-cover-a-patch`: a byte is appended to `app`,
+  then the link record's `sha256` for `app` is rewritten to the new bytes
+  without resealing. A reader that trusted the field would call the patched
+  binary explained. Expected: the record is refused, `app` is `UNEXPLAINED`,
+  exit 2. This shows integrity, not authenticity: a writer who knows the
+  digest rule can reseal the record.
 
 **Scope.** Not pass/fail: `alive2-stack-store-between-calls`, above.
 
@@ -234,11 +296,13 @@ recorded an empty message and reported `passed=false`. It is `spawnSync` now.
 
 ## What the recorded run establishes, and what it does not
 
-Recorded 2026-12-11: 48 cells, 6 fixtures × 4 opt levels × 2 mitigation
-settings, `clang-18` only, `alive-tv` from Alive2 v20.0 on LLVM 20.1.2. Full
-data in `comparison.json`. Every claim below that was also made about the
-previous recorded run (2026-08-16, before arm ⑥ ran) was recounted on this
-one and still holds.
+Recorded 2026-12-11, the first run with all nine arms: 48 cells, 6 fixtures ×
+4 opt levels × 2 mitigation settings, `clang-18` only, `alive-tv` from Alive2
+v20.0 on LLVM 20.1.2, 147 s wall. Full data in `comparison.json`. The run made
+earlier the same day with arms ①–⑧ is kept beside it as
+`comparison.2026-12-11-arm6.json`. Every claim below that was also made about
+an earlier recorded run (2026-08-16, and that one) was recounted from this
+run's cells and still holds.
 
 Does establish, on this fixture set:
 
@@ -263,6 +327,23 @@ Does establish, on this fixture set:
   `captures(none)` by hand made both functions read `REFINES`, but the lane
   does not respell the target, because the argument that makes the TBAA
   reading sound covers the source only.
+- arm ⑨ held its artifact chain in 48/48 cells. In every cell, all four
+  artifacts were `EXPLAINED` by four records that re-derived (0 refused). The
+  package and the deployment matched, and the driver compiled `target.c` with
+  the flags ⑧ observed. Its property state therefore equals ⑧'s in 48/48
+  cells, and so does its first-loss pass. That equality is **by
+  construction** (see above) and is a check of the join, not a second
+  measurement.
+- ⑨'s unified verdict was `VERIFIED_CLEAN` in 32 cells and `FINDINGS_PRESENT`
+  in 16. All 16 carry `BEYOND-CMP-001` from the compile layer: the 8 `LOST`
+  cells, and 8 `ABSENT` ones (`authz` mit-on, `configguard` mit-off). Four of
+  those are `configguard`, whose property is `Must-Be-Configured`. A compile
+  layer that raised findings for `must-survive` only, as `beyond/` did until
+  the day of this run, would have reported them clean.
+- all five arm ⑨ controls passed: the honest build was clean, the post-link
+  patch was `EVIDENCE_MISMATCH`, the compile round the driver left `main.o`
+  `UNEXPLAINED`, the stale deployment was `BEYOND-DEP-001`, and the rewritten
+  record was refused.
 
 Does **not** establish:
 
@@ -271,7 +352,12 @@ Does **not** establish:
   and arms ⑥–⑧ are clang-specific in any case.
 - that a `REFINES` from arm ⑥ means a wipe was dead (the stack blind spot
   above), or anything about clang-18 semantics that LLVM 20 reads differently.
-- anything at all about arm ⑨.
+- that arm ⑨ adds anything on these cells. Every cell is an honest build, so
+  its build layer could only say `EXPLAINED`. What it tells apart is in the
+  controls, which are one fixture at one level, built five ways.
+- that the source ⑧'s observer compiled is byte-identical to the source the
+  driver compiled. Both read the same file in the cell directory, and no record
+  digests it.
 - generalisation beyond six small hand-written fixtures. These were built to
   make specific losses happen; they are not a sample of anything.
 - that arm ⑦ is safe to use in place of arm ⑧. Two endpoints cannot see a loss
@@ -288,4 +374,4 @@ Does **not** establish:
 | `lib/ir-effect.mjs` | arm ⑦'s endpoint comparator |
 | `lib/alive-tv.mjs` | arm ⑥'s reader for `alive-tv` output, with the Summary fence and the one-sided TBAA reading |
 | `test/` | `node --test compiler/eval/comparison/test/*.test.mjs`; the `alive-tv` outputs in it are recorded, not written |
-| `run-comparison.mjs` | the runner |
+| `run-comparison.mjs` | the runner. Arm ⑨ spawns `beyond/cli/beyond.mjs` from the same checkout (`--repo`); it imports nothing from `beyond/` |

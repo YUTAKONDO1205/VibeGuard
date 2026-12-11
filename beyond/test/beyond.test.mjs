@@ -285,6 +285,19 @@ test('a reading whose control did not survive disowns itself', () => {
   assert.equal(c.findings.length, 0);
 });
 
+test('a missing effect is a finding for every kind that needs the effect present, and only those', () => {
+  const lostLog = readFileSync(join(OBS, 'erasure-O2-lost.tsv'), 'utf8');
+  for (const kind of ['Must-Survive', 'must-be-configured', 'Must-Be-Configured']) {
+    const c = compileLayer(lostLog, { ...PROP, kind });
+    assert.equal(c.verdict.state, 'FINDINGS_PRESENT', kind);
+    assert.deepEqual(c.findings.map((f) => f.id), ['BEYOND-CMP-001'], kind);
+  }
+  const other = compileLayer(lostLog, { ...PROP, kind: 'must-not-appear' });
+  assert.equal(other.observation.propertyState, 'LOST', 'the reading is carried');
+  assert.equal(other.findings.length, 0, 'and not judged');
+  assert.equal(other.verdict.state, 'VERIFICATION_INCOMPLETE');
+});
+
 test('a log saved with CRLF line ends reads the same; only its digest differs', () => {
   for (const [file, target, state] of [
     ['erasure-O2-lost.tsv', 'handle_request', 'LOST'],

@@ -116,8 +116,11 @@ The compile layer reads one PropertyObserver log per property. It reports
 - the subject's name did not resolve to a defined function in the module;
 - the control did not survive.
 
-A reading counts as a finding (`BEYOND-CMP-001`) only when the control survived
-and the subject is `LOST` or `ABSENT`.
+A reading counts as a finding (`BEYOND-CMP-001`) only when the control
+survived, the subject is `LOST` or `ABSENT`, and the property is of a kind
+that is violated by its effect being missing (`must-survive`,
+`must-be-configured`). Readings for any other kind are carried and not
+judged, and that layer is `VERIFICATION_INCOMPLETE`.
 
 ## Measured
 
@@ -142,7 +145,7 @@ gave `VERIFIED_CLEAN` with 5 observations.
 The three records from the clean build are kept, unedited, in
 [compiler/driver/test/recorded/two-object-build/](../compiler/driver/test/recorded/two-object-build/).
 Three PropertyObserver logs are in [test/data/observer/](test/data/observer/).
-The suite reads both (`node --test beyond/test/*.test.mjs`, 27 tests). Nothing
+The suite reads both (`node --test beyond/test/*.test.mjs`, 28 tests). Nothing
 in it builds anything.
 
 **One measurement that shaped the reader.** The driver marks every link-only

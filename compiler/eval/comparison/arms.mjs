@@ -21,7 +21,9 @@
 //                   did not have it. Ours to fix, not a property of the arm.
 //                   Arm 6 on a host without alive-tv (its `whenAbsent`).
 //   SUBJECT_ABSENT  there is no implementation to point the runner at. Nothing
-//                   to install; the thing does not exist yet. Arm 9.
+//                   to install; the thing does not exist yet. Arm 9 carried it
+//                   until 2026-12-11, when beyond/ was added; no arm carries
+//                   it now, and the code stays for the next one that does.
 //
 // Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
 
@@ -264,25 +266,40 @@ export const ARMS = [
   {
     id: 9,
     key: 'beyond-integrated',
-    label: 'Beyond integrated version',
-    status: 'unsupported',
-    unsupportedReason: 'SUBJECT_ABSENT',
-    unsupportedDetail:
-      'There is no implementation to run. No `beyond/` directory exists in the '
-      + 'repository and nothing imports such a component. This is not a missing '
-      + 'installation that could be fixed by installing something -- the '
-      + 'comparison subject does not exist yet.',
-    layer: 'n/a',
-    reports: [],
-    cannotReport: [
-      'everything, at present. Any number attributed to this arm would be invented.',
+    label: 'Beyond integrated version (beyond/ over the driver)',
+    // Runnable since 2026-12-11. Until then `unsupported` / SUBJECT_ABSENT: no
+    // beyond/ directory existed, and the row was kept so that "not measured"
+    // could not turn into "not part of the comparison".
+    status: 'runnable',
+    whenAbsent: {
+      unsupportedReason: 'TOOL_ABSENT',
+      unsupportedDetail:
+        'beyond/cli/beyond.mjs, the C driver or the driver\'s make-pin tool was '
+        + 'not found under --repo, or make-pin wrote no pin. A fact about the '
+        + 'checkout or the host that ran the lane.',
+    },
+    layer: 'build, package and deployment, joined to the compile reading arm 8 wrote',
+    reports: [
+      'for each of the four artifacts the cell builds (three objects and app), whether a driver invocation whose record re-derives wrote it with these bytes: EXPLAINED, EXPLAINED_INCOMPLETE, CHANGED_AFTER_BUILD or UNEXPLAINED',
+      'whether the packaged and the deployed app are byte-identical to the explained one',
+      'one unified verdict over the compile, build, package and deploy layers, every observation in the same eleven fields (beyond/schema/unified.schema.json)',
+      'a property state only when the build, package and deploy layers are all VERIFIED_CLEAN and the driver compiled target.c with the flags arm 8 observed; otherwise VERIFICATION_INCOMPLETE',
     ],
-    verdictVocab: ['UNSUPPORTED'],
+    cannotReport: [
+      'a compile-time reading of its own. Its compile layer IS arm 8\'s observer.tsv for the cell, from a separate invocation with the same source and flags (the driver\'s shipping compile loads no observer; compiler/driver/lib/run.mjs runs its own observation separately too). Where the chain verifies, its property column repeats arm 8\'s by construction -- that is not agreement and must not be read as such',
+      'that the source the observer compiled is byte-identical to the source the driver compiled: a driver record names its sources without digesting them. Here both read the same file in the cell directory, and the flags are compared (`binding.sameCompileFlags`)',
+      'who wrote a record. A record must re-derive its digest to explain anything; that is integrity, not authenticity',
+      'anything, on this fixture set, that the matrix could use to tell it apart from arm 8: every cell is an honest build, so every build-layer answer is EXPLAINED. What the build layer can tell apart is shown by the harness controls (a post-link patch, a compile round the driver, a stale deployment, a rewritten record), not by the cells',
+      'what a host later executes: there is no runtime verification',
+    ],
+    verdictVocab: ['PRESENT', 'LOST', 'ABSENT', 'REINTRODUCED', 'NOT_OBSERVED', 'VERIFICATION_INCOMPLETE', 'NO_PROPERTY_DECLARED', 'UNSUPPORTED'],
     note:
-      'Recorded as an arm so that its absence is visible in the same table as '
-      + 'the arms that ran. Deleting the row would turn "we did not measure '
-      + 'this" into "this was not part of the comparison", which is a different '
-      + 'and false claim.',
+      'The question this arm adds is not "did the property survive" -- arm 8 '
+      + 'answers that, and this arm reads arm 8\'s answer -- but "is the '
+      + 'artifact that ships the one the answer is about". Its column in the '
+      + 'matrix is therefore expected to equal arm 8\'s wherever the chain '
+      + 'verifies, and a difference there would be a defect in the join, not '
+      + 'a finding about the property.',
   },
 ];
 
