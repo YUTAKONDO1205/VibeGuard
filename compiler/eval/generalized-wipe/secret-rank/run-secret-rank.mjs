@@ -408,6 +408,14 @@ function stage8b(rows8) {
 
 // ---- dev driver -----------------------------------------------------------------
 
+// VG-SMELL-003 fires here on length and branch count. Its premise does not hold:
+// the risk it names is an authorization gap hidden in a long handler body. This
+// is the lane's dev driver — it loads the dev split, ranks candidates, and writes
+// what it measured. There is no principal, no request and no authorization
+// decision in it ("secret" here names the wipe study's subject, not a credential
+// this code handles). Splitting it would move each step away from the reading it
+// produces, which is what the lane is reviewed on.
+// vibeguard:disable-next-line VG-SMELL-003
 async function runDev(opt) {
   log(`dev start (workers ${opt.workers})`);
   const { items, problems, baseline } = await loadDevItems(opt.workers);

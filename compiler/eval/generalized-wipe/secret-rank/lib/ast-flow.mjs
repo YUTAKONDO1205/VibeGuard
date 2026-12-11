@@ -194,6 +194,11 @@ const ONE_BYTE = (t) => builtinSize(t) === 1 && !/\*/.test(String(t || ''));
  * @param {string} fn                target function
  * @param {string} mainFile          the path clang was given (as clang prints it)
  */
+// VG-SMELL-003 fires here on length and branch count. Its premise, an
+// authorization gap hidden in a long handler body, does not hold: this reads a
+// clang AST dump of a test function and summarises its data flow. No principal,
+// request or authorization decision is involved.
+// vibeguard:disable-next-line VG-SMELL-003
 export function flowSummary(ast, srcBytes, fn, mainFile) {
   const decls = typeof ast === 'string' ? parseAstStream(ast) : ast;
   const tu = decls.find((d) => d && d.kind === 'TranslationUnitDecl') || { kind: 'TranslationUnitDecl', inner: decls };

@@ -281,6 +281,11 @@ export function gepOffset(srcTy, idxParts) {
  * -> { present, objects: Map(idx -> {allocas, writes: [desc], barriers}),
  *      untaggedAllocas, untaggedWrites, unknownWrites, otherBarriers }
  */
+// VG-SMELL-003 fires here on length and branch count. Its premise, an
+// authorization gap hidden in a long handler body, does not hold: this parses
+// the LLVM IR text of one built function and attributes writes to objects. No
+// principal, request or authorization decision is involved.
+// vibeguard:disable-next-line VG-SMELL-003
 export function readFunction(text, fn) {
   const body = functionLines(text, fn);
   if (body === null) return { present: false, objects: new Map(), untaggedAllocas: 0, untaggedWrites: 0, unknownWrites: 0, otherBarriers: 0 };
