@@ -28,7 +28,9 @@ import { fileURLToPath } from 'node:url';
 import {
   ARMS, RUNNABLE_ARMS, UNSUPPORTED_ARMS, PROPERTY_STATES, ARM_STATUSES,
 } from './arms.mjs';
-import { parseObserverLog, roleVerdict, resolutionFor } from './lib/observer-log.mjs';
+import {
+  parseObserverLog, roleVerdict, resolutionFor,
+} from '../../pass-instrumentation/observer/lib/observer-log.mjs';
 import { endpointCompare, functionBody } from './lib/ir-effect.mjs';
 import {
   parseAliveTv, verdictFor, blockedBySourceTbaa, stripTbaa, combineReading,

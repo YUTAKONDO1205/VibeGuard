@@ -9,6 +9,11 @@
 // Per the observer's own README, a reader must ignore record types it does not
 // know rather than reject them. This one does.
 //
+// Lived in compiler/eval/comparison/lib/ until 2026-12-11, when a second reader
+// needed it (beyond/, which turns this log into a common observation). It
+// moved here, beside History.h, rather than being copied: two readers of one
+// format are two places for the format to be transcribed wrong.
+//
 // Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
 
 /** SUMMARY, after the leading record-type field. History.h line ~49. */

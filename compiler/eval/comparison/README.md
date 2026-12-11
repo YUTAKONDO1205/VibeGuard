@@ -284,7 +284,7 @@ Does **not** establish:
 | | |
 |---|---|
 | `arms.mjs` | the nine arms, their scopes, and the two vocabularies |
-| `lib/observer-log.mjs` | reader for the `PropertyObserver` TSV (field lists transcribed from `History.h`, not guessed from a sample) |
+| `../../pass-instrumentation/observer/lib/observer-log.mjs` | reader for the `PropertyObserver` TSV (field lists transcribed from `History.h`, not guessed from a sample). Here until 2026-12-11; moved beside the observer when `beyond/` became its second reader |
 | `lib/ir-effect.mjs` | arm ⑦'s endpoint comparator |
 | `lib/alive-tv.mjs` | arm ⑥'s reader for `alive-tv` output, with the Summary fence and the one-sided TBAA reading |
 | `test/` | `node --test compiler/eval/comparison/test/*.test.mjs`; the `alive-tv` outputs in it are recorded, not written |
