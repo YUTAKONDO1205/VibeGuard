@@ -79,9 +79,11 @@ export function parseArgs(argv) {
     else if (k === '--rows') a.dryRows = true;
     else bad(`unknown argument ${k}`);
   }
-  const PHASES = ['census', 'validate', 'cells', 'knockout', 'xb', 'l3', 'summary', 'all', 'validate-heap', 'heap', 'validate-added', 'added-harness', 'validate-early'];
+  const PHASES = ['census', 'validate', 'cells', 'knockout', 'xb', 'l3', 'summary', 'all', 'validate-heap', 'heap', 'validate-added', 'added-harness', 'validate-early', 'followup-knockout'];
   if (!a.check && !a.dryRows && !PHASES.includes(a.phase)) bad(`--phase must be one of ${PHASES.join(', ')}`);
   if (!['dev', 'heldout'].includes(a.split)) bad('--split must be dev or heldout');
+  // post-hoc (REVIEW.md §12): the originals it knocks out are held-out census files
+  if (a.phase === 'followup-knockout' && a.split !== 'heldout') bad('--phase followup-knockout is held-out only (--split heldout)');
   if (a.phase === 'l3' && a.split === 'heldout' && !a.plants) bad('--phase l3 --split heldout needs --plants (the held-out L3 plants file)');
   if (a.phase === 'heap' && a.split === 'heldout' && !a.plants) bad('--phase heap --split heldout needs --plants (the held-out L3 plants file)');
   if (a.phase === 'added-harness' && a.split === 'heldout' && !a.plants) bad('--phase added-harness --split heldout needs --plants (the held-out L3 plants file)');
