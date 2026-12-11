@@ -43,7 +43,7 @@ const IN = {
 };
 const RANK_SCHEMA = 'rank-v1';
 const PRED_SCHEMA = 'pred8b-v1';
-const LEARNED = ['A1', 'A1nc', 'A2', 'A2nx']; // A2nx: post-hoc ablation
+export const LEARNED = ['A1', 'A1nc', 'A2', 'A2nx']; // A2nx: post-hoc ablation
 const ARMS8B = ['8b', '8b+src', '8b+O0'];
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const sortKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -97,7 +97,7 @@ async function flowFor(f, { cache = true, sub = 'flow' } = {}) {
 }
 
 /** One file's T4 item: candidates with every arm's inputs. */
-function itemOf(f, summary, src) {
+export function itemOf(f, summary, src) {
   const comments = commentsOf(src);
   const cands = candidatesOf(summary).map((c) => ({
     id: c.id, declOffset: c.declOffset, declLine: c.declLine, role: c.role,
@@ -127,7 +127,7 @@ function fitArm(arm, train) {
   return { arm, vocab: [...vocab.keys()], w: [...w], trainFiles: files.length };
 }
 
-function scorer(model) {
+export function scorer(model) {
   if (model.arm === 'A2' || model.arm === 'A2nx') {
     const key = model.arm === 'A2' ? 'srow' : 'srowNx';
     return (c) => rankerScore(model.w, { i: model.mu.map((_, k) => k), v: c[key].map((x, k) => (x - model.mu[k]) / model.sd[k]) });
@@ -139,7 +139,7 @@ function scorer(model) {
 
 const modelPath = (arm, scheme, fold) => join(OUT, 'models', `${arm}__${scheme}__${fold}.json`);
 
-function rankRows(item, arm, scoreOf, fold) {
+export function rankRows(item, arm, scoreOf, fold) {
   return rankBy(item.cands.map((c) => ({ id: c.id, declOffset: c.declOffset, score: scoreOf(c) })))
     .map((r) => ({ schema: RANK_SCHEMA, id: item.id, object: r.id, arm, score: r.score, rank: r.rank, fold }));
 }
