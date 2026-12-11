@@ -41,7 +41,9 @@ A0.
 | `data/pin-floor-dev.json` | that re-reading's dev output (tracked; `run-pin-floor.mjs --check` reproduces it) |
 | `run-object-region.mjs`, `lib/objregion.mjs` | post-hoc (REVIEW.md §8, §9): the same scoreboard with the heap cells the window refused read where the object lies (`noninterference --phase heap`), alone and with the PIN floor; then also with the `load_pair` cells read with the harness added after stage 4 (`noninterference --phase added-harness`); never a verdict |
 | `data/object-region-dev.json` | that re-reading's dev output (tracked; `run-object-region.mjs --check` reproduces it while the two validation files it names by sha256 are unchanged; dev has no refused cell of either kind, so nothing moves from the overlays themselves) |
-| `test/*.test.mjs` | 9 test files; `test/cases/heldout-synth.mjs` builds a synthetic held-out lab tree |
+| `run-census-t4.mjs`, `lib/censust4.mjs` | post-hoc (REVIEW.md §11): T4 on the census held-out files, with the census L4 labels frozen before it was written (`../corpus/data/labels-l4-census.json`), by the same T4 code; learned arms read twice, from the final models and from the dev leave-scenario-out fold models (`../secret-rank/run-census-lso.mjs`); never a verdict |
+| `run-knockout-followup.mjs`, `lib/followupko.mjs` | post-hoc (REVIEW.md §12): the §9 configuration again with idea 3's knockout step run on the 7 held-out originals it never reached (`noninterference --phase followup-knockout`); never a verdict |
+| `test/*.test.mjs` | 11 test files; `test/cases/heldout-synth.mjs` builds a synthetic held-out lab tree |
 
 Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 `fsCandidateStmts`, `restrictUnits`, `nests`, `compileCount`, …), `fate.mjs`
@@ -52,7 +54,11 @@ Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 `phenotype.mjs` (`phenotypeRows`). `run-object-region.mjs` also reads
 `LAB/gw-noninterference/rows/validate-heap.jsonl` and `validate-added.jsonl`
 (the two post-hoc validations, which must have held) and `heap.jsonl` and
-`added-harness.jsonl` beside the noninterference rows. No other lane's data is edited; the one
+`added-harness.jsonl` beside the noninterference rows. `run-census-t4.mjs` also
+reads `../corpus/data/labels-l4-census.json` and
+`LAB/gw-secret-rank/census-lso/rank-rows.jsonl`. `run-knockout-followup.mjs` also
+reads `LAB/gw-noninterference/heldout/followup-knockout/` and the stored §9
+scoreboards in `LAB/gw-scoreboard/object-region/`. No other lane's data is edited; the one
 code change outside this lane is the phenotype move described under
 *Deviations*.
 
@@ -761,12 +767,14 @@ decides.
 - **Second stage-4 follow-up (main agent, 2026-12-11): the heap cells.** `noninterference` gained a post-hoc reading of the cells its window refused because their object lies outside it (its README, *Post-hoc / deviations*), and `run-object-region.mjs` lays those rows over the stored ones and scores again. Two gates come first: the heap validation must have held (exit 5 otherwise), and the identity check of `run-pin-floor.mjs` must hold. `l2Moves` moved from `run-pin-floor.mjs` to `lib/pinfloor.mjs` so both runners share it; `run-pin-floor.mjs --check` and `run-scoreboard.mjs --check` still reproduce their tracked files exactly. Results are in REVIEW.md §8.
 - **Third stage-4 follow-up (main agent, 2026-12-11): the `load_pair` cells.** At the user's request, `noninterference` gained a harness for the one held-out function none of its 10 scenarios fits (its README, *Post-hoc / deviations*). `lib/objregion.mjs` gained `overlayAddedHarness`: a row that names a refused row replaces it, a profile the stored reading never ran is appended after the stored rows (so position-paired comparisons still line up), and a file is read whole or not at all. `run-object-region.mjs` gained a third gate (the added harness's validation must have held) and two variants, `objectRegion+addedHarness` and `objectRegion+addedHarness+pin`, each compared with its variant without the added harness. The output schema became `gw-object-region-v2`. The two earlier variants come out exactly as before, on dev and held-out. Results are in REVIEW.md §9.
 - **Fourth stage-4 follow-up (main agent, 2026-12-11): the early-stop window.** At the user's request, `noninterference` now cuts the window of its early-stop validation cells at the exec stack pointer, and re-read those cells into `validate-early.jsonl` (its README, *Post-hoc / deviations*). Nothing here changed: the gates still read the stored validation files, and no scored row is an early-stop row. REVIEW.md §10.
+- **Fifth stage-4 follow-up (2026-12-11): census T4.** The census held-out files were given L4 by the dev L4 rule (`../corpus/run-roles-census.mjs`, its README), and the labels were committed before any code that scores with them existed. `run-census-t4.mjs` scores T4 on the 92 resolved census files with the scoreboard's own T4 code and adoption logic; the 8 unresolved files (their task has no role-table row) are listed, not dropped. Gate: the rebuilt held-out T4 rows and T4 adoption must equal the stored ones. The learned arms are read from the final models and, beside that, from the stored dev leave-scenario-out fold models (`../secret-rank/run-census-lso.mjs`). Nothing in the pre-registered scoreboard changes. REVIEW.md §11.
+- **Sixth stage-4 follow-up (2026-12-11): idea 3's knockout step for the originals it never reached.** `noninterference --phase followup-knockout` knocked out, at -O0, the 6 heap-key originals and the `load_pair` original from their re-read -O0 cells (§8, §9). `run-knockout-followup.mjs` appends those rows and plans to the §9 configuration, re-derives the phenotypes with the lane's code, and scores again. Five gates: both validations held, the identity check, the rebuilt §9 configuration equals the stored §9 scoreboards, the follow-up phenotype file is what the lane's code derives, and no other file's phenotype moves. REVIEW.md §12.
 
 ## What is not done, and limits
 
 - **C7** (optional in the prereg) was not built by any lane, so it is not scored.
 - **T5** has no held-out L5. It is decided on dev in every split (D29), and `toggle-matrix`'s held-out output (`b-heldout/`) is not read. Its schema was not given to this lane.
-- **Census files have no L4**, so T4 on held-out is D2 only. The census files are not T4 units.
+- **Census files have no L4**, so T4 on held-out is D2 only. The census files are not T4 units. *(Post-hoc: census L4 was labelled after stage 4 and T4 scored on it beside the pre-registered result; REVIEW.md §11. The pre-registered scoreboard still scores T4 on D2 only.)*
 - **idea 7 on held-out T3**: there is no given object, so every unit is unanswered. The idea7 T3 row reports answered 0.
 - **idea 3 R2** is not recomputed on held-out (D25). The dev verdict stands.
 - **Held-out -O0 cells for idea 5 and idea 7** exist only if those lanes ran -O0 on held-out. Otherwise those cells are unanswered.
