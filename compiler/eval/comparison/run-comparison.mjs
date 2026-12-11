@@ -6,12 +6,14 @@
 // given an easier fixture and scored better has not been compared with
 // anything.
 //
-// Two arms do not run. They are still emitted, with different reason codes, and
-// no arm is ranked against another -- see arms.mjs.
+// An arm that cannot run is still emitted, with a reason code that says why
+// (TOOL_ABSENT and SUBJECT_ABSENT are kept apart), and no arm is ranked against
+// another -- see arms.mjs.
 //
 // Usage:
 //   node run-comparison.mjs [--fixtures DIR] [--out DIR] [--repo DIR]
 //                           [--observer SO] [--opt -O0,-O2] [--quick]
+//                           [--alive-tv PATH]
 //
 // Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
 
@@ -28,6 +30,9 @@ import {
 } from './arms.mjs';
 import { parseObserverLog, roleVerdict, resolutionFor } from './lib/observer-log.mjs';
 import { endpointCompare, functionBody } from './lib/ir-effect.mjs';
+import {
+  parseAliveTv, verdictFor, blockedBySourceTbaa, stripTbaa, combineReading,
+} from './lib/alive-tv.mjs';
 import { labPath } from '../lib/lab.mjs';
 
 // ---------------------------------------------------------------------------
@@ -62,6 +67,9 @@ const OBSERVER_SO = arg('observer', '/root/vg-build/observer-mainverify/libPrope
 const WORK = labArg('work', '_work/cmp-run');
 const CC = arg('cc', 'clang-18');
 const OPT_LEVELS = arg('opt', FLAG('quick') ? '-O0,-O2' : '-O0,-O1,-O2,-O3').split(',');
+// Arm 6. A path, or a name looked up on PATH. Not found is TOOL_ABSENT, said
+// in every cell -- never a silently missing column.
+const ALIVE_TV_ARG = arg('alive-tv', 'alive-tv');
 
 const CLI = join(REPO, 'apps/cli/dist/index.js');
 const CHECK_RES = join(REPO, 'compiler/pass-instrumentation/observer/tools/check-subject-resolution.mjs');
@@ -420,6 +428,107 @@ function armPrePost(cell, cellDir, prop) {
 }
 
 // ---------------------------------------------------------------------------
+// arm 6 -- Alive2, on the pair arm 7 wrote
+
+/** alive-tv's path, or null. A name without a slash is looked up on PATH. */
+function resolveAliveTv(given) {
+  if (given.includes('/')) return existsSync(given) ? given : null;
+  const r = run('sh', ['-c', `command -v ${JSON.stringify(given)} || true`]);
+  return r.stdout.trim() || null;
+}
+
+/**
+ * Arm 6 reads the same two files arm 7 wrote -- the same bytes, so the input
+ * rule holds by construction rather than by a second compile that could
+ * differ. It answers refinement per function, which is not a property state:
+ * a cell where alive-tv decided both the subject and the control is
+ * OUT_OF_SCOPE (the arm ran and answered a different question), and anything
+ * less is VERIFICATION_INCOMPLETE.
+ */
+function armAlive2(cell, cellDir, prop, tool) {
+  const def = ARMS.find((a) => a.key === 'alive2');
+  if (!tool) {
+    return {
+      armKey: 'alive2', ran: false,
+      propertyVerdict: 'UNSUPPORTED', attribution: 'UNSUPPORTED',
+      ...def.whenAbsent,
+      relationship: def.relationship,
+    };
+  }
+  if (!prop) {
+    return {
+      armKey: 'alive2', ran: false,
+      propertyVerdict: 'NO_PROPERTY_DECLARED', attribution: 'NOT_OBSERVED',
+      note: 'this fixture declares no IR-level property (role=artifact-only), so there is no function pair to put to Alive2',
+    };
+  }
+  const pre = join(cellDir, 'pre.ll');
+  const post = join(cellDir, 'post.ll');
+  if (!produced(pre) || !produced(post)) {
+    return {
+      armKey: 'alive2', ran: false,
+      propertyVerdict: 'VERIFICATION_INCOMPLETE', attribution: 'NOT_OBSERVED',
+      note: 'arm 7 did not leave the pre/post IR pair this arm reads',
+    };
+  }
+  const r = run(tool, [pre, post], { cwd: cellDir, timeout: 600000 });
+  // Everything alive-tv prints goes to stdout (measured: stderr is empty even
+  // for an untranslatable function), and rc is 1 whenever any pair failed, so
+  // rc says nothing about the subject.
+  const parsed = parseAliveTv(r.stdout);
+  const given = {
+    subject: verdictFor(parsed, prop.targetFn),
+    control: verdictFor(parsed, prop.oracleControlFn),
+  };
+
+  // The second reading (lib/alive-tv.mjs says why it is one-sided). Only when
+  // Alive2 refused the subject or the control over TBAA in the source, and
+  // written beside the pair so the bytes it read can be looked at.
+  let tbaaStripped = null;
+  if (parsed.consistent && (blockedBySourceTbaa(given.subject) || blockedBySourceTbaa(given.control))) {
+    const { text, removed } = stripTbaa(readFileSync(pre, 'utf8'));
+    const stripPath = join(cellDir, 'pre.tbaa-stripped.ll');
+    writeFileSync(stripPath, text);
+    const r2 = run(tool, [stripPath, post], { cwd: cellDir, timeout: 600000 });
+    const p2 = parseAliveTv(r2.stdout);
+    tbaaStripped = {
+      source: 'pre.tbaa-stripped.ll', attachmentsRemoved: removed, rc: r2.rc,
+      subject: verdictFor(p2, prop.targetFn), control: verdictFor(p2, prop.oracleControlFn),
+      functions: p2.functions, summary: p2.summary, consistent: p2.consistent,
+      problems: p2.problems, timedOut: r2.signal === 'SIGTERM',
+    };
+  }
+  const usable = tbaaStripped?.consistent ? tbaaStripped : null;
+  const subject = combineReading(given.subject, usable?.subject ?? null);
+  const control = combineReading(given.control, usable?.control ?? null);
+
+  const decided = (v) => v !== null && (v.verdict === 'REFINES' || v.verdict === 'DOES_NOT_REFINE');
+  const complete = parsed.consistent && decided(subject) && decided(control);
+  const why = (v) => {
+    if (!v) return 'alive-tv did not report on it';
+    const tail = v.strippedVerdict ? `; with TBAA stripped from the source: ${v.strippedVerdict}${v.strippedVerdict === 'DOES_NOT_REFINE' ? ', which does not carry over' : ''}` : '';
+    return `${v.verdict} (${v.error})${tail}`;
+  };
+  let note = null;
+  if (!parsed.consistent) note = `the output did not add up: ${parsed.problems.join('; ')}`;
+  else if (tbaaStripped && !tbaaStripped.consistent) note = `the TBAA-stripped reading did not add up: ${tbaaStripped.problems.join('; ')}`;
+  else if (!decided(subject)) note = `no refinement verdict for the subject ${prop.targetFn}: ${why(subject)}`;
+  else if (!decided(control)) note = `no refinement verdict for the control ${prop.oracleControlFn}: ${why(control)}`;
+  return {
+    armKey: 'alive2', ran: true, rc: r.rc,
+    propertyVerdict: complete ? 'OUT_OF_SCOPE' : 'VERIFICATION_INCOMPLETE',
+    attribution: 'NO_ATTRIBUTION_BY_DESIGN',
+    refinement: { subject, control },
+    functions: parsed.functions,
+    summary: parsed.summary,
+    consistent: parsed.consistent,
+    tbaaStripped,
+    note,
+    timedOut: r.signal === 'SIGTERM',
+  };
+}
+
+// ---------------------------------------------------------------------------
 // arm 8 -- pass-level tracking
 
 function armPassLevel(cell, cellDir, prop) {
@@ -546,8 +655,7 @@ function armUnsupported(armDef) {
     attribution: 'UNSUPPORTED',
     unsupportedReason: armDef.unsupportedReason,
     unsupportedDetail: armDef.unsupportedDetail,
-    // Deliberately no score, rank or comparison. For arm 6 the plan states the
-    // relationship is complementary, and a rank would misstate it.
+    // Deliberately no score, rank or comparison.
     relationship: armDef.relationship ?? null,
   };
 }
@@ -564,8 +672,10 @@ function armUnsupported(armDef) {
 // hide. Splitting it would move build steps away from the readings they produce,
 // which is the property the lane is reviewed on.
 // vibeguard:disable-next-line VG-SMELL-003
-function harnessControls(fixtures) {
-  const out = { positive: [], negative: [], red: [] };
+function harnessControls(fixtures, aliveTool) {
+  // `scope` holds readings that are not pass/fail: what an arm said about a
+  // shape that bounds how its answers on these fixtures may be read.
+  const out = { positive: [], negative: [], red: [], scope: [] };
   const dir = join(WORK, '_controls');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -749,6 +859,52 @@ function harnessControls(fixtures) {
     });
   }
 
+  // --- arm 6. A positive control, because an arm that answers REFINES in
+  // every cell has to be shown able to answer anything else; and a scope
+  // record, because the one shape these fixtures are made of is one Alive2
+  // was measured to pass.
+  {
+    const pairFor = (name, src, tgt) => {
+      const a = join(dir, `${name}-src.ll`);
+      const b = join(dir, `${name}-tgt.ll`);
+      writeFileSync(a, src);
+      writeFileSync(b, tgt);
+      const r = run(aliveTool, [a, b], { cwd: dir, timeout: 300000 });
+      const p = parseAliveTv(r.stdout);
+      return { parsed: p, f: verdictFor(p, 'f') };
+    };
+    const MEMSET = 'declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)\n';
+    const USE = 'declare void @use(ptr)\n';
+    if (!aliveTool) {
+      out.positive.push({
+        id: 'alive2-refutes-a-removed-global-wipe',
+        skipped: 'TOOL_ABSENT', passed: null,
+      });
+    } else {
+      const g = pairFor('alive2-global',
+        `@g = global [32 x i8] zeroinitializer\n${USE}${MEMSET}define void @f() {\n  call void @use(ptr @g)\n  call void @llvm.memset.p0.i64(ptr @g, i8 0, i64 32, i1 false)\n  call void @use(ptr @g)\n  ret void\n}\n`,
+        `@g = global [32 x i8] zeroinitializer\n${USE}${MEMSET}define void @f() {\n  call void @use(ptr @g)\n  call void @use(ptr @g)\n  ret void\n}\n`);
+      out.positive.push({
+        id: 'alive2-refutes-a-removed-global-wipe',
+        what: 'a memset of a global buffer, between two external calls that receive it, removed by hand',
+        expected: 'DOES_NOT_REFINE: the second call sees different bytes',
+        verdict: g.f?.verdict ?? null, error: g.f?.error ?? null, consistent: g.parsed.consistent,
+        passed: g.parsed.consistent && g.f?.verdict === 'DOES_NOT_REFINE',
+      });
+      const s = pairFor('alive2-stack',
+        `${USE}${MEMSET}define void @f() {\n  %a = alloca [32 x i8], align 16\n  call void @use(ptr %a)\n  call void @llvm.memset.p0.i64(ptr %a, i8 0, i64 32, i1 false)\n  call void @use(ptr %a)\n  ret void\n}\n`,
+        `${USE}${MEMSET}define void @f() {\n  %a = alloca [32 x i8], align 16\n  call void @use(ptr %a)\n  call void @use(ptr %a)\n  ret void\n}\n`);
+      out.scope.push({
+        id: 'alive2-stack-store-between-calls',
+        what: 'the same removal as alive2-refutes-a-removed-global-wipe, on a stack buffer',
+        observed: s.f?.verdict ?? null, error: s.f?.error ?? null, consistent: s.parsed.consistent,
+        readAs: 'not pass/fail. On 2026-12-11 (Alive2 v20.0, LLVM 20.1.2) this read REFINES. '
+          + 'Every wipe in the fixture set is on a stack buffer, so while it reads REFINES, a REFINES '
+          + 'from arm 6 in a cell is not evidence that the wipe there was dead.',
+      });
+    }
+  }
+
   return out;
 }
 
@@ -760,6 +916,7 @@ function harnessControls(fixtures) {
 // vibeguard:disable-next-line VG-SMELL-003
 function main() {
   const fixtures = loadFixtures();
+  const aliveTool = resolveAliveTv(ALIVE_TV_ARG);
   rmSync(WORK, { recursive: true, force: true });
   mkdirSync(WORK, { recursive: true });
   mkdirSync(OUT_DIR, { recursive: true });
@@ -785,6 +942,8 @@ function main() {
         'strings-scan': armStrings(cell, cellDir, linked),
         checksec: armChecksec(cell, cellDir, linked),
         'cc-prepost': armPrePost(cell, cellDir, prop),
+        // After arm 7, on purpose: it reads the pair arm 7 wrote.
+        alive2: armAlive2(cell, cellDir, prop, aliveTool),
         'cc-passlevel': armPassLevel(cell, cellDir, prop),
       };
       for (const a of UNSUPPORTED_ARMS) arms[a.key] = armUnsupported(a);
@@ -817,7 +976,7 @@ function main() {
     };
   }
 
-  const controls = harnessControls(fixtures);
+  const controls = harnessControls(fixtures, aliveTool);
 
   const toolVersions = {};
   for (const [name, args] of [
@@ -829,8 +988,19 @@ function main() {
       ? (r.stdout || r.stderr).split('\n').slice(0, 2).join(' ').trim()
       : `NOT RUNNABLE (${r.stderr.slice(0, 80)})`;
   }
-  const aliveTv = run('sh', ['-c', 'command -v alive-tv || true']);
-  toolVersions['alive-tv'] = aliveTv.stdout.trim() || 'MISSING';
+  // alive-tv --version names the LLVM it was built against and nothing about
+  // Alive2 itself, so the binary's digest is recorded beside it.
+  if (aliveTool) {
+    const v = run(aliveTool, ['--version'], { timeout: 20000 });
+    const d = run('sha256sum', [aliveTool], { timeout: 20000 });
+    toolVersions['alive-tv'] = {
+      path: aliveTool,
+      llvm: (v.stdout || v.stderr).split('\n').slice(0, 2).join(' ').trim(),
+      sha256: d.stdout.split(/\s+/)[0] || null,
+    };
+  } else {
+    toolVersions['alive-tv'] = `MISSING (looked for ${ALIVE_TV_ARG})`;
+  }
 
   const report = {
     schemaVersion: 'comparison-v1',

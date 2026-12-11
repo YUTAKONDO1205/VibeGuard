@@ -23,7 +23,7 @@ node compiler/eval/comparison/run-comparison.mjs --quick  # -O0 and -O2 only
 ```
 
 Defaults, all overridable (`--fixtures`, `--out`, `--repo`, `--observer`,
-`--work`, `--cc`, `--opt`):
+`--work`, `--cc`, `--opt`, `--alive-tv`):
 
 | | |
 |---|---|
@@ -31,14 +31,15 @@ Defaults, all overridable (`--fixtures`, `--out`, `--repo`, `--observer`,
 | results | `$LAB/_results-wave2/comparison/comparison.json` |
 | observer plugin | `~/vg-build/observer-mainverify/libPropertyObserver.so` |
 | scratch | `$LAB/_work/cmp-run` (wiped each run) |
+| alive-tv (arm ⑥) | `alive-tv` on `PATH`; not found → arm ⑥ is `UNSUPPORTED` / `TOOL_ABSENT` in every cell |
 
 `$LAB` is the `LAB` environment variable. With neither the flag nor `LAB` set,
 the run is refused with exit 4 before anything is written; until 2026-12-07 the
 default was the literal string `$LAB/...` and a run without the flags created a
 directory named `$LAB` wherever it was started (`../lib/lab.mjs`).
 
-Linux only: it drives `clang-18`, `scan-build-18`, `checksec`, `strings` and
-the LLVM pass plugin.
+Linux only: it drives `clang-18`, `scan-build-18`, `checksec`, `strings`,
+the LLVM pass plugin and `alive-tv`.
 
 ## The one rule about input
 
@@ -63,16 +64,16 @@ label.
 | ③ | Clang warnings | runs | source/AST |
 | ④ | binary strings scan | runs | artifact |
 | ⑤ | hardening checker (checksec) | runs | artifact |
-| ⑥ | Alive2 | **`UNSUPPORTED` / `TOOL_ABSENT`** | IR |
+| ⑥ | Alive2 | runs (needs `alive-tv`, see below) | IR, the pair ⑦ writes |
 | ⑦ | compiler-side pre/post IR only | runs | IR, two endpoints |
 | ⑧ | compiler-side pass-level tracking | runs | IR, every boundary |
 | ⑨ | Beyond integrated | **`UNSUPPORTED` / `SUBJECT_ABSENT`** | — |
 
-### ⑥ and ⑨ are absent for different reasons, and the codes stay apart
+### The two absence codes stay apart
 
-`TOOL_ABSENT` — `alive-tv` is not installed on this host, and building it needs
-z3 plus an LLVM build that was not done in this session. **This is a fact about
-our machine.** Alive2 is real, works, and would run if installed.
+`TOOL_ABSENT` — the arm is real and runnable, and the host that ran the lane
+did not have it. **A fact about the machine.** Arm ⑥ on a host with no
+`alive-tv` says this in every cell.
 
 `SUBJECT_ABSENT` — there is no `beyond/` directory in this repository and
 nothing imports such a component. There is no installation that would fix it;
@@ -84,6 +85,31 @@ Collapsing both into one "unavailable" would destroy the only information the
 distinction carries — that one is a gap in our setup and the other is a gap in
 the world.
 
+Until 2026-12-11 arm ⑥ was recorded as `TOOL_ABSENT`, with the reason
+"building it needs z3 plus an LLVM build". That reason was wrong for the tool
+this arm uses. Alive2's `opt`/`clang` plugins need an LLVM built with
+exceptions; the standalone `alive-tv` needs only RTTI, which Ubuntu's
+`llvm-20-dev` has.
+
+### Building alive-tv
+
+Alive2 `v20.0` (commit `c0f5434f`), Ubuntu 24.04, about a minute:
+
+```sh
+apt-get install llvm-20-dev clang-20 libz3-dev libzstd-dev re2c cmake ninja-build
+git clone --depth 1 --branch v20.0 https://github.com/AliveToolkit/alive2
+cmake -S alive2 -B alive2/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_COMPILER=clang++-20 -DLLVM_DIR=/usr/lib/llvm-20/lib/cmake/llvm \
+  -DBUILD_LLVM_UTILS=ON -DBUILD_TV=OFF
+ninja -C alive2/build alive-tv
+```
+
+`BUILD_LLVM_UTILS=ON` is what defines the `alive-tv` target. Without
+`libzstd-dev` the configure step fails on `zstd::libzstd_shared`. The run
+records the binary's path, the LLVM it names and its sha256 under
+`host.toolVersions["alive-tv"]`, because `alive-tv --version` says nothing
+about Alive2 itself.
+
 ### ⑥ Alive2 is complementary, not a competitor
 
 The plan states the relationship explicitly and this lane holds to it. Alive2
@@ -92,12 +118,43 @@ translation validation. This work asks *which pass removed this defence*.
 
 Those are different questions, and the interesting fact is that they can both
 answer "fine" about the same event: **deleting a dead store to a secret buffer
-is a correct optimisation.** Alive2 would be right to pass it. The property is
-gone anyway. That is the gap the pass-level arm exists to name, and it is not a
+is a correct optimisation.** Alive2 is right to pass it. The property is gone
+anyway. That is the gap the pass-level arm exists to name, and it is not a
 deficiency of Alive2 — "security property" is not a term in its specification.
 
-No verdict in this lane ranks ⑥ against anything, and its absence must not be
-read as one.
+So arm ⑥ never emits a property state. Its cell verdict is `OUT_OF_SCOPE` when
+`alive-tv` decided both the subject and the control (`REFINES` or
+`DOES_NOT_REFINE`), and `VERIFICATION_INCOMPLETE` otherwise. The per-function
+words are under `refinement`: Alive2's four outcomes, read by
+`lib/alive-tv.mjs` and checked against `alive-tv`'s own Summary counts. No
+verdict in this lane ranks ⑥ against anything.
+
+**It reads the pair ⑦ wrote**, `pre.ll` and `post.ll` in the cell, so it sees
+the same bytes by construction, not by a second compile that could differ.
+Those bytes are clang-18 IR, parsed by the LLVM 20 that `alive-tv` is built
+against; Alive2 publishes no tag for LLVM 18.
+
+**TBAA, and why the second reading is one-sided.** Alive2 refuses a *source*
+function carrying `!tbaa` ("Unsupported metadata: 1") and drops the same
+metadata from the target without comment. clang attaches TBAA to scalar
+accesses from `-O1` up, so at `-O1` and above most source functions were
+refused before anything was compared. When that happens the arm runs
+`alive-tv` again on `pre.tbaa-stripped.ll` — `pre.ll` with the TBAA
+attachments removed, kept in the cell — against the unchanged `post.ll`. TBAA
+adds undefined behaviour, so the stripped source is *more* defined, and a
+target that refines it refines the original too: a `REFINES` carries over. A
+`DOES_NOT_REFINE` does not, because the target may rely on the aliasing
+assumption that was taken away. It is recorded as `strippedVerdict` beside the
+unchanged `ALIVE2_ERROR`, never as a counterexample. Each role's `reading`
+says which run decided it.
+
+**Measured blind spot.** Every run repeats it as the scope record
+`alive2-stack-store-between-calls`: a `memset` of a stack buffer, between two
+external calls that both receive the buffer, removed by hand, reads `REFINES`;
+the same removal on a global buffer reads `DOES_NOT_REFINE` (the positive
+control below). Every wipe in this fixture set is on a stack buffer, so here a
+`REFINES` is not evidence that the wipe was dead. Why Alive2 reads the stack
+case that way was not established, and this README does not call it a bug.
 
 ## Vocabulary
 
@@ -124,7 +181,7 @@ where" are different: `ATTRIBUTED`, `NO_LOSS_TO_ATTRIBUTE`,
 ## Controls
 
 Every run writes a `controls` block, and no arm's output should be read without
-it. All seven pass in the recorded run.
+it. All eight pass in the recorded run.
 
 **Positive.** `observer-fully-configured` — the fully configured observer on a
 cell where the loss is known, expected to write a log, resolve both names,
@@ -132,6 +189,11 @@ report the subject `LOST` with a named pass and the control `PRESENT`.
 `prepost-effect-visible-at-O0` — the endpoint comparator at `-O0`, where
 nothing should be removed; an endpoint comparator that reported `LOST`
 everywhere would look impressive and be worthless.
+`alive2-refutes-a-removed-global-wipe` — arm ⑥ on a hand-made pair where a
+`memset` of a global buffer between two external calls is removed; expected
+`DOES_NOT_REFINE`. An arm that answers `REFINES` in every cell has to be shown
+able to answer anything else. With no `alive-tv` it is recorded as skipped
+(`TOOL_ABSENT`), not as passed.
 
 **Negative.** `checksec-discriminates` — the same sources linked hardened and
 unhardened must produce different checksec output. If nothing in the harness
@@ -158,6 +220,8 @@ can change those bytes, then "they did not change" is not information.
   scan that finds nothing has two explanations, and only a found positive
   control removes one of them.
 
+**Scope.** Not pass/fail: `alive2-stack-store-between-calls`, above.
+
 `rc = 0` is not evidence anywhere in this harness. Every step that should
 produce a file is asked whether the file exists and is non-empty
 (`produced()`), because a step that exits clean and produces nothing is a
@@ -170,8 +234,11 @@ recorded an empty message and reported `passed=false`. It is `spawnSync` now.
 
 ## What the recorded run establishes, and what it does not
 
-48 cells: 6 fixtures × 4 opt levels × 2 mitigation settings, `clang-18` only.
-Full data in `comparison.json`; the summary is in the parent report.
+Recorded 2026-12-11: 48 cells, 6 fixtures × 4 opt levels × 2 mitigation
+settings, `clang-18` only, `alive-tv` from Alive2 v20.0 on LLVM 20.1.2. Full
+data in `comparison.json`. Every claim below that was also made about the
+previous recorded run (2026-08-16, before arm ⑥ ran) was recounted on this
+one and still holds.
 
 Does establish, on this fixture set:
 
@@ -183,13 +250,27 @@ Does establish, on this fixture set:
   pass in the 8 cells where one was responsible while arm ⑦ named none in any
   cell. The agreement is on *state*; the whole difference is *attribution*, so
   agreement here is not cross-validation of either arm.
+- arm ⑥ decided both the subject and the control in 37 of the 40 cells that
+  declare a property (16 as given, 21 on the TBAA-stripped source) and said
+  `REFINES` for every function it decided. In the 8 cells where arm ⑧ named
+  the pass that removed the defence, arm ⑥ said `REFINES` for the subject in
+  5 (`erasure` at -O2/-O3, `DSEPass`; `signedovf` at -O1..-O3, `IPSCCPPass`)
+  and could not decide the other 3. That is the complementary relationship as
+  data: the defence was removed by a transformation Alive2 accepts as correct.
+- the 3 undecided cells are `nullcheck` mit-off at -O1..-O3. clang-18 marked a
+  parameter of the optimised `process` `nocapture`, LLVM 18's spelling; this
+  Alive2 reads only `captures(...)` and refuses the target. Respelling it
+  `captures(none)` by hand made both functions read `REFINES`, but the lane
+  does not respell the target, because the argument that makes the TBAA
+  reading sound covers the source only.
 
 Does **not** establish:
 
 - anything about `gcc-13`. The manifests list it on the compiler axis; this
   lane fixed the compiler at `clang-18` so that every arm saw one toolchain,
-  and arms ⑦/⑧ are clang-specific in any case.
-- anything about Alive2's behaviour. It was never run here.
+  and arms ⑥–⑧ are clang-specific in any case.
+- that a `REFINES` from arm ⑥ means a wipe was dead (the stack blind spot
+  above), or anything about clang-18 semantics that LLVM 20 reads differently.
 - anything at all about arm ⑨.
 - generalisation beyond six small hand-written fixtures. These were built to
   make specific losses happen; they are not a sample of anything.
@@ -205,4 +286,6 @@ Does **not** establish:
 | `arms.mjs` | the nine arms, their scopes, and the two vocabularies |
 | `lib/observer-log.mjs` | reader for the `PropertyObserver` TSV (field lists transcribed from `History.h`, not guessed from a sample) |
 | `lib/ir-effect.mjs` | arm ⑦'s endpoint comparator |
+| `lib/alive-tv.mjs` | arm ⑥'s reader for `alive-tv` output, with the Summary fence and the one-sided TBAA reading |
+| `test/` | `node --test compiler/eval/comparison/test/*.test.mjs`; the `alive-tv` outputs in it are recorded, not written |
 | `run-comparison.mjs` | the runner |

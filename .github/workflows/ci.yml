@@ -506,6 +506,10 @@ jobs:
           run_suite gw-toggle-matrix      compiler/eval/generalized-wipe/toggle-matrix/test/*.test.mjs
           run_suite gw-fate-ledger        compiler/eval/generalized-wipe/fate-ledger/test/*.test.mjs
           run_suite gw-scoreboard         compiler/eval/generalized-wipe/scoreboard/test/*.test.mjs
+          # The comparison lane's reader for alive-tv output (arm 6). Pure: the
+          # inputs are recorded alive-tv output and one IR snippet, and nothing
+          # here runs alive-tv or clang -- the lane itself is a lab run.
+          run_suite comparison            compiler/eval/comparison/test/*.test.mjs
 
       # Python suites that need no toolchain. Same rigour as the WipePinGcc
       # Python step further down: non-empty file, exit 0, and unittest's
