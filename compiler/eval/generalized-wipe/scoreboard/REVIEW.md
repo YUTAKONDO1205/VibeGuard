@@ -450,13 +450,13 @@ pre-registered record.**
   more bytes at the early stop. For `load_pair`, pass 1 of the identical
   binary shows it.
 - The artifact cannot reach a scored row. Every scored row stops at the
-  target's return, and its window ends 512 bytes above `main`'s `rsp`, below
-  the fixed area; the gap only ever lies above that area. On two held-out
-  `load_pair` return-stop binaries, the platform string at the bottom of the
-  fixed area never entered the window (0 of 30 runs each).
-- Nothing was changed for this. A fix would cap the early-stop window below
-  the fixed area, or require the run to lie in the object. Either would change
-  a pre-registered validation procedure, so it is left as a recorded weakness.
+  target's return. On two held-out `load_pair` return-stop binaries, the
+  platform string never entered the window (0 of 30 runs each). *(Corrected in
+  §10: the reason first given here was that the window ends below the fixed
+  area. It ends inside the area's lower part, below the platform string, and a
+  return-stop row's run comes only from below `rsp`.)*
+- Nothing was changed for this at first. *(The early-stop window was cut
+  afterwards at the user's request; see §10.)*
 
 **The rows.** Held-out, 16 cells: both compilers, both levels, both profiles.
 - **The plant:** all 8 read RESIDUE, run 32 (`success`) or 16 (`failure`), in
@@ -510,3 +510,52 @@ Notes on the table:
 - None of this replaces the pre-registered result. Of the 3 post-hoc changes
   behind the last column (the PIN floor, the heap reading and this harness),
   this one moves no decision.
+
+## 10. Follow-up: the early-stop window cut at the exec stack pointer (post-hoc)
+
+Written after §9 by the main agent, at the user's request. This changes a
+pre-registered validation procedure, the early stop of step 2. The rows already
+written are kept, and no scored row is read differently. The details are in the
+`noninterference` README, *Post-hoc / deviations*.
+
+**The fix.**
+- The observer now records the stack pointer at the exec stop, where `argc`
+  lies. At or above it there is only the kernel's exec image, including the
+  argv/env strings that the random gap moves in every run.
+- Early-stop cells now cut every run's window at that address before reading.
+  The reading of the whole window, from the same runs, is kept in the row as
+  `uncut`.
+- Return-stop cells are not cut.
+- `--phase validate-early` reads the early-stop variant again for the 10
+  scenarios and `loadpair`. `validate.jsonl` and `validate-added.jsonl` are
+  not touched.
+
+**Validation, 22 rows, two passes.**
+- Both passes held 22/22, on the executables of the stored early-stop rows.
+- **Cut.** All 44 readings are RESIDUE in the object with the control held,
+  with the same run per scenario for both compilers and both passes.
+- **Uncut.** 3 of 44 readings still read a run outside the object (107, 58
+  and 106 bytes), starting 497–710 bytes above the exec stack pointer.
+- **The 5 stored artifact rows** (4 in `validate.jsonl`, and the `load_pair` gcc
+  row) now read the object's run: 24, 48, 64, 32 and 32. Their stored runs lie
+  wholly in what the cut removes.
+- **The open question of §9 is closed.** In every scenario, the object holds 8 or
+  more secret bytes at the early stop, which is what those rows were meant to
+  show.
+
+**The return-stop windows, measured.**
+- One observer run was made on each of the 4,296 executable-and-profile pairs
+  behind the scored and validation return-stop rows, dev and held-out.
+- The exec stack pointer lies 352–496 bytes above `rsp`, and the platform
+  string 809–953 bytes above.
+- So the 512-byte live region crosses the exec stack pointer by 16–160 bytes,
+  but ends 297 bytes or more below the platform string, and so below every
+  string.
+- A return-stop row also takes its run only from below `rsp`. Above `rsp` it
+  looks only for the control.
+
+**Effect.**
+- No adoption, scored row, scoreboard input or tracked scoreboard file changes.
+  The gates still read the stored validation files.
+- What changes is the meaning of an early-stop pass. With the cut, a pass can
+  no longer come from the strings above the process's frames.

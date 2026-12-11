@@ -227,6 +227,41 @@ export function readCell({ runs, below, above, requireObject = true, region = 'd
 }
 
 /**
+ * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"): the early-stop
+ * window cut at the stack pointer the process had at exec.
+ *
+ * The early stop widens the window upward past main's frame. Above the exec
+ * stack pointer lies only the kernel's exec image, and on this kernel a random
+ * gap of a different size at every exec moves the argv/env strings within it.
+ * Strings that enter the window in an R run and in no F run pass the
+ * secret-dependence rule. Cutting every run's window at the lowest exec stack
+ * pointer of the cell leaves only the process's own frames.
+ *
+ * @param {object[]} runs   as readCell; every ok run also carries `execOff`, the
+ *        window offset of the exec stack pointer (exec rsp - lo), or null
+ * @param {number} below
+ * @param {number} above    the window that was read above rsp
+ * @returns {{runs: object[], above: number, execAboveRsp: number[], cut: boolean}
+ *          | {refused: string}}  `above` is what is left above rsp;
+ *          `execAboveRsp` is [min, max] over the ok runs, relative to rsp
+ */
+export function cutAtExecSp(runs, below, above) {
+  const ok = runs.filter((r) => r.ok);
+  if (!ok.length) return { runs, above, execAboveRsp: null, cut: false };
+  if (ok.some((r) => !Number.isInteger(r.execOff))) return { refused: 'exec-sp-unread' };
+  const width = below + above;
+  const offs = ok.map((r) => r.execOff);
+  const lim = Math.min(width, ...offs);
+  if (lim <= below) return { refused: 'exec-sp-not-above-rsp' };
+  return {
+    runs: runs.map((r) => (r.ok && r.win ? { ...r, win: r.win.subarray(0, lim) } : r)),
+    above: lim - below,
+    execAboveRsp: [Math.min(...offs) - below, Math.max(...offs) - below],
+    cut: lim < width,
+  };
+}
+
+/**
  * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"): the reading of a
  * cell whose located object lies outside the stack window -- a heap buffer --
  * with the object read where it lies. readCell refuses such a cell

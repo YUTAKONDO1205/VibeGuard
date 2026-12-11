@@ -555,6 +555,13 @@ writes them as JSON. This lane never passes them, so nothing here changes, and
 `heap` stays in the `unobserved` list because the rest of the heap is still not
 read. That lane's README (*Post-hoc / deviations*) has the validation.
 
+The record also has `exec.rsp`, added for the same lane: the stack pointer at the
+exec stop, where `argc` lies (`null` if the registers could not be read there).
+Above it there is only the kernel's exec image. Because `ADDR_NO_RANDOMIZE` does
+not take effect (above), the argv/env strings in that image sit at a different
+distance from it in every run. That lane cuts its early-stop window at this
+address. This lane does not read the field, so nothing here changes.
+
 ## Running it
 
 ```sh

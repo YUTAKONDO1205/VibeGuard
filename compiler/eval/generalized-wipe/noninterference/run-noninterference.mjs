@@ -50,7 +50,7 @@ import {
   variantSource, signatureFit, drawSecret, secretFileBytes, deliveryFor, needleFor, parseLog, deliveryOf,
   HEAP_VARIANTS, heapVariantSource, regionsOf, POST_HOC_NAMES, scenarioDef, postHocScenarioOfFn,
 } from './lib/harness.mjs';
-import { readCell, readWithObjectRegions } from './lib/differential.mjs';
+import { readCell, readWithObjectRegions, cutAtExecSp } from './lib/differential.mjs';
 import { selectRows, parseArgs, resolveRowPath, structuralCandidates } from './lib/select.mjs';
 import { phenotypeRows } from './lib/phenotype.mjs';
 import { summarise } from './lib/summary.mjs';
@@ -305,7 +305,7 @@ function failureKind(error) {
 /**
  * Run one cell: 6 random + 6 fixed runs, interleaved, then the differential reading.
  */
-async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null, aboveOverride = null, below: belowFixed = null, nosecret = false, region = 'dead', objectRegions = false }) {
+async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null, aboveOverride = null, below: belowFixed = null, nosecret = false, region = 'dead', objectRegions = false, cutAtExec = false }) {
   const sc = scenarioDef(scen);
   const need = frame?.requiredBelow;
   if (!frame || !frame.parsed) return { reading: { class: 'NOT_OBSERVED', reason: `subject-frame-unparsed:${frame?.why || ''}` } };
@@ -356,7 +356,10 @@ async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null,
       const a1 = needleRun(win, nd).len === obs.stack.longestRunBytes;
       const a2 = needleRun(win, Uint8Array.from(K)).len === obs.stackControl.longestRunBytes;
       if (!a1 || !a2) r.why = 'second-scan-disagrees';
-      else { r.ok = true; r.win = win; r.lo = obs.window.lo; r.gprHex = obs.gprHex; r.xmmHex = obs.xmmHex; needles[set].push(obs.stack.longestRunBytes); }
+      else {
+        r.ok = true; r.win = win; r.lo = obs.window.lo; r.gprHex = obs.gprHex; r.xmmHex = obs.xmmHex; needles[set].push(obs.stack.longestRunBytes);
+        if (cutAtExec) r.execOff = Number.isInteger(obs.exec?.rsp) ? obs.exec.rsp - obs.window.lo : null;
+      }
     }
     if (objectRegions) {
       let rg = null;
@@ -370,9 +373,22 @@ async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null,
     // cannot turn it into a reading, so they are not spent.
     if (r.harness || /^observer-killed/.test(r.why || '')) break;
   }
-  const reading = objectRegions ? readWithObjectRegions({ runs, below, above }) : readCell({ runs, below, above, region });
   const mm = (xs) => (xs.length ? [Math.min(...xs), Math.max(...xs)] : null);
-  return { reading, window: { below, above, requiredBelow: need ?? null, frameForm: frame.form }, needle: { rand: mm(needles.R), fixed: mm(needles.F) },
+  const window = { below, above, requiredBelow: need ?? null, frameForm: frame.form };
+  let reading;
+  if (cutAtExec) {
+    // post-hoc (README "Post-hoc / deviations"): the window is cut at the exec
+    // stack pointer; the reading of the whole window, from the same runs, is kept
+    // beside it as `uncut`
+    const whole = readCell({ runs, below, above, region });
+    const c = cutAtExecSp(runs, below, above);
+    reading = c.refused ? { class: 'NOT_OBSERVED', reason: c.refused } : readCell({ runs: c.runs, below, above: c.above, region });
+    reading.uncut = { class: whole.class, reason: whole.reason, runLen: whole.runLen, runStart: whole.runStart, inObject: whole.inObject };
+    Object.assign(window, { aboveRead: above, above: c.refused ? null : c.above, execAboveRsp: c.refused ? null : c.execAboveRsp, cut: c.refused ? null : c.cut });
+  } else {
+    reading = objectRegions ? readWithObjectRegions({ runs, below, above }) : readCell({ runs, below, above, region });
+  }
+  return { reading, window, needle: { rand: mm(needles.R), fixed: mm(needles.F) },
     sinkReached: runs.every((r) => r.sinkReached) };
 }
 
@@ -391,6 +407,7 @@ function rowOf({ unit, scen, variant, arm, cc, level, profile, build, obs, split
     asmSha: build?.asmSha ?? null, exeKey: build?.exeKey ?? null, xbRecord: build?.xbRecord ?? null,
     nRand: rd.nRand ?? null, nFixed: rd.nFixed ?? null,
     ...(rd.objectRegion !== undefined ? { objectRegion: rd.objectRegion } : {}),
+    ...(rd.uncut !== undefined ? { uncut: rd.uncut } : {}),
   };
 }
 
@@ -431,9 +448,11 @@ async function phaseCensus() {
 
 /**
  * Step 2: the hand-written variants, per scenario and compiler. The options are
- * for the post-hoc scenarios (phase validate-added); the defaults are step 2.
+ * for the post-hoc phases (validate-added, validate-early); the defaults are step 2.
+ * Post-hoc for every phase: the early stop's window is cut at the exec stack
+ * pointer (README "Post-hoc / deviations"); rows/validate.jsonl predates that.
  */
-async function phaseValidate(args, { scenarios = SCENARIO_NAMES, rowsName = 'validate.jsonl', tag = 'validate' } = {}) {
+async function phaseValidate(args, { scenarios = SCENARIO_NAMES, rowsName = 'validate.jsonl', tag = 'validate', variants = null } = {}) {
   const conc = args.conc || 2;
   const slots = makeSlots(conc);
   const path = join(OUT, 'rows', rowsName);
@@ -454,6 +473,7 @@ async function phaseValidate(args, { scenarios = SCENARIO_NAMES, rowsName = 'val
       jobs.push({ scen, cc, fn, name: 'wiped-plain-O2', kind: 'wiped', level: '-O2', profiles: ['success'], expect: null });
     }
   }
+  if (variants) jobs.splice(0, jobs.length, ...jobs.filter((j) => variants.includes(j.name)));
   const results = await pool(jobs, (j) => slots.with(async (slot) => {
     const src = Buffer.from(variantSource(j.scen, j.kind, { pad: !!j.pad }));
     const build = await buildExe({ src, scen: j.scen, cc: j.cc, level: j.level, fn: j.fn, variant: `validate:${j.name}`, arm: 'stock', slot });
@@ -467,7 +487,7 @@ async function phaseValidate(args, { scenarios = SCENARIO_NAMES, rowsName = 'val
           // the window is widened upward and the whole of it is read.
           const sym = earlyStopSymbol(j.scen);
           const up = (build.frame.requiredBelow || 0) + 1024;
-          obs = await observeCell({ exe: build.exe, frame: build.frame, scen: j.scen, fn: j.fn, profile, slot, symbol: sym, aboveOverride: up, region: 'all' });
+          obs = await observeCell({ exe: build.exe, frame: build.frame, scen: j.scen, fn: j.fn, profile, slot, symbol: sym, aboveOverride: up, region: 'all', cutAtExec: true });
         } else {
           obs = await observeCell({ exe: build.exe, frame: build.frame, scen: j.scen, fn: j.fn, profile, slot, nosecret: !!j.nosecret, below: j.fixedBelow ?? null });
         }
@@ -487,7 +507,8 @@ async function phaseValidate(args, { scenarios = SCENARIO_NAMES, rowsName = 'val
   const failed = rows.filter((r) => r.pass === false);
   for (const r of rows) {
     log(`${tag} ${r.scenario.padEnd(10)} ${r.compiler.padEnd(8)} ${r.level} ${r.profile.padEnd(7)} ${String(r.variant).padEnd(20)} `
-      + `${String(r.class).padEnd(17)} run=${r.runLen ?? '-'} ctl=${r.control?.len ?? '-'} expect=${r.expect ?? '-'} ${r.pass === null ? '' : r.pass ? 'ok' : 'FAIL'}${r.reason ? ` [${r.reason}]` : ''}`);
+      + `${String(r.class).padEnd(17)} run=${r.runLen ?? '-'} ctl=${r.control?.len ?? '-'} expect=${r.expect ?? '-'} ${r.pass === null ? '' : r.pass ? 'ok' : 'FAIL'}${r.reason ? ` [${r.reason}]` : ''}`
+      + `${r.uncut ? ` uncut=${r.uncut.class}/${r.uncut.runLen ?? '-'}${r.uncut.inObject === false ? '/outside' : ''} execAboveRsp=${(r.window?.execAboveRsp || []).join('..') || '-'}` : ''}`);
   }
   log(`${tag}: ${rows.filter((r) => r.pass === true).length} ok, ${failed.length} failed, ${rows.filter((r) => r.pass === null).length} informative`);
   return { rows, failed };
@@ -764,6 +785,16 @@ function phaseValidateAdded(args) {
 }
 
 /**
+ * The early-stop variant alone, for the ten scenarios and the post-hoc ones, with
+ * the window cut at the exec stack pointer, into rows/validate-early.jsonl. Each
+ * row also carries the reading of the whole window from the same runs (`uncut`).
+ * rows/validate.jsonl and rows/validate-added.jsonl are not touched.
+ */
+function phaseValidateEarly(args) {
+  return phaseValidate(args, { scenarios: [...SCENARIO_NAMES, ...POST_HOC_NAMES], rowsName: 'validate-early.jsonl', tag: 'validate-early', variants: ['wiped-early-stop'] });
+}
+
+/**
  * The cells and plants refused because none of the ten scenarios fits their
  * function (HARNESS_MISMATCH, no-harness-for-fn), read with a post-hoc scenario
  * into rows/added-harness.jsonl. Runs only after validate-added held for every
@@ -890,13 +921,14 @@ async function main() {
   for (const cc of COMPILERS) { try { await compilerVersion(cc); } catch { die(5, `${cc} is not on PATH`); } }
   OBSERVER = await observerPath();
   if (args.check) return runCheck(args);
-  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap', 'validate-added', 'added-harness'].includes(args.phase) ? [] : unitsFor(args);
+  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap', 'validate-added', 'added-harness', 'validate-early'].includes(args.phase) ? [] : unitsFor(args);
   const ph = args.phase;
   if (ph === 'census' || ph === 'all') await phaseCensus();
   // post-hoc phases (stage-4 follow-up); never part of 'all'
   if (ph === 'validate-heap') { const v = await phaseValidateHeap(args); if (v.failed.length) process.exitCode = 2; return; }
   if (ph === 'heap') return phaseHeap(args);
   if (ph === 'validate-added') { const v = await phaseValidateAdded(args); if (v.failed.length) process.exitCode = 2; return; }
+  if (ph === 'validate-early') { const v = await phaseValidateEarly(args); if (v.failed.length) process.exitCode = 2; return; }
   if (ph === 'added-harness') return phaseAddedHarness(args);
   if (ph === 'validate' || ph === 'all') { const v = await phaseValidate(args); if (v.failed.length && ph === 'validate') process.exitCode = 2; }
   if (ph === 'cells' || ph === 'all') await phaseCells(args, units);

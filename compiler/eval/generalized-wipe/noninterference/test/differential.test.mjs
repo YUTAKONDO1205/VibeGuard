@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  classOf, secretDependent, longestRun, countOnes, indexOf, hexBytes, registerReading, readCell, readWithObjectRegions, SCORED, ALL_CLASSES,
+  classOf, secretDependent, longestRun, countOnes, indexOf, hexBytes, registerReading, readCell, readWithObjectRegions, cutAtExecSp, SCORED, ALL_CLASSES,
 } from '../lib/differential.mjs';
 
 // a tiny deterministic generator so the tests do not depend on Math.random
@@ -256,4 +256,59 @@ test('readWithObjectRegions: regions that are missing, short, unaligned, moving 
   const e = heapRuns({ n: 0, noise: 0 });
   assert.equal(refusal(e), 'NOT_OBSERVED:object-region-empty');
   for (const runs of [a, b, c, d, e]) assert.equal(readWithObjectRegions({ runs, ...R0 }).objectRegion, null);
+});
+
+// ---- post-hoc: the early-stop window cut at the exec stack pointer ----------------------
+
+/** Early-stop runs (window 256 + 128) with the exec stack pointer at window offset `exec`
+ *  and, in the first R run only, 40 bytes of argv/env strings at `stringsAt`. */
+function earlyRuns({ exec = 256 + 64, stringsAt = 256 + 74, execOf = null } = {}) {
+  const runs = runsOf({ below: 256, above: 128 });
+  if (stringsAt !== null) runs[0].win.fill(0x2f, stringsAt, stringsAt + 40);
+  runs.forEach((r, i) => { r.execOff = execOf ? execOf(i) : exec; });
+  return runs;
+}
+
+test('cutAtExecSp: strings above the exec stack pointer in one R run read RESIDUE outside the object; cut there, the object decides', () => {
+  const runs = earlyRuns();
+  const whole = readCell({ runs, below: 256, above: 128, region: 'all' });
+  assert.deepEqual([whole.class, whole.runLen, whole.runStart, whole.inObject], ['RESIDUE', 40, 256 + 74, false]);
+  const c = cutAtExecSp(runs, 256, 128);
+  assert.deepEqual([c.above, c.execAboveRsp, c.cut], [64, [64, 64], true]);
+  assert.ok(c.runs.every((r) => r.win.length === 256 + 64));
+  const cut = readCell({ runs: c.runs, below: 256, above: c.above, region: 'all' });
+  assert.deepEqual([cut.class, cut.runLen, cut.runStart, cut.inObject, cut.control.held], ['RESIDUE', 16, 40, true, true]);
+  // the input runs are not modified
+  assert.equal(runs[0].win.length, 256 + 128);
+});
+
+test('cutAtExecSp: a wiped object reads NONE once the strings are cut away, RESIDUE without the cut', () => {
+  const runs = earlyRuns();
+  for (const r of runs) r.win.fill(0x11, 40, 56); // the secret's 16 bytes, wiped in every run
+  assert.equal(readCell({ runs, below: 256, above: 128, region: 'all' }).class, 'RESIDUE');
+  const c = cutAtExecSp(runs, 256, 128);
+  assert.equal(readCell({ runs: c.runs, below: 256, above: c.above, region: 'all' }).class, 'NONE');
+});
+
+test('cutAtExecSp: an exec stack pointer above the window cuts nothing; the lowest of the runs is the cut', () => {
+  const far = cutAtExecSp(earlyRuns({ exec: 4096, stringsAt: null }), 256, 128);
+  assert.deepEqual([far.above, far.cut, far.execAboveRsp], [128, false, [3840, 3840]]);
+  const varied = cutAtExecSp(earlyRuns({ execOf: (i) => 256 + 64 + (i % 3) * 16 }), 256, 128);
+  assert.deepEqual([varied.above, varied.execAboveRsp], [64, [64, 96]]);
+});
+
+test('cutAtExecSp: an unread exec stack pointer, or one not above rsp, is a refusal; runs without a reading pass through', () => {
+  assert.deepEqual(cutAtExecSp(earlyRuns({ execOf: (i) => (i === 3 ? null : 320) }), 256, 128), { refused: 'exec-sp-unread' });
+  assert.deepEqual(cutAtExecSp(earlyRuns({ exec: 256 }), 256, 128), { refused: 'exec-sp-not-above-rsp' });
+  const bad = earlyRuns().map((r) => ({ ...r, ok: false, why: 'stop-mismatch', execOff: undefined }));
+  const c = cutAtExecSp(bad, 256, 128);
+  assert.equal(c.runs, bad);
+  assert.equal(readCell({ runs: c.runs, below: 256, above: c.above, region: 'all' }).reason, 'stop-mismatch');
+});
+
+test('cutAtExecSp: a cut through the control is CONTROL_BROKEN, never a reading', () => {
+  const c = cutAtExecSp(earlyRuns({ exec: 256 + 20 }), 256, 128); // K spans 264..296
+  assert.equal(c.above, 20);
+  const r = readCell({ runs: c.runs, below: 256, above: c.above, region: 'all' });
+  assert.equal(r.class, 'CONTROL_BROKEN');
 });

@@ -79,6 +79,18 @@
  * are read: "heap" stays in the unobserved list, because the rest of the heap is
  * still not looked at. Without the flags nothing here changes.
  *
+ * THE EXEC STACK POINTER (record field exec.rsp). Also added for that lane after
+ * its stage 4. At the exec stop, before the subject has run an instruction, rsp
+ * points at argc. Everything at or above it is the kernel's exec image: argv,
+ * envp, auxv, the AT_RANDOM bytes, the platform string, a random gap and the
+ * argv/env strings. No frame of the subject lies there. Because
+ * ADDR_NO_RANDOMIZE does not take effect here (below), the gap changes size at
+ * every exec, so the strings above it land at a different place in each run. A
+ * window that reaches past exec.rsp can therefore hold bytes that differ between
+ * runs for no reason the subject caused. This program still reads the window it
+ * is told to read; the field lets a caller cut the window at that address. It is
+ * null if the registers could not be read at the exec stop.
+ *
  * Build:  gcc-13 -O2 -std=gnu11 -Wall -Wextra -o residue-observer residue-observer.c
  */
 #define _GNU_SOURCE
@@ -419,6 +431,10 @@ int main(int argc, char **argv) {
     if (!WIFSTOPPED(status)) die_json("the child did not stop at exec (status %d)", status);
     ptrace(PTRACE_SETOPTIONS, pid, NULL, (void *)(uintptr_t)PTRACE_O_EXITKILL);
 
+    /* Where the subject's stack begins (THE EXEC STACK POINTER, above). */
+    struct user_regs_struct r_exec;
+    int exec_ok = ptrace(PTRACE_GETREGS, pid, NULL, &r_exec) != -1;
+
     uint64_t base = 0;
     if (maps_base(pid, exe_real, &base) != 0)
         die_json("the executable has no mapping of its own path in /proc/<pid>/maps");
@@ -585,6 +601,8 @@ int main(int argc, char **argv) {
             (unsigned long long)ei.text_addr, (unsigned long long)ei.text_size);
     fprintf(out_fp, "  \"map\": {\"base\": %llu, \"expectedBase\": %llu, \"biasZero\": true},\n",
             (unsigned long long)base, (unsigned long long)expected_base);
+    if (exec_ok) fprintf(out_fp, "  \"exec\": {\"rsp\": %llu},\n", (unsigned long long)r_exec.rsp);
+    else fprintf(out_fp, "  \"exec\": {\"rsp\": null},\n");
     fprintf(out_fp, "  \"entry\": {\"addr\": %llu, \"rsp\": %llu, \"returnAddr\": %llu},\n",
             (unsigned long long)sym_addr, (unsigned long long)rsp_entry, (unsigned long long)ret_addr);
     fprintf(out_fp, "  \"stop\": {\"expectedRip\": %llu, \"rip\": %llu, \"matched\": %s, "

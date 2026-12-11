@@ -84,6 +84,7 @@ test('parseArgs: the object-region phases; held-out heap needs an explicit plant
 test('parseArgs: the post-hoc scenario phases; held-out added-harness needs an explicit plants file', () => {
   assert.equal(parseArgs(['--phase', 'validate-added']).phase, 'validate-added');
   assert.equal(parseArgs(['--phase', 'added-harness']).phase, 'added-harness');
+  assert.equal(parseArgs(['--phase', 'validate-early']).phase, 'validate-early');
   assert.throws(() => parseArgs(['--phase', 'added-harness', '--split', 'heldout']), (e) => e.exitCode === 4);
   assert.equal(parseArgs(['--phase', 'added-harness', '--split', 'heldout', '--plants', 'gw-corpus/l3-heldout/truth.json']).split, 'heldout');
 });

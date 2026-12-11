@@ -79,7 +79,7 @@ export function parseArgs(argv) {
     else if (k === '--rows') a.dryRows = true;
     else bad(`unknown argument ${k}`);
   }
-  const PHASES = ['census', 'validate', 'cells', 'knockout', 'xb', 'l3', 'summary', 'all', 'validate-heap', 'heap', 'validate-added', 'added-harness'];
+  const PHASES = ['census', 'validate', 'cells', 'knockout', 'xb', 'l3', 'summary', 'all', 'validate-heap', 'heap', 'validate-added', 'added-harness', 'validate-early'];
   if (!a.check && !a.dryRows && !PHASES.includes(a.phase)) bad(`--phase must be one of ${PHASES.join(', ')}`);
   if (!['dev', 'heldout'].includes(a.split)) bad('--split must be dev or heldout');
   if (a.phase === 'l3' && a.split === 'heldout' && !a.plants) bad('--phase l3 --split heldout needs --plants (the held-out L3 plants file)');

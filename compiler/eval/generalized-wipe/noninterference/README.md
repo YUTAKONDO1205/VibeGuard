@@ -44,11 +44,11 @@ this instant, no position depended on the secret. The following are never read:
 | file | what |
 |---|---|
 | `lib/harness.mjs` | The per-scenario harness, generated as C text (pure). For each of the 10 erasure scenarios it gives a `main` and stubs, the input profiles, the delivery channel, the hand-written validation variants and the census signature fit. Post-hoc: the heap validation variants (`HEAP_VARIANTS`, `heapVariantSource`), the fixed-width log option of the stubs and `regionsOf`; the `loadpair` scenario (`POST_HOC_SCENARIOS`, `scenarioDef`), kept apart from the 10. |
-| `lib/differential.mjs` | The reading of one cell from its runs (pure): the secret-dependence mask, the class, the co-resident control, the object location, the registers and the refusal reasons. Post-hoc: `readWithObjectRegions`, the reading of a cell whose object lies outside the window. |
+| `lib/differential.mjs` | The reading of one cell from its runs (pure): the secret-dependence mask, the class, the co-resident control, the object location, the registers and the refusal reasons. Post-hoc: `readWithObjectRegions`, the reading of a cell whose object lies outside the window; `cutAtExecSp`, the early-stop window cut at the exec stack pointer. |
 | `lib/select.mjs` | Row selection for `dev` and the sealed `heldout` split (pure), path resolution, argument parsing, the structural knockout filter (clang AST, no callee names) and phenotype normalisation. |
 | `lib/summary.mjs` | The dev results against the prereg thresholds (pure; the runner reads the files). |
 | `lib/phenotype.mjs` | The phenotype rows from the knockout rows (pure). Moved out of the runner unchanged after stage 4, so the scoreboard's post-hoc floor re-reading uses the same code. |
-| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap`, `heap`, `validate-added` and `added-harness` (not part of `all`). |
+| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap`, `heap`, `validate-added`, `added-harness` and `validate-early` (not part of `all`). |
 | `test/*.test.mjs` | `node:test`. Pure, except one test that spawns the runner with `--rows` on a synthetic manifest. |
 | `data/dev-summary.json` | The dev summary that the numbers below are read from. |
 
@@ -72,6 +72,8 @@ node run-noninterference.mjs --phase heap --split heldout --plants gw-corpus/l3-
 # post-hoc: the cells refused because their function had no harness (load_pair)
 node run-noninterference.mjs --phase validate-added --conc 2  # first; exit 2 if an expectation fails
 node run-noninterference.mjs --phase added-harness --split heldout --plants gw-corpus/l3-heldout/truth.json --conc 2
+# post-hoc: the early-stop variant again, its window cut at the exec stack pointer
+node run-noninterference.mjs --phase validate-early --conc 2  # exit 2 if an expectation fails
 ```
 
 All lab output goes under `$LAB/gw-noninterference/`. The row file is `rows/*.jsonl`,
@@ -164,6 +166,12 @@ The other 20 are informative only.
 
 The `pinpad` variants use a 15-digit PIN (`pin[16]`) so that the variant itself can
 reach the `RESIDUE` floor (see *Post-hoc / deviations*).
+
+The early-stop rows here were read with the whole window. Four of them read a run
+outside the object, an artifact found after stage 4. Afterwards the window was cut
+at the exec stack pointer, and all 20 were read again
+(`rows/validate-early.jsonl`; *Post-hoc / deviations*). The table above is the
+record as it was written.
 
 ## Dev results (split `dev` = the 360 r2 erasure files)
 
@@ -538,14 +546,18 @@ out of 20 (runs of 83–107 bytes at the window top, outside the object:
 passed, so no pass or fail changed. But a row records only its longest run, so
 for those 4 rows and the gcc row of pass 2 the record alone does not show that
 the object itself held 8 or more bytes. For `load_pair`, pass 1 of the identical
-binary did. The artifact cannot reach a return-stop row: those windows end 512
-bytes above `main`'s `rsp`, below the fixed area, and the gap only ever lies
-above that area. Measured on two held-out `load_pair` return-stop binaries, the
+binary did. The artifact cannot reach a return-stop row. *(Corrected
+afterwards: the reason first given here was that those windows end 512 bytes
+above `main`'s `rsp`, below the fixed area. Measured later, they end inside its
+lower part, as the next paragraph shows.)* A return-stop reading takes its run
+only from below `rsp`; above `rsp` it looks only for the control. The window
+ends below the platform string, and the strings only ever lie above that string.
+Measured on two held-out `load_pair` return-stop binaries, the
 platform string never entered the window (0 of 30 runs each), and in 200 runs of
 one of them the highest nonzero byte was always at the same offset. Every scored
 `RESIDUE` row of the record lies in its object (above), and no return-stop
-`RESIDUE` row in either validation file lies outside it. Nothing was changed in
-the harness for this.
+`RESIDUE` row in either validation file lies outside it. The early-stop window
+was fixed afterwards (next paragraph).
 
 Held-out, 16 rows:
 
@@ -564,6 +576,64 @@ original was never knocked out, so its T1 phenotype stays unmeasured. The other
 held-out file refused this way (`cen_shO_fable_O_sessdir_r3`, 4 cells, no
 plant) still has no harness. The effect on the scoreboard is in
 `../scoreboard/REVIEW.md` §9.
+
+**Stage-4 follow-up, main agent, 2026-12-11: the early-stop window cut at the
+exec stack pointer.** This was done at the user's request and changes a
+pre-registered validation procedure. The rows written before it are kept as they
+were.
+- **Observer.** It now records `exec.rsp`, the stack pointer at the exec stop,
+  where `argc` lies (`../../residue-tracer/observer/residue-observer.c`). At or
+  above it there is only the kernel's exec image: argv, envp and auxv, the random
+  bytes, the platform string, the random gap and the strings. No frame of the
+  process lies there.
+- **The cut.** `cutAtExecSp` (`lib/differential.mjs`) cuts every run's window
+  at the lowest exec stack pointer of the cell, and the cell is read on what is
+  left. The whole window, from the same runs, is read too, and the row keeps that
+  reading as `uncut`.
+  - An unread exec stack pointer is `NOT_OBSERVED` (`exec-sp-unread`), never a
+    reading.
+  - A cut through the control is `CONTROL_BROKEN`.
+  - The row's `window` records `aboveRead`, the `above` that is left,
+    `execAboveRsp` and `cut`.
+- **Where it applies.** Only early-stop cells are cut, in every validation phase
+  from now on. Return-stop cells are not, so no scored row changes.
+- **`--phase validate-early`** reads the early-stop variant again, for the 10
+  scenarios and `loadpair`, into `rows/validate-early.jsonl`. It is not part of
+  `all`. `rows/validate.jsonl` and `rows/validate-added.jsonl` are not touched,
+  so their early-stop rows remain whole-window readings.
+
+The phase held 22/22 in each of two passes.
+- Every row used the executable of the stored early-stop row.
+- **The cut readings.** All 44 read `RESIDUE` in the object with the control
+  held. The run was the same for both compilers and both passes: `aeskey` 32,
+  `dbpass` 24, `hmackey` 32, `otpsecret` 20, `pinpad` 15, `premaster` 48,
+  `privkey` 64, `pwverify` 24, `seedphrase` 255, `token` 32, `loadpair` 32.
+- **The uncut readings.** Three read a run outside the object: `dbpass`
+  clang-18 107 and `hmackey` clang-18 58 in pass 1, `otpsecret` clang-18 106 in
+  pass 2. Their runs begin 497–710 bytes above the exec stack pointer. Where the
+  whole window read the object, the cut reading was identical.
+- **The stored artifact rows.** For the 4 artifact rows of `rows/validate.jsonl`
+  and the `load_pair` gcc row, the same executables now read `dbpass` 24,
+  `premaster` 48, `privkey` 64, `token` 32 and `loadpair` 32 in the object. Their
+  stored runs begin 500–701 bytes above the exec stack pointer, entirely in what
+  the cut removes.
+- **How far above `rsp`.** At the early stop of the 10 scenarios the exec stack
+  pointer lies 400–688 bytes above `rsp`, so the window keeps 400–688 of the
+  1200–1472 bytes it reads above `rsp`. For `loadpair` it keeps 4544–4576 of
+  5328–5344.
+
+**Return-stop windows, measured with the same field.** One observer run was made
+on each of the 4,296 executable-and-profile pairs behind the return-stop rows of
+`rows/validate.jsonl`, `cells.jsonl` and `l3.jsonl` (dev) and held-out
+`cells.jsonl`, `l3.jsonl` and `added-harness.jsonl`. All were read.
+- The exec stack pointer lies 352–496 bytes above `rsp`, and the platform string
+  809–953 bytes above. Each scenario and compiler has one value, whatever the
+  file or level.
+- So the 512-byte live region crosses the exec stack pointer by 16–160 bytes,
+  into the argc, argv, envp and auxv words. It ends 297 bytes or more below the
+  platform string, so it reaches none of the strings. The run of a return-stop
+  row comes only from below `rsp` in any case.
+- These windows were left as they are.
 
 Every item here was decided or written after the preregistration.
 
