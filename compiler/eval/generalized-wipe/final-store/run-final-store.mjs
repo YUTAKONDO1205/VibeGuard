@@ -12,7 +12,7 @@
  * statement, and scored (dev only) by lib/score.mjs.
  *
  *   --split dev      (default) sets r2 (720 files), l3 (the 60 L3 dev plants), cxx
- *                    (the four std::fill shapes in test/fixtures/cxx/)
+ *                    (the four std::fill shapes in test/cases/cxx/)
  *   --split heldout  the held-out rows of corpus/data/corpus-manifest.json (id, path,
  *                    fn only); writes candidate rows to the lab and scores nothing,
  *                    unless --labels <file> names the frozen held-out labels
@@ -153,9 +153,9 @@ function devJobs(o, lab) {
     for (const p of t.plants) jobs.push({ set: 'l3', id: p.id, file: p.labPath, path: join(lab, p.labPath), fn: p.fn, sourceId: p.sourceId });
   }
   if (o.sets.includes('cxx')) {
-    const d = join(HERE, 'test', 'fixtures', 'cxx');
+    const d = join(HERE, 'test', 'cases', 'cxx');
     for (const n of readdirSync(d).filter((x) => x.endsWith('.cpp')).sort()) {
-      jobs.push({ set: 'cxx', id: n.replace(/\.cpp$/, ''), file: `compiler/eval/generalized-wipe/final-store/test/fixtures/cxx/${n}`, path: join(d, n), fn: 'handle' });
+      jobs.push({ set: 'cxx', id: n.replace(/\.cpp$/, ''), file: `compiler/eval/generalized-wipe/final-store/test/cases/cxx/${n}`, path: join(d, n), fn: 'handle' });
     }
   }
   return jobs;
@@ -255,7 +255,7 @@ async function main() {
 
 /** The line of a C++ fixture carrying the expected-candidate marker (scoring only). */
 function expectedCxxLine(id) {
-  const p = join(HERE, 'test', 'fixtures', 'cxx', `${id}.cpp`);
+  const p = join(HERE, 'test', 'cases', 'cxx', `${id}.cpp`);
   const lines = readFileSync(p, 'utf8').split('\n');
   const k = lines.findIndex((l) => l.includes('/* expected-candidate */'));
   return k < 0 ? null : k + 1;

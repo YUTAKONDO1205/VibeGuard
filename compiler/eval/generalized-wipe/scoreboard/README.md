@@ -41,7 +41,7 @@ A0.
 | `data/pin-floor-dev.json` | that re-reading's dev output (tracked; `run-pin-floor.mjs --check` reproduces it) |
 | `run-object-region.mjs`, `lib/objregion.mjs` | post-hoc (REVIEW.md §8, §9): the same scoreboard with the heap cells the window refused read where the object lies (`noninterference --phase heap`), alone and with the PIN floor; then also with the `load_pair` cells read with the harness added after stage 4 (`noninterference --phase added-harness`); never a verdict |
 | `data/object-region-dev.json` | that re-reading's dev output (tracked; `run-object-region.mjs --check` reproduces it while the two validation files it names by sha256 are unchanged; dev has no refused cell of either kind, so nothing moves from the overlays themselves) |
-| `test/*.test.mjs` | 9 test files; `test/fixtures/heldout-synth.mjs` builds a synthetic held-out lab tree |
+| `test/*.test.mjs` | 9 test files; `test/cases/heldout-synth.mjs` builds a synthetic held-out lab tree |
 
 Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 `fsCandidateStmts`, `restrictUnits`, `nests`, `compileCount`, …), `fate.mjs`
@@ -754,7 +754,7 @@ decides.
 
 - **No scoring code changed after the first scoreboard run (16:29:35Z).** The later edits were these:
   1. `test/stats.test.mjs`: a test that compared the percentile endpoints of two keys could pass by chance, because the endpoints happened to be equal. It now compares the two keys' resample streams.
-  2. `test/fixtures/heldout-synth.mjs`: the synthetic baseline carried a span-table key whose name is on the fence list. `runner.test.mjs` imports the fixture by name, so the base fence failed. The key was unused (`t1.mjs` reads the baseline's `union` and `hook.spans`) and was removed.
+  2. `test/cases/heldout-synth.mjs`: the synthetic baseline carried a span-table key whose name is on the fence list. `runner.test.mjs` imports the fixture by name, so the base fence failed. The key was unused (`t1.mjs` reads the baseline's `union` and `hook.spans`) and was removed.
 - **idea 3 R1 denominator.** The noninterference README gives 0/2424; the dev recomputation gives 0/2448. 2448 − 2424 = 24, which equals the number of `HARNESS_MISMATCH` cells. The README probably excludes those cells from R1. This was not verified beyond the arithmetic. The verdict is the same.
 
 - **Stage-4 follow-up (main agent, 2026-12-11), after the held-out result was recorded.** Two moves, neither changing a number: the runner's input reading went to `lib/load.mjs` (`--check` still reproduces `data/dev-scoreboard.json` and the held-out output is byte-identical), and `noninterference`'s phenotype derivation went from its runner to `../noninterference/lib/phenotype.mjs` (the stored `phenotype.json` of dev and held-out is reproduced byte for byte). Then `run-pin-floor.mjs` was added. It re-reads the stored noninterference rows at a floor matched to the PIN and scores them again; it measures nothing. Results and the stability rerun are in REVIEW.md §7.

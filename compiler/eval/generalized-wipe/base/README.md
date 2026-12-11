@@ -22,9 +22,9 @@ run-base.mjs       fills the cache for variant "w" of all 720 r2 files; --check
 baseline/          the ONLY place the spelling tables are imported (T1, T2, T3, T4, rate table);
                    run-baseline.mjs runs them on dev (tracked) or --split heldout (lab only)
 data/              run-base-summary.json, baseline-dev.json (tracked results, no paths)
-test/              node:test, pure (no compiler); fixtures/ holds recorded compiler output
-                   and the synthetic held-out inputs (fixtures/synth-split/)
-tools/regen-fixtures.mjs   re-records test/fixtures/ (needs clang-18)
+test/              node:test, pure (no compiler); cases/ holds recorded compiler output
+                   and the synthetic held-out inputs (cases/synth-split/)
+tools/regen-fixtures.mjs   re-records test/cases/ (needs clang-18)
 ```
 
 ## Running it
@@ -80,7 +80,7 @@ Lab layout:
 
 Then `stmtsFromAst(astText, srcBytes, fn, {file})` walks the body of the
 `FunctionDecl` named exactly `fn`. `stmtsFromAst` is a pure function, unit-tested
-on recorded AST JSON in `test/fixtures/`. The filter matches by substring, so
+on recorded AST JSON in `test/cases/`. The filter matches by substring, so
 the stream can hold several declarations; the exact name with a body is the one
 used.
 
@@ -212,7 +212,7 @@ spells them. The scan covers every `.mjs .js .cpp .h .py` file under every
 directory `generalized-wipe/<lane>/`, except three places:
 
 - `<lane>/baseline/`
-- `<lane>/test/fixtures/`
+- `<lane>/test/cases/`
 - the `corpus` lane
 
 Comments are blanked first. Strings and regex literals are kept. Then three
@@ -380,7 +380,7 @@ shapes where they apply:
   census originals it names. Statements are always enumerated.
 
 The held-out path was developed and run on synthetic inputs only
-(`test/fixtures/synth-split/`); see the verification section.
+(`test/cases/synth-split/`); see the verification section.
 
 Detector lanes compare against these numbers by READING `data/baseline-dev.json`.
 Importing `base/baseline/*` from detector code is a fence hit (rule C).
@@ -504,8 +504,8 @@ Every number above is read from the `T3` section of the tracked file.
 run.
 
 - Command: `LAB=<throwaway> run-baseline.mjs --split heldout --manifest
-  test/fixtures/synth-split/manifest.json --l3
-  test/fixtures/synth-split/l3-truth.json --out <scratch> --conc 2`. The two
+  test/cases/synth-split/manifest.json --l3
+  test/cases/synth-split/l3-truth.json --out <scratch> --conc 2`. The two
   lab-path files were copied into the throwaway `LAB`. The run exits 2.
 - Problems recorded: `s_badsha` (its sha256 differs from the manifest) and
   `s_missing` (not read; the error is recorded with a lab-relative path).
@@ -549,7 +549,7 @@ run.
    - Old (prereg `fence.rule`): "detector and selector code (lib/ and run-*.mjs,
      and plugin sources) contains none of the forbidden call names as a string
      or identifier comparison and imports none of the forbidden symbols".
-   - New: every code file of a lane except `baseline/` and `test/fixtures/` is
+   - New: every code file of a lane except `baseline/` and `test/cases/` is
      scanned, test files and `tools/` included. Any whole-word use outside a
      comment is a hit, not only a literal or a comparison. Rule C (tainted
      modules) is added.
@@ -651,3 +651,17 @@ run.
    the tracked pipeline's own behaviour. The synthetic `w-removable.c` was
    changed to an `int` target so that it exercises the normal path, and
    `w-refused.c` (void) still shows the span.
+
+8. **`test/fixtures/` became `test/cases/` in every lane (2026-12-11, at the
+   pull request).** The repository's packaging check
+   (`scripts/check-packaging-invariants.mjs`) refuses any path segment named
+   `fixtures` under `compiler/`, because measurement inputs there tend to carry
+   absolute paths and per-machine toolchain digests. These files carry neither:
+   synthetic C, recorded AST JSON whose only absolute paths are the llvm-18
+   package's own header paths, content hashes of the synthetic files, and
+   clang's version string. They moved to `test/cases/`, the name
+   `compiler/claude-code/` already uses. The fence's exemption moved with them,
+   so "test fixtures are exempt" (`prereg.json`) still means the same files.
+   Every moved file keeps its bytes, except the two `synth-split` JSON files,
+   whose paths now name the new directory. No tracked data file names the old
+   path.

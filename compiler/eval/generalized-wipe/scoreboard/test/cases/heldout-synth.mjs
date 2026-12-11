@@ -3,7 +3,7 @@
  * here is read from, or derived from, the sealed held-out data: every id, label
  * and reading is made up, in the schemas the brief gives (L1a labels-v1 + packet
  * key, L2' gw-l2prime-v1, baseline gw-baseline-heldout-v1 as in the reference
- * sample built from base/test/fixtures/synth-split) and the lanes' READMEs.
+ * sample built from base/test/cases/synth-split) and the lanes' READMEs.
  *
  * Four held-out files:
  *   hd2_a   D2, scenario aeskey, source src_a, planted wipe on line 10 (object key)

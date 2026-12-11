@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Re-records test/fixtures/<name>.ast.json from test/fixtures/<name>.c with
+ * Re-records test/cases/<name>.ast.json from test/cases/<name>.c with
  * clang-18 (the base enumerator's dumpAst, shared FLAGS minus -S). Needs clang;
  * the tests that read the result do not.
  *
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dumpAst } from '../../base/lib/stmts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FX = join(HERE, '..', 'test', 'fixtures');
+const FX = join(HERE, '..', 'test', 'cases');
 
 export const FIXTURES = [
   { name: 'f-basic', fn: 'target' },

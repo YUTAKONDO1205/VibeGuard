@@ -1,4 +1,4 @@
-// Filter F on recorded clang-18 AST JSON (test/fixtures/*.ast.json, re-recorded by
+// Filter F on recorded clang-18 AST JSON (test/cases/*.ast.json, re-recorded by
 // tools/regen-fixtures.mjs). Pure: no compiler, no lab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { stmtsFromAst, parseAstStream, findFunction } from '../../base/lib/stmts.mjs';
 import { filterF, declClass, neverCompletes, statementNodes } from '../lib/filterf.mjs';
 
-const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const FX = join(dirname(fileURLToPath(import.meta.url)), 'cases');
 const load = (name, fn) => {
   const ast = readFileSync(join(FX, `${name}.ast.json`), 'utf8');
   const src = readFileSync(join(FX, `${name}.c`));

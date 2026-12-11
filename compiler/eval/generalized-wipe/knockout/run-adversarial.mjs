@@ -8,7 +8,7 @@
  *    statement of the target function of 6 r2 files (per family erasure / authz /
  *    configguard, the first 2 compilable ids in sha256 order of the id). Knocking the injected statement out must come out INVALID on both
  *    compilers (the -O0 body does not change). Anything else is a harness fault.
- * B. Declared misses: test/fixtures/adversarial/*.c, spellings written to be
+ * B. Declared misses: test/cases/adversarial/*.c, spellings written to be
  *    hard for this lane (a comma expression, a helper in another file, a shared
  *    cleanup block reached by goto from every path, a loop whose condition reads
  *    the buffer, a scalar, a double wipe) plus two expected captures. Every
@@ -31,7 +31,7 @@ import { filterF } from './lib/filterf.mjs';
 import { classify } from './lib/classify.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ADV = join(HERE, 'test', 'fixtures', 'adversarial');
+const ADV = join(HERE, 'test', 'cases', 'adversarial');
 const log = (m) => process.stderr.write(`${m}\n`);
 
 export const NOOPS = ['(void)0;', '(void)sizeof(int);'];

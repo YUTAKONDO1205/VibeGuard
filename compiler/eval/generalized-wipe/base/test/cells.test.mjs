@@ -1,5 +1,5 @@
 // Pure tests of the cell layer: key, knockout, cache read path, verdict wiring.
-// The listings are recorded (test/fixtures/cellfx-*.s); no compiler is run.
+// The listings are recorded (test/cases/cellfx-*.s); no compiler is run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -12,7 +12,7 @@ import {
 } from '../lib/cells.mjs';
 import { ablateSpans } from '../../../ai-generated/lib/ablation-cell.mjs';
 
-const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const FX = join(dirname(fileURLToPath(import.meta.url)), 'cases');
 
 test('the key changes with every component and with nothing else', () => {
   const base = { compiledBytes: Buffer.from('int x;'), compiler: 'clang-18', version: 'v1', level: '-O2', flags: FLAGS, toggle: '' };

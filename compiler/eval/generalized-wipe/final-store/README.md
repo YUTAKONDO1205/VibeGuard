@@ -43,7 +43,7 @@ What this lane does claim, and only this:
 | `run-final-store.mjs` | the runner (dev / held-out / `--check`) |
 | `run-report.mjs` | writes `data/dev-summary.json` from the lab output of two levels |
 | `test/*.test.mjs` | `node:test`, no compiler, no lab |
-| `test/fixtures/cxx/` | the four `std::fill` shapes named in `../../repair-reach/README.md` ("C++"), written for this lane with that harness's prelude |
+| `test/cases/cxx/` | the four `std::fill` shapes named in `../../repair-reach/README.md` ("C++"), written for this lane with that harness's prelude |
 | `data/dev-summary.json` | the tracked dev summary (no per-row output, no lab path) |
 
 ### The plugin, in one paragraph per part

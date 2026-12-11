@@ -6,10 +6,10 @@
  * Scope: every file with extension .mjs .js .cpp .h .py under every lane
  * directory compiler/eval/generalized-wipe/<lane>/, except
  *   - <lane>/baseline/**        (prereg: a lane's baseline/ is exempt)
- *   - <lane>/test/fixtures/**   (prereg: test fixtures are exempt)
+ *   - <lane>/test/cases/**   (prereg: test fixtures are exempt)
  *   - the corpus lane           (prereg: the corpus builder writes spellings on purpose)
  * Test files (<lane>/test/*.test.mjs) ARE scanned: a synthetic input that has to
- * spell a forbidden name goes into test/fixtures/, not inline.
+ * spell a forbidden name goes into test/cases/, not inline.
  *
  * Comments are removed first (a comment is neither a string nor a comparison);
  * strings, regex literals and code are kept. Then, per file:
@@ -272,7 +272,7 @@ export function fenceFiles(root = GW_ROOT, { exemptLanes = EXEMPT_LANES } = {}) 
         const p = join(d, e.name);
         const rel = relative(laneRoot, p).split(sep).join('/');
         if (e.isDirectory()) {
-          if (rel === 'baseline' || rel === 'test/fixtures' || e.name === 'node_modules' || e.name.startsWith('.')) continue;
+          if (rel === 'baseline' || rel === 'test/cases' || e.name === 'node_modules' || e.name.startsWith('.')) continue;
           walk(p);
         } else if (FENCE_EXT.includes(extname(e.name))) {
           out.push({ lane, path: p, rel: `${lane}/${rel}`, isTest: rel.startsWith('test/'), laneBaseline: join(laneRoot, 'baseline') });

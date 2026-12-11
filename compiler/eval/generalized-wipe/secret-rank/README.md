@@ -29,7 +29,7 @@ structure with the label.
 | `lib/cv.mjs` | pure: folds, ranking with the tie rule, top-1 tables, confusion / balanced accuracy |
 | `lib/asm-features.mjs` | pure: 8b features of one as-written x86-64 listing |
 | `lib/manifest.mjs` | pure: argument parsing, held-out row selection (id / path / pathBase / fn only), path resolution |
-| `tools/regen-fixtures.mjs` | re-records `test/fixtures/flow-basic.ast.json` (needs clang-18) |
+| `tools/regen-fixtures.mjs` | re-records `test/cases/flow-basic.ast.json` (needs clang-18) |
 | `test/*.test.mjs` | `node:test`, pure: no compiler, no lab, no network |
 | `data/t4-folds.json` | T4: every arm x scheme x fold, the verdicts, A3, learned weights per fold |
 | `data/8b-folds.json` | 8b: every arm x level x fold, the rate-table comparison |

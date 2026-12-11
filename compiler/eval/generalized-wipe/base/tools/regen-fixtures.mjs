@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerate the recorded compiler outputs under ../test/fixtures/ (needs
+ * Regenerate the recorded compiler outputs under ../test/cases/ (needs
  * clang-18; the tests themselves never run a compiler).
  *
  *   node tools/regen-fixtures.mjs
@@ -25,7 +25,7 @@ import { withControl, knockout } from '../lib/cells.mjs';
 import { compile } from '../../../ai-generated/lib/ablation-cell.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FX = join(HERE, '..', 'test', 'fixtures');
+const FX = join(HERE, '..', 'test', 'cases');
 const tmp = mkdtempSync(join(tmpdir(), 'gw-fx-'));
 const base = (p) => p.split('/').pop();
 

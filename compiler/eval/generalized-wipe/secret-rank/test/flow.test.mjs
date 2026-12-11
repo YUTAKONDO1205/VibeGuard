@@ -1,4 +1,4 @@
-// Pure: reads a recorded clang-18 AST (test/fixtures/flow-basic.*), runs no compiler.
+// Pure: reads a recorded clang-18 AST (test/cases/flow-basic.*), runs no compiler.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import {
 } from '../lib/ast-flow.mjs';
 import { parseAstStream } from '../../base/lib/stmts.mjs';
 
-const fx = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
+const fx = (n) => fileURLToPath(new URL(`./cases/${n}`, import.meta.url));
 const AST = readFileSync(fx('flow-basic.ast.json'), 'utf8');
 const SRC = readFileSync(fx('flow-basic.c'));
 const summary = flowSummary(AST, SRC, 'target', 'flow-basic.c');

@@ -22,8 +22,8 @@ baseline/                 the only code here that reads the spelling table's spa
   repro-set.mjs           the reproduction set (pure)
   run-repro-set.mjs       writes data/repro-set-dev.json from tracked rows; --check
 data/                     small dev summaries (no paths)
-test/                     node:test, pure; fixtures/ holds C sources, recorded AST JSON, synthetic inputs
-tools/regen-fixtures.mjs  re-records test/fixtures/*.ast.json (needs clang-18)
+test/                     node:test, pure; cases/ holds C sources, recorded AST JSON, synthetic inputs
+tools/regen-fixtures.mjs  re-records test/cases/*.ast.json (needs clang-18)
 ```
 
 ## Running it
@@ -301,7 +301,7 @@ Of the 30, 12 are `if` statements, 3 are guard macros (`do { if (...) ... } whil
 and 5 are statements inside a guard: deletions of checks and of what they guard,
 which the toggle-matrix lane reads from `nullified-O2.json`.
 
-**Declared misses** (fixtures `test/fixtures/adversarial/*.c`; "captured" = the
+**Declared misses** (fixtures `test/cases/adversarial/*.c`; "captured" = the
 wipe statement is NULLIFIED on at least one vendor and passes F):
 
 | fixture | wipe as written | clang-18 / gcc-13 | F | lane says |
@@ -318,7 +318,7 @@ wipe statement is NULLIFIED on at least one vendor and passes F):
 No fixture produced a candidate other than its wipe.
 
 **No spelling table.** `node --test ../base/test/fence.test.mjs` scans 13 code
-files of this lane (`baseline/` and `test/fixtures/` are exempt by the prereg)
+files of this lane (`baseline/` and `test/cases/` are exempt by the prereg)
 with 0 hits. Planting each of the 16 forbidden names and 7 forbidden symbols
 into a copy of `lib/filterf.mjs` is reported 23 / 23 by the fence's own
 `scanText`. The detector imports only `../base/lib/{stmts,cells,corpus}.mjs`,

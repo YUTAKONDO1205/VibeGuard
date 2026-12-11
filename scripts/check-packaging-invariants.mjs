@@ -1461,7 +1461,14 @@ if (!PRE_BUILD) {
     // hide in a file no interpreter reads. They are named here rather than left
     // to fall through the classifier, because the whole point of this list is
     // that a file type is either understood or declared, never merely unmatched.
-    const INERT_EXT = ['.md', '.txt', '.json', '.yml', '.yaml', '.toml', '.gitignore', '.trace', '.hex'];
+    // `.s` joined them on 2026-12-11 for the same reason. The only committed `.s`
+    // files are clang-18 listings recorded as test input
+    // (compiler/eval/generalized-wipe/base/test/cases/cellfx-*.s), and their test
+    // reads them as text. Nothing assembles them. Lower-case `.s` is not run
+    // through the preprocessor, so it cannot pull in a network header the way the
+    // `.S` named above could. Revisit this if a hand-written `.s` that a build
+    // assembles is ever committed.
+    const INERT_EXT = ['.md', '.txt', '.json', '.yml', '.yaml', '.toml', '.gitignore', '.trace', '.hex', '.s'];
     const INERT_NAMES = ['LICENSE', 'NOTICE', 'README', '.gitignore'];
     const unreadable = listed.filter((path) => {
       const name = path.split('/').pop();

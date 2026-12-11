@@ -9,7 +9,7 @@ import {
 } from '../lib/arms.mjs';
 import { rankBy } from '../lib/cv.mjs';
 
-const fx = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
+const fx = (n) => fileURLToPath(new URL(`./cases/${n}`, import.meta.url));
 const s = flowSummary(readFileSync(fx('flow-basic.ast.json'), 'utf8'), readFileSync(fx('flow-basic.c')), 'target', 'flow-basic.c');
 const cands = candidatesOf(s);
 const by = (name) => cands.find((c) => c.name === name);

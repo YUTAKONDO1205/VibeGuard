@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { t2Reading, t3Reading, fateByName, indexByCell, cellKey } from '../lib/readings.mjs';
 import { parseRankObject, top1, c5Decide, c5Totals } from '../lib/c5.mjs';
-import { fsObj, fsRow, fsFile, rankRow } from './fixtures/synth.mjs';
+import { fsObj, fsRow, fsFile, rankRow } from './cases/synth.mjs';
 
 const r = (object, fate, extra = {}) => ({ fileId: 'f', compiler: 'clang-18', level: '-O2', object, objectIdx: 0, fate, ...extra });
 

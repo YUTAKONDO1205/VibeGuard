@@ -43,7 +43,7 @@ test('spontaneous declaration: near the declaration, near a wipe, or unknown wip
 });
 
 test('A1 tokens of the fixture objects, with and without callee names', () => {
-  const fx = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
+  const fx = (n) => fileURLToPath(new URL(`./cases/${n}`, import.meta.url));
   const src = readFileSync(fx('flow-basic.c'));
   const s = flowSummary(readFileSync(fx('flow-basic.ast.json'), 'utf8'), src, 'target', 'flow-basic.c');
   const key = s.objects.find((o) => o.name === 'key');

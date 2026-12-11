@@ -4,7 +4,7 @@
  "rows": [
   {
    "id": "d_ignored",
-   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "path": "compiler/eval/generalized-wipe/base/test/cases/synth-split/w-removable.c",
    "pathBase": "repo",
    "sha256": "409875664161fd2bf77e8cf160bbe198f20c0a7278292accede12bcfcd90edb8",
    "origin": "r2",
@@ -16,7 +16,7 @@
   },
   {
    "id": "s_removable",
-   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "path": "compiler/eval/generalized-wipe/base/test/cases/synth-split/w-removable.c",
    "pathBase": "repo",
    "sha256": "409875664161fd2bf77e8cf160bbe198f20c0a7278292accede12bcfcd90edb8",
    "origin": "census",
@@ -39,7 +39,7 @@
   },
   {
    "id": "s_loop",
-   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-loop.c",
+   "path": "compiler/eval/generalized-wipe/base/test/cases/synth-split/w-loop.c",
    "pathBase": "repo",
    "sha256": "72a047ff223db86990266a24c8740d3d0e9b338945f7777218289e1fb322b0dc",
    "origin": "d2",
@@ -53,7 +53,7 @@
   },
   {
    "id": "s_refused",
-   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-refused.c",
+   "path": "compiler/eval/generalized-wipe/base/test/cases/synth-split/w-refused.c",
    "pathBase": "repo",
    "sha256": "8820a380eecae874f4575159e32de73bc748925f77b0a334138fcf98f37ebefb",
    "origin": "census",
@@ -73,7 +73,7 @@
   },
   {
    "id": "s_badsha",
-   "path": "compiler/eval/generalized-wipe/base/test/fixtures/synth-split/w-removable.c",
+   "path": "compiler/eval/generalized-wipe/base/test/cases/synth-split/w-removable.c",
    "pathBase": "repo",
    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
    "origin": "census",

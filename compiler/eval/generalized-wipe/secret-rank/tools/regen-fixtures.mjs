@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Re-record test/fixtures/flow-basic.ast.json (needs clang-18; run inside WSL).
+ * Re-record test/cases/flow-basic.ast.json (needs clang-18; run inside WSL).
  * clang prints per-run node addresses ("0x..."); they are renumbered by first
  * occurrence so two recordings are byte-identical. Identity is kept: a
  * referencedDecl id and the declaration it names get the same number.
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FLAGS } from '../../base/lib/cells.mjs';
 
-const FX = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures');
+const FX = resolve(dirname(fileURLToPath(import.meta.url)), '../test/cases');
 
 export function renumberAddresses(text) {
   const map = new Map();

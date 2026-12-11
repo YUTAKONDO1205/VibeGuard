@@ -1,5 +1,5 @@
 {
-  "note": "Synthetic input of baseline/repro-set.mjs (the T1 file entries carry the spelling table's own field name, so they live in fixtures/).",
+  "note": "Synthetic input of baseline/repro-set.mjs (the T1 file entries carry the spelling table's own field name, so they live in cases/).",
   "t1Files": [
     { "id": "one", "wipeSpans": [{ "begin": 10, "end": 30, "kind": "removable", "match": "exact", "stmtId": "10-30" }] },
     { "id": "multi", "wipeSpans": [

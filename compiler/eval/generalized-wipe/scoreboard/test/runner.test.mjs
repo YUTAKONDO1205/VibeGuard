@@ -1,5 +1,5 @@
 /**
- * End to end, on the SYNTHETIC held-out tree of fixtures/heldout-synth.mjs: the
+ * End to end, on the SYNTHETIC held-out tree of cases/heldout-synth.mjs: the
  * runner is spawned with LAB pointing at a temporary directory. Nothing here
  * reads a real lab directory.
  */
@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeHeldoutTree, EXPECT } from './fixtures/heldout-synth.mjs';
+import { writeHeldoutTree, EXPECT } from './cases/heldout-synth.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RUNNER = resolve(HERE, '../run-scoreboard.mjs');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   FATES, decideFate, joinObjects, fsFileProblem, bsFileProblem, finalsOf, ledgerRowsForCell, ledgerInvariants, fateTally, rowClass,
 } from '../lib/fate.mjs';
-import { fsObj, fsRow, fsFile, bsFile, bsRow } from './fixtures/synth.mjs';
+import { fsObj, fsRow, fsFile, bsFile, bsRow } from './cases/synth.mjs';
 
 const cell = (objs, rows, bsRows, bsf = {}, fsx = {}) => ledgerRowsForCell({
   fileId: 'f1', set: 'synthetic', fn: 'handle', compiler: 'clang-18', level: '-O2',

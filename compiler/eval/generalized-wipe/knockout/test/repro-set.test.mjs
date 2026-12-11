@@ -1,4 +1,4 @@
-// baseline/repro-set.mjs on synthetic input (test/fixtures/repro-synthetic.json).
+// baseline/repro-set.mjs on synthetic input (test/cases/repro-synthetic.json).
 // A test file may import its own lane's baseline/ (fence rule C). Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reproductionSet } from '../baseline/repro-set.mjs';
 
-const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const FX = join(dirname(fileURLToPath(import.meta.url)), 'cases');
 const input = JSON.parse(readFileSync(join(FX, 'repro-synthetic.json'), 'utf8'));
 
 test('removable spans eliminated at -O2 on both vendors, from build rows (one span) and span rows (several)', () => {

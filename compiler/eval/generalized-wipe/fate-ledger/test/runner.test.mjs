@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fsObj, fsRow, fsFile, bsFile, bsRow, koRows, rankRow } from './fixtures/synth.mjs';
+import { fsObj, fsRow, fsFile, bsFile, bsRow, koRows, rankRow } from './cases/synth.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RUNNER = resolve(HERE, '..', 'run-fate-ledger.mjs');

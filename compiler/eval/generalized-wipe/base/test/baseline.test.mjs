@@ -2,7 +2,7 @@
 // held-out row selection, path resolution, the L3 truth reader, the two T3
 // decisions, the T3 summary and the rate-table prediction. No compiler, no lab.
 // The synthetic inputs (sources that spell wipes, rule evidence) live in
-// test/fixtures/synth-split/; this file spells none of them.
+// test/cases/synth-split/; this file spells none of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { parseArgs, selectHeldoutRows, resolveRel, isLabRel, recordedPath, heldo
 import { readT3Truth, hookDecision, lineRangeOf, objectOfEvidence, ruleDecision, summariseT3, T3_TRUTH_SCHEMA } from '../baseline/t3.mjs';
 import { majorityTable, tableCells, predictCell, ELIM, SURV } from '../baseline/rate.mjs';
 
-const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'synth-split');
+const FX = join(dirname(fileURLToPath(import.meta.url)), 'cases', 'synth-split');
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 const fx = (f) => readFileSync(join(FX, f));
 const fxJson = (f) => JSON.parse(fx(f).toString('utf8'));

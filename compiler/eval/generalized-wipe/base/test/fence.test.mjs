@@ -51,7 +51,7 @@ test('the current tree is clean, and the scan is not vacuous', () => {
   for (const f of readdirSync(join(BASE, 'lib'))) assert.ok(r.files.includes(`base/lib/${f}`), `base/lib/${f} was not scanned`);
   assert.ok(r.files.includes('base/run-base.mjs'));
   assert.ok(!r.files.some((f) => f.startsWith('base/baseline/')), 'baseline/ must be exempt');
-  assert.ok(!r.files.some((f) => f.startsWith('base/test/fixtures/')), 'test/fixtures/ must be exempt');
+  assert.ok(!r.files.some((f) => f.startsWith('base/test/cases/')), 'test/cases/ must be exempt');
   for (const lane of EXEMPT_LANES) assert.ok(!r.files.some((f) => f.startsWith(`${lane}/`)));
 });
 
@@ -124,11 +124,11 @@ test('mutation arm: Python and C++ files', (t) => {
   assert.equal(scanTree(root, { fence }).hits.length, 1);
 });
 
-test('exemptions: baseline/, test/fixtures/, the corpus lane, comments', (t) => {
+test('exemptions: baseline/, test/cases/, the corpus lane, comments', (t) => {
   const root = scratch(t);
   const planted = `export const plantedName = '${fence.names[0]}';\n${IMP} { ${fence.imports[0]} } from 'x';\n`;
   place(root, 'probe/baseline/b.mjs', planted);
-  place(root, 'probe/test/fixtures/f.mjs', planted);
+  place(root, 'probe/test/cases/f.mjs', planted);
   for (const lane of EXEMPT_LANES) place(root, `${lane}/lib/build.mjs`, planted);
   place(root, 'probe/lib/c.mjs', `// ${fence.names[0]} and ${fence.imports[0]}\n/* ${fence.names[1]} */\nexport const ok = 1;\n`);
   assert.deepEqual(scanTree(root, { fence }).hits, []);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   fsCandidateStmts, restrictUnits, idea1Candidates, t1Score, compileCount, jaccard, c1Summary, unitsFromRows, koCellCompiled,
 } from '../lib/c1.mjs';
-import { fsObj, fsRow, fsFile, koRows } from './fixtures/synth.mjs';
+import { fsObj, fsRow, fsFile, koRows } from './cases/synth.mjs';
 
 // file f1: a loop wipe 100-160 holding its store 120-140; a call 200-230; an if 300-400
 // file f2: one statement 50-80, not labelled; file f3: refused by clang

@@ -19,7 +19,7 @@ lib/c5.mjs              C5: secret-rank top-1 AND "no final overwrite" / "left" 
 lib/summary.mjs         counting, the idea-7 verdicts, the --check diff (pure)
 lib/args.mjs            arguments, input layout per split, label and plant reading (pure)
 data/dev-summary.json   the dev summary (tracked; no lab path)
-test/                   node:test, pure; fixtures/synth.mjs builds synthetic inputs
+test/                   node:test, pure; cases/synth.mjs builds synthetic inputs
 ```
 
 ## Running it
