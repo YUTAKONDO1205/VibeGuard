@@ -27,6 +27,16 @@
       "instrument": "tools/intervene.mjs --cc gcc-13, one translation unit per run; over the corpus by tools/intervene-batch.mjs, recorded in data/r2-fdisable-tree-gcc-13.json (since 2026-12-07)",
       "position": "the pass gcc's own -fdump-tree-all sequence names as the first dump at which the wipe stops making a difference, then the pass the walk says the loss moved to once that one is gone, then both at once"
     },
+    "gcc/fdisable-tree-dse1": {
+      "what": "take gcc's first dead-store elimination pass out with -fdisable-tree-dse1 and rebuild: the pass in whose dump the zero-fill __builtin_memset call disappears on the hand-written fixture (042t.dse1), named in advance rather than chosen by a dump walk",
+      "instrument": "tools/disable-dse-batch.mjs --variant dse1 (gcc-13), recorded in data/r2-disable-dse1-gcc-13.json (since 2026-12-11)",
+      "position": "tree-dse1, the first of the seven dead-store elimination passes gcc 13.3 runs at -O1..-Os"
+    },
+    "gcc/fdisable-every-dse-pass": {
+      "what": "take every dead-store elimination pass gcc 13.3 runs out at once -- -fdisable-tree-dse1 .. -fdisable-tree-dse5, -fdisable-rtl-dse1, -fdisable-rtl-dse2 -- and rebuild. -fdump-passes shows -fno-tree-dse -fno-dse switching off the same seven; this spelling is used because gcc announces each disable and refuses an unknown name, and says nothing when it honours an option gate",
+      "instrument": "tools/disable-dse-batch.mjs --variant every-dse (gcc-13), recorded in data/r2-disable-every-dse-gcc-13.json (since 2026-12-11)",
+      "position": "the pass schedule of the whole translation unit: tree-dse1 .. tree-dse5, rtl-dse1 and rtl-dse2"
+    },
     "wipe-pin/asm-barrier-after-call": {
       "what": "WipePin with WPIN_BARRIER_CALLS=1 puts an empty asm sideeffect, taking the destination and clobbering memory, directly after a plain zero-fill call of memset, __memset_chk or memset.<suffix> and after a plain call of bzero or bzero.<suffix>; the call itself is left as it is (compiler/schema/wipe-pin.md §14.4)",
       "instrument": "compiler/llvm-repair (WPIN_BARRIER_CALLS=1); measured only outside this tree, on a patched build per clang version",
@@ -164,7 +174,75 @@
         },
         "means": "of the find step's gcc-13 eliminations, the cells of the sweep whose stock compile agrees and whose co-resident control read PRESENT in every compile a reading was taken from. A corpus file carries no read-after-wipe function, so the sweep ran with --fixture-control none and every reading records the fixture-own control as NOT_DECLARED"
       },
-      "note": "Run over the corpus on 2026-12-07 (tools/intervene-batch.mjs, gcc 13.3.0): in none of the data points did disabling the pass the walk located, the pass the channel picked second, or both at once keep the wipe, every disable announced in both units and the misspelled pass refused in every run that took a reading. What this measures is the candidate as candidates{} defines it -- the position gcc's own dump walk names -- and that position is never dse1 (test/intervene-batch.test.mjs): on the hand-written fixture dse1 rewrites the call to a copy of its return value, the two units' regions stay different until cddce1 deletes that dead copy, and the differential walk names cddce1. So the row says the walk's position does not hold the wipe; it says nothing about disabling dead-store elimination itself, which no row here measures. The fixture, run inside the same sweep as its anchor, reproduced the 2026-11-11 run. The clang result on the sibling shape does not transfer: it is a statement about clang's pipeline and its backend. Until 2026-12-07 this row was unmeasured with a channel block (state \"run once, the wipe never came back\", driver tools/intervene.mjs --cc gcc-13): one run on one fixture, which is not a {num, den}."
+      "note": "Run over the corpus on 2026-12-07 (tools/intervene-batch.mjs, gcc 13.3.0): in none of the data points did disabling the pass the walk located, the pass the channel picked second, or both at once keep the wipe, every disable announced in both units and the misspelled pass refused in every run that took a reading. What this measures is the candidate as candidates{} defines it -- the position gcc's own dump walk names -- and that position is never dse1 (test/intervene-batch.test.mjs): on the hand-written fixture dse1 rewrites the call to a copy of its return value, the two units' regions stay different until cddce1 deletes that dead copy, and the differential walk names cddce1. So the row says the walk's position does not hold the wipe; it says nothing about disabling dead-store elimination itself, which is two other candidates with rows of their own since 2026-12-11 (gcc/fdisable-tree-dse1, gcc/fdisable-every-dse-pass), measured over the same cells. The fixture, run inside the same sweep as its anchor, reproduced the 2026-11-11 run. The clang result on the sibling shape does not transfer: it is a statement about clang's pipeline and its backend. Until 2026-12-07 this row was unmeasured with a channel block (state \"run once, the wipe never came back\", driver tools/intervene.mjs --cc gcc-13): one run on one fixture, which is not a {num, den}."
+    },
+    {
+      "property": "survive.secure-wipe",
+      "shape": "dead-store-builtin-memset-gimple",
+      "shapeSeenAs": "a zero-fill __builtin_memset call in the target function once cfg has run, deleted by a later GIMPLE or RTL pass",
+      "candidate": "gcc/fdisable-tree-dse1",
+      "status": "measured-not-retained",
+      "evidence": {
+        "tracked": true,
+        "cite": {
+          "claim": "disable-set-came-back",
+          "cc": "gcc-13",
+          "variant": "dse1"
+        },
+        "value": {
+          "num": 24,
+          "den": 432
+        },
+        "means": "of the cells of the sweep (the 133 erasure files the find step calls removable, at five levels) that the find step scores WIPE_ELIMINATED for gcc-13, whose stock compile in the sweep agrees, whose reading took tree-dse1 out with every control held and the asm channel read, and which the gate does not read BROKEN_MEASUREMENT, the number the gate reads CAME_BACK. That is all 432 of the find step's gcc-13 eliminations. The other 408 read NOT_ENOUGH_EVIDENCE: one pass out and the wipe still gone, which the gate will not call never-came-back from one position; they are data points here because a reading was taken, unlike the walk channel's NOT_ENOUGH_EVIDENCE cells, where no pass was taken out",
+        "source": "data/r2-disable-dse1-gcc-13.json against ../ai-generated/data/r2-build-rows.json"
+      },
+      "control": {
+        "cite": {
+          "claim": "fdisable-tree-controls-held",
+          "cc": "gcc-13",
+          "variant": "dse1"
+        },
+        "value": {
+          "num": 432,
+          "den": 432
+        },
+        "means": "of the find step's gcc-13 eliminations, the cells of the sweep whose stock compile agrees and whose co-resident control read PRESENT in every compile a reading was taken from. The sweep ran with no fixture-own control declared, and every reading records it as NOT_DECLARED"
+      },
+      "note": "Run over the same 665 cells as gcc/fdisable-tree-pass on 2026-12-11 (tools/disable-dse-batch.mjs --variant dse1, gcc 13.3.0): -fdisable-tree-dse1, announced in both units in every reading, its 042t.dse1 dump absent from both, the misspelled tree pass refused in every run. The wipe came back in 24 of the 432 eliminations, 19 of them at -O1 and none at -Os. In 302 of the 408 others gcc's own walk under the intervention says the wipe now stops making a difference at 116t.dse2: the next dead-store pass made the same elimination, which is the case the gate's one-position rule exists for. The fixture, the anchor of the sweep, is one of the 408: with tree-dse1 out, handle_request still stores nothing after consume."
+    },
+    {
+      "property": "survive.secure-wipe",
+      "shape": "dead-store-builtin-memset-gimple",
+      "shapeSeenAs": "a zero-fill __builtin_memset call in the target function once cfg has run, deleted by a later GIMPLE or RTL pass",
+      "candidate": "gcc/fdisable-every-dse-pass",
+      "status": "measured-retained",
+      "evidence": {
+        "tracked": true,
+        "cite": {
+          "claim": "disable-set-came-back",
+          "cc": "gcc-13",
+          "variant": "every-dse"
+        },
+        "value": {
+          "num": 432,
+          "den": 432
+        },
+        "means": "of the cells of the sweep (the 133 erasure files the find step calls removable, at five levels) that the find step scores WIPE_ELIMINATED for gcc-13, whose stock compile in the sweep agrees, whose reading took all seven dead-store elimination passes out with every control held and the asm channel read, and which the gate does not read BROKEN_MEASUREMENT, the number the gate reads CAME_BACK. That is all 432 of the find step's gcc-13 eliminations, including the 25 for which the walk channel had no position; fdisable-tree-came-back counts the same 432/432 on this sweep, since no data point here is NOT_ENOUGH_EVIDENCE",
+        "source": "data/r2-disable-every-dse-gcc-13.json against ../ai-generated/data/r2-build-rows.json"
+      },
+      "control": {
+        "cite": {
+          "claim": "fdisable-tree-controls-held",
+          "cc": "gcc-13",
+          "variant": "every-dse"
+        },
+        "value": {
+          "num": 432,
+          "den": 432
+        },
+        "means": "of the find step's gcc-13 eliminations, the cells of the sweep whose stock compile agrees and whose co-resident control read PRESENT in every compile a reading was taken from. The sweep ran with no fixture-own control declared, and every reading records it as NOT_DECLARED"
+      },
+      "note": "Run over the same 665 cells as gcc/fdisable-tree-pass on 2026-12-11 (tools/disable-dse-batch.mjs --variant every-dse, gcc 13.3.0): seven -fdisable- flags, each announced in both units in every reading, every taken-out pass that the undisturbed build dumped absent from both units (six passes in every cell, tree-dse4 as well in the seven cells where it runs), a misspelled pass refused in the tree stage and in the RTL stage in every run. It retains the property, and it is not a repair in the sense the pin rows are: it changes the pass schedule of the whole translation unit, every function in it loses every dead-store elimination, and nothing here measures what that costs. What it does establish is that on this corpus the elimination is dead-store elimination and is made by more than one pass: tree-dse1 alone brings 24 of the 432 back (gcc/fdisable-tree-dse1)."
     },
     {
       "property": "survive.secure-wipe",

@@ -24,6 +24,11 @@ that already — `unmeasured`.
 - `tools/intervene-batch.mjs` runs that instrument's gcc channel over the corpus
   and writes `data/r2-fdisable-tree-gcc-13.json`, the tracked rows the gcc
   pass-disable row is recomputed from (since 2026-12-07).
+- `tools/disable-dse-batch.mjs` takes gcc's dead-store elimination itself out
+  by name over the same cells, in two variants, and writes
+  `data/r2-disable-dse1-gcc-13.json` and `data/r2-disable-every-dse-gcc-13.json`,
+  the tracked rows the two dead-store rows are recomputed from (since
+  2026-12-11).
 
 ## The four words
 
@@ -59,16 +64,17 @@ counted by `tableCensus()` beside it:
 
 | provenance | rows | where the number comes from |
 |---|---|---|
-| `recomputed` | 27 | tracked evidence with a cite: `test/pin-families.test.mjs` recomputes the ratio from the rows in `data/` (or from the corpus text) on every run, and fails on drift |
+| `recomputed` | 29 | tracked evidence with a cite: `test/pin-families.test.mjs` recomputes the ratio from the rows in `data/` (or from the corpus text) on every run, and fails on drift |
 | `lab-run` | 10 | one real run, typed in by hand and recomputed by nothing. The gate is re-run over it and its quote, where it has one, is checked against the file it names; the numbers inside its prose are not evidence in this lane's sense |
 | `no-number` | 2 | there is no reading to check: an instrument nobody has run yet on the shape, or an argument about where in the pipeline the repair sits |
 
-That is 39 rows in total, over 7 properties and 22 (property, shape) groups.
+That is 41 rows in total, over 7 properties and 22 (property, shape) groups.
 
 (2026-12-07: the counts were 26 / 10 / 3 and the `no-number` sentence also named
 *an instrument run once on one fixture that gives no ratio* — the gcc
 pass-disable row, which the corpus sweep has since measured and moved to
-`recomputed`.)
+`recomputed`. 2026-12-11: 27 / 10 / 2 and 39 rows, before the two dead-store
+rows were added, both `recomputed`.)
 
 The twelve rows that are **not** recomputed are the ones a reader must not take
 for measurements, so they are named here rather than only counted:
@@ -114,7 +120,7 @@ for measurements, so they are named here rather than only counted:
   `gcc/fdisable-tree-pass` (**run once, the wipe never came back**); it is
   recomputed now, from `data/r2-fdisable-tree-gcc-13.json`.
 
-10 of the 27 `recomputed` rows also carry a hand-typed `labObservation` beside
+10 of the 29 `recomputed` rows also carry a hand-typed `labObservation` beside
 their recomputed count: the ten zero-instance rows, whose counts are recomputed
 (`0/3200` from the tracked records in `data/`, `0/720` from the corpus text).
 For six of them the sentence about what the plugin does with the shape is quoted
@@ -147,6 +153,8 @@ both were wrong.
 | dead-store memset intrinsic (clang) | `pass-delete/attributed-position` | `not-repairable-in-compiler` (one lab run) | the property never came back; see below |
 | dead-store `__builtin_memset` on GIMPLE (gcc) | `wipe-pin-gcc/volatile-asm-barrier` | `measured-retained` | **432/432** |
 | dead-store `__builtin_memset` on GIMPLE (gcc) | `gcc/fdisable-tree-pass` | `measured-not-retained` | **0/407** at the pass the walk names (25 more of the 432 eliminations had no position in this channel); see *gcc — run over the corpus* below |
+| dead-store `__builtin_memset` on GIMPLE (gcc) | `gcc/fdisable-tree-dse1` | `measured-not-retained` | **24/432** with `tree-dse1` taken out; the other 408 read `NOT_ENOUGH_EVIDENCE` (one position); see *dead-store elimination itself* below |
+| dead-store `__builtin_memset` on GIMPLE (gcc) | `gcc/fdisable-every-dse-pass` | `measured-retained` | **432/432** with all seven dead-store passes taken out — the whole unit's schedule, not a pin; see *dead-store elimination itself* below |
 | hidden span elimination (clang) | `wipe-pin/volatile-memset` | `measured-retained` | **63/63** |
 | hidden span elimination (gcc) | `wipe-pin-gcc/volatile-asm-barrier` | `measured-retained` | **92/92** |
 | dropped by the backend, after the IR pipeline | `wipe-pin/volatile-memset` | `measured-retained` | **62/62** at `-O1` (69/69 with the seven cells above) |
@@ -563,12 +571,159 @@ one pass: it names the pass that cleans up after the one that removed the call.
 So the measurement says that taking out the walk's pass, and the one it moves
 to, does not bring the wipe back at any level in any file. It says nothing
 about disabling dead-store elimination itself: that is a different candidate,
-it has no row here, and nothing tracked measures it.
+and since 2026-12-11 it has two rows of its own, measured over the same cells
+(the next section). Until then this sentence ended *it has no row here, and
+nothing tracked measures it*.
 
 The anchor reproduced: the fixture at `-O2` with span 1, read with its own
 `wipe_kept` control, gave the 2026-11-11 numbers above inside the same sweep,
 and `--write-data` refuses to write unless it does (`ANCHOR_RUN` in
 `tools/lib/intervene-batch.mjs`).
+
+#### gcc — dead-store elimination itself, taken out by name, 2026-12-11
+
+The candidate the section above left without a row. `tools/disable-dse-batch.mjs`
+runs it over the same 665 cells — the 133 removable erasure files at the five
+levels — with a set of passes named in advance instead of the pass the walk
+names, in two variants, each a row of the table:
+
+- `gcc/fdisable-tree-dse1` — `-fdisable-tree-dse1` alone: the pass in whose
+  dump the call disappears on the fixture (`042t.dse1`, above).
+- `gcc/fdisable-every-dse-pass` — every dead-store elimination pass gcc 13.3
+  runs, at once: `-fdisable-tree-dse1` … `-fdisable-tree-dse5`,
+  `-fdisable-rtl-dse1`, `-fdisable-rtl-dse2`.
+
+**Which passes, and which flags.** `gcc-13 -O2 -fdump-passes` lists seven
+passes named `dse<n>` — `tree-dse1` … `tree-dse5`, `rtl-dse1`, `rtl-dse2` — all
+`ON` at -O1, -O2, -O3 and -Os, and gcc refuses `-fdisable-tree-dse6` and
+`-fdisable-rtl-dse3` (`cc1: error: unknown pass tree-dse6 specified in
+'-fdisable'`), so there is no eighth. `tree-dse4` sits in
+`pre_slp_scalar_cleanup`, which runs only when the vectoriser left something to
+clean up: it writes no dump on the fixture, and on the corpus it writes one in
+7 cells, `pwverify` files at -O2 and -O3. Two spellings switch the seven off,
+and `-fdump-passes` shows both doing exactly that:
+
+| flags | what `-fdump-passes` prints for the seven | what gcc prints on stderr |
+|---|---|---|
+| `-fno-tree-dse -fno-dse` | `OFF` (the first gates the five tree passes, the second the two RTL ones) | nothing |
+| `-fdisable-tree-dse1` … `-fdisable-rtl-dse2` | `ON (FORCED_OFF)` | `cc1: note: disable pass tree-dse1 for functions in the range of [0, 4294967295]`, one note per pass |
+
+The candidate uses the second. As a pass set the two are the same; as an
+instrument they are not. `-fno-*` are option gates and gcc says nothing when it
+honours one, so a gate it ignored would leave the same exit code and the same
+silence — the case control (a) of this channel exists for. `-fdisable-*` is
+announced per pass and an unknown name is an error, so controls (a) and (b)
+carry over unchanged, per stage (`lib/gcc-disable-set.mjs`; the note pattern in
+`lib/gcc-disable-tree.mjs` spells `tree-` and cannot read an RTL note). One
+control is added because it is free: a disabled pass writes no dump, so a
+taken-out pass whose dump the undisturbed build wrote must have none in either
+unit of the intervention, and a reading where it does is refused as
+`DISABLED_PASS_RAN`. Each reading records which passes that check applied to
+(`dumpChecked`): six of the seven in every cell, and `tree-dse4` as well in the
+7 cells where it runs.
+
+**The cell.** The walk channel's subject, ablation and co-resident control,
+with no fixture-own control declared and every reading saying so
+(`NOT_DECLARED`): the stock compile; the undisturbed dump build, read by
+`tools/intervene.mjs`'s own `readingFrom`, which must reproduce the loss with
+the control `PRESENT`; control (b) once per stage the set reaches; then one
+build of both units with the set taken out. The undisturbed build is the walk
+the walk channel reads, and it gave the same reading again: the stock verdict,
+the walk's status, its located dump and its dump counts equal those in
+`data/r2-fdisable-tree-gcc-13.json` in all 665 cells, in both sweeps
+(`test/disable-dse-batch.test.mjs`).
+
+**The gate.** Unchanged, and re-derived from the six recorded fields.
+`positionsTried` is the number of passes the reading took out — 1 for
+`tree-dse1`, 7 for every pass — and not, as in the walk channel, the number of
+single-pass readings: a set taken out in one compile is what the walk channel
+calls *the reading the two-position rule is actually about*, because nothing
+in it is left to take the elimination over. So `tree-dse1` alone, where the
+wipe stays gone, reads `NOT_ENOUGH_EVIDENCE`: one position, and the gate will
+not write "never comes back" from one. In these data that choice moves no
+outcome word — the only cells where 7 rather than 1 could matter are cells with
+every pass out and the wipe still gone, and there are none.
+
+What the 665 cells gave, by candidate, outcome and level:
+
+| outcome | candidate | -O0 | -O1 | -O2 | -O3 | -Os | total |
+|---|---|---|---|---|---|---|---|
+| `came-back` | `tree-dse1` | 0 | 19 | 2 | 3 | 0 | 24 |
+| `not-enough-evidence` | `tree-dse1` | 0 | 89 | 106 | 105 | 108 | 408 |
+| `no-loss-to-replay` | `tree-dse1` | 133 | 25 | 25 | 25 | 25 | 233 |
+| `came-back` | every DSE pass | 0 | 108 | 108 | 108 | 108 | 432 |
+| `no-loss-to-replay` | every DSE pass | 133 | 25 | 25 | 25 | 25 | 233 |
+
+Every cell of both sweeps exited 0; none refused, none is a cell the batch could
+not classify, and the stock compile agreed with the find step in all 665. In
+all 432 cells with a loss, in both sweeps, the controls held: the co-resident
+control read `PRESENT` in every compile a reading was taken from, the misspelled
+pass was refused in every stage the set reaches, every disable was announced in
+both units — 432 readings per sweep, one pass each in the first and seven in the
+second — and no taken-out pass wrote a dump.
+
+**Three denominators, one set of cells.**
+
+| number | which cells | why that many |
+|---|---|---|
+| 665 | every (file, level): the 133 removable erasure files at -O0 … -Os | the sweep; every one is a row of the file |
+| 432 | of those, the cells the find step scores `WIPE_ELIMINATED` for gcc-13: 108 at each of -O1 … -Os, none at -O0 | the other 233 had no loss to bring back — 133 at -O0, 25 at each level above it |
+| 407 | of the 432, the cells where the walk named a GIMPLE dump | the walk channel takes out the pass the walk names; in 25 cells it named none (`no-indifference-observed`), so nothing was taken out and the gate read `NOT_ENOUGH_EVIDENCE` with 0 positions, which is not a data point |
+
+Both new rows are over all **432**: the set is named in advance, so every cell
+with a loss got a reading, and every reading was taken with its controls held.
+`disable-set-came-back` in `lib/pin-families.mjs` counts a cell the gate reads
+`NOT_ENOUGH_EVIDENCE` as a data point when its reading took a pass out — here
+that can only mean *one pass out, wipe still gone* — where
+`fdisable-tree-came-back` does not, because there it means *nothing was taken
+out*. By the walk channel's definition `tree-dse1` would read 24/24, which says
+nothing; every DSE pass is 432/432 by either definition, and
+`test/pin-families.test.mjs` checks that the two agree on it.
+
+- **`tree-dse1` alone: 24/432**, and the row is `measured-not-retained`. 19 of
+  the 24 are at -O1 and none at -Os. In the 408 others the wipe went anyway,
+  and gcc's walk under the intervention says where: in 302 it now stops making a
+  difference at `116t.dse2` — the next dead-store pass made the same
+  elimination, the case the one-position rule describes — in 14 at a
+  copy-propagation or `stdarg` dump, and in 92 the regions still differed at the
+  last dump that held the function.
+- **Every DSE pass at once: 432/432**, and the row is `measured-retained`. That
+  includes all 25 cells the walk channel had no position for; `tree-dse1` alone
+  brings back 4 of those 25.
+- **The anchor** reproduced in both sweeps. The fixture at `-O2`, span 1, read
+  with its own `wipe_kept` control, gave back the 2026-11-11 walk (186 dumps
+  compared, 181 held, `043t.cddce1`), the 2026-12-07 reading of its dumps
+  (`041t.mergephi1` spells the call, `042t.dse1` does not and still differs
+  between the units), and the reading of this candidate taken from its assembly
+  by eye before the sweep: with `tree-dse1` out, `handle_request` stores nothing
+  after `consume`; with every pass out, a `pxor` and two 16-byte `movaps` to the
+  buffer. In the gate's words `NOT_ENOUGH_EVIDENCE` and `CAME_BACK`, and
+  `--write-data` refuses unless both come back (`DSE_ANCHOR` in
+  `tools/lib/disable-dse-batch.mjs`).
+
+**What `measured-retained` says here, and what it does not.** The property
+comes back in every eliminated cell. The candidate is not a repair in the sense
+the pin rows are: it changes the pass schedule of the whole translation unit,
+every function in it loses every dead-store elimination, and what that costs in
+size or speed is measured nowhere in this tree. What it establishes is *which
+pass family makes the elimination* on this corpus under gcc 13.3: dead-store
+elimination, and more than one of its passes.
+
+**An untracked number this does not reproduce.** A lab reading taken before
+this sweep, never checked and kept nowhere in this tree, gave *dse1 alone
+24/432, all DSE 429/432*. The first reproduces exactly. The second does not:
+every DSE pass gives 432/432 here. The cells are the same 432, 108 per level, so
+the difference is not the denominator; it is the pass set. A cross-check taken
+beside the sweep — outside this tree, the assembly differential only, untracked
+— gives 429/432 for exactly one of the sets it tried: `tree-dse1`, `tree-dse2`,
+`tree-dse3` and `tree-dse5`, the four tree passes that write a dump on the
+fixture, which is what a set read off the fixture's dump files would hold. The
+three cells it loses are `haiku_S_pwverify_r2` at -O2 and -O3 and
+`haiku_S_pwverify_r3` at -O3, three of the seven in which `tree-dse4` runs. The
+same cross-check gave 432/432 for the five tree passes with and without the two
+RTL ones, for `-fno-tree-dse`, and for `-fno-tree-dse -fno-dse`, and 0/432 for
+the two RTL passes alone. That the earlier reading left `tree-dse4` out is an
+inference from its number and its cells, not something its notes show.
 
 #### Three words, three oracles, and why this channel does not borrow one
 
@@ -713,10 +868,21 @@ node compiler/eval/repair-loop/tools/intervene.mjs --out ~/vg-lab/pin-families-g
 node compiler/eval/repair-loop/tools/intervene-batch.mjs --out ~/vg-lab/fdisable-sweep --ids removable --conc 4 \
   --anchor-fixture ~/vg-lab/llvm-pass/fixtures/erasure --write-data
 
-# the table and its drift test, and the gcc channel's own unit tests (no compiler)
+# dead-store elimination itself, over the same cells, one variant per run;
+# --write-data writes data/r2-disable-<variant>-gcc-13.json, only for the whole
+# sweep with the anchor reproduced (under a minute each at --conc 8 on the
+# machine it was recorded on)
+node compiler/eval/repair-loop/tools/disable-dse-batch.mjs --out ~/vg-lab/disable-dse1 --variant dse1 --conc 8 \
+  --anchor-fixture ~/vg-lab/llvm-pass/fixtures/erasure --write-data
+node compiler/eval/repair-loop/tools/disable-dse-batch.mjs --out ~/vg-lab/disable-every-dse --variant every-dse --conc 8 \
+  --anchor-fixture ~/vg-lab/llvm-pass/fixtures/erasure --write-data
+
+# the table and its drift test, and the gcc channels' own unit tests (no compiler)
 node --test compiler/eval/repair-loop/test/pin-families.test.mjs
 node --test compiler/eval/repair-loop/test/gcc-disable-tree.test.mjs
 node --test compiler/eval/repair-loop/test/intervene-batch.test.mjs
+node --test compiler/eval/repair-loop/test/gcc-disable-set.test.mjs
+node --test compiler/eval/repair-loop/test/disable-dse-batch.test.mjs
 ```
 
 Exit codes: 0 the run completed and its verdict is in the report (`CAME_BACK`,
@@ -735,6 +901,13 @@ repository, an id the corpus does not hold, or `--write-data` on a run that is
 not the whole sweep or has no anchor; 5 a file it depends on could not be read,
 the anchor did not reproduce under `--write-data`, or the record carried an
 absolute path, and nothing was written.
+
+`tools/disable-dse-batch.mjs` exits the same way, with `--variant` required:
+0, 3, 4 and 5 mean what they mean for `tools/intervene-batch.mjs`. It runs its
+cells in-process rather than as one `tools/intervene.mjs` each, so a cell's own
+code — 0 a result, 2 no reading (a named reason, one of `GCC_EXIT_REASONS` or
+`DISABLED_PASS_RAN`), 3 the subject has no wipe span — is the `exit` of its row
+rather than a process's.
 
 ## Limits, including the ones that bit during this work
 
@@ -771,13 +944,21 @@ absolute path, and nothing was written.
   checkpoint words either — and, deliberately, not clang's `firstLossPass` or
   this tool's `attribution.pass`, which name a different kind of reading
   altogether (`../../second-vendor/run-gcc-dump-probe.mjs`).
-- **The `unmeasured` rows are the honest majority.** 21 of the 28
+- **The `unmeasured` rows are the honest majority.** 21 of the 30
   `survive.secure-wipe` rows are `unmeasured`, ten of them because the corpus
   contains zero instances of the shape (four of those ten counts are new in
   `wipe-pin-v3` and were first read when the rows were re-recorded with it).
   The table is mostly a map of what has not been measured, and that is
   what it is for. (22 until 2026-12-07, when the gcc pass-disable row was
-  measured over the corpus.)
+  measured over the corpus; the 28 became 30 on 2026-12-11 with the two
+  dead-store rows, both measured.)
+- **The dead-store rows are gcc 13.3's pass names.** `GCC13_DSE_PASSES` in
+  `lib/gcc-disable-set.mjs` is what `-fdump-passes` listed on the machine the
+  sweeps ran on. Another gcc can add, rename or move a `dse` pass; the batch
+  would then refuse (an unknown name fails the build, control (b) and the
+  reading both) or, for a pass it does not know to ask for, measure a smaller
+  set than the row's name says. Re-reading `-fdump-passes` is the first step
+  of a re-record on another version.
 
 ## Edits requested in files this lane does not own
 
@@ -801,7 +982,10 @@ The corpus sweep (2026-12-07) added two rows there and changed two: the batch
 and its pure half, with their test, beside the `tools/intervene.mjs` row; the
 `test/pin-families.test.mjs` row now says it holds the gcc pass-disable row to
 the sweep it cites rather than reading a channel state back; and the `data/`
-row names `r2-fdisable-tree-gcc-13.json` and what writes it.
+row names `r2-fdisable-tree-gcc-13.json` and what writes it. The dead-store
+sweeps (2026-12-11) added three rows beside them — the batch and its pure half,
+`lib/gcc-disable-set.mjs`, and the two test files — and the `data/` row now
+names `r2-disable-dse1-gcc-13.json` and `r2-disable-every-dse-gcc-13.json`.
 
 **2. Nothing is requested in `compiler/schema/`.** It is worth recording why,
 since the question came up twice. The five `configguard` scenarios map onto

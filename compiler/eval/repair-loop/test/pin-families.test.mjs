@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import {
   STATUSES, NOT_REPAIRABLE_BASES, APPLIES, CLAIM_IDS, CLAIMS, PROVENANCES,
   recompute, validateTable, interventionVerdict, shapeVerdicts, byShape,
-  rowProvenance, tableCensus, fdisableDataPoints,
+  rowProvenance, tableCensus, fdisableDataPoints, disableSetDataPoints,
   parsePipeline, renderPipeline, leaves, withoutLeaf, prefixLeaves,
 } from '../lib/pin-families.mjs';
 import { absolutePathHits } from '../lib/provenance.mjs';
@@ -63,7 +63,16 @@ const sources = readdirSync(CORPUS).filter((f) => f.endsWith('.c'))
 const sweepsByCc = {
   'gcc-13': JSON.parse(readFileSync(path.join(LANE, 'data', 'r2-fdisable-tree-gcc-13.json'), 'utf8')),
 };
-const DATA = { rowsByCc, find, sources, sweepsByCc };
+// gcc's dead-store elimination taken out by name over the same cells
+// (tools/disable-dse-batch.mjs, 2026-12-11), one sweep per variant; a cite
+// names the variant it reads.
+const setSweepsByCc = {
+  'gcc-13': {
+    dse1: JSON.parse(readFileSync(path.join(LANE, 'data', 'r2-disable-dse1-gcc-13.json'), 'utf8')),
+    'every-dse': JSON.parse(readFileSync(path.join(LANE, 'data', 'r2-disable-every-dse-gcc-13.json'), 'utf8')),
+  },
+};
+const DATA = { rowsByCc, find, sources, sweepsByCc, setSweepsByCc };
 
 /** Comment leaders and line wrapping are formatting; a quote is checked through them. */
 const norm = (s) => String(s).replace(/^[ \t]*(?:\/\/|\*)[ \t]?/gm, '').replace(/\s+/g, ' ').trim();
@@ -292,6 +301,87 @@ test('the -fdisable-tree claims re-derive the verdict from the gate and the deno
     /need the tracked sweep/, 'a sweep claim with no sweep is an error, never 0/0');
 });
 
+test('the disable-set claim counts a reading the gate will not call "never" -- and nothing that is not a reading', () => {
+  // Synthetic sweep rows, one case per half of the definition. The tracked
+  // numbers are recomputed by the drift test.
+  const ev = (over = {}) => ({ positionsTried: 1, asmChannelRead: true, irChannelRead: true, cameBackAt: [], replayReproducedLoss: true, controlHeld: true, ...over });
+  const f = (id, opt, verdict) => ({ kind: 'erasure', id, cc: 'gcc-13', opt, verdict });
+  const findRows = ['a', 'b', 'd', 'e', 'g', 'h', 'k', 'n', 'p', 'q'].map((id) => f(id, '-O2', 'WIPE_ELIMINATED'))
+    .concat([f('c', '-O2', 'WIPE_SURVIVED'), f('m', '-O1', 'WIPE_ELIMINATED')]);
+  const c = (id, opt, stock, gateEvidence) => ({ id, opt, stock, gateEvidence, verdict: 'NEVER_CAME_BACK' });
+  const sweep = { cells: [
+    c('a', '-O2', 'WIPE_ELIMINATED', ev({ cameBackAt: ['tree-dse1'] })),            // CAME_BACK
+    c('b', '-O2', 'WIPE_ELIMINATED', ev()),                                        // one pass out, gone: NOT_ENOUGH_EVIDENCE, a data point
+    c('k', '-O2', 'WIPE_ELIMINATED', ev({ positionsTried: 7 })),                    // seven out, gone: NEVER_CAME_BACK
+    c('c', '-O2', 'WIPE_ELIMINATED', ev({ cameBackAt: ['x'] })),                    // a loss the find step did not see
+    c('d', '-O2', 'WIPE_SURVIVED', ev({ cameBackAt: ['x'] })),                      // the stock compile disagrees
+    c('e', '-O2', 'WIPE_ELIMINATED', ev({ controlHeld: false })),                   // a control lost
+    c('g', '-O2', 'WIPE_ELIMINATED', ev({ positionsTried: 0, asmChannelRead: false })), // no reading taken
+    c('h', '-O2', 'WIPE_ELIMINATED', ev({ asmChannelRead: false })),               // the asm channel not read
+    c('n', '-O2', 'WIPE_ELIMINATED', ev({ positionsTried: 0 })),                    // nothing taken out, asm read: still no reading
+    c('p', '-O2', 'WIPE_ELIMINATED', ev({ controlHeld: 1, cameBackAt: ['x'] })),    // controlHeld is the boolean true, not something truthy
+    c('q', '-O2', 'WIPE_ELIMINATED', ev({ replayReproducedLoss: false })),          // the gate's other BROKEN_MEASUREMENT
+    c('m', '-O1', 'WIPE_ELIMINATED', ev({ cameBackAt: ['tree-dse1'] })),
+  ] };
+  const data = { rowsByCc: { 'gcc-13': [] }, find: findRows, setSweepsByCc: { 'gcc-13': { v: sweep } }, sweepsByCc: { 'gcc-13': sweep } };
+  const got = (claim, extra = {}) => recompute({ claim, cc: 'gcc-13', variant: 'v', ...extra }, data);
+  assert.deepEqual(got('disable-set-came-back'), { num: 2, den: 4 });
+  assert.deepEqual(got('disable-set-came-back', { opt: '-O2' }), { num: 1, den: 3 });
+  assert.deepEqual(disableSetDataPoints({ sweep, find: findRows, cc: 'gcc-13' }).map((p) => [p.id, p.gate]),
+    [['a', 'CAME_BACK'], ['b', 'NOT_ENOUGH_EVIDENCE'], ['k', 'NEVER_CAME_BACK'], ['m', 'CAME_BACK']]);
+  // The walk channel's definition over the same rows leaves out b. It reads
+  // controlHeld only through the gate, which takes any truthy value, so p is
+  // left out of this comparison: there the two definitions differ on purpose.
+  const withoutP = { ...data, setSweepsByCc: { 'gcc-13': { v: { cells: sweep.cells.filter((x) => x.id !== 'p') } } } };
+  assert.deepEqual(recompute({ claim: 'fdisable-tree-came-back', cc: 'gcc-13', variant: 'v' }, withoutP), { num: 2, den: 3 });
+  assert.deepEqual(recompute({ claim: 'disable-set-came-back', cc: 'gcc-13', variant: 'v' }, withoutP), { num: 2, den: 4 });
+  assert.throws(() => recompute({ claim: 'disable-set-came-back', cc: 'gcc-13', variant: 'nope' }, data), /no tracked sweep/,
+    'a variant with no sweep is an error, never 0/0');
+  assert.throws(() => recompute({ claim: 'disable-set-came-back', cc: 'gcc-13' }, data), /names no variant/,
+    'a disable-set claim with no variant would read the walk sweep');
+  assert.throws(() => disableSetDataPoints({ sweep: undefined, find: findRows, cc: 'gcc-13' }), /need the tracked sweep/);
+});
+
+test('the dead-store rows cite their own sweeps, the two definitions agree where they must, and the prose names where the numbers come from', () => {
+  const flat = MD.replace(/\s+/g, ' ');
+  const row = (cand) => TABLE.rows.find((r) => r.candidate === cand);
+  const dse1 = row('gcc/fdisable-tree-dse1');
+  const every = row('gcc/fdisable-every-dse-pass');
+  assert.ok(dse1 && every, 'a dead-store row is missing');
+  assert.equal(dse1.status, 'measured-not-retained');
+  assert.equal(every.status, 'measured-retained');
+  for (const [r, v] of [[dse1, 'dse1'], [every, 'every-dse']]) {
+    assert.ok(!r.channel, 'a measured row carries no channel block');
+    assert.equal(r.property, 'survive.secure-wipe');
+    assert.equal(r.shape, row('gcc/fdisable-tree-pass').shape, 'the same shape as the walk channel\'s row');
+    assert.deepEqual(r.evidence.cite, { claim: 'disable-set-came-back', cc: 'gcc-13', variant: v });
+    assert.deepEqual(r.control.cite, { claim: 'fdisable-tree-controls-held', cc: 'gcc-13', variant: v });
+    assert.deepEqual(recompute(r.evidence.cite, DATA), setSweepsByCc['gcc-13'][v].summary.ratio,
+      `${v}: the claim and the batch's own summary count the same data points`);
+    assert.ok(r.evidence.source.includes(`data/r2-disable-${v}-gcc-13.json`), `${v}: the row names its sweep`);
+    assert.ok(flat.includes(`data/r2-disable-${v}-gcc-13.json`) || flat.includes(`r2-disable-${v}-gcc-13.json`), `PIN-FAMILIES.md does not name ${v}'s sweep`);
+  }
+  assert.deepEqual(dse1.evidence.value, { num: 24, den: 432 });
+  assert.deepEqual(every.evidence.value, { num: 432, den: 432 });
+  for (const r of [dse1, every]) assert.deepEqual(r.control.value, { num: 432, den: 432 });
+  // Where every data point is CAME_BACK or NEVER_CAME_BACK the two definitions
+  // give the same pair; on every-dse they must. On dse1 they must not: the walk
+  // channel's definition would drop the 408 one-position readings and say 24/24.
+  const everyCite = { claim: 'fdisable-tree-came-back', cc: 'gcc-13', variant: 'every-dse' };
+  assert.deepEqual(recompute(everyCite, DATA), recompute(every.evidence.cite, DATA));
+  assert.deepEqual(recompute({ ...everyCite, variant: 'dse1' }, DATA), { num: 24, den: 24 });
+  // the denominator is the find step's eliminations, the walk channel's controls denominator
+  assert.equal(dse1.evidence.value.den, recompute(row('gcc/fdisable-tree-pass').control.cite, DATA).den);
+  for (const s of ['tools/disable-dse-batch.mjs', 'lib/gcc-disable-set.mjs', 'test/disable-dse-batch.test.mjs']) {
+    assert.ok(flat.includes(s), `PIN-FAMILIES.md does not name ${s}`);
+  }
+  // The sentence that said dead-store elimination was never measured is closed,
+  // and survives only as the quoted history of what it used to say.
+  assert.ok(flat.includes('disabling dead-store elimination itself: that is a different candidate, and since 2026-12-11 it has two rows of its own'));
+  assert.deepEqual(flat.split('nothing tracked measures it').length, 2, 'the old ending occurs once');
+  assert.ok(flat.includes('Until then this sentence ended *it has no row here, and nothing tracked measures it*'));
+});
+
 // ---------------------------------------------------------------------------
 // The counts the document makes ABOUT ITSELF.
 //
@@ -494,7 +584,7 @@ test('the claim definitions are the ones the table may cite, and each one is exe
   for (const c of cited) assert.ok(CLAIM_IDS.includes(c), `${c} is not a claim`);
   for (const c of ['cell-eliminations-reversed', 'hidden-span-eliminations-retained', 'configguard-default-equals-enabled',
     'authz-ndebug-changed-body', 'unhandled-shape-occurrences', 'plain-bzero-calls-in-corpus',
-    'positive-control-present-plugin-on', 'fdisable-tree-came-back', 'fdisable-tree-controls-held']) {
+    'positive-control-present-plugin-on', 'fdisable-tree-came-back', 'fdisable-tree-controls-held', 'disable-set-came-back']) {
     assert.ok(cited.has(c), `no row cites ${c}`);
   }
 });

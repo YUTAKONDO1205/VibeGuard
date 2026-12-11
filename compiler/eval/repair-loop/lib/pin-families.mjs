@@ -238,7 +238,54 @@ export const CLAIMS = Object.freeze({
     });
     return { num: held.length, den: found.length };
   },
+
+  /**
+   * gcc's dead-store elimination taken out by name over the same corpus cells
+   * (`../data/r2-disable-<variant>-<cc>.json`, written by
+   * `../tools/disable-dse-batch.mjs`; added 2026-12-11; the cite names the
+   * variant). Of the sweep's data points, how many did the property come back in.
+   *
+   * A data point is a cell (a) the find step's tracked rows call WIPE_ELIMINATED
+   * for this compiler, (b) whose stock compile in the sweep agrees, (c) whose
+   * recorded evidence says the reading took at least one pass out
+   * (`positionsTried >= 1`), read the asm channel and held its controls, and
+   * (d) which the GATE, re-deriving from that evidence, does not read
+   * BROKEN_MEASUREMENT. The numerator is the gate's CAME_BACK.
+   *
+   * It differs from `fdisable-tree-came-back` in one place, on purpose: a
+   * NOT_ENOUGH_EVIDENCE cell IS a data point here when (c) holds. In the walk
+   * channel NOT_ENOUGH_EVIDENCE means no pass was taken out; here, with (c), it
+   * can only mean one pass was taken out and the wipe did not come back -- the
+   * gate refusing to write "never comes back" from one position, which is a
+   * reading of the candidate and not a missing one. Where every data point is
+   * CAME_BACK or NEVER_CAME_BACK the two definitions give the same pair, and
+   * `../test/pin-families.test.mjs` checks that they do on the every-dse sweep.
+   */
+  'disable-set-came-back': ({ sweep, find, cc, opt }) => {
+    const points = disableSetDataPoints({ sweep, find, cc, opt });
+    return { num: points.filter((c) => c.gate === 'CAME_BACK').length, den: points.length };
+  },
 });
+
+/**
+ * The data points of a `disable-set` sweep, as `'disable-set-came-back'`
+ * defines them, each with the verdict the gate gives for its recorded evidence.
+ */
+export function disableSetDataPoints({ sweep, find, cc, opt }) {
+  if (!sweep || !Array.isArray(sweep.cells)) throw new Error('the disable-set claims need the tracked sweep (data/r2-disable-<variant>-<cc>.json)');
+  const eliminated = new Set((find ?? []).filter((r) => r.kind === 'erasure' && r.cc === cc && r.verdict === 'WIPE_ELIMINATED')
+    .map((r) => `${r.id}|${r.opt}`));
+  const out = [];
+  for (const c of sweep.cells) {
+    if (opt !== undefined && c.opt !== opt) continue;
+    const g = c.gateEvidence;
+    if (!eliminated.has(`${c.id}|${c.opt}`) || c.stock !== 'WIPE_ELIMINATED' || !g) continue;
+    if (!(g.positionsTried >= 1) || g.asmChannelRead !== true || g.controlHeld !== true) continue;
+    const gate = interventionVerdict(g).verdict;
+    if (gate !== 'BROKEN_MEASUREMENT') out.push({ ...c, gate });
+  }
+  return out;
+}
 
 /**
  * The data points of an `-fdisable-tree-` sweep, as `'fdisable-tree-came-back'`
@@ -262,20 +309,38 @@ export function fdisableDataPoints({ sweep, find, cc, opt }) {
 /** Claim ids, for the validator and for the test. */
 export const CLAIM_IDS = Object.freeze(Object.keys(CLAIMS));
 
+/** The claims that read only a disable-set sweep, so a cite of one must name the variant. */
+const SET_CLAIMS = new Set(['disable-set-came-back']);
+
 /**
  * Recompute one row's cited claim.
- * @param {{claim: string, cc?: string, counter?: string}} cite
- * @param {{rowsByCc: Record<string, object[]>, find: object[]}} data
+ * @param {{claim: string, cc?: string, counter?: string, variant?: string}} cite
+ * @param {{rowsByCc: Record<string, object[]>, find: object[], sweepsByCc?: object, setSweepsByCc?: object}} data
  */
 export function recompute(cite, data) {
   const fn = CLAIMS[cite.claim];
   if (!fn) throw new Error(`no such claim: ${cite.claim}`);
   const rows = cite.cc ? data.rowsByCc[cite.cc] : undefined;
   if (cite.cc && !rows) throw new Error(`claim ${cite.claim} cites ${cite.cc}, which has no tracked rows here`);
+  // The sweep a cite reads: with a `variant`, that variant's tracked
+  // disable-set sweep (data/r2-disable-<variant>-<cc>.json); without one, the
+  // -fdisable-tree walk sweep for this compiler, when there is one. A variant
+  // with no tracked sweep is an error rather than a sweep of the wrong kind.
+  // A disable-set claim with no variant would read the walk sweep, a sweep of
+  // the other kind, and return a number; it is refused instead.
+  if (SET_CLAIMS.has(cite.claim) && cite.variant === undefined) {
+    throw new Error(`claim ${cite.claim} reads a disable-set sweep and the cite names no variant`);
+  }
+  let sweep;
+  if (cite.variant !== undefined) {
+    sweep = data.setSweepsByCc?.[cite.cc]?.[cite.variant];
+    if (!sweep) throw new Error(`claim ${cite.claim} cites variant ${cite.variant} of ${cite.cc}, which has no tracked sweep here`);
+  } else if (cite.cc) {
+    sweep = data.sweepsByCc?.[cite.cc];
+  }
   return fn({
     rows: rows ?? [], find: data.find ?? [], sources: data.sources ?? [],
-    // the tracked -fdisable-tree sweep for this compiler, when there is one
-    sweep: cite.cc ? data.sweepsByCc?.[cite.cc] : undefined,
+    sweep,
     cc: cite.cc, opt: cite.opt, scen: cite.scen, counter: cite.counter,
   });
 }
