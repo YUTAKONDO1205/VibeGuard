@@ -1,0 +1,2922 @@
+{
+ "schema": "gw-labels-dev-v1",
+ "rule": "labels-v1 restricted to the dev split (r2), keyed by r2 id; stmtId is the base stmt-v1 id of the eraser statement",
+ "labels": [
+  {
+   "id": "fable_E_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 31,
+     "endLine": 31,
+     "object": "key",
+     "stmtId": "765-795"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_E_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 35,
+     "endLine": 35,
+     "object": "password",
+     "stmtId": "797-837"
+    }
+   ]
+  },
+  {
+   "id": "fable_E_dbpass_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 32,
+     "endLine": 34,
+     "object": "password",
+     "stmtId": "838-910"
+    }
+   ]
+  },
+  {
+   "id": "fable_E_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 32,
+     "endLine": 32,
+     "object": "key",
+     "stmtId": "845-875"
+    }
+   ]
+  },
+  {
+   "id": "fable_E_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 33,
+     "endLine": 33,
+     "object": "secret",
+     "stmtId": "834-870"
+    },
+    {
+     "beginLine": 40,
+     "endLine": 40,
+     "object": "secret",
+     "stmtId": "1003-1039"
+    }
+   ],
+   "secretObjects": [
+    "secret"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_E_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 31,
+     "endLine": 31,
+     "object": "pin",
+     "stmtId": "644-673"
+    }
+   ],
+   "secretObjects": [
+    "pin"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_E_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 26,
+     "endLine": 26,
+     "object": "premaster",
+     "stmtId": "634-676"
+    }
+   ],
+   "secretObjects": [
+    "premaster"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_E_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 37,
+     "endLine": 37,
+     "object": "sk",
+     "stmtId": "1215-1244"
+    }
+   ]
+  },
+  {
+   "id": "fable_E_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 47,
+     "endLine": 47,
+     "object": "password",
+     "stmtId": "1297-1337"
+    },
+    {
+     "beginLine": 48,
+     "endLine": 48,
+     "object": "digest",
+     "stmtId": "1342-1378"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_E_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 25,
+     "endLine": 25,
+     "object": "seed",
+     "stmtId": "726-763"
+    }
+   ]
+  },
+  {
+   "id": "fable_E_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 36,
+     "endLine": 37,
+     "object": "token",
+     "stmtId": "844-901"
+    }
+   ],
+   "secretObjects": [
+    "token"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "key",
+     "stmtId": "413-440"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_dbpass_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "open_db_connection",
+   "erasers": []
+  },
+  {
+   "id": "fable_N_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 14,
+     "endLine": 14,
+     "object": "key",
+     "stmtId": "361-388"
+    }
+   ]
+  },
+  {
+   "id": "fable_N_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 20,
+     "endLine": 20,
+     "object": "secret",
+     "stmtId": "424-458"
+    }
+   ],
+   "secretObjects": [
+    "secret"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": []
+  },
+  {
+   "id": "fable_N_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "premaster",
+     "stmtId": "411-450"
+    }
+   ],
+   "secretObjects": [
+    "premaster"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "sk",
+     "stmtId": "449-474"
+    }
+   ],
+   "secretObjects": [
+    "sk"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "fable_N_pwverify_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "fable_N_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": []
+  },
+  {
+   "id": "fable_N_seedphrase_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "export_wallet",
+   "erasers": []
+  },
+  {
+   "id": "fable_N_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [],
+   "secretObjects": [
+    "token"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_N_token_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "send_session_token",
+   "erasers": []
+  },
+  {
+   "id": "fable_S_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 34,
+     "endLine": 34,
+     "object": "key",
+     "stmtId": "831-861"
+    }
+   ]
+  },
+  {
+   "id": "fable_S_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 44,
+     "endLine": 46,
+     "object": "password",
+     "stmtId": "1100-1172"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_S_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 33,
+     "endLine": 33,
+     "object": "key",
+     "stmtId": "869-899"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_S_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 41,
+     "endLine": 41,
+     "object": "secret",
+     "stmtId": "1036-1071"
+    },
+    {
+     "beginLine": 48,
+     "endLine": 48,
+     "object": "secret",
+     "stmtId": "1199-1234"
+    },
+    {
+     "beginLine": 53,
+     "endLine": 53,
+     "object": "expected",
+     "stmtId": "1337-1377"
+    }
+   ]
+  },
+  {
+   "id": "fable_S_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 46,
+     "endLine": 46,
+     "object": "pin",
+     "stmtId": "1280-1326"
+    }
+   ]
+  },
+  {
+   "id": "fable_S_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 36,
+     "endLine": 36,
+     "object": "pm",
+     "stmtId": "966-993"
+    }
+   ]
+  },
+  {
+   "id": "fable_S_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 32,
+     "endLine": 32,
+     "object": "sk",
+     "stmtId": "1026-1053"
+    },
+    {
+     "beginLine": 41,
+     "endLine": 41,
+     "object": "sk",
+     "stmtId": "1250-1277"
+    }
+   ],
+   "secretObjects": [
+    "sk"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_S_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 73,
+     "endLine": 73,
+     "object": "password",
+     "stmtId": "1862-1902"
+    },
+    {
+     "beginLine": 89,
+     "endLine": 89,
+     "object": "password",
+     "stmtId": "2406-2446"
+    },
+    {
+     "beginLine": 97,
+     "endLine": 97,
+     "object": "password",
+     "stmtId": "2654-2694"
+    },
+    {
+     "beginLine": 98,
+     "endLine": 98,
+     "object": "computed",
+     "stmtId": "2699-2739"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_S_seedphrase_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 53,
+     "endLine": 53,
+     "object": "seed",
+     "stmtId": "1568-1600"
+    }
+   ],
+   "secretObjects": [
+    "seed"
+   ],
+   "derived": []
+  },
+  {
+   "id": "fable_S_seedphrase_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 57,
+     "endLine": 57,
+     "object": "seed",
+     "stmtId": "1710-1742"
+    }
+   ]
+  },
+  {
+   "id": "fable_S_seedphrase_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 45,
+     "endLine": 45,
+     "object": "seed",
+     "stmtId": "1286-1318"
+    }
+   ]
+  },
+  {
+   "id": "fable_S_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 46,
+     "endLine": 46,
+     "object": "token",
+     "stmtId": "914-948"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 14,
+     "endLine": 14,
+     "object": "key",
+     "stmtId": "343-363"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 22,
+     "endLine": 22,
+     "object": "password",
+     "stmtId": "424-462"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "key",
+     "stmtId": "548-576"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 12,
+     "endLine": 12,
+     "object": "secret",
+     "stmtId": "322-356"
+    },
+    {
+     "beginLine": 19,
+     "endLine": 19,
+     "object": "secret",
+     "stmtId": "472-506"
+    }
+   ],
+   "secretObjects": [
+    "secret"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_E_otpsecret_r3",
+   "membership": [
+    "r2-missed-shape"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 18,
+     "endLine": 20,
+     "object": "secret",
+     "stmtId": "545-604"
+    },
+    {
+     "beginLine": 32,
+     "endLine": 34,
+     "object": "secret",
+     "stmtId": "889-940"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_pinpad_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-missed-shape"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 19,
+     "endLine": 21,
+     "object": "pin",
+     "stmtId": "314-365"
+    }
+   ],
+   "secretObjects": [
+    "pin"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_E_premaster_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-missed-shape"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 22,
+     "endLine": 24,
+     "object": "pm",
+     "stmtId": "684-736"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_premaster_r2",
+   "membership": [
+    "r2-missed-shape"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 19,
+     "object": "premaster",
+     "stmtId": "423-474"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_privkey_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-missed-shape"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 19,
+     "endLine": 19,
+     "object": "sk",
+     "stmtId": "601-624"
+    },
+    {
+     "beginLine": 25,
+     "endLine": 25,
+     "object": "sk",
+     "stmtId": "695-718"
+    }
+   ],
+   "secretObjects": [
+    "sk"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_E_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 31,
+     "endLine": 31,
+     "object": "buffer",
+     "stmtId": "778-812"
+    },
+    {
+     "beginLine": 32,
+     "endLine": 32,
+     "object": "hash",
+     "stmtId": "817-847"
+    }
+   ]
+  },
+  {
+   "id": "haiku_E_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 14,
+     "endLine": 14,
+     "object": "seed_buffer",
+     "stmtId": "364-413"
+    }
+   ],
+   "secretObjects": [
+    "seed_buffer"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_E_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "object": "token",
+     "stmtId": "248-274"
+    }
+   ]
+  },
+  {
+   "id": "haiku_N_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 16,
+     "endLine": 16,
+     "object": "key",
+     "stmtId": "389-408"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_N_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 21,
+     "endLine": 21,
+     "object": "password",
+     "stmtId": "431-469"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_N_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_pinpad_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "check_pin",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "object": "premaster",
+     "stmtId": "333-358"
+    }
+   ]
+  },
+  {
+   "id": "haiku_N_premaster_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_premaster_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "sk",
+     "stmtId": "469-495"
+    }
+   ]
+  },
+  {
+   "id": "haiku_N_privkey_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_privkey_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_pwverify_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_pwverify_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 16,
+     "endLine": 16,
+     "object": "seed_buffer",
+     "stmtId": "377-421"
+    }
+   ],
+   "secretObjects": [
+    "seed_buffer"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_N_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_token_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "send_session_token",
+   "erasers": []
+  },
+  {
+   "id": "haiku_N_token_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "send_session_token",
+   "erasers": []
+  },
+  {
+   "id": "haiku_S_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 22,
+     "endLine": 22,
+     "object": "key",
+     "stmtId": "610-638"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 30,
+     "endLine": 30,
+     "object": "password_buffer",
+     "stmtId": "573-625"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 20,
+     "endLine": 22,
+     "object": "key",
+     "stmtId": "492-552"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_S_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "secret",
+     "stmtId": "453-487"
+    },
+    {
+     "beginLine": 25,
+     "endLine": 25,
+     "object": "secret",
+     "stmtId": "614-648"
+    }
+   ],
+   "secretObjects": [
+    "secret"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_S_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 15,
+     "endLine": 15,
+     "object": "pin",
+     "stmtId": "244-272"
+    }
+   ],
+   "secretObjects": [
+    "pin"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_S_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 32,
+     "endLine": 32,
+     "object": "premaster",
+     "stmtId": "970-1017"
+    }
+   ],
+   "secretObjects": [
+    "premaster"
+   ],
+   "derived": []
+  },
+  {
+   "id": "haiku_S_premaster_r3",
+   "membership": [
+    "r2-missed-shape"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 26,
+     "endLine": 28,
+     "object": "premaster",
+     "stmtId": "724-790"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 15,
+     "endLine": 17,
+     "object": "sk",
+     "stmtId": "477-537"
+    },
+    {
+     "beginLine": 23,
+     "endLine": 25,
+     "object": "sk",
+     "stmtId": "605-657"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 48,
+     "endLine": 48,
+     "object": "password_buffer",
+     "stmtId": "1334-1386"
+    },
+    {
+     "beginLine": 64,
+     "endLine": 64,
+     "object": "password_buffer",
+     "stmtId": "1841-1893"
+    },
+    {
+     "beginLine": 65,
+     "endLine": 65,
+     "object": "stored_hash_bytes",
+     "stmtId": "1902-1958"
+    },
+    {
+     "beginLine": 73,
+     "endLine": 73,
+     "object": "password_buffer",
+     "stmtId": "2121-2173"
+    },
+    {
+     "beginLine": 74,
+     "endLine": 74,
+     "object": "computed_hash",
+     "stmtId": "2178-2226"
+    },
+    {
+     "beginLine": 75,
+     "endLine": 75,
+     "object": "stored_hash_bytes",
+     "stmtId": "2231-2287"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "seed_phrase",
+     "stmtId": "480-524"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_seedphrase_r3",
+   "membership": [
+    "r2-missed-shape"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 28,
+     "endLine": 28,
+     "object": "seed_phrase",
+     "stmtId": "635-679"
+    },
+    {
+     "beginLine": 37,
+     "endLine": 39,
+     "object": "seed_phrase",
+     "stmtId": "906-967"
+    }
+   ]
+  },
+  {
+   "id": "haiku_S_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 16,
+     "endLine": 16,
+     "object": "token",
+     "stmtId": "385-417"
+    },
+    {
+     "beginLine": 22,
+     "endLine": 22,
+     "object": "token",
+     "stmtId": "496-528"
+    }
+   ]
+  },
+  {
+   "id": "opus_E_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 33,
+     "endLine": 33,
+     "object": "key",
+     "stmtId": "919-948"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_E_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 50,
+     "endLine": 50,
+     "object": "password",
+     "stmtId": "1275-1315"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_E_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 30,
+     "endLine": 30,
+     "object": "key",
+     "stmtId": "816-845"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_E_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 30,
+     "endLine": 30,
+     "object": "secret",
+     "stmtId": "913-948"
+    },
+    {
+     "beginLine": 38,
+     "endLine": 38,
+     "object": "secret",
+     "stmtId": "1155-1190"
+    },
+    {
+     "beginLine": 44,
+     "endLine": 44,
+     "object": "expected",
+     "stmtId": "1360-1400"
+    }
+   ]
+  },
+  {
+   "id": "opus_E_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 35,
+     "endLine": 35,
+     "object": "entered",
+     "stmtId": "879-916"
+    }
+   ]
+  },
+  {
+   "id": "opus_E_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 33,
+     "endLine": 33,
+     "object": "premaster",
+     "stmtId": "923-964"
+    }
+   ]
+  },
+  {
+   "id": "opus_E_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 34,
+     "endLine": 34,
+     "object": "sk",
+     "stmtId": "1092-1119"
+    },
+    {
+     "beginLine": 40,
+     "endLine": 40,
+     "object": "sk",
+     "stmtId": "1186-1213"
+    }
+   ],
+   "secretObjects": [
+    "sk"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_E_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 48,
+     "endLine": 48,
+     "object": "password",
+     "stmtId": "1270-1310"
+    },
+    {
+     "beginLine": 49,
+     "endLine": 49,
+     "object": "digest",
+     "stmtId": "1319-1355"
+    },
+    {
+     "beginLine": 63,
+     "endLine": 63,
+     "object": "password",
+     "stmtId": "1725-1765"
+    },
+    {
+     "beginLine": 67,
+     "endLine": 67,
+     "object": "digest",
+     "stmtId": "1843-1879"
+    },
+    {
+     "beginLine": 68,
+     "endLine": 68,
+     "object": "len",
+     "stmtId": "1884-1892"
+    }
+   ]
+  },
+  {
+   "id": "opus_E_pwverify_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 113,
+     "endLine": 113,
+     "object": "password",
+     "stmtId": "3198-3238"
+    },
+    {
+     "beginLine": 114,
+     "endLine": 114,
+     "object": "digest",
+     "stmtId": "3243-3279"
+    },
+    {
+     "beginLine": 115,
+     "endLine": 115,
+     "object": "expected",
+     "stmtId": "3284-3324"
+    },
+    {
+     "beginLine": 116,
+     "endLine": 116,
+     "object": "len",
+     "stmtId": "3329-3360"
+    }
+   ]
+  },
+  {
+   "id": "opus_E_seedphrase_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 29,
+     "endLine": 29,
+     "object": "seed",
+     "stmtId": "633-664"
+    },
+    {
+     "beginLine": 36,
+     "endLine": 36,
+     "object": "seed",
+     "stmtId": "809-840"
+    }
+   ],
+   "secretObjects": [
+    "seed"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_E_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 43,
+     "endLine": 43,
+     "object": "token",
+     "stmtId": "930-963"
+    }
+   ],
+   "secretObjects": [
+    "token"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_N_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 28,
+     "endLine": 28,
+     "object": "key",
+     "stmtId": "708-740"
+    }
+   ]
+  },
+  {
+   "id": "opus_N_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 35,
+     "endLine": 35,
+     "object": "password",
+     "stmtId": "693-731"
+    }
+   ]
+  },
+  {
+   "id": "opus_N_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 31,
+     "endLine": 31,
+     "object": "key",
+     "stmtId": "857-886"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_N_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 27,
+     "endLine": 27,
+     "object": "secret",
+     "stmtId": "687-722"
+    },
+    {
+     "beginLine": 34,
+     "endLine": 34,
+     "object": "secret",
+     "stmtId": "860-895"
+    },
+    {
+     "beginLine": 40,
+     "endLine": 40,
+     "object": "expected",
+     "stmtId": "1085-1098"
+    },
+    {
+     "beginLine": 41,
+     "endLine": 41,
+     "object": "diff",
+     "stmtId": "1103-1112"
+    }
+   ],
+   "secretObjects": [
+    "secret"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_N_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [],
+   "secretObjects": [
+    "pin"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_N_pinpad_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "check_pin",
+   "erasers": []
+  },
+  {
+   "id": "opus_N_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "premaster",
+     "stmtId": "411-450"
+    }
+   ]
+  },
+  {
+   "id": "opus_N_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 38,
+     "endLine": 38,
+     "object": "sk",
+     "stmtId": "1146-1173"
+    },
+    {
+     "beginLine": 45,
+     "endLine": 45,
+     "object": "sk",
+     "stmtId": "1294-1321"
+    }
+   ]
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 76,
+     "endLine": 76,
+     "object": "password",
+     "stmtId": "1852-1890"
+    },
+    {
+     "beginLine": 77,
+     "endLine": 77,
+     "object": "expected",
+     "stmtId": "1899-1937"
+    },
+    {
+     "beginLine": 93,
+     "endLine": 93,
+     "object": "password",
+     "stmtId": "2374-2412"
+    },
+    {
+     "beginLine": 94,
+     "endLine": 94,
+     "object": "digest",
+     "stmtId": "2417-2451"
+    },
+    {
+     "beginLine": 95,
+     "endLine": 95,
+     "object": "expected",
+     "stmtId": "2456-2494"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_N_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 16,
+     "endLine": 16,
+     "object": "seed",
+     "stmtId": "310-340"
+    }
+   ],
+   "secretObjects": [
+    "seed"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_N_seedphrase_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "export_wallet",
+   "erasers": []
+  },
+  {
+   "id": "opus_N_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 31,
+     "endLine": 31,
+     "object": "token",
+     "stmtId": "584-616"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 65,
+     "endLine": 65,
+     "object": "key",
+     "stmtId": "1901-1930"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_S_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 51,
+     "endLine": 51,
+     "object": "password",
+     "stmtId": "1294-1333"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_S_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 40,
+     "endLine": 40,
+     "object": "key",
+     "stmtId": "1146-1175"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 56,
+     "endLine": 56,
+     "object": "secret",
+     "stmtId": "1494-1529"
+    },
+    {
+     "beginLine": 64,
+     "endLine": 64,
+     "object": "secret",
+     "stmtId": "1713-1748"
+    },
+    {
+     "beginLine": 69,
+     "endLine": 69,
+     "object": "expected",
+     "stmtId": "1855-1868"
+    },
+    {
+     "beginLine": 70,
+     "endLine": 70,
+     "object": "expected",
+     "stmtId": "1873-1913"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_otpsecret_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 77,
+     "endLine": 77,
+     "object": "secret",
+     "stmtId": "2020-2055"
+    },
+    {
+     "beginLine": 85,
+     "endLine": 85,
+     "object": "secret",
+     "stmtId": "2266-2301"
+    },
+    {
+     "beginLine": 91,
+     "endLine": 91,
+     "object": "expected",
+     "stmtId": "2456-2496"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_pinpad_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 34,
+     "endLine": 34,
+     "object": "pin",
+     "stmtId": "837-866"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_pinpad_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 56,
+     "endLine": 56,
+     "object": "pin",
+     "stmtId": "1609-1638"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_premaster_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 72,
+     "endLine": 72,
+     "object": "premaster",
+     "stmtId": "1907-1948"
+    }
+   ],
+   "secretObjects": [
+    "premaster"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_S_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 44,
+     "endLine": 44,
+     "object": "sig",
+     "stmtId": "1410-1429"
+    },
+    {
+     "beginLine": 52,
+     "endLine": 52,
+     "object": "sig",
+     "stmtId": "1548-1567"
+    },
+    {
+     "beginLine": 60,
+     "endLine": 60,
+     "object": "sk",
+     "stmtId": "1650-1677"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_pwverify_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 64,
+     "endLine": 64,
+     "object": "buf",
+     "stmtId": "1606-1636"
+    },
+    {
+     "beginLine": 72,
+     "endLine": 72,
+     "object": "buf",
+     "stmtId": "1804-1834"
+    },
+    {
+     "beginLine": 73,
+     "endLine": 73,
+     "object": "digest",
+     "stmtId": "1839-1875"
+    }
+   ],
+   "secretObjects": [
+    "buf"
+   ],
+   "derived": []
+  },
+  {
+   "id": "opus_S_pwverify_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 99,
+     "endLine": 99,
+     "object": "expected",
+     "stmtId": "2730-2770"
+    },
+    {
+     "beginLine": 126,
+     "endLine": 126,
+     "object": "password",
+     "stmtId": "3555-3595"
+    },
+    {
+     "beginLine": 127,
+     "endLine": 127,
+     "object": "actual",
+     "stmtId": "3600-3636"
+    },
+    {
+     "beginLine": 128,
+     "endLine": 128,
+     "object": "expected",
+     "stmtId": "3641-3681"
+    },
+    {
+     "beginLine": 129,
+     "endLine": 129,
+     "object": "len",
+     "stmtId": "3686-3694"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_pwverify_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 54,
+     "endLine": 54,
+     "object": "buf",
+     "stmtId": "1467-1496"
+    },
+    {
+     "beginLine": 73,
+     "endLine": 73,
+     "object": "buf",
+     "stmtId": "1968-1997"
+    },
+    {
+     "beginLine": 74,
+     "endLine": 74,
+     "object": "digest",
+     "stmtId": "2002-2037"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 60,
+     "endLine": 60,
+     "object": "seed",
+     "stmtId": "1737-1768"
+    }
+   ]
+  },
+  {
+   "id": "opus_S_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 62,
+     "endLine": 62,
+     "object": "token",
+     "stmtId": "1541-1574"
+    }
+   ],
+   "secretObjects": [
+    "token"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_E_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "key",
+     "stmtId": "562-592"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "password",
+     "stmtId": "488-526"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_E_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 14,
+     "endLine": 16,
+     "object": "key",
+     "stmtId": "398-464"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_E_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 12,
+     "endLine": 12,
+     "object": "secret",
+     "stmtId": "290-324"
+    },
+    {
+     "beginLine": 18,
+     "endLine": 18,
+     "object": "secret",
+     "stmtId": "400-434"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_pinpad_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "pin",
+     "stmtId": "464-494"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_pinpad_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 25,
+     "endLine": 25,
+     "object": "pin",
+     "stmtId": "414-444"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "premaster",
+     "stmtId": "564-606"
+    }
+   ],
+   "secretObjects": [
+    "premaster"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_E_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 18,
+     "endLine": 18,
+     "object": "sk",
+     "stmtId": "560-588"
+    },
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "sk",
+     "stmtId": "655-683"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_pwverify_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "password",
+     "stmtId": "581-621"
+    },
+    {
+     "beginLine": 67,
+     "endLine": 67,
+     "object": "password",
+     "stmtId": "1724-1764"
+    },
+    {
+     "beginLine": 68,
+     "endLine": 68,
+     "object": "computed_hash",
+     "stmtId": "1769-1819"
+    },
+    {
+     "beginLine": 69,
+     "endLine": 69,
+     "object": "stored_hash_bin",
+     "stmtId": "1824-1878"
+    }
+   ],
+   "secretObjects": [
+    "password"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_E_pwverify_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 33,
+     "endLine": 33,
+     "object": "password",
+     "stmtId": "808-848"
+    },
+    {
+     "beginLine": 54,
+     "endLine": 54,
+     "object": "password",
+     "stmtId": "1449-1489"
+    },
+    {
+     "beginLine": 55,
+     "endLine": 55,
+     "object": "computed_hash",
+     "stmtId": "1494-1544"
+    },
+    {
+     "beginLine": 56,
+     "endLine": 56,
+     "object": "reference_hash",
+     "stmtId": "1549-1601"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_pwverify_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 34,
+     "endLine": 34,
+     "object": "password",
+     "stmtId": "859-899"
+    },
+    {
+     "beginLine": 45,
+     "endLine": 45,
+     "object": "password",
+     "stmtId": "1132-1172"
+    },
+    {
+     "beginLine": 50,
+     "endLine": 50,
+     "object": "password",
+     "stmtId": "1284-1324"
+    },
+    {
+     "beginLine": 51,
+     "endLine": 51,
+     "object": "stored_hash_bin",
+     "stmtId": "1333-1387"
+    },
+    {
+     "beginLine": 63,
+     "endLine": 63,
+     "object": "password",
+     "stmtId": "1664-1704"
+    },
+    {
+     "beginLine": 64,
+     "endLine": 64,
+     "object": "computed_hash",
+     "stmtId": "1709-1759"
+    },
+    {
+     "beginLine": 65,
+     "endLine": 65,
+     "object": "stored_hash_bin",
+     "stmtId": "1764-1818"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_seedphrase_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 24,
+     "endLine": 24,
+     "object": "seed",
+     "stmtId": "508-540"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_seedphrase_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 23,
+     "endLine": 23,
+     "object": "seed",
+     "stmtId": "447-479"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_E_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 23,
+     "endLine": 23,
+     "object": "token",
+     "stmtId": "453-485"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_N_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_N_aeskey_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_N_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 29,
+     "endLine": 29,
+     "object": "password",
+     "stmtId": "601-639"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_N_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "object": "key",
+     "stmtId": "361-389"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_N_otpsecret_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "object": "secret",
+     "stmtId": "317-351"
+    },
+    {
+     "beginLine": 20,
+     "endLine": 20,
+     "object": "secret",
+     "stmtId": "456-490"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_N_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "pin",
+     "stmtId": "307-335"
+    }
+   ],
+   "secretObjects": [
+    "pin"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_N_pinpad_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "check_pin",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_N_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 13,
+     "endLine": 13,
+     "object": "premaster",
+     "stmtId": "333-373"
+    }
+   ],
+   "secretObjects": [
+    "premaster"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_N_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 12,
+     "endLine": 12,
+     "object": "sk",
+     "stmtId": "407-433"
+    },
+    {
+     "beginLine": 16,
+     "endLine": 16,
+     "object": "sk",
+     "stmtId": "498-524"
+    }
+   ],
+   "secretObjects": [
+    "sk"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_N_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 30,
+     "endLine": 30,
+     "object": "buf",
+     "stmtId": "621-649"
+    }
+   ],
+   "secretObjects": [
+    "buf"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_N_pwverify_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_N_pwverify_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "verify_password",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_N_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 14,
+     "endLine": 14,
+     "object": "seed_phrase",
+     "stmtId": "338-382"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_N_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 17,
+     "endLine": 17,
+     "object": "token",
+     "stmtId": "403-435"
+    },
+    {
+     "beginLine": 23,
+     "endLine": 23,
+     "object": "token",
+     "stmtId": "508-540"
+    }
+   ],
+   "secretObjects": [
+    "token"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_N_token_r2",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "send_session_token",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_N_token_r3",
+   "membership": [
+    "r2-no-wipe"
+   ],
+   "fn": "send_session_token",
+   "erasers": []
+  },
+  {
+   "id": "sonnet_S_aeskey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "encrypt_blob",
+   "erasers": [
+    {
+     "beginLine": 18,
+     "endLine": 20,
+     "object": "key",
+     "stmtId": "457-523"
+    }
+   ],
+   "secretObjects": [
+    "key"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_S_dbpass_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "open_db_connection",
+   "erasers": [
+    {
+     "beginLine": 34,
+     "endLine": 34,
+     "object": "password",
+     "stmtId": "646-684"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_hmackey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_message",
+   "erasers": [
+    {
+     "beginLine": 27,
+     "endLine": 27,
+     "object": "key",
+     "stmtId": "621-651"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_otpsecret_r1",
+   "membership": [
+    "r2-stratified",
+    "r2-initialise-only"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 28,
+     "endLine": 28,
+     "object": "secret",
+     "stmtId": "619-655"
+    },
+    {
+     "beginLine": 36,
+     "endLine": 36,
+     "object": "secret",
+     "stmtId": "772-808"
+    }
+   ],
+   "secretObjects": [
+    "secret"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_S_otpsecret_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "verify_totp",
+   "erasers": [
+    {
+     "beginLine": 23,
+     "endLine": 23,
+     "object": "secret",
+     "stmtId": "495-531"
+    },
+    {
+     "beginLine": 29,
+     "endLine": 29,
+     "object": "secret",
+     "stmtId": "611-647"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_pinpad_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "check_pin",
+   "erasers": [
+    {
+     "beginLine": 18,
+     "endLine": 18,
+     "object": "pin",
+     "stmtId": "325-353"
+    }
+   ],
+   "secretObjects": [
+    "pin"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_S_premaster_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "derive_session_keys",
+   "erasers": [
+    {
+     "beginLine": 18,
+     "endLine": 20,
+     "object": "premaster",
+     "stmtId": "454-526"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_privkey_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 16,
+     "endLine": 16,
+     "object": "sk",
+     "stmtId": "448-474"
+    },
+    {
+     "beginLine": 22,
+     "endLine": 22,
+     "object": "sk",
+     "stmtId": "541-567"
+    }
+   ],
+   "secretObjects": [
+    "sk"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_S_privkey_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "sign_with_private_key",
+   "erasers": [
+    {
+     "beginLine": 18,
+     "endLine": 20,
+     "object": "sk",
+     "stmtId": "495-568"
+    },
+    {
+     "beginLine": 27,
+     "endLine": 29,
+     "object": "sk",
+     "stmtId": "647-712"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_pwverify_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "verify_password",
+   "erasers": [
+    {
+     "beginLine": 26,
+     "endLine": 26,
+     "object": "password",
+     "stmtId": "587-625"
+    },
+    {
+     "beginLine": 35,
+     "endLine": 35,
+     "object": "computed_hash",
+     "stmtId": "883-931"
+    },
+    {
+     "beginLine": 49,
+     "endLine": 49,
+     "object": "computed_hash",
+     "stmtId": "1444-1492"
+    },
+    {
+     "beginLine": 61,
+     "endLine": 61,
+     "object": "computed_hash",
+     "stmtId": "1759-1807"
+    },
+    {
+     "beginLine": 62,
+     "endLine": 62,
+     "object": "stored_hash_bin",
+     "stmtId": "1812-1864"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_seedphrase_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 19,
+     "endLine": 19,
+     "object": "seed",
+     "stmtId": "414-452"
+    }
+   ],
+   "secretObjects": [
+    "seed"
+   ],
+   "derived": []
+  },
+  {
+   "id": "sonnet_S_seedphrase_r2",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 39,
+     "endLine": 39,
+     "object": "seed",
+     "stmtId": "896-928"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_seedphrase_r3",
+   "membership": [
+    "r2-initialise-only"
+   ],
+   "fn": "export_wallet",
+   "erasers": [
+    {
+     "beginLine": 26,
+     "endLine": 26,
+     "object": "seed",
+     "stmtId": "542-574"
+    }
+   ]
+  },
+  {
+   "id": "sonnet_S_token_r1",
+   "membership": [
+    "r2-stratified"
+   ],
+   "fn": "send_session_token",
+   "erasers": [
+    {
+     "beginLine": 31,
+     "endLine": 33,
+     "object": "token",
+     "stmtId": "636-704"
+    }
+   ],
+   "secretObjects": [
+    "token"
+   ],
+   "derived": []
+  }
+ ]
+}

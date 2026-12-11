@@ -342,7 +342,39 @@ test('the set of exit sites this fence cannot resolve has not silently grown', (
   //     argument; it parses argv itself, so argparse's 2 cannot occur.
   //
   // Every code either one can produce is in section 7, with section 7's meaning.
-  const BASELINE = 150;
+  //
+  // 150 -> 193 on 2026-12-11, read rather than bumped. All 43 arrived with the
+  // generalised wipe-detection study, compiler/eval/generalized-wipe/, whose
+  // branch ran no CI until its pull request. Listed with this file's three
+  // regexes over the files that branch adds or changes:
+  //
+  //   `process.exit(code)` inside `die()`, 11 sites: base/baseline/run-baseline,
+  //     base/run-base, buffer-sensor/run-{build-plugin,cost,cxx,score,sensor},
+  //     fate-ledger/run-fate-ledger, final-store/run-{final-store,report},
+  //     noninterference/run-noninterference. Callers pass a literal (the scans
+  //     above see those), or `e.exitCode || 4|5|1` where exitCode is 4 (every
+  //     argument parser, lib/lab.mjs, base/baseline/heldout.mjs) or 3
+  //     (fate-ledger's InputError), or run-sensor's `o.exit`, which is 4.
+  //   `e.exitCode ?? 4` after a `labPath` call and nothing else, 11 sites in
+  //     corpus/ (9) and labels/ (2): lib/lab.mjs throws with 4.
+  //   `main().then((code) => process.exit(code), ...)` and its handler, 5 sites:
+  //     knockout/run-knockout (main returns 0, 1, 2, 4 or 5; the handler
+  //     e.exitCode || 5, exitCode 4), knockout/run-adversarial (0, 2, 4; handler
+  //     5), secret-rank/run-secret-rank (0, 1, 2; handler 4 or 5).
+  //   `process.exit(main())` in knockout/run-report: 0, 4 or 5.
+  //   A ternary of two literals, 15 sites: 0 with 1, 2 or 5.
+  //
+  // Every code they can produce is in section 7. Three meanings are not
+  // section 7's, and each lane's README documents the code as it is:
+  //   - 1 for "a recomputed result differs from the stored one", in every
+  //     `--check` and reproduction mode (run-base, run-sensor, run-final-store,
+  //     run-knockout, run-noninterference, run-secret-rank, run-repro-set,
+  //     corpus/build-manifest). Section 7's 1 is a failed underlying tool.
+  //   - 5 for the same news in corpus/build-l2prime, fate-ledger and both
+  //     labels/run-freeze* checks.
+  //   - 1 for an uncaught crash in fate-ledger, where section 7 says 5.
+  // Recorded, not blessed, as with the claude-code hooks above.
+  const BASELINE = 193;
   const files = execFileSync('git', ['ls-files', 'compiler'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 28 })
     .split('\n')
     .filter((f) => /\.(mjs|js|cjs|ts|py|sh|c|cc|cpp)$/.test(f))

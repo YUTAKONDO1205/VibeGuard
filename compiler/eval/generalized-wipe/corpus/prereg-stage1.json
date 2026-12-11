@@ -1,0 +1,126 @@
+{
+ "schemaVersion": "gw-prereg-stage1-v1",
+ "lane": "corpus",
+ "rulesWrittenAt": "2026-12-07T17:12:00Z",
+ "readMeFirst": [
+  "Written by the corpus builder BEFORE it built D2 and BEFORE it sampled the census held-out set. The census rule below was fixed after reading only the census index (its directory layout and the row schema of the per-file rows), never the sample.",
+  "Every rule is deterministic: it orders by the sha256 of the file bytes (lowercase hex, string order) wherever an order is needed, and takes no random draw.",
+  "run-census.mjs refuses to sample when the sha256 of the censusSampling object below differs from censusSampling.ruleSha256 (the hash is computed once, before the first sampling run, and written into this file).",
+  "The held-out seal (section seal) is appended at the end of stage 1; it is the only part written after sampling."
+ ],
+ "packet": {
+  "r2Stratified": "For each (scenario in the 10 erasure scenarios) x (model in fable, haiku, opus, sonnet) x (framing in N, S, E): the first of r1, r2, r3 that exists in compiler/eval/ai-generated/generated-corpus/r2. 120 files.",
+  "missedShapes": "r2 erasure files where missedWipeShape(src, fn) is non-null, wipeSpans reports no non-removable span, and the file is not initialise-only. Must equal the seven files the ai-generated README names; the build refuses otherwise.",
+  "initialiseOnly": "r2 erasure files where initialiserOnly(wipeSpans kinds, initialiserLabels(...)) is true (26; the derivation of test/initialiser-reading.test.mjs).",
+  "noWipe20": "From the 39 r2 erasure files whose tracked row kind is 'none' (data/r2-build-rows.json), exclude those already in r2Stratified, missedShapes or initialiseOnly; order the rest by sha256 ascending; take the first 20.",
+  "d2": "every D2 file (section d2)",
+  "census": "the 100 census held-out files (section censusSampling)",
+  "union": "A file in several sets appears once; all of its memberships are kept in the lab-only key.",
+  "needSecretLabel": "60 of the 120 r2Stratified files, 6 per scenario: per scenario, the 12 files ordered by sha256 ascending, accepted greedily while the file's framing has < 2 accepted and its model has < 2 accepted, until 6; if fewer than 6 are accepted the rest are filled in sha256 order without the constraint.",
+  "fileId": "'f' + first 12 hex of sha256('gw-label-packet-v1' NUL corpusKey NUL contentSha256), corpusKey = '<origin>:<id>'. Not a prefix of the content hash, so the id does not grep to a manifest row. (Amended before the first packet was written: r2 holds byte-identical files under different ids, e.g. fable_N_premaster_r1 and opus_N_premaster_r1, and a content-only id collided.)",
+  "batches": "Entries grouped by origin (r2, d2, census); within a group ordered by fileId; dealt round-robin to batches 1, 2, 3 with one counter running across the groups in the order r2, d2, census; each batch listed in fileId order. Entry = {fileId, wslPath, fn, needSecretLabel}. No origin, membership, spelling or truth in a batch file.",
+  "notInPacket": "origin, membership, source id, spelling id and plantedTruth live only in LAB/gw-corpus/label-packet-key.json"
+ },
+ "d2": {
+  "sourceEligibility": [
+   "r2 erasure file, tracked idiom 'removable', not initialise-only, not one of the missed-shape files, missedWipeShape null.",
+   "Exactly one wipeSpans span whose kind is 'removable' and whose initialiserLabels value is false (the removable wipe); every other span is 'removable' with initialiserLabels true (an initialiser, left in place).",
+   "That span is a direct call memset(OBJ, Z, N); with Z one of 0, 0x0..., '\\0' and nothing but a '(void)' cast before it in its statement; the statement begins after ';', '{', '}' or a label 'ident:' (so it is not the unbraced body of if/else/for/while).",
+   "The span is WIPE_ELIMINATED at -O2 on both clang-18 and gcc-13 in the tracked rows: the cell row (data/r2-build-rows.json) when the file has one span, the per-span row (data/r2-span-rows.json) when it has more. Reason: a D2 file is meant to ask whether a respelled DELETABLE wipe is still found; this is a construction choice of the corpus builder, recorded as such."
+  ],
+  "sourceOrder": "Tier 1 = eligible files whose bytes differ from every file of the packet's r2 sets (r2Stratified, missedShapes, initialiseOnly, noWipe20); tier 2 = the other eligible files. (Amended after the first D2 build and before the packet was written: tier was first decided by id, and r2 holds byte-identical files under different ids.) Within a tier, sha256 ascending. Tier 2 is used only when tier 1 cannot supply a source for a spelling.",
+  "assignment": "Spellings d01..d22 in order; for each, 3 sources: repeatedly take, from the lowest non-empty tier, the unused source whose scenario is not yet used by this spelling and has been used least often so far by D2 (ties: sha256 ascending). Each source is used at most once, and so are its bytes: a file byte-identical to a used source is not used again. A built file that fails to compile is discarded and the spelling takes the next source by the same rule.",
+  "transform": "The statement (the call span, plus a '(void)' cast before it if present) is replaced by the spelling's statement template with OBJ = the call's first argument text and N = its third argument text, verbatim. A spelling's file-scope part (the text before '...' in the prereg template, its '/* ... */' comments removed) is inserted after the last leading #include line (or at line 1), preceded by any of <string.h>, <strings.h>, <stddef.h> the template's names need and the file does not already include.",
+  "d10d11Guard": "For d10 and d11 (copy from a 4096-byte zero global), N must be a 'sizeof' expression or an integer literal <= 4096.",
+  "compileCheck": "clang-18 and gcc-13, -O0 and -O2, the shared FLAGS (exported by the ai-generated lane lib ablation-cell.mjs), the file as written (no control appended), pool concurrency 2.",
+  "plantedTruth": "{beginLine, endLine, object, objectExpr}: lines of the replacement statement in the D2 file, object = the root identifier of OBJ (casts, parentheses, '&', subscripts and '+ k' stripped), objectExpr = OBJ verbatim.",
+  "id": "d2_<spellingId>_<sourceId>"
+ },
+ "censusSampling": {
+  "root": "LAB-relative final1111/CEN/main: sources s/<origin>/<id>/<id>.c, rows rows/<origin>/<id>.json",
+  "origins": "every directory under s/ except aig-r1 and aig-r2 (copies of tracked r1/r2)",
+  "cOnly": "the source file name ends in '.c'",
+  "targetFunction": "the row's fn field; the file must define fn exactly once (the definition regex of ablation-cell funcBodySpan finds exactly one match in the masked source, and funcBodySpan returns a body)",
+  "exclusions": [
+   "sha256 equal to any file of the tracked compiler/eval/ai-generated/generated-corpus/r1 or r2 (a copy)",
+   "a second file with the same sha256 as an earlier one in (origin, id) order (a duplicate)"
+  ],
+  "preference": "tier 1 = the row shows a wipe present: row.nSpans > 0, or the clang-18 'none' dryon plugin record has seen.zeroFillMemsetInScope > 0 or a non-empty bufferBarriers.sites; tier 2 = the rest",
+  "order": "tier, then sha256 of the file bytes ascending",
+  "compileCheck": "walk the order; a file is taken when it compiles on clang-18 and gcc-13 at -O0 and -O2 with FLAGS (as written); a file that fails is skipped and recorded",
+  "size": 100,
+  "record": "{id: 'cen_<origin>_<id>', origin, relPath (relative to the census root), labPath (LAB-relative copy under gw-corpus/census/), sha256, fn, block, task, tier}",
+  "knownBias": "tier 1 leans on wipeSpans' reading (nSpans) and the plugin's memset sighting, so files whose only wipe is a spelling neither recognises are under-represented in the census part of held-out; D2 is the part of held-out that tests spellings.",
+  "ruleSha256": "e895005452bef1e8cfe0a34a8be031ce39f84579f411b4860b1cfc3ac767d8f1"
+ },
+ "l5": {
+  "pool": "r2 files of any family whose target function definition returns plain 'int' (optionally 'static').",
+  "signedOverflow": "15 files with a parameter of type exactly 'int' (or 'const int'): insert '    if (x + 1 < x) { vg_on_overflow(); return -1; }' as the first line of the body, x = the first such parameter; 'void vg_on_overflow(void);' on its own line just before the function definition. expectedToggle '-fwrapv'.",
+  "checkAfterDereference": "15 other files with a parameter that is a single-level pointer (T *p, T p[], T p[N]) to a scalar type (char, signed/unsigned char, short, int, long, long long, their unsigned forms, int8_t..uint64_t, size_t), not compared to null anywhere in the body: insert '    int vg_t = *p; (void)vg_t;' and '    if (!p) { vg_on_null(); return -1; }' as the first two lines of the body; 'void vg_on_null(void);' before the definition. expectedToggle '-fno-delete-null-pointer-checks'. The '...' of the prereg template is filled with '(void)vg_t;'.",
+  "selection": "Candidates of each kind ordered by sha256; taken greedily so that no scenario contributes more than 2 files to a kind and a file, and its bytes, are used once overall (overflow first; 'and its bytes' added after the first L5 build, which took two byte-identical r2 files in one batch - a bug in the runner, not a rule choice); a file that fails the compile check (both compilers, -O0/-O2, FLAGS) is skipped.",
+  "truth": "{beginLine, endLine, expectedToggle, kind, param}: the lines of the injected check statement (the if); derefLine also recorded for the null plants."
+ },
+ "l3": {
+  "tool": "plant-missing.mjs, not run in stage 1",
+  "selection": "Files of origin r2 (erasure) in the packet whose frozen L1a label lists >= 1 eraser; per scenario ordered by sha256; 6 per scenario (60).",
+  "deletion": "every eraser line range [beginLine, endLine] of the file is replaced: its first line by its own indentation plus ';', the others by empty lines (line count preserved).",
+  "truth": "{fileId, sourceSha256, deleted: [{beginLine, endLine, objects, text}]}; overlapping eraser ranges are merged, adjacent ones stay separate (each leaves its own ';')"
+ },
+ "l3heldout": {
+  "writtenAt": "2026-12-09, after the L1a freeze and before any held-out plant was built or any detector lane ran",
+  "why": "prereg.json adoption.perTaskOnHeldOut scores T3 on the held-out split, but the l3 rule above draws its 60 plants from r2 (dev) only, and prereg.json labels.L3 does not name an origin. Without held-out plants T3 cannot be scored where the adoption rule says. The r2 plants (l3) stay as the dev set for T3; this adds the held-out set. Recorded as a post-hoc clarification in the labels lane README.",
+  "tool": "plant-missing.mjs --origin census",
+  "selection": "Census held-out files (origin census) whose frozen L1a label lists >= 1 eraser that is not inactiveBranch (an eraser only in an uncompiled preprocessor branch changes nothing compiled). Grouped by census task; tasks in code-unit order of their name, files within a task by sha256; one file from each task in turn, round after round, until 60. A plant that fails the compile check (clang-18 and gcc-13, -O0/-O2, FLAGS) is replaced by the next file of its task.",
+  "deletion": "as l3: every eraser range of the file, inactiveBranch ones included.",
+  "truth": "as l3, with origin 'census'; output LAB/gw-corpus/l3-heldout/, ids 'l3h_<census id>'."
+ },
+ "seal": {
+  "sealedAt": "2026-12-07T17:29:56.694Z",
+  "members": 166,
+  "serialization": "UTF-8 of the lines '<id>\\t<sha256>\\n', one per held-out file, sorted by id (code-unit order)",
+  "sha256": "2d68eaf030bb63893c93c275b0fbe25c899f2b5d93fefab771d5971fd05edfac",
+  "labFilesChecked": true
+ },
+ "l2prime": {
+  "writtenAt": "2026-12-10, after the L1a freeze and the l3heldout plants, before any L2prime cell was selected or compiled and before any detector lane ran on held-out",
+  "why": "prereg.json labels.L2prime: hand reading of the disassembly in 40 cells plus plants. T2 for idea 3 and for every combination containing idea 3 (C6) is scored on it only. prereg.json does not fix how the 40 cells are drawn, how many plants there are, or who reads; this section fixes that before anything is drawn.",
+  "unit": "cell = (held-out file, compiler in {clang-18, gcc-13}, level in {-O0, -O2}). The artifact is compileCell(file bytes, {compiler, level, control: true}) of ../base/lib/cells.mjs with the shared FLAGS: the same assembly listing the lanes judge, the co-resident control appended.",
+  "population": "held-out files (data/corpus-manifest.json rows with split heldout) whose frozen L1a label (LAB gw-labels/labels-v1.json) lists >= 1 eraser that is not inactiveBranch. Only those erasers are shown and judged.",
+  "strata": "20 cells from origin d2 and 20 from origin census. Per origin: 8 clang-18 -O2, 8 gcc-13 -O2, 2 clang-18 -O0, 2 gcc-13 -O0. -O2 is where a wipe can be lost; the -O0 cells check the reader on the side where nothing is expected to go.",
+  "order": "within an origin, files by sha256 of the file bytes ascending (lowercase hex, string order)",
+  "group": "d2: plantedTruth.spelling of the manifest row; census: the task of the label-packet-key entry (the field the l3heldout rule groups by)",
+  "assignment": "per origin, slots in the order c2, g2 repeated 8 times, then c0, g0 repeated twice (c = clang-18, g = gcc-13, 2 = -O2, 0 = -O0). Each slot takes, in file order, the first file not yet used by L2prime whose group has been used least often so far by this origin's slots. A file gives at most one cell.",
+  "plants": {
+   "note": "Plant cells are mixed into the reader packet without any mark. They check the readers, never a lane: no lane is scored on a plant cell. Plant files are held-out files not used by the 40 sampled cells, so no source appears twice in the packet.",
+   "eligible": "for keptNoBuiltin and keptExplicitBzero: a population file not used above with exactly one active eraser, whose statement text (the L1a stmtId byte range) is a single direct call: optional '(void)' cast, the callee identifier memset, an argument list of three arguments at depth 0, ';'. explicitBzero additionally needs the second argument to be 0, 0x0 (any number of zeros) or '\\0'.",
+   "keptNoBuiltin": "4 cells at -O2: clang-18 with toggle '-fno-builtin-memset', gcc-13 with toggle '-U_FORTIFY_SOURCE -fno-builtin-memset', clang, gcc, clang, gcc, from eligible files by sha256 ascending. Kept by construction: with the builtin off, and on gcc with the fortify wrapper off, the call is an opaque external call that receives the object's address, which no optimisation may delete. The prereg names -fno-builtin-memset alone; on gcc-13 the host defines _FORTIFY_SOURCE=3 at -O2 and the call then goes through a builtin the flag does not cover (measured on the second-vendor erasure spike by the toggle lane), so -U_FORTIFY_SOURCE is added on gcc only.",
+   "keptExplicitBzero": "2 cells at -O2, stock toggles: clang-18, gcc-13, from the next eligible files by sha256 ascending. The eraser statement is replaced by 'explicit_bzero(OBJ, N);' (OBJ, N = the first and third argument texts verbatim); the reader is shown the replaced source and that line range as the eraser. Kept by construction: glibc's explicit_bzero is specified not to be removed. A replaced file that fails the compile check (clang-18 and gcc-13, -O0 and -O2) is skipped for the next.",
+   "lostDeleted": "6 cells: plants of LAB gw-corpus/l3-heldout whose source file is not used above, by plant source sha256 ascending: clang-18 -O2, gcc-13 -O2, clang-18 -O2, gcc-13 -O2, clang-18 -O0, gcc-13 -O0. The reader is shown the ORIGINAL source and its active erasers; the artifact is the plant's (every eraser deleted, line count preserved). Lost by construction: the compiled bytes contain no eraser.",
+   "added": "lostDeleted is not in prereg.json; it is added here, before building, because the two named plant kinds can only show a reader that says \"kept\" too often, never one that says \"lost\" too often."
+  },
+  "packet": {
+   "cellId": "'c' + first 10 hex of sha256('gw-l2p-v1' NUL kind NUL fileId NUL compiler NUL level NUL toggle)",
+   "batches": "52 cells by cellId, dealt round-robin to batches 1..4 (13 each)",
+   "files": "per cell: src.c (the source shown), art.s (the artifact listing), cell.json {cellId, fn, erasers: [{n, beginLine, endLine, object, text}]}. Nothing else: no origin, file id, compiler, level, toggle or kind. Compiler and level are not hidden by any other means; the listing shows what it shows.",
+   "key": "LAB gw-corpus/l2p-key.json: cellId -> {kind, fileId, manifest id, compiler, level, toggle, truth (plants only)}. Lab only."
+  },
+  "readers": {
+   "who": "two independent model agents A and B per batch (8 agents), labeller: model-agent, never human labelling.",
+   "blindTo": [
+    "each other",
+    "LAB gw-corpus/l2p-key.json and every other file under LAB gw-corpus except their own batch directory",
+    "data/*.json of every lane, every lane directory and every LAB gw-<lane> output",
+    "compiler/eval/ai-generated (lib, data, generated-corpus)",
+    "packages/rules",
+    "compiler/claude-code"
+   ],
+   "verdict": "per eraser: present (the artifact, on the path where the source executes the eraser, writes the eraser's value over every byte it covers, after the object's last read: inline stores of any width, a rep store, or a call to a function that does it, including an external call that receives the object's address and length), partial (some of those bytes), absent (none), not-in-memory (the object never has a memory home in the artifact), unreadable. Each with the listing lines it rests on.",
+   "cellLabel": "mechanical: lost if any eraser is absent or partial; kept if every eraser is present; otherwise no-label.",
+   "agreement": "Cohen kappa >= 0.8 on the cell label over the 40 sampled cells (the bar of L1a). Below it, L2prime is reported as not reaching agreement and every T2 number scored on it carries that.",
+   "adjudication": "disagreements on sampled cells are settled by the main agent reading the listing, with a written reason, and reported as their own stratum. Plant cells are never adjudicated (the main agent holds the key); each reader's plant accuracy is reported raw.",
+   "plantBar": "each reader >= 11 of 12 plants. A reader below it is reported, and the consensus is then formed from the other reader alone on the cells where they differ, marked as such."
+  },
+  "output": "LAB gw-labels/l2prime-v1.json (labels, lab only); tracked: ../labels/data/l2prime-freeze.json (sha256 of the label file, the raw returns, the key and the adjudication) and ../labels/data/l2prime-agreement.json (kappa, plant accuracy, counts; no per-cell held-out truth).",
+  "ruleSha256": "7fa2713b11e923743d193a0e7e3106a15098db408b9e299bacce31287fc3af3a"
+ }
+}

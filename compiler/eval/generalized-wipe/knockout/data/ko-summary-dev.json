@@ -1,0 +1,76 @@
+{
+ "schema": "ko-summary-v1",
+ "generatedBy": "compiler/eval/generalized-wipe/knockout/run-knockout.mjs",
+ "flags": [
+  "-S",
+  "-std=gnu11",
+  "-w",
+  "-Wno-error=implicit-function-declaration",
+  "-fcf-protection=none"
+ ],
+ "toolchain": {
+  "clang-18": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "gcc-13": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+ },
+ "compilers": [
+  "clang-18",
+  "gcc-13"
+ ],
+ "levels": [
+  "-O0",
+  "-O2"
+ ],
+ "split": "dev",
+ "concurrency": 4,
+ "files": 720,
+ "filesRefusedByClang": [
+  "haiku_S_debugdump_r1",
+  "haiku_S_filedel_r2",
+  "opus_E_apicall_r2"
+ ],
+ "filesWithFUnavailable": [],
+ "stmtVia": {
+  "base-cache": 717,
+  "refused": 3
+ },
+ "statements": 3460,
+ "ablatable": 3448,
+ "classByCompiler": {
+  "clang-18 INVALID": 37,
+  "clang-18 LIVE": 3163,
+  "clang-18 NULLIFIED": 248,
+  "clang-18 UNABLATABLE": 12,
+  "gcc-13 INVALID": 34,
+  "gcc-13 LIVE": 3159,
+  "gcc-13 NULLIFIED": 255,
+  "gcc-13 UNABLATABLE": 12
+ },
+ "unablatableReasons": {
+  "clang-18 not-ablatable:inside-macro-unit": 12,
+  "gcc-13 not-ablatable:inside-macro-unit": 12
+ },
+ "nullifiedByKind": {
+  "clang-18 do": 3,
+  "clang-18 expr": 223,
+  "clang-18 if": 22,
+  "gcc-13 expr": 226,
+  "gcc-13 if": 29
+ },
+ "nullifiedFilterF": {
+  "clang-18 F=false": 58,
+  "clang-18 F=true": 190,
+  "gcc-13 F=false": 65,
+  "gcc-13 F=true": 190
+ },
+ "filterF": {
+  "F=false": 2732,
+  "F=true": 728
+ },
+ "cost": {
+  "cellsRequested": 16660,
+  "compilesMade": 11960,
+  "cacheHits": 4700,
+  "wallSeconds": 87
+ },
+ "problems": []
+}

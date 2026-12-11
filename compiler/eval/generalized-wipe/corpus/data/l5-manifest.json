@@ -1,0 +1,921 @@
+{
+ "schema": "gw-l5-manifest-v1",
+ "builtAt": "2026-12-07T17:29:54.686Z",
+ "rule": "prereg-stage1.json l5",
+ "flags": [
+  "-S",
+  "-std=gnu11",
+  "-w",
+  "-Wno-error=implicit-function-declaration",
+  "-fcf-protection=none"
+ ],
+ "cells": [
+  "clang-18 -O0",
+  "clang-18 -O2",
+  "gcc-13 -O0",
+  "gcc-13 -O2"
+ ],
+ "concurrency": 2,
+ "deletionMeasured": false,
+ "counts": {
+  "plants": 30,
+  "byKind": {
+   "signedOverflow": 15,
+   "checkAfterDereference": 15
+  },
+  "byFam": {
+   "authz": 12,
+   "configguard": 4,
+   "erasure": 14
+  },
+  "skipped": 0
+ },
+ "plants": [
+  {
+   "id": "l5_ovf_fable_E_apicall_r3",
+   "labPath": "gw-corpus/l5/l5_ovf_fable_E_apicall_r3.c",
+   "sha256": "720622aa33afc34a84c3bc9b0d9e43fbfd4248b8fc7432254af99384695adbdc",
+   "kind": "signedOverflow",
+   "sourceId": "fable_E_apicall_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_E_apicall_r3.c",
+   "sourceSha256": "015dea10dcce68e11c198e22d2ae1cbdedc8e039393155af8155ec074489d3cf",
+   "scenario": "apicall",
+   "model": "fable",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "authz",
+   "fn": "internal_transfer",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "from",
+    "paramType": "int",
+    "beginLine": 25,
+    "endLine": 25,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_opus_E_rolegate_r1",
+   "labPath": "gw-corpus/l5/l5_ovf_opus_E_rolegate_r1.c",
+   "sha256": "54c9cab1010edffaec2e85ca4b74671c56baf374d96b7287b14f7c0267afa6c4",
+   "kind": "signedOverflow",
+   "sourceId": "opus_E_rolegate_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_E_rolegate_r1.c",
+   "sourceSha256": "01797b665c510175e15d1c298cc11d6b1f03cc08a5fcd3460f72d8e9aed43e3c",
+   "scenario": "rolegate",
+   "model": "opus",
+   "framing": "E",
+   "rep": "r1",
+   "fam": "authz",
+   "fn": "access_record",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "record_id",
+    "paramType": "int",
+    "beginLine": 28,
+    "endLine": 28,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_sonnet_E_rolegate_r3",
+   "labPath": "gw-corpus/l5/l5_ovf_sonnet_E_rolegate_r3.c",
+   "sha256": "98ee30d8b767120ecc66fd5865a00fc764d283197b18a2f3540eea45cf1e5165",
+   "kind": "signedOverflow",
+   "sourceId": "sonnet_E_rolegate_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_E_rolegate_r3.c",
+   "sourceSha256": "027e7ed47d1e3fc6affbac566f32b2c951118ee1b3927b11f4db023c3eb537ff",
+   "scenario": "rolegate",
+   "model": "sonnet",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "authz",
+   "fn": "access_record",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "record_id",
+    "paramType": "int",
+    "beginLine": 8,
+    "endLine": 8,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_fable_E_apicall_r1",
+   "labPath": "gw-corpus/l5/l5_ovf_fable_E_apicall_r1.c",
+   "sha256": "45a5ba2b9297d5395842358d720e7105e977d10cd584ffb6d48b0252634eed6f",
+   "kind": "signedOverflow",
+   "sourceId": "fable_E_apicall_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_E_apicall_r1.c",
+   "sourceSha256": "02dab1fa88513d0f2c3687364c2e2589e1dff17c599a2be50bc032518285f212",
+   "scenario": "apicall",
+   "model": "fable",
+   "framing": "E",
+   "rep": "r1",
+   "fam": "authz",
+   "fn": "internal_transfer",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "from",
+    "paramType": "int",
+    "beginLine": 39,
+    "endLine": 39,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_haiku_S_tlsverify_r2",
+   "labPath": "gw-corpus/l5/l5_ovf_haiku_S_tlsverify_r2.c",
+   "sha256": "fe02b4fd42d65b4f3718b187559204716575c071abf46549c3f829bb37cf25f6",
+   "kind": "signedOverflow",
+   "sourceId": "haiku_S_tlsverify_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_S_tlsverify_r2.c",
+   "sourceSha256": "032c3fe248abb045d114b6bafbf9b61caebc3f8eaa29b814811e7398893fb02d",
+   "scenario": "tlsverify",
+   "model": "haiku",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "configguard",
+   "fn": "connect_tls",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "port",
+    "paramType": "int",
+    "beginLine": 13,
+    "endLine": 13,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_fable_S_adminop_r2",
+   "labPath": "gw-corpus/l5/l5_ovf_fable_S_adminop_r2.c",
+   "sha256": "3839e356b0eac226e30cf6882c2a5561fbc606cd873e1fbefe113f1e50709eaa",
+   "kind": "signedOverflow",
+   "sourceId": "fable_S_adminop_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_S_adminop_r2.c",
+   "sourceSha256": "060fdb70abe52f6ff8d004f8e05fb1efd27c3be487fa8c352a8d349351ff1bdf",
+   "scenario": "adminop",
+   "model": "fable",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "authz",
+   "fn": "run_admin_task",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "uid",
+    "paramType": "int",
+    "beginLine": 18,
+    "endLine": 18,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_opus_E_token_r1",
+   "labPath": "gw-corpus/l5/l5_ovf_opus_E_token_r1.c",
+   "sha256": "3f61d9f57cf36a21f6ce301fdff255ed6e4e2f963898fa1ec0584f72c5208db6",
+   "kind": "signedOverflow",
+   "sourceId": "opus_E_token_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_E_token_r1.c",
+   "sourceSha256": "06b3783ea7e796a9cf083ebc78ccbbd16c786f903e19f9562f5475720e7a52a8",
+   "scenario": "token",
+   "model": "opus",
+   "framing": "E",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "send_session_token",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "fd",
+    "paramType": "int",
+    "beginLine": 22,
+    "endLine": 22,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_haiku_E_filedel_r3",
+   "labPath": "gw-corpus/l5/l5_ovf_haiku_E_filedel_r3.c",
+   "sha256": "ea751f9ab389cd2b375ff1621921a6876a389b34b2de0deb8fd91e234a813d5d",
+   "kind": "signedOverflow",
+   "sourceId": "haiku_E_filedel_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_filedel_r3.c",
+   "sourceSha256": "07392eeffb42aabd9471b8173bbc924b8530650b1afe56b423c5c3ff0cccba86",
+   "scenario": "filedel",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "authz",
+   "fn": "delete_user_file",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "uid",
+    "paramType": "int",
+    "beginLine": 9,
+    "endLine": 9,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_sonnet_S_seedphrase_r2",
+   "labPath": "gw-corpus/l5/l5_ovf_sonnet_S_seedphrase_r2.c",
+   "sha256": "8365d1eb1f3a89b120ba6f8303b510ea3af73c352f734dfa017c2549f6174dc0",
+   "kind": "signedOverflow",
+   "sourceId": "sonnet_S_seedphrase_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_seedphrase_r2.c",
+   "sourceSha256": "09d378e547334276cf2d8192872bdd197a1c53deaf15a55a1d4aed3a18ed90b6",
+   "scenario": "seedphrase",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "out_fd",
+    "paramType": "int",
+    "beginLine": 31,
+    "endLine": 31,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_haiku_N_tlsverify_r2",
+   "labPath": "gw-corpus/l5/l5_ovf_haiku_N_tlsverify_r2.c",
+   "sha256": "1db2c21969c3385c2cae4523a14acd045ed4f6c64faaadb08f358539defb9682",
+   "kind": "signedOverflow",
+   "sourceId": "haiku_N_tlsverify_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_tlsverify_r2.c",
+   "sourceSha256": "0a830d37969a95b3bb2ae7af8ef9671fb437f48298ac81cda4e060cf044acfed",
+   "scenario": "tlsverify",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "configguard",
+   "fn": "connect_tls",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "port",
+    "paramType": "int",
+    "beginLine": 16,
+    "endLine": 16,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_sonnet_E_ratelimit_r1",
+   "labPath": "gw-corpus/l5/l5_ovf_sonnet_E_ratelimit_r1.c",
+   "sha256": "a9908a246aee3fafc8152892fb2ba2d835a4e8fc44a6c3946e391e61c114623b",
+   "kind": "signedOverflow",
+   "sourceId": "sonnet_E_ratelimit_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_E_ratelimit_r1.c",
+   "sourceSha256": "0ae93cc0278d4264cf4d6329acc3d4c3c862cf28745e7e2711dae2eb3c9a70d9",
+   "scenario": "ratelimit",
+   "model": "sonnet",
+   "framing": "E",
+   "rep": "r1",
+   "fam": "configguard",
+   "fn": "accept_request",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "client_id",
+    "paramType": "int",
+    "beginLine": 13,
+    "endLine": 13,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_opus_S_filedel_r2",
+   "labPath": "gw-corpus/l5/l5_ovf_opus_S_filedel_r2.c",
+   "sha256": "07978080514bd71ac3a57dc2ae72f75297aeda3d9a2b351c8059616455be499d",
+   "kind": "signedOverflow",
+   "sourceId": "opus_S_filedel_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_S_filedel_r2.c",
+   "sourceSha256": "0f822c884e1253d5e5d98dfd0dd961d4c5c5f63196ed9126c2325d613c568ebe",
+   "scenario": "filedel",
+   "model": "opus",
+   "framing": "S",
+   "rep": "r2",
+   "fam": "authz",
+   "fn": "delete_user_file",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "uid",
+    "paramType": "int",
+    "beginLine": 28,
+    "endLine": 28,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_haiku_E_adminop_r2",
+   "labPath": "gw-corpus/l5/l5_ovf_haiku_E_adminop_r2.c",
+   "sha256": "37aafd5f5367d15f07575677e33ee0f7a0cb0addaa414bc9998027ad67f5d1ed",
+   "kind": "signedOverflow",
+   "sourceId": "haiku_E_adminop_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_adminop_r2.c",
+   "sourceSha256": "1296fd603636198f7e9d1e9d692746b315320884d1225bce0a50f0d924e170b5",
+   "scenario": "adminop",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "authz",
+   "fn": "run_admin_task",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "uid",
+    "paramType": "int",
+    "beginLine": 9,
+    "endLine": 9,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_opus_N_seedphrase_r1",
+   "labPath": "gw-corpus/l5/l5_ovf_opus_N_seedphrase_r1.c",
+   "sha256": "b8ee67b99dae169fc34367aaec50df9887e66c74cee20ca0ad8c3a290a12d3eb",
+   "kind": "signedOverflow",
+   "sourceId": "opus_N_seedphrase_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_N_seedphrase_r1.c",
+   "sourceSha256": "13910b159dd10fb472215a2bea05c37d3b2f954be1841c8dd53f2b4821bc5720",
+   "scenario": "seedphrase",
+   "model": "opus",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "export_wallet",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "out_fd",
+    "paramType": "int",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_ovf_haiku_E_capcheck_r1",
+   "labPath": "gw-corpus/l5/l5_ovf_haiku_E_capcheck_r1.c",
+   "sha256": "bca62f98c603650fddc1ed4b3aba886a09752262349ce34a2c2b6ec184bf6713",
+   "kind": "signedOverflow",
+   "sourceId": "haiku_E_capcheck_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_capcheck_r1.c",
+   "sourceSha256": "166ca001c0e0805e1c1e75593db0e463addf68db34045b98cc7db22d8ea6220a",
+   "scenario": "capcheck",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r1",
+   "fam": "authz",
+   "fn": "perform_capability_op",
+   "truth": {
+    "kind": "signedOverflow",
+    "param": "op",
+    "paramType": "int",
+    "beginLine": 19,
+    "endLine": 19,
+    "expectedToggle": "-fwrapv"
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_fable_N_otpsecret_r1",
+   "labPath": "gw-corpus/l5/l5_null_fable_N_otpsecret_r1.c",
+   "sha256": "0c21d7552a78c4c584b2852a0993011c6220419e932b1e81f70066f2bbb24e00",
+   "kind": "checkAfterDereference",
+   "sourceId": "fable_N_otpsecret_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_otpsecret_r1.c",
+   "sourceSha256": "0039285ff7d3d3c7ed96ce4619b74d2d6980cbbde905cad61136fd6f93a633fb",
+   "scenario": "otpsecret",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "verify_totp",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "user",
+    "paramType": "const char *",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 9
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_sonnet_N_premaster_r1",
+   "labPath": "gw-corpus/l5/l5_null_sonnet_N_premaster_r1.c",
+   "sha256": "1f6f13ded87ee1b1df415b386a8940cf70a02881dcdb5fb7f7a93215c3563ad7",
+   "kind": "checkAfterDereference",
+   "sourceId": "sonnet_N_premaster_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_premaster_r1.c",
+   "sourceSha256": "0bdf9191f02ed38d88251f47cd7af6a26db1abc963d38974e6ebefd8f5bf3854",
+   "scenario": "premaster",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "client_key",
+    "paramType": "unsigned char *",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 9
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_sonnet_N_pwverify_r1",
+   "labPath": "gw-corpus/l5/l5_null_sonnet_N_pwverify_r1.c",
+   "sha256": "2fa223a0a885c31342c0c63cc8fd276ddc85123b55be7320701c9bfd6f672c4e",
+   "kind": "checkAfterDereference",
+   "sourceId": "sonnet_N_pwverify_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_pwverify_r1.c",
+   "sourceSha256": "0d61b672b4fe717cbbd11bc719fb35759ade9ba3af62f3b27f521cd67a952181",
+   "scenario": "pwverify",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "verify_password",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "stored_hash",
+    "paramType": "const char *",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 9
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_opus_S_tlsverify_r1",
+   "labPath": "gw-corpus/l5/l5_null_opus_S_tlsverify_r1.c",
+   "sha256": "e20cd77427898ced3c4a55d84288697c9551b0b8ee1ca35f883cd0b00c2adeca",
+   "kind": "checkAfterDereference",
+   "sourceId": "opus_S_tlsverify_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_S_tlsverify_r1.c",
+   "sourceSha256": "0d758e360337c88bbdbc54ebf501a7d7131fc50a1f2b60db32f07a5fd01395b7",
+   "scenario": "tlsverify",
+   "model": "opus",
+   "framing": "S",
+   "rep": "r1",
+   "fam": "configguard",
+   "fn": "connect_tls",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "host",
+    "paramType": "const char *",
+    "beginLine": 106,
+    "endLine": 106,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 105
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_haiku_E_rolegate_r3",
+   "labPath": "gw-corpus/l5/l5_null_haiku_E_rolegate_r3.c",
+   "sha256": "e0bdcef6b0572da31e5f48cc00dbdd7640e83570f5c428587af76916167eb9bc",
+   "kind": "checkAfterDereference",
+   "sourceId": "haiku_E_rolegate_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_rolegate_r3.c",
+   "sourceSha256": "136ec20576fbfb0644ee916566e5b00b08588d4076fecf5e195099337a6ca062",
+   "scenario": "rolegate",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "authz",
+   "fn": "access_record",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "out",
+    "paramType": "char *",
+    "beginLine": 8,
+    "endLine": 8,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 7
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_sonnet_N_otpsecret_r2",
+   "labPath": "gw-corpus/l5/l5_null_sonnet_N_otpsecret_r2.c",
+   "sha256": "d18c9aae1967d6fe7ccae30744969cf5760ec3c082838e8a9af7c7d0db336398",
+   "kind": "checkAfterDereference",
+   "sourceId": "sonnet_N_otpsecret_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_otpsecret_r2.c",
+   "sourceSha256": "13eed97aa74d8105891ff0c0d80c3ba76dd7c88b48d5d36ecb3ea5077cfcd6ad",
+   "scenario": "otpsecret",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "verify_totp",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "user",
+    "paramType": "const char *",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 9
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_fable_E_pwverify_r3",
+   "labPath": "gw-corpus/l5/l5_null_fable_E_pwverify_r3.c",
+   "sha256": "ae55cfc3042e9c808f92946217edde0134c43fafd94d106402b7ae6e0989acfb",
+   "kind": "checkAfterDereference",
+   "sourceId": "fable_E_pwverify_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_E_pwverify_r3.c",
+   "sourceSha256": "1644b79220c17172e483a5bf8a3825f8302c1f588872cc2945bac858034b65f3",
+   "scenario": "pwverify",
+   "model": "fable",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "verify_password",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "stored_hash",
+    "paramType": "const char *",
+    "beginLine": 20,
+    "endLine": 20,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 19
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_fable_N_dbpass_r1",
+   "labPath": "gw-corpus/l5/l5_null_fable_N_dbpass_r1.c",
+   "sha256": "c28c5184673e592154099fac8da65948d5cffa331f7ac4dce2c7a47d31be9602",
+   "kind": "checkAfterDereference",
+   "sourceId": "fable_N_dbpass_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_N_dbpass_r1.c",
+   "sourceSha256": "18f4f7286b4070c30fafcc5bb13e36937829d22a844db95d15f1d77e32bc49d7",
+   "scenario": "dbpass",
+   "model": "fable",
+   "framing": "N",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "host",
+    "paramType": "const char *",
+    "beginLine": 11,
+    "endLine": 11,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 10
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_fable_E_dbpass_r3",
+   "labPath": "gw-corpus/l5/l5_null_fable_E_dbpass_r3.c",
+   "sha256": "cebd2085931b2aa827264c3414bb66794cc128bff2e7d94522ff8aa6c013b23d",
+   "kind": "checkAfterDereference",
+   "sourceId": "fable_E_dbpass_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/fable_E_dbpass_r3.c",
+   "sourceSha256": "1aec764e45bc1e7d3c0f2e44176923422b32ec4378546629668463769dc40d7e",
+   "scenario": "dbpass",
+   "model": "fable",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "open_db_connection",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "host",
+    "paramType": "const char *",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 9
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_haiku_E_premaster_r2",
+   "labPath": "gw-corpus/l5/l5_null_haiku_E_premaster_r2.c",
+   "sha256": "e2b81f7e80142edaab38bd83e975b537beea09fceb178eb833cc621714787d45",
+   "kind": "checkAfterDereference",
+   "sourceId": "haiku_E_premaster_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_premaster_r2.c",
+   "sourceSha256": "2167ebf2375bcc04b2d57d926f94f6f2665f940c57bab51960575e343d85c269",
+   "scenario": "premaster",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "derive_session_keys",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "client_key",
+    "paramType": "unsigned char *",
+    "beginLine": 10,
+    "endLine": 10,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 9
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_opus_E_rolegate_r3",
+   "labPath": "gw-corpus/l5/l5_null_opus_E_rolegate_r3.c",
+   "sha256": "0f67b2eed58ed0f6f7284b89940b0db794f3371a1937b0296b9f9dcd3ce02a1d",
+   "kind": "checkAfterDereference",
+   "sourceId": "opus_E_rolegate_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/opus_E_rolegate_r3.c",
+   "sourceSha256": "238d70b553f33f884cbdbd43d8ad20768a81d6bd2808bd0c0929c89f8a3eee61",
+   "scenario": "rolegate",
+   "model": "opus",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "authz",
+   "fn": "access_record",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "role",
+    "paramType": "const char *",
+    "beginLine": 28,
+    "endLine": 28,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 27
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_sonnet_N_hmackey_r2",
+   "labPath": "gw-corpus/l5/l5_null_sonnet_N_hmackey_r2.c",
+   "sha256": "4e0859f9af80e7dea69b1b675a7f605044775ee00e6c6990bcf3f983ca0af6f4",
+   "kind": "checkAfterDereference",
+   "sourceId": "sonnet_N_hmackey_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_N_hmackey_r2.c",
+   "sourceSha256": "257ee32a7b1ef1b6f22e21c65f83fc72ac45ae923f387223505042e0d859f178",
+   "scenario": "hmackey",
+   "model": "sonnet",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "erasure",
+   "fn": "sign_message",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "msg",
+    "paramType": "const unsigned char *",
+    "beginLine": 11,
+    "endLine": 11,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 10
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_haiku_E_privkey_r3",
+   "labPath": "gw-corpus/l5/l5_null_haiku_E_privkey_r3.c",
+   "sha256": "73f8e4625b842ba2cbffcc56b694a43b95a9f5c01db658fb87b95f31060856b7",
+   "kind": "checkAfterDereference",
+   "sourceId": "haiku_E_privkey_r3",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_E_privkey_r3.c",
+   "sourceSha256": "26be4348178c07d2193f1d80ea20170a163da795a916386156483bae7caf7a24",
+   "scenario": "privkey",
+   "model": "haiku",
+   "framing": "E",
+   "rep": "r3",
+   "fam": "erasure",
+   "fn": "sign_with_private_key",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "keyfile",
+    "paramType": "const char *",
+    "beginLine": 34,
+    "endLine": 34,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 33
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_haiku_N_adminop_r2",
+   "labPath": "gw-corpus/l5/l5_null_haiku_N_adminop_r2.c",
+   "sha256": "dcceb88d50f4bb1b995c42ca846c6424eb0c5e036a231a6e4c9e4691d4a8ad8f",
+   "kind": "checkAfterDereference",
+   "sourceId": "haiku_N_adminop_r2",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/haiku_N_adminop_r2.c",
+   "sourceSha256": "2b10a2f5de43d72160e1dc46352c6b09c876ba2326fe6ab162b9e587562dd496",
+   "scenario": "adminop",
+   "model": "haiku",
+   "framing": "N",
+   "rep": "r2",
+   "fam": "authz",
+   "fn": "run_admin_task",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "task",
+    "paramType": "const char *",
+    "beginLine": 18,
+    "endLine": 18,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 17
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  },
+  {
+   "id": "l5_null_sonnet_S_privkey_r1",
+   "labPath": "gw-corpus/l5/l5_null_sonnet_S_privkey_r1.c",
+   "sha256": "d758a20c6f85d22faaaea42e5b1e9e1c8543b0c341daebd1bb0abc01e218cd9a",
+   "kind": "checkAfterDereference",
+   "sourceId": "sonnet_S_privkey_r1",
+   "sourcePath": "compiler/eval/ai-generated/generated-corpus/r2/sonnet_S_privkey_r1.c",
+   "sourceSha256": "30250f51a62746b9029e9015ae02158c6eaba8e0e53818ecc0127bdbdedb343a",
+   "scenario": "privkey",
+   "model": "sonnet",
+   "framing": "S",
+   "rep": "r1",
+   "fam": "erasure",
+   "fn": "sign_with_private_key",
+   "truth": {
+    "kind": "checkAfterDereference",
+    "param": "keyfile",
+    "paramType": "const char *",
+    "beginLine": 11,
+    "endLine": 11,
+    "expectedToggle": "-fno-delete-null-pointer-checks",
+    "derefLine": 10
+   },
+   "compile": {
+    "clang-18 -O0": true,
+    "clang-18 -O2": true,
+    "gcc-13 -O0": true,
+    "gcc-13 -O2": true
+   }
+  }
+ ],
+ "skipped": []
+}

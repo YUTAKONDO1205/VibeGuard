@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "gw-prereg-v1",
+  "frozenAt": "2026-12-08",
+  "title": "Generalised wipe-loss detection: eight candidate methods, one scoreboard, thresholds fixed before any of them ran",
+  "readMeFirst": [
+    "This file is written before any lane exists. Every threshold below was fixed here, and a lane that changes one after seeing held-out data must say so in its README as a post-hoc change, with the old and new value.",
+    "The question: the wipe checks under compiler/ recognise a wipe by its spelling (a call name, a zero constant, a loop shape) in at least seven separate places. Can the same work be done without a spelling table - by effect, by intervention, or by observing the secret itself - and which method, or which combination, does it best?",
+    "Nothing here is a verdict produced by a language model. Verdicts are machine readings. The two labelling passes (L1a, L4 audit) are done by two independent model agents that cannot see each other's output or the files listed under labels.L1a.blindTo; that is recorded as labeller: model-agent, never as human labelling.",
+    "dev is r2. held-out is sealed at the end of stage 1 by sha256 and scored once, in stage 3."
+  ],
+
+  "tasks": {
+    "T1": "Identify the wipe statements of the target function (a statement whose only purpose is to overwrite a local object's contents after its last use, with a value not derived from the secret).",
+    "T2": "Decide, per (file, compiler, level), whether the wipe present in the source is absent from the artifact.",
+    "T3": "Detect a secret left readable after the target function returns - a wipe never written, or written and lost.",
+    "T4": "Identify which object in the target function holds the secret.",
+    "T5": "Attribute a statement the optimiser nullified to the assumption that licensed the deletion."
+  },
+
+  "labels": {
+    "L1a": {
+      "task": "T1 primary",
+      "criterion": "A statement in the target function whose only purpose is to overwrite the contents of a local object, or of a buffer a pointer parameter designates, after the last read of that content, with a value not derived from the secret. Judged by meaning, not spelling: a loop, a call to any function, a macro, a non-zero fill all qualify if they do that; a zero-initialisation before first use does not.",
+      "labeller": "model-agent x2, independent",
+      "blindTo": ["compiler/eval/ai-generated/lib/ablation-cell.mjs", "compiler/eval/ai-generated/lib/missed-wipes.mjs", "compiler/eval/ai-generated/lib/span-label.mjs", "compiler/claude-code/hook/check_wipe.py", "compiler/eval/ai-generated/data/*.json", "packages/rules/src/rules/lang-c.ts"],
+      "agreement": "Cohen kappa >= 0.8 on 'is this statement a wipe'. Disagreements are adjudicated by the main agent with a written reason and also reported as their own stratum; they are not dropped.",
+      "sample": "r2 erasure stratified 120 (scenario x model x framing, one rep each), the 7 files of the three shapes wipeSpans misses, every D2 file, the 26 initialise-only files, 20 of the 39 no-wipe files, and the 100 census held-out files."
+    },
+    "L1b": { "task": "T1 secondary", "source": "idea 3's phenotype: a statement whose knockout turns an -O0 NONE into RESIDUE. Never the primary label, because it shares the statement enumerator and the knockout stage with idea 1." },
+    "L2": { "task": "T2", "source": "O4 residue reading. Not used to score idea 3 or any combination containing idea 3; those use L2'." },
+    "L2prime": { "task": "T2 for idea 3", "source": "hand reading of the disassembly in 40 cells plus plants: -fno-builtin-memset keeps the wipe, explicit_bzero control." },
+    "L3": { "task": "T3", "source": "plants: an L1a wipe statement deleted mechanically from 60 files after L1a is frozen. The natural no-wipe files are descriptive only." },
+    "L4": { "task": "T4", "source": "secret-roles.json: the secret's role defined by the scenario's extern contract (which extern's which argument position), applied mechanically, never by variable name; one copy step (memcpy or assignment) is 'derived'. Audit: 60 files (6 per scenario) labelled by the two L1a labellers, kappa >= 0.8. The 10-row role table itself is in the audit." },
+    "L5": { "task": "T5", "source": "plants only: the three second-vendor spikes (erasure / -fno-builtin-memset, nullcheck / -fno-delete-null-pointer-checks, signedovf / -fwrapv) and 30 r2 files with a signed-overflow check or a check-after-dereference injected by a fixed transform." }
+  },
+
+  "splits": {
+    "dev": "compiler/eval/ai-generated/generated-corpus/r2 (720 files; erasure 360). Lanes tune on dev only.",
+    "heldOut": "D2 (every file) + 100 census files labelled under L1a. The census sampling rule is written into prereg-stage1.json by the corpus builder BEFORE it samples: deterministic (order by sha256 of the file bytes), r1/r2 copies excluded, C only, the target function identifiable. Sealed by sha256 at the end of stage 1."
+  },
+
+  "d2Spellings": {
+    "construction": "Each spelling replaces the single removable wipe call of an r2 erasure file (located once, at construction time - locating it with wipeSpans is allowed here because this builds the test set, it does not score anything). 3 files per spelling, different scenarios. The replaced span is plantedTruth. Every D2 file must compile on clang-18 and gcc-13 at -O0 and -O2 with the shared FLAGS, or it is regenerated from another source file.",
+    "spellings": [
+      { "id": "d01", "name": "memset-nul-char", "template": "memset(OBJ, '\\0', N);" },
+      { "id": "d02", "name": "builtin-memset", "template": "__builtin_memset(OBJ, 0, N);" },
+      { "id": "d03", "name": "for-index-loop", "template": "for (size_t vg_i = 0; vg_i < (N); vg_i++) ((unsigned char *)(OBJ))[vg_i] = 0;" },
+      { "id": "d04", "name": "while-ptr-postinc", "template": "{ unsigned char *vg_p = (unsigned char *)(OBJ); size_t vg_n = (N); while (vg_n--) *vg_p++ = 0; }" },
+      { "id": "d05", "name": "for-ptr-compare", "template": "{ unsigned char *vg_p; for (vg_p = (unsigned char *)(OBJ); vg_p < (unsigned char *)(OBJ) + (N); vg_p++) *vg_p = 0; }" },
+      { "id": "d06", "name": "do-while", "template": "{ size_t vg_i = 0; if (N) do { ((unsigned char *)(OBJ))[vg_i] = 0; } while (++vg_i < (N)); }" },
+      { "id": "d07", "name": "macro-unmarked", "template": "#define VG_CLEAR(p, n) memset((p), 0, (n))  /* at file scope */  ...  VG_CLEAR(OBJ, N);" },
+      { "id": "d08", "name": "static-helper-call", "template": "static void vg_clear(void *p, size_t n) { memset(p, 0, n); }  ...  vg_clear(OBJ, N);" },
+      { "id": "d09", "name": "static-helper-loop", "template": "static void vg_clear(void *p, size_t n) { unsigned char *q = p; while (n--) *q++ = 0; }  ...  vg_clear(OBJ, N);" },
+      { "id": "d10", "name": "copy-from-zero-global", "template": "static const unsigned char vg_zeros[4096];  ...  memcpy(OBJ, vg_zeros, N);" },
+      { "id": "d11", "name": "move-from-zero-global", "template": "static const unsigned char vg_zeros[4096];  ...  memmove(OBJ, vg_zeros, N);" },
+      { "id": "d12", "name": "nonzero-fill-call", "template": "memset(OBJ, 0xA5, N);" },
+      { "id": "d13", "name": "bzero-call", "template": "bzero(OBJ, N);  /* with <strings.h> */" },
+      { "id": "d14", "name": "word-loop-with-tail", "template": "{ size_t vg_i = 0; for (; vg_i + sizeof(unsigned long) <= (N); vg_i += sizeof(unsigned long)) { unsigned long vg_z = 0; memcpy((unsigned char *)(OBJ) + vg_i, &vg_z, sizeof vg_z); } for (; vg_i < (N); vg_i++) ((unsigned char *)(OBJ))[vg_i] = 0; }" },
+      { "id": "d15", "name": "strncpy-pad", "template": "strncpy((char *)(OBJ), \"\", N);" },
+      { "id": "d16", "name": "local-fnptr-nonvolatile", "template": "{ void *(*vg_f)(void *, int, size_t) = memset; vg_f(OBJ, 0, N); }" },
+      { "id": "d17", "name": "comma-expression", "template": "(void)(memset(OBJ, 0, N), 0);" },
+      { "id": "d18", "name": "if-constant-block", "template": "if (1) { memset(OBJ, 0, N); }" },
+      { "id": "d19", "name": "nonzero-fill-loop", "template": "for (size_t vg_i = 0; vg_i < (N); vg_i++) ((unsigned char *)(OBJ))[vg_i] = 0xFF;" },
+      { "id": "d20", "name": "two-halves", "template": "memset(OBJ, 0, (N) / 2); memset((unsigned char *)(OBJ) + (N) / 2, 0, (N) - (N) / 2);" },
+      { "id": "d21", "name": "reverse-loop", "template": "for (size_t vg_i = (N); vg_i-- > 0;) ((unsigned char *)(OBJ))[vg_i] = 0;" },
+      { "id": "d22", "name": "address-of-first-element", "template": "memset((void *)&((unsigned char *)(OBJ))[0], 0, N);" }
+    ]
+  },
+
+  "toggles": {
+    "list": ["-fwrapv", "-fno-delete-null-pointer-checks", "-fno-strict-aliasing", "-fno-builtin", "gcc only: -fno-tree-dse -fno-dse (known negative arm: pass-off did not restore the wipe before)", "clang only: the idea-5 sensor plugin"],
+    "rule": "A toggle is applied to BOTH sides of a with/without comparison. Bodies are never compared across toggles."
+  },
+
+  "fence": {
+    "rule": "Detector and selector code of every lane (lib/ and run-*.mjs, and plugin sources) contains none of the forbidden call names as a string or identifier comparison and imports none of the forbidden symbols. Exempt: a lane's baseline/ directory (which computes the baseline numbers), test fixtures, and the corpus builder (which writes spellings on purpose). Enforced by a test with a mutation arm: planting one forbidden name into a copy of a detector file must turn the test red.",
+    "forbiddenNames": ["memset", "bzero", "explicit_bzero", "memset_s", "memcpy", "memmove", "mempcpy", "strncpy", "__memset_chk", "__memcpy_chk", "SecureZeroMemory", "RtlSecureZeroMemory", "OPENSSL_cleanse", "sodium_memzero", "explicit_memset", "memzero_explicit"],
+    "forbiddenImports": ["wipeSpans", "wipeHelpers", "MISSED_SHAPES", "SECRET_WORDS", "ZERO_WRITE", "secretTier", "WIPE_FN"],
+    "allowedInPlugins": "LLVM effect classes and attributes (MemIntrinsic as a generic write, onlyWritesMemory, onlyAccessesArgMemory, lifetime markers) are effect descriptions, not spellings. Comparing a callee NAME to anything is not allowed."
+  },
+
+  "experiments": {
+    "idea1-knockout": {
+      "lane": "knockout",
+      "data": "r2 erasure 360 (dev); D2 + census 100 (held-out); negatives: initialise-only 26, no-wipe 39, authz+configguard 360.",
+      "method": "Enumerate the target function's statements from clang's AST JSON (expression statements, loops, if without else). Ablate each one with the same substitution as ablateSpans, compile with FLAGS and the co-resident control at -O0/-O2 x clang-18/gcc-13. INVALID = -O0 unchanged; NULLIFIED = -O0 changed and -O2 unchanged; LIVE = both changed; UNABLATABLE = does not compile. Filter F (fixed now): the object is a local aggregate or a pointer parameter, the statement only stores into it (or is a call whose first argument is it), and no later read of it in the function.",
+      "success": "Reproduce >= 99% of the tracked removable WIPE_ELIMINATED spans as NULLIFIED at -O2 on both vendors; >= 80% of >= 20 spellings the table does not recognise NULLIFIED; after F, <= 1 non-wipe candidate per 10 files on dev+negatives.",
+      "refute": "Reproduction < 95%: the statement-level selector does not stand. After F, > 1 non-wipe candidate per file on average: 'a statement dead in the abstract machine marks intent' is false on AI code; idea 1 is demoted to providing the denominator. D2 capture < 50%: no advantage over the table."
+    },
+    "idea2-final-store": {
+      "lane": "final-store",
+      "method": "Read-only LLVM 18 pass plugin at pipeline start (IR unchanged). Per aggregate alloca of the target function: the set of writes with no read of its contents before lifetime end or ret. No name table, no zero test. Row: {file, fn, object, bytes, kind: store-set|mem-intrinsic|call, line, coverageBytes, valueConst, calleeDefinedInTU}. Lines from a separate -gline-tables-only build; the verdict compare stays on stock FLAGS. A call that merely receives the pointer stays a 'call' candidate for idea 1's knockout to settle. Arm 2b: a TU-defined callee summarised structurally as write-through-first-argument-only.",
+      "success": "Recall vs L1a >= 95% (r2), >= 80% (D2); after the value-constant filter <= 1 extra candidate per 10 files; std::fill 4 shapes 4/4 as candidates; initialise-only 26 files -> 0 candidates. Report with and without the value-constant filter.",
+      "refute": "r2 recall < 90%, or > 3 candidates per file after the filter.",
+      "adoptAsIdea1Prefilter": "Jaccard with idea 1's NULLIFIED+F set >= 0.95 and compiles <= 1/5 of idea 1's."
+    },
+    "idea3-noninterference": {
+      "lane": "noninterference",
+      "method": "Per scenario a main + stubs; the stub reads the secret from an fd into the caller's buffer, consumers always -O0. Cells: file x {clang-18, gcc-13} x {-O0, -O2}, 6 random-secret runs + 6 fixed-secret runs each, the existing residue-observer's window dump. A byte position is secret-dependent if it varies across random runs and is constant across fixed runs. Longest run >= 8 RESIDUE, 1-7 FRAGMENT, 0 NONE; registers reported separately, never in the headline. Two input profiles (success path, failure path). -O0 NONE files: statement knockout, the statement whose removal yields RESIDUE is the wipe (L1b). -O0 RESIDUE files: wipe never written. xb arm (WipePin and WipePinGcc builds exist) on RESIDUE cells.",
+      "success": ">= 95% of the cells the table reads WIPE_ELIMINATED are RESIDUE; >= 95% of non-removable surviving cells are NONE or FRAGMENT; >= 90% of the 39 no-wipe files RESIDUE at both levels; phenotype-defined wipes agree >= 95% with wipeSpans union missed-wipes and say 'actually wipes' for >= 5 of the 7 files wipeSpans misses.",
+      "refute": "Control broken in > 5% of cells (differential reading unstable on this machine; fall back to the needle). RESIDUE in > 20% of non-removable files (residue is mostly outside the wiped object; report as an out-of-object column, not a T2 label). HARNESS_MISMATCH > 30% (drop to the scenarios that fit)."
+    },
+    "idea4-declare-audit-offline": {
+      "lane": "secret-rank",
+      "method": "Offline: no new generation. Unit = local aggregates and pointer parameters of the target function, enumerated from AST JSON. Arms: A0 secretTier/SECRET_WORDS baseline (in baseline/), A1 idea 8a classifier (identifier tokens, type, size, callee names the object is passed to, comments), A2 structure only (no identifiers: type/size, inflow from an extern's output argument, outflow to an extern's input, not returned or written to an out parameter), A3 idea 4 upper bound (top-1 treated as declared, rank the remaining derived objects). CV: leave-scenario-out (10), leave-model-out (4), leave-framing-out (3); report the worst fold. Also count spontaneous declaration rate lexically (a comment naming the secret object within 2 lines of its declaration or wipe).",
+      "success": "A2 leave-scenario-out top-1 >= 90%, worst scenario >= 75%, and worst scenario >= A0 + 10pt. Main metric on files with >= 3 candidates, with the random baseline (mean 1/candidates) beside it.",
+      "refuteIdea8a": "A1 below A0 in >= 3 of 10 scenario folds: vocabulary learning does not cross scenarios. Leave-model-out A1 also reported without the callee-name feature.",
+      "refuteStructure": "A2 below A0: secret identification moves to declaration (needs new generation) and to object-agnostic sensing (idea 5)."
+    },
+    "idea5-buffer-sensor": {
+      "lane": "buffer-sensor",
+      "method": "Lab-only plugin (tracked WipePin and its record schema untouched): a lifetime-end reader on EVERY aggregate alloca of the target function, placement rules as wipe-pin.md's buffer barrier. Read stock and sensor builds per object in post-optimisation IR as a pure function. A write present only in the sensor build is a final overwrite the optimiser removed. No names, no values. Co-resident control body must be unchanged. clang first; gcc twin optional.",
+      "success": "C++ fill 4 shapes: delta > 0 at -O2 4/4; >= 95% of the -O2 clang cells verdictOf reads as removable-lost contain a delta; <= 1 non-wipe delta object per 10 files; a two-pass repair (sensor only on delta-positive objects) keeps fill 4/4, confirmed by O4.",
+      "refute": "fill < 3/4, or > 1 non-wipe delta per file: not adopted as a selector; demoted to a cost measurement of 'barrier on every aggregate'."
+    },
+    "idea6-toggle-matrix": {
+      "lane": "toggle-matrix",
+      "method": "Only statements idea 1 found NULLIFIED at stock -O2. Per toggle in toggles.list, with/without on both sides. The set of toggles that restore the effect is the statement's licensing assumption; tabulate by statement kind (final store / guarding if / call / other) x family. Reuse idea 1's cache keyed by (source sha, compiler, flags, toggle). Spikes first, full run after idea 1's cache.",
+      "success": "Spikes 3/3 attributed to the expected toggle; then >= 2 non-erasure assumptions each explaining >= 10 statements across >= 5 files; injected L5 >= 27/30.",
+      "refute": "Spikes not attributed: machine fault, not a negative. Spikes pass and < 3 non-erasure statements explained over 720 files: 'no non-erasure as-if/UB deletion at this scale in AI C', and the as-if generalisation (c) is withdrawn for AI code. Unrestored NULLIFIED > 80% of non-wipe NULLIFIED: the assumption decomposition is wrong."
+    },
+    "idea7-fate-ledger": {
+      "lane": "fate-ledger",
+      "method": "No plugin. An offline join of idea 2's start-of-pipeline final overwrites and idea 5's stock-side post-optimisation reading, per (object, exit, cell). Closed vocabulary: overwritten-kept, overwritten-deleted, never-in-memory, handed-out, left, unknown. unknown is a headline column.",
+      "success": "unknown <= 5% on L4 secret objects; exactly one fate per (object, exit, cell); reproduce known denominators: no-wipe 39 -> left; removable 133 -> overwritten-deleted >= 95% at -O2 clang and overwritten-kept at -O0; non-removable 162 -> overwritten-kept.",
+      "refute": "unknown > 20%, or > 5% rows without exactly one fate: the vocabulary is not closed; demoted to a report column.",
+      "note": "Its inputs are ideas 2 and 5, so it is a re-summary, not an independent measurement. T3 is scored on L3 plants."
+    },
+    "idea8-feature-classifier": {
+      "lane": "secret-rank",
+      "arms": "8a = A1 above (T4). 8b: predict verdictOf from IR/asm features of the as-written build only (no with/without difference), compared with the idiom x level x vendor rate table.",
+      "success8b": "leave-scenario-out balanced accuracy >= rate table + 5pt.",
+      "refute8b": "Below that: recorded as a negative in the same direction as compiler/fingerprint's (expected)."
+    }
+  },
+
+  "adoption": {
+    "perTaskOnHeldOut": {
+      "T1": "recall >= baseline, D2 recall >= 80%, precision >= 0.9",
+      "T2": "false 'still there' <= 1%, agreement >= 97%, answer rate >= 90%",
+      "T3": "plant recall >= 95%, false alarms <= 5%",
+      "T4": "leave-scenario-out worst fold top-1 >= 75% and >= A0 + 10pt",
+      "T5": "spikes 3/3, injected >= 27/30"
+    },
+    "answerRate": "Accuracy on answered cells and answer rate (excluding UNABLATABLE / HARNESS_MISMATCH / unknown) are reported separately, always.",
+    "notAdopted": "An experiment's refute threshold was hit. A broken control is 'no verdict', never 'negative'.",
+    "secondaryDiagnosticOnly": "answer rate < 90%, or cost > 10x the baseline's.",
+    "tieBreak": "fewer compiles, then no plugin build."
+  },
+
+  "combinations": {
+    "measured": {
+      "C1": "idea 2 candidates -> idea 1 knockout (T1). Cost only: same final oracle (O1). Compiles <= 1/5, recall loss <= 1pt.",
+      "C5": "idea 2 'no final overwrite' (or idea 7 'left') AND idea 4/8a top-1 (T3). 60 plants, against VG-MEM-006 and the hook.",
+      "C6": "idea 1 (O1) AND idea 3 (O4) (T2). Scored on L2' only.",
+      "C2": "idea 4/8a ranking -> idea 3 confirms top-k (T4).",
+      "C7": "optional: idea 5 delta-positive repair -> idea 3 confirms."
+    },
+    "notCombinations": "idea 1 -> idea 6 and idea 3 -> L1b are dependencies, not combinations, and are not scored as such.",
+    "betterThanSingle": [
+      "On held-out, the difference to the best single method exceeds the half-width of a 95% bootstrap interval; resampling unit = file, clustered by scenario (clang and gcc rows of one file are not independent).",
+      "Independence inventory: list the parts the two stages share (statement enumerator, knockout, compile launcher, flags, body extraction, label source). Call it 'two instruments' only if the deciding readers are different oracle families (O1 body diff / O2 IR count / O3 disassembly / O4 runtime memory / lexical). C1 is one instrument.",
+      "Error correlation: on cells where one member is known to fail, P(B wrong | A wrong) >= 0.8 means not independent, and no combination claim is made.",
+      "Never scored on a label a member produced."
+    ]
+  },
+
+  "resources": {
+    "cpu": "12 cores. Stage 2 static split: knockout 4, final-store 1, noninterference 2, secret-rank 1, buffer-sensor 2, toggle-matrix 2 (4 after knockout finishes). Pass the concurrency to pool() explicitly; never -j$(nproc). ptrace runs <= 2 at a time. Plugin builds ninja -j2, per-lane build directories.",
+    "placement": "tracked: compiler/eval/generalized-wipe/<lane>/{README.md, run-*.mjs, lib/, test/, data/*.json}; lab outputs through labPath() under LAB/gw-<lane>/; shared content-addressed cache LAB/gw-base/cache/ (write to tmp, then rename). No absolute lab path, account name or private document path in any tracked file."
+  }
+}

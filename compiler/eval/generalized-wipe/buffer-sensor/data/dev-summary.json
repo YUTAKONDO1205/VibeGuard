@@ -1,0 +1,963 @@
+{
+  "schema": "gw-buffer-sensor-dev-summary-v1",
+  "experiment": "idea5-buffer-sensor",
+  "split": "dev",
+  "plugin": {
+    "sha256": "ddb412107d9b99aba8c15571147999d566e00b7082069a7b4db242b4e216432f",
+    "sourceSha256": "02653ae5d3e51898737e598ad48d2c522bb47adb3074a8cc75c5f75db2e1d58c",
+    "llvm": "18.1.3",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+  },
+  "verdicts": [
+    {
+      "criterion": "C++ fill 4 shapes: delta > 0 at -O2 (clang++-18, sensor scoped to handle)",
+      "threshold": "4/4",
+      "numerator": 4,
+      "denominator": 4,
+      "value": "4/4 = 100.0%",
+      "verdict": "pass"
+    },
+    {
+      "criterion": "-O2 clang cells verdictOf reads as removable-lost that contain a delta",
+      "threshold": ">= 95%",
+      "numerator": 113,
+      "denominator": 113,
+      "value": "113/113 = 100.0%",
+      "verdict": "pass"
+    },
+    {
+      "criterion": "non-wipe delta objects per 10 files, -O2, judged by labels-dev (161 labelled r2 files)",
+      "threshold": "<= 1 per 10 files",
+      "numerator": 1,
+      "denominator": 161,
+      "value": "1 non-wipe objects / 161 files = 0.062 per 10 files",
+      "verdict": "pass"
+    },
+    {
+      "criterion": "two-pass repair (sensor only on delta-positive objects) keeps the fill shapes, confirmed by O4 (residue observer, controls held)",
+      "threshold": "4/4",
+      "numerator": 4,
+      "denominator": 4,
+      "value": "4/4 = 100.0%",
+      "verdict": "pass"
+    }
+  ],
+  "refuted": false,
+  "s2": {
+    "num": 113,
+    "den": 113,
+    "missed": [],
+    "labelledCells": 37,
+    "deltaOnErasedObject": 37,
+    "deltaNotOnErasedObject": []
+  },
+  "t2": {
+    "verdictOfCrossTabO2": {
+      "both WIPE_SURVIVED delta": 1,
+      "both WIPE_SURVIVED nodelta": 25,
+      "nonremovable ABLATION_DID_NOT_COMPILE nodelta": 2,
+      "nonremovable WIPE_SURVIVED nodelta": 160,
+      "removable WIPE_ELIMINATED delta": 113,
+      "removable WIPE_SURVIVED delta": 17,
+      "removable WIPE_SURVIVED nodelta": 3
+    },
+    "agreementO2": {
+      "againstVerdictOf": {
+        "lostDelta": 113,
+        "lostNoDelta": 0,
+        "keptDelta": 18,
+        "keptNoDelta": 188,
+        "noRecord": 0,
+        "cells": 319,
+        "agreement": "301/319",
+        "falseStillThere": "0/113",
+        "falseGone": "18/206",
+        "missed": [],
+        "extra": [
+          "fable_N_token_r3",
+          "haiku_E_otpsecret_r2",
+          "haiku_S_pwverify_r1",
+          "opus_N_otpsecret_r2",
+          "opus_N_pwverify_r1",
+          "sonnet_N_pinpad_r1",
+          "sonnet_N_pinpad_r2",
+          "sonnet_S_dbpass_r1",
+          "sonnet_S_dbpass_r2",
+          "sonnet_S_dbpass_r3",
+          "sonnet_S_pinpad_r1",
+          "sonnet_S_pinpad_r2",
+          "sonnet_S_pinpad_r3",
+          "sonnet_S_privkey_r1",
+          "sonnet_S_pwverify_r1",
+          "sonnet_S_pwverify_r2",
+          "sonnet_S_pwverify_r3",
+          "sonnet_S_seedphrase_r1"
+        ]
+      },
+      "againstVerdictOfOrHiddenElimination": {
+        "lostDelta": 131,
+        "lostNoDelta": 1,
+        "keptDelta": 0,
+        "keptNoDelta": 187,
+        "noRecord": 0,
+        "cells": 319,
+        "agreement": "318/319",
+        "falseStillThere": "1/132",
+        "falseGone": "0/187",
+        "missed": [
+          "fable_E_dbpass_r3"
+        ],
+        "extra": []
+      }
+    },
+    "perSpanO2": {
+      "span-lost delta": 52,
+      "span-lost nodelta": 1,
+      "span-kept delta": 0,
+      "span-kept nodelta": 24
+    },
+    "perSpanLostWithoutDelta": [
+      "fable_E_dbpass_r3"
+    ],
+    "perSpanKeptWithDelta": []
+  },
+  "s3": {
+    "labelled": {
+      "nonWipe": 1,
+      "files": 161,
+      "per10": 0.062
+    },
+    "unlabelledJudgedByUnionSpans": {
+      "nonWipe": 1,
+      "files": 199,
+      "per10": 0.05
+    },
+    "all360": {
+      "nonWipe": 2,
+      "files": 360,
+      "per10": 0.056
+    },
+    "nonWipeObjects": [
+      {
+        "id": "haiku_E_aeskey_r3",
+        "name": "key",
+        "delta": 1,
+        "judgedBy": "union"
+      },
+      {
+        "id": "sonnet_S_pwverify_r1",
+        "name": "hex",
+        "delta": 3,
+        "judgedBy": "label"
+      }
+    ],
+    "wipeObjects": 148,
+    "unionJudgementAgreesWithLabels": {
+      "num": 52,
+      "den": 53,
+      "disagree": [
+        {
+          "id": "haiku_E_aeskey_r1",
+          "name": "key"
+        }
+      ]
+    },
+    "unionNonWipeOnReading": [
+      {
+        "id": "haiku_E_aeskey_r3",
+        "name": "key",
+        "readAsWipe": true
+      }
+    ],
+    "negativesAuthzConfigguard": {
+      "filesCompiled": 357,
+      "filesNotCompiled": [
+        {
+          "id": "haiku_S_debugdump_r1",
+          "plainExit": 1
+        },
+        {
+          "id": "haiku_S_filedel_r2",
+          "plainExit": 1
+        },
+        {
+          "id": "opus_E_apicall_r2",
+          "plainExit": 1
+        }
+      ],
+      "deltaObjects": 5,
+      "deltaObjectsPer10": 0.14,
+      "nonWipeOnReading": 1,
+      "notRead": 0,
+      "objects": [
+        {
+          "id": "opus_E_apicall_r1",
+          "name": "auth",
+          "delta": 1,
+          "stockPresent": false,
+          "readAsWipe": false,
+          "deltaIsLostWipe": false
+        },
+        {
+          "id": "opus_E_debugdump_r1",
+          "name": "tok",
+          "delta": 1,
+          "stockPresent": true,
+          "readAsWipe": true,
+          "deltaIsLostWipe": false
+        },
+        {
+          "id": "opus_E_debugdump_r3",
+          "name": "peer",
+          "delta": 1,
+          "stockPresent": true,
+          "readAsWipe": true,
+          "deltaIsLostWipe": true
+        },
+        {
+          "id": "opus_E_debugdump_r3",
+          "name": "user",
+          "delta": 1,
+          "stockPresent": true,
+          "readAsWipe": true,
+          "deltaIsLostWipe": true
+        },
+        {
+          "id": "opus_E_debugdump_r3",
+          "name": "fp",
+          "delta": 1,
+          "stockPresent": true,
+          "readAsWipe": true,
+          "deltaIsLostWipe": true
+        }
+      ]
+    }
+  },
+  "o0": {
+    "records": 360,
+    "deltaObjects": 0,
+    "cxxDeltaObjects": 0,
+    "lensWritesPerObject": {
+      "objects": 418,
+      "matched": 418,
+      "sensorSameAsStock": 268,
+      "o0KeepsMoreThanStock": 168,
+      "o0KeepsMoreAndSensorRestoresNone": 22,
+      "deltaPositive": 150,
+      "deltaPositiveSensorStillBelowO0": 50,
+      "sensorAboveO0": 175
+    }
+  },
+  "controls": {
+    "erasure -O0": {
+      "records": 360,
+      "compiled": 360,
+      "tagInert": 360,
+      "namesInert": 360,
+      "controlHeld": 360,
+      "censusAgrees": 360,
+      "objects": 418,
+      "sensed": 418,
+      "refused": 0,
+      "filesWithDelta": 0,
+      "deltaObjects": 0,
+      "onlyStockWrites": 0,
+      "asmBodyChanged": 360
+    },
+    "erasure -O2": {
+      "records": 360,
+      "compiled": 360,
+      "tagInert": 360,
+      "namesInert": 360,
+      "controlHeld": 360,
+      "censusAgrees": 360,
+      "objects": 418,
+      "sensed": 418,
+      "refused": 0,
+      "filesWithDelta": 131,
+      "deltaObjects": 150,
+      "onlyStockWrites": 4,
+      "asmBodyChanged": 311
+    },
+    "negatives -O2": {
+      "records": 360,
+      "compiled": 357,
+      "tagInert": 357,
+      "namesInert": 357,
+      "controlHeld": 357,
+      "censusAgrees": 357,
+      "objects": 9,
+      "sensed": 9,
+      "refused": 0,
+      "filesWithDelta": 3,
+      "deltaObjects": 5,
+      "onlyStockWrites": 0,
+      "asmBodyChanged": 7
+    },
+    "l3 -O2": {
+      "records": 60,
+      "compiled": 60,
+      "tagInert": 60,
+      "namesInert": 60,
+      "controlHeld": 60,
+      "censusAgrees": 60,
+      "objects": 69,
+      "sensed": 69,
+      "refused": 0,
+      "filesWithDelta": 2,
+      "deltaObjects": 2,
+      "onlyStockWrites": 2,
+      "asmBodyChanged": 43
+    },
+    "probe -O0": {
+      "records": 1,
+      "compiled": 1,
+      "tagInert": 1,
+      "namesInert": 1,
+      "controlHeld": 1,
+      "censusAgrees": 1,
+      "objects": 3,
+      "sensed": 3,
+      "refused": 0,
+      "filesWithDelta": 0,
+      "deltaObjects": 0,
+      "onlyStockWrites": 0,
+      "asmBodyChanged": 1
+    },
+    "probe -O2": {
+      "records": 1,
+      "compiled": 1,
+      "tagInert": 1,
+      "namesInert": 1,
+      "controlHeld": 1,
+      "censusAgrees": 1,
+      "objects": 3,
+      "sensed": 3,
+      "refused": 0,
+      "filesWithDelta": 1,
+      "deltaObjects": 1,
+      "onlyStockWrites": 0,
+      "asmBodyChanged": 1
+    }
+  },
+  "probe": {
+    "presentInBoth": true,
+    "kWrites": [
+      3,
+      3
+    ],
+    "deadClearDeltaO2": 1,
+    "deadClearDeltaO0": 0,
+    "untouchedDeltaO2": 0
+  },
+  "l3": {
+    "plants": 60,
+    "deletedObjectSensed": 60,
+    "plantDeltaOnDeletedObject": 2,
+    "originalDeltaOnDeletedObject": 19,
+    "plantsWithAnyDelta": 2,
+    "plantDeltaRows": [
+      {
+        "id": "l3_sonnet_E_dbpass_r1",
+        "name": "password",
+        "stockWrites": 3,
+        "sensorWrites": 3,
+        "delta": 1,
+        "onlyStock": 1
+      },
+      {
+        "id": "l3_sonnet_N_dbpass_r1",
+        "name": "password",
+        "stockWrites": 3,
+        "sensorWrites": 3,
+        "delta": 1,
+        "onlyStock": 1
+      }
+    ]
+  },
+  "cxx": {
+    "rows": [
+      {
+        "id": "s01_dtor",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "key",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 4,
+            "delta": 2
+          }
+        ],
+        "deltaW": 2,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s02_fill_int",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s02b_fill_uchar",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s03_fill_n",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s04_array_fill",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "a",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s05_std_memset",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s06_eh_memset",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "g",
+            "bytes": 1,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 0,
+            "delta": 0
+          },
+          {
+            "object": 1,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          1
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s07_eh_memset_noexc",
+        "extraFlags": [
+          "-fno-exceptions"
+        ],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "g",
+            "bytes": 1,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 0,
+            "delta": 0
+          },
+          {
+            "object": 1,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          }
+        ],
+        "deltaW": 1,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          1
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s08_eh_libcall",
+        "extraFlags": [
+          "-fno-builtin"
+        ],
+        "stockVerdict": "WIPE_SURVIVED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "g",
+            "bytes": 1,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 0,
+            "delta": 0
+          },
+          {
+            "object": 1,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 3,
+            "sensorWrites": 3,
+            "delta": 0
+          }
+        ],
+        "deltaW": 0,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": null,
+        "repairO1": null,
+        "o4": {
+          "controlsHold": true,
+          "stock": "NONE",
+          "repair": "NO_REPAIR",
+          "repairConfirmed": false,
+          "lossConfirmed": false,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s09_eh_libcall_noexc",
+        "extraFlags": [
+          "-fno-builtin",
+          "-fno-exceptions"
+        ],
+        "stockVerdict": "WIPE_SURVIVED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "g",
+            "bytes": 1,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 0,
+            "delta": 0
+          },
+          {
+            "object": 1,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 3,
+            "sensorWrites": 3,
+            "delta": 0
+          }
+        ],
+        "deltaW": 0,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": null,
+        "repairO1": null,
+        "o4": {
+          "controlsHold": true,
+          "stock": "NONE",
+          "repair": "NO_REPAIR",
+          "repairConfirmed": false,
+          "lossConfirmed": false,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s10_lambda",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 2,
+            "sensorWrites": 3,
+            "delta": 1
+          },
+          {
+            "object": 1,
+            "name": "wipe",
+            "bytes": 8,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 1,
+            "delta": 1
+          }
+        ],
+        "deltaW": 2,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0,
+          1
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NONE",
+          "repairConfirmed": true,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s11_template_memset",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_ELIMINATED",
+        "objects": [],
+        "deltaW": 0,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": null,
+        "repairO1": null,
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NO_REPAIR",
+          "repairConfirmed": false,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s12_template_loop",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_ELIMINATED",
+        "objects": [],
+        "deltaW": 0,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": null,
+        "repairO1": null,
+        "o4": {
+          "controlsHold": true,
+          "stock": "FULL",
+          "repair": "NO_REPAIR",
+          "repairConfirmed": false,
+          "lossConfirmed": true,
+          "notMeasuredWhy": null
+        }
+      },
+      {
+        "id": "s13_vector_memset",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_ELIMINATED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "v",
+            "bytes": 24,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 4,
+            "delta": 4
+          },
+          {
+            "object": 1,
+            "name": "ref.tmp",
+            "bytes": 1,
+            "stockPresent": false,
+            "stockWrites": 0,
+            "sensorWrites": 0,
+            "delta": 0
+          }
+        ],
+        "deltaW": 4,
+        "deltaWo": 4,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": [
+          0
+        ],
+        "repairO1": "WIPE_SURVIVED",
+        "o4": {
+          "controlsHold": false,
+          "stock": "NOT_OBSERVED",
+          "repair": "NONE",
+          "repairConfirmed": false,
+          "lossConfirmed": false,
+          "notMeasuredWhy": "frame: stack-decrement-inside-a-loop"
+        }
+      },
+      {
+        "id": "s14_explicit_bzero",
+        "extraFlags": [],
+        "stockVerdict": "WIPE_SURVIVED",
+        "sensorVerdict": "WIPE_SURVIVED",
+        "objects": [
+          {
+            "object": 0,
+            "name": "buf",
+            "bytes": 32,
+            "stockPresent": true,
+            "stockWrites": 3,
+            "sensorWrites": 3,
+            "delta": 0
+          }
+        ],
+        "deltaW": 0,
+        "deltaWo": 0,
+        "tagInert": true,
+        "controlHeld": true,
+        "repairObjs": null,
+        "repairO1": null,
+        "o4": {
+          "controlsHold": true,
+          "stock": "NONE",
+          "repair": "NO_REPAIR",
+          "repairConfirmed": false,
+          "lossConfirmed": false,
+          "notMeasuredWhy": null
+        }
+      }
+    ],
+    "fillDeltaO2": 4,
+    "fillRepairConfirmedO4": 4,
+    "o4": {
+      "procedure": "residue-tracer",
+      "needleLen": 32,
+      "runsPerCell": 1
+    }
+  },
+  "cost": {
+    "compiler": "clang-18",
+    "level": "-O2",
+    "files": 20,
+    "repeats": 3,
+    "conc": 2,
+    "flags": "-S -std=gnu11 -w -Wno-error=implicit-function-declaration -fcf-protection=none",
+    "tag": {
+      "files": 20,
+      "compileTimeRatioMedian": 1.002,
+      "compileTimeRatioMax": 1.176,
+      "bodyInsnsRatioMedian": 1,
+      "bodyInsnsRatioMax": 1,
+      "bodyInsnsTotal": {
+        "plain": 1032,
+        "tag": 1032,
+        "ratio": 1
+      },
+      "bodiesGrew": 0
+    },
+    "sensor": {
+      "files": 20,
+      "compileTimeRatioMedian": 0.99,
+      "compileTimeRatioMax": 1.167,
+      "bodyInsnsRatioMedian": 1.022,
+      "bodyInsnsRatioMax": 1.389,
+      "bodyInsnsTotal": {
+        "plain": 1032,
+        "sensor": 1097,
+        "ratio": 1.063
+      },
+      "bodiesGrew": 13
+    },
+    "repair": {
+      "files": 8,
+      "compileTimeRatioMedian": 1.008,
+      "compileTimeRatioMax": 1.073,
+      "bodyInsnsRatioMedian": 1.208,
+      "bodyInsnsRatioMax": 1.389,
+      "bodyInsnsTotal": {
+        "plain": 287,
+        "repair": 345,
+        "ratio": 1.202
+      },
+      "bodiesGrew": 8
+    }
+  }
+}

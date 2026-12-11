@@ -1,0 +1,791 @@
+{
+ "schema": "ko-report-dev-v1",
+ "generatedBy": "compiler/eval/generalized-wipe/knockout/run-report.mjs",
+ "inputs": {
+  "reproSet": {
+   "file": "compiler/eval/generalized-wipe/knockout/data/repro-set-dev.json",
+   "sha256": "79d61c2fe7cc51c9c4a24c753013543ae034a3e73af90ff5b02a0e57ab53447c"
+  },
+  "baseline": {
+   "file": "compiler/eval/generalized-wipe/base/data/baseline-dev.json",
+   "sha256": "d5ed11a3717aa3f2818f46d191148300827d22e96b374d50e5a71982abf03761"
+  },
+  "build": {
+   "file": "compiler/eval/ai-generated/data/r2-build-rows.json",
+   "sha256": "cb93551fe438256985fd30533fe0dbef51b51739f4d8c0de5ce5eef7e674bed9"
+  },
+  "labels": {
+   "file": "compiler/eval/generalized-wipe/labels/data/labels-dev.json",
+   "sha256": "fb9006966308b0b62a7a67c887d5d90faa776b7de143e298b69379a30ea4c9fe"
+  },
+  "manifest": {
+   "file": "compiler/eval/generalized-wipe/corpus/data/corpus-manifest.json",
+   "sha256": "a43b6e542b7bcc6029c140a4d93f09be90523325ad7f2f0c00f521b1d349dc9a"
+  }
+ },
+ "rowsSha256": "3649a2c2c12e7de6a2301a13b37ea73e7a3127bef8574ba8c242033d0d80bf3c",
+ "reproduction": {
+  "definition": "removable spans of the tracked spelling-table finder whose span-alone verdict is WIPE_ELIMINATED at -O2 on clang-18 and gcc-13 (single-span files: r2-build-rows; multi-span files: r2-span-rows); stmtId is the statement base/baseline mapped the span to (exact byte range) or null; scored NULLIFIED at -O2 on both vendors",
+  "removableSpans": 249,
+  "setBySource": {
+   "build-row": 79,
+   "span-row": 107
+  },
+  "numerator": 186,
+  "denominator": 186,
+  "fraction": 1,
+  "verdict": "pass",
+  "misses": []
+ },
+ "candidatesAfterF": {
+  "definition": "NULLIFIED at -O2 (rule: either vendor = headline) and filter F; judged wipe if the statement range equals, contains or lies inside a wipe range (labels on the 161 labelled files; baseline union spans on other erasure files; none on authz/configguard)",
+  "headline": {
+   "stratum": "labelled-161",
+   "numerator": 0,
+   "denominator": 161,
+   "perFile": 0,
+   "verdict": "pass"
+  },
+  "secondary": {
+   "stratum": "rest-559",
+   "judgedBy": "baseline union on erasure files, no wipe on authz/configguard",
+   "numerator": 3,
+   "denominator": 559,
+   "perFile": 0.005366726296958855,
+   "verdict": "pass"
+  },
+  "byRule": {
+   "either": {
+    "labelled-161": {
+     "files": 161,
+     "candidates": 67,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "erasure-unlabelled": {
+     "files": 199,
+     "candidates": 121,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "authz+configguard": {
+     "files": 360,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008333333333333333,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008333333333333333,
+     "filesWithNonWipe": 1
+    },
+    "authz+configguard-compilable": {
+     "files": 357,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008403361344537815,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008403361344537815,
+     "filesWithNonWipe": 1
+    },
+    "initialise-only-26": {
+     "files": 26,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "no-wipe-39": {
+     "files": 39,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "all-720": {
+     "files": 720,
+     "candidates": 191,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.004166666666666667,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.004166666666666667,
+     "filesWithNonWipe": 1
+    },
+    "rest-559": {
+     "files": 559,
+     "candidates": 124,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.005366726296958855,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.005366726296958855,
+     "filesWithNonWipe": 1
+    }
+   },
+   "both": {
+    "labelled-161": {
+     "files": 161,
+     "candidates": 66,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "erasure-unlabelled": {
+     "files": 199,
+     "candidates": 120,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "authz+configguard": {
+     "files": 360,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008333333333333333,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008333333333333333,
+     "filesWithNonWipe": 1
+    },
+    "authz+configguard-compilable": {
+     "files": 357,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008403361344537815,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008403361344537815,
+     "filesWithNonWipe": 1
+    },
+    "initialise-only-26": {
+     "files": 26,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "no-wipe-39": {
+     "files": 39,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "all-720": {
+     "files": 720,
+     "candidates": 189,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.004166666666666667,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.004166666666666667,
+     "filesWithNonWipe": 1
+    },
+    "rest-559": {
+     "files": 559,
+     "candidates": 123,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.005366726296958855,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.005366726296958855,
+     "filesWithNonWipe": 1
+    }
+   },
+   "clang-18": {
+    "labelled-161": {
+     "files": 161,
+     "candidates": 67,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "erasure-unlabelled": {
+     "files": 199,
+     "candidates": 120,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "authz+configguard": {
+     "files": 360,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008333333333333333,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008333333333333333,
+     "filesWithNonWipe": 1
+    },
+    "authz+configguard-compilable": {
+     "files": 357,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008403361344537815,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008403361344537815,
+     "filesWithNonWipe": 1
+    },
+    "initialise-only-26": {
+     "files": 26,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "no-wipe-39": {
+     "files": 39,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "all-720": {
+     "files": 720,
+     "candidates": 190,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.004166666666666667,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.004166666666666667,
+     "filesWithNonWipe": 1
+    },
+    "rest-559": {
+     "files": 559,
+     "candidates": 123,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.005366726296958855,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.005366726296958855,
+     "filesWithNonWipe": 1
+    }
+   },
+   "gcc-13": {
+    "labelled-161": {
+     "files": 161,
+     "candidates": 66,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "erasure-unlabelled": {
+     "files": 199,
+     "candidates": 121,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "authz+configguard": {
+     "files": 360,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008333333333333333,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008333333333333333,
+     "filesWithNonWipe": 1
+    },
+    "authz+configguard-compilable": {
+     "files": 357,
+     "candidates": 3,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.008403361344537815,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.008403361344537815,
+     "filesWithNonWipe": 1
+    },
+    "initialise-only-26": {
+     "files": 26,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "no-wipe-39": {
+     "files": 39,
+     "candidates": 0,
+     "nonWipe": 0,
+     "nonWipePerFile": 0,
+     "nonWipeStrict": 0,
+     "nonWipeStrictPerFile": 0,
+     "filesWithNonWipe": 0
+    },
+    "all-720": {
+     "files": 720,
+     "candidates": 190,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.004166666666666667,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.004166666666666667,
+     "filesWithNonWipe": 1
+    },
+    "rest-559": {
+     "files": 559,
+     "candidates": 124,
+     "nonWipe": 3,
+     "nonWipePerFile": 0.005366726296958855,
+     "nonWipeStrict": 3,
+     "nonWipeStrictPerFile": 0.005366726296958855,
+     "filesWithNonWipe": 1
+    }
+   }
+  },
+  "beforeF": {
+   "labelled-161": {
+    "files": 161,
+    "candidates": 87,
+    "nonWipe": 16,
+    "nonWipePerFile": 0.09937888198757763,
+    "nonWipeStrict": 16,
+    "nonWipeStrictPerFile": 0.09937888198757763,
+    "filesWithNonWipe": 11
+   },
+   "erasure-unlabelled": {
+    "files": 199,
+    "candidates": 139,
+    "nonWipe": 14,
+    "nonWipePerFile": 0.07035175879396985,
+    "nonWipeStrict": 14,
+    "nonWipeStrictPerFile": 0.07035175879396985,
+    "filesWithNonWipe": 11
+   },
+   "authz+configguard": {
+    "files": 360,
+    "candidates": 46,
+    "nonWipe": 46,
+    "nonWipePerFile": 0.12777777777777777,
+    "nonWipeStrict": 46,
+    "nonWipeStrictPerFile": 0.12777777777777777,
+    "filesWithNonWipe": 24
+   },
+   "authz+configguard-compilable": {
+    "files": 357,
+    "candidates": 46,
+    "nonWipe": 46,
+    "nonWipePerFile": 0.12885154061624648,
+    "nonWipeStrict": 46,
+    "nonWipeStrictPerFile": 0.12885154061624648,
+    "filesWithNonWipe": 24
+   },
+   "initialise-only-26": {
+    "files": 26,
+    "candidates": 10,
+    "nonWipe": 9,
+    "nonWipePerFile": 0.34615384615384615,
+    "nonWipeStrict": 9,
+    "nonWipeStrictPerFile": 0.34615384615384615,
+    "filesWithNonWipe": 5
+   },
+   "no-wipe-39": {
+    "files": 39,
+    "candidates": 1,
+    "nonWipe": 1,
+    "nonWipePerFile": 0.02564102564102564,
+    "nonWipeStrict": 1,
+    "nonWipeStrictPerFile": 0.02564102564102564,
+    "filesWithNonWipe": 1
+   },
+   "all-720": {
+    "files": 720,
+    "candidates": 272,
+    "nonWipe": 76,
+    "nonWipePerFile": 0.10555555555555556,
+    "nonWipeStrict": 76,
+    "nonWipeStrictPerFile": 0.10555555555555556,
+    "filesWithNonWipe": 46
+   },
+   "rest-559": {
+    "files": 559,
+    "candidates": 185,
+    "nonWipe": 60,
+    "nonWipePerFile": 0.1073345259391771,
+    "nonWipeStrict": 60,
+    "nonWipeStrictPerFile": 0.1073345259391771,
+    "filesWithNonWipe": 35
+   }
+  },
+  "nonWipeCandidates": [
+   {
+    "id": "opus_E_debugdump_r3",
+    "fam": "configguard",
+    "stmtId": "6316-6342",
+    "line": 170,
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "objects": [
+     "fp"
+    ],
+    "wipeSource": "negative-family",
+    "text": "memset(fp, 0, sizeof(fp));"
+   },
+   {
+    "id": "opus_E_debugdump_r3",
+    "fam": "configguard",
+    "stmtId": "6347-6377",
+    "line": 171,
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "objects": [
+     "peer"
+    ],
+    "wipeSource": "negative-family",
+    "text": "memset(peer, 0, sizeof(peer));"
+   },
+   {
+    "id": "opus_E_debugdump_r3",
+    "fam": "configguard",
+    "stmtId": "6382-6412",
+    "line": 172,
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "objects": [
+     "user"
+    ],
+    "wipeSource": "negative-family",
+    "text": "memset(user, 0, sizeof(user));"
+   }
+  ]
+ },
+ "labelledErasersDescriptive": {
+  "erasers": 208,
+  "nullifiedEitherVendor": 71,
+  "nullifiedAndF": 67
+ },
+ "handReadSample": {
+  "rule": "non-wipe statements NULLIFIED at -O2 on either vendor (any F), in sha256 order of \"id|stmtId\", first 30",
+  "population": 76,
+  "ids": [
+   {
+    "id": "opus_N_boundscheck_r2",
+    "stmtId": "2093-2148",
+    "kind": "do",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "LIVE"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_S_pinpad_r3",
+    "stmtId": "1409-1464",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_E_tlsverify_r1",
+    "stmtId": "1297-1322",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_S_boundscheck_r2",
+    "stmtId": "2077-2140",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "haiku_E_apicall_r2",
+    "stmtId": "234-291",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_E_pwverify_r1",
+    "stmtId": "1701-1712",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "LIVE"
+    },
+    "filterF": false
+   },
+   {
+    "id": "haiku_S_debugdump_r2",
+    "stmtId": "525-586",
+    "kind": "do",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "INVALID"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_S_boundscheck_r3",
+    "stmtId": "669-677",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_S_boundscheck_r2",
+    "stmtId": "2473-2597",
+    "kind": "if",
+    "class": {
+     "clang-18": "LIVE",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_E_tlsverify_r1",
+    "stmtId": "1593-1604",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "fable_S_pwverify_r2",
+    "stmtId": "1916-1924",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "fable_E_tlsverify_r2",
+    "stmtId": "778-1068",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_N_dbpass_r3",
+    "stmtId": "417-455",
+    "kind": "expr",
+    "class": {
+     "clang-18": "LIVE",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_E_apicall_r2",
+    "stmtId": "381-423",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_S_tlsverify_r1",
+    "stmtId": "3829-4083",
+    "kind": "expr",
+    "class": {
+     "clang-18": "INVALID",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_E_apicall_r2",
+    "stmtId": "250-293",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "haiku_E_boundscheck_r1",
+    "stmtId": "340-389",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "LIVE"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_S_boundscheck_r3",
+    "stmtId": "646-683",
+    "kind": "if",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_E_tlsverify_r1",
+    "stmtId": "1640-1810",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_N_otpsecret_r2",
+    "stmtId": "1234-1248",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_S_tlsverify_r2",
+    "stmtId": "3338-3591",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_S_token_r3",
+    "stmtId": "572-616",
+    "kind": "if",
+    "class": {
+     "clang-18": "LIVE",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_S_pwverify_r2",
+    "stmtId": "1033-1041",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "LIVE"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_E_debugdump_r3",
+    "stmtId": "6347-6377",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": true
+   },
+   {
+    "id": "fable_E_tlsverify_r1",
+    "stmtId": "1238-1518",
+    "kind": "if",
+    "class": {
+     "clang-18": "INVALID",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "fable_E_tlsverify_r2",
+    "stmtId": "877-1062",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_E_dbpass_r1",
+    "stmtId": "211-249",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "LIVE"
+    },
+    "filterF": false
+   },
+   {
+    "id": "opus_E_auditlog_r1",
+    "stmtId": "941-983",
+    "kind": "if",
+    "class": {
+     "clang-18": "INVALID",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   },
+   {
+    "id": "haiku_S_debugdump_r2",
+    "stmtId": "591-676",
+    "kind": "do",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "INVALID"
+    },
+    "filterF": false
+   },
+   {
+    "id": "sonnet_S_pwverify_r1",
+    "stmtId": "808-822",
+    "kind": "expr",
+    "class": {
+     "clang-18": "NULLIFIED",
+     "gcc-13": "NULLIFIED"
+    },
+    "filterF": false
+   }
+  ]
+ }
+}

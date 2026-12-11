@@ -1,0 +1,1053 @@
+{
+ "schema": "fate-ledger-dev-summary-v1",
+ "prereg": [
+  "experiments.idea7-fate-ledger",
+  "combinations.measured.C1",
+  "combinations.measured.C5"
+ ],
+ "split": "dev",
+ "compiler": "clang-18",
+ "exit": "* (every row pools all exits: neither input gives a per-exit reading)",
+ "inputs": {
+  "lab": {
+   "gw-buffer-sensor/dev/erasure/files.jsonl": "4442484718f4d576b330b4459c126a5de1976ec09f3e3a9034bdc97f92e4efcc",
+   "gw-buffer-sensor/dev/erasure/rows.jsonl": "7f5e658b000bfc830aae371819a252607de79971d345d1070de26000e13187c0",
+   "gw-buffer-sensor/dev/l3/files.jsonl": "bf45294e5629a2a37fe0c32f4f4d6076bf53c9ceb7ae6bb8794161c475ed64e5",
+   "gw-buffer-sensor/dev/l3/rows.jsonl": "5ff241d87b94b6abcde888ab886bbdc489ecd9b1ded9adc46b27efc906f0fc6b",
+   "gw-buffer-sensor/dev/negatives/files.jsonl": "f205363246a3d1a96e56b21f895816fa91bababfc25b17e869938e26c363b896",
+   "gw-buffer-sensor/dev/negatives/rows.jsonl": "a0d957a0f3f80b7bc457758f45da7dc0a0d5186f1df4fece20e0659a6272fc16",
+   "gw-corpus/l3/truth.json": "10d9416dff2ddd923e5a3dbd188e6fb88e1617c1aba8a76b32df4934c4971ace",
+   "gw-final-store/l3-O2 (l3)": "e5068c6d57c6abd8ee7cfae019dff31cfe4966f6fb19fc75de7a62bbb78ad85e",
+   "gw-final-store/r2-O0 (erasure)": "a72bdea7c7b8331a0a28477bf30c27ebba974c7bf2765f67669e21c1fb0ee07a",
+   "gw-final-store/r2-O2 (erasure)": "9c124898f6b0725a8fcd41e6a326256a5ae556b56f6530c5a593e4107d2ec99c",
+   "gw-final-store/r2-O2 (negatives)": "e3aab74d00bb43f54da04eec984b6eef869084adb52f3b0e854fe292477e9664",
+   "gw-knockout/ko-rows.jsonl": "3649a2c2c12e7de6a2301a13b37ea73e7a3127bef8574ba8c242033d0d80bf3c",
+   "gw-secret-rank/rank-rows.jsonl": "6de635761583970967be5c36ec39ed0a2a2c50ea54e67b30878209b06692f87a"
+  },
+  "tracked": {
+   "compiler/eval/generalized-wipe/corpus/data/corpus-manifest.json": "a43b6e542b7bcc6029c140a4d93f09be90523325ad7f2f0c00f521b1d349dc9a",
+   "compiler/eval/generalized-wipe/labels/data/labels-dev.json": "fb9006966308b0b62a7a67c887d5d90faa776b7de143e298b69379a30ea4c9fe",
+   "compiler/eval/generalized-wipe/corpus/data/labels-l4.json": "bfa9dd8f216e770dfd6c47d7ffdc9e76b1aae8ca6ba634fe2b36bbd2c187aa30",
+   "compiler/eval/ai-generated/data/r2-build-rows.json": "cb93551fe438256985fd30533fe0dbef51b51739f4d8c0de5ce5eef7e674bed9"
+  }
+ },
+ "sets": {
+  "erasure": {
+   "files": 360,
+   "levels": [
+    "-O2",
+    "-O0"
+   ],
+   "filesWithoutRows": {
+    "-O2": 0,
+    "-O0": 0
+   }
+  },
+  "negatives": {
+   "files": 360,
+   "levels": [
+    "-O2"
+   ],
+   "filesWithoutRows": {
+    "-O2": 350
+   }
+  },
+  "l3": {
+   "files": 60,
+   "levels": [
+    "-O2"
+   ],
+   "filesWithoutRows": {
+    "-O2": 0
+   }
+  }
+ },
+ "ledger": {
+  "tallies": {
+   "erasure": {
+    "-O0": {
+     "files": 360,
+     "rows": 418,
+     "fates": {
+      "overwritten-kept": 374,
+      "overwritten-deleted": 0,
+      "never-in-memory": 0,
+      "handed-out": 0,
+      "left": 44,
+      "unknown": 0
+     },
+     "unknownReasons": {},
+     "keptOnUnknownEffectCallsOnly": 88,
+     "leftWithDelta": 0,
+     "leftWithUnfilteredFinal": 23
+    },
+    "-O2": {
+     "files": 360,
+     "rows": 418,
+     "fates": {
+      "overwritten-kept": 225,
+      "overwritten-deleted": 149,
+      "never-in-memory": 1,
+      "handed-out": 0,
+      "left": 43,
+      "unknown": 0
+     },
+     "unknownReasons": {},
+     "keptOnUnknownEffectCallsOnly": 88,
+     "leftWithDelta": 0,
+     "leftWithUnfilteredFinal": 23
+    }
+   },
+   "l3": {
+    "-O2": {
+     "files": 60,
+     "rows": 69,
+     "fates": {
+      "overwritten-kept": 12,
+      "overwritten-deleted": 0,
+      "never-in-memory": 0,
+      "handed-out": 0,
+      "left": 57,
+      "unknown": 0
+     },
+     "unknownReasons": {},
+     "keptOnUnknownEffectCallsOnly": 12,
+     "leftWithDelta": 2,
+     "leftWithUnfilteredFinal": 42
+    }
+   },
+   "negatives": {
+    "-O2": {
+     "files": 10,
+     "rows": 12,
+     "fates": {
+      "overwritten-kept": 1,
+      "overwritten-deleted": 3,
+      "never-in-memory": 1,
+      "handed-out": 0,
+      "left": 4,
+      "unknown": 3
+     },
+     "unknownReasons": {
+      "fs-not-compiled+sensor-not-compiled": 3
+     },
+     "keptOnUnknownEffectCallsOnly": 0,
+     "leftWithDelta": 1,
+     "leftWithUnfilteredFinal": 4
+    }
+   }
+  },
+  "exactlyOne": {
+   "rows": 917,
+   "rowsWithoutExactlyOneFate": {
+    "n": 0,
+    "d": 917,
+    "value": 0
+   },
+   "rowsDecidedByPrecedence": {
+    "n": 2,
+    "d": 917,
+    "value": 0.0021810250817884407
+   },
+   "precedenceCombinations": {
+    "never-in-memory+left": 2
+   }
+  }
+ },
+ "t2": {
+  "labelledFiles": 161,
+  "erasers": 208,
+  "inactiveErasersSkipped": 0,
+  "tallies": {
+   "-O0": {
+    "cells": 161,
+    "readings": {
+     "kept": 119,
+     "unanswered": 42
+    },
+    "byReference": {
+     "ABLATION_DID_NOT_COMPILE -> kept": 1,
+     "WIPE_SURVIVED -> kept": 112,
+     "WIPE_SURVIVED -> unanswered": 10,
+     "none -> kept": 6,
+     "none -> unanswered": 32
+    }
+   },
+   "-O2": {
+    "cells": 161,
+    "readings": {
+     "kept": 74,
+     "lost": 45,
+     "unanswered": 42
+    },
+    "byReference": {
+     "ABLATION_DID_NOT_COMPILE -> kept": 1,
+     "WIPE_ELIMINATED -> lost": 37,
+     "WIPE_SURVIVED -> kept": 67,
+     "WIPE_SURVIVED -> lost": 8,
+     "WIPE_SURVIVED -> unanswered": 10,
+     "none -> kept": 6,
+     "none -> unanswered": 32
+    }
+   }
+  }
+ },
+ "t3": {
+  "plants": 60,
+  "originals": 60,
+  "level": "-O2",
+  "totals": {
+   "deleted": {
+    "plantRecall": {
+     "n": 48,
+     "d": 60,
+     "value": 0.8
+    },
+    "plantsAllAnswered": {
+     "n": 57,
+     "d": 60,
+     "value": 0.95
+    },
+    "falseAlarms": {
+     "n": 0,
+     "d": 60,
+     "value": 0
+    },
+    "originalsAllAnswered": {
+     "n": 57,
+     "d": 60,
+     "value": 0.95
+    },
+    "plantObjectFates": {
+     "left": 55,
+     "overwritten-kept": 12,
+     "unknown": 4
+    },
+    "originalObjectFates": {
+     "overwritten-deleted": 21,
+     "overwritten-kept": 46,
+     "unknown": 4
+    }
+   },
+   "l4": {
+    "plantRecall": {
+     "n": 48,
+     "d": 60,
+     "value": 0.8
+    },
+    "plantsAllAnswered": {
+     "n": 60,
+     "d": 60,
+     "value": 1
+    },
+    "falseAlarms": {
+     "n": 0,
+     "d": 60,
+     "value": 0
+    },
+    "originalsAllAnswered": {
+     "n": 60,
+     "d": 60,
+     "value": 1
+    },
+    "plantObjectFates": {
+     "left": 48,
+     "overwritten-kept": 12
+    },
+    "originalObjectFates": {
+     "overwritten-deleted": 19,
+     "overwritten-kept": 41
+    }
+   }
+  }
+ },
+ "c1": {
+  "idea1": {
+   "rule": "NULLIFIED at -O2 on at least one vendor, and filter F",
+   "t1Labelled": {
+    "files": 161,
+    "erasers": 208,
+    "erasersWithoutStatement": 0,
+    "recall": {
+     "n": 67,
+     "d": 208,
+     "value": 0.32211538461538464
+    },
+    "candidates": 67,
+    "wipeCandidates": 67,
+    "nonWipe": 0,
+    "precision": {
+     "n": 67,
+     "d": 67,
+     "value": 1
+    }
+   },
+   "candidatesAll": 191,
+   "compiles": {
+    "units": 3448,
+    "files": 710,
+    "koCells": 13792,
+    "wCells": 2840,
+    "total": 16632
+   }
+  },
+  "prefilter": {
+   "filesAnalysed": 720,
+   "compilesPerFile": 2,
+   "compiles": 1440
+  },
+  "rowSets": {
+   "valueFilter": {
+    "fsCandidateUnits": 480,
+    "fsUnmappedUnits": 5,
+    "jaccardWithIdea1": {
+     "all": {
+      "intersection": 191,
+      "union": 480,
+      "onlyFirst": 289,
+      "onlySecond": 0,
+      "value": 0.39791666666666664
+     },
+     "allMappedOnly": {
+      "intersection": 191,
+      "union": 475,
+      "onlyFirst": 284,
+      "onlySecond": 0,
+      "value": 0.40210526315789474
+     },
+     "labelled": {
+      "intersection": 67,
+      "union": 203,
+      "onlyFirst": 136,
+      "onlySecond": 0,
+      "value": 0.33004926108374383
+     }
+    },
+    "modes": {
+     "exact": {
+      "restrictedUnits": 475,
+      "candidatesAll": 191,
+      "t1Labelled": {
+       "files": 161,
+       "erasers": 208,
+       "erasersWithoutStatement": 0,
+       "recall": {
+        "n": 67,
+        "d": 208,
+        "value": 0.32211538461538464
+       },
+       "candidates": 67,
+       "wipeCandidates": 67,
+       "nonWipe": 0,
+       "precision": {
+        "n": 67,
+        "d": 67,
+        "value": 1
+       }
+      },
+      "recallLossPoints": 0,
+      "compiles": {
+       "units": 473,
+       "files": 331,
+       "koCells": 1892,
+       "wCells": 1324,
+       "total": 3216
+      },
+      "compileRatio": 0.19336219336219337,
+      "compilesWithPrefilter": 4656,
+      "compileRatioWithPrefilter": 0.27994227994227994
+     },
+     "enclosing": {
+      "restrictedUnits": 618,
+      "candidatesAll": 191,
+      "t1Labelled": {
+       "files": 161,
+       "erasers": 208,
+       "erasersWithoutStatement": 0,
+       "recall": {
+        "n": 67,
+        "d": 208,
+        "value": 0.32211538461538464
+       },
+       "candidates": 67,
+       "wipeCandidates": 67,
+       "nonWipe": 0,
+       "precision": {
+        "n": 67,
+        "d": 67,
+        "value": 1
+       }
+      },
+      "recallLossPoints": 0,
+      "compiles": {
+       "units": 614,
+       "files": 332,
+       "koCells": 2456,
+       "wCells": 1328,
+       "total": 3784
+      },
+      "compileRatio": 0.2275132275132275,
+      "compilesWithPrefilter": 5224,
+      "compileRatioWithPrefilter": 0.3140933140933141
+     }
+    }
+   },
+   "unfiltered": {
+    "fsCandidateUnits": 507,
+    "fsUnmappedUnits": 10,
+    "jaccardWithIdea1": {
+     "all": {
+      "intersection": 191,
+      "union": 507,
+      "onlyFirst": 316,
+      "onlySecond": 0,
+      "value": 0.3767258382642998
+     },
+     "allMappedOnly": {
+      "intersection": 191,
+      "union": 497,
+      "onlyFirst": 306,
+      "onlySecond": 0,
+      "value": 0.3843058350100604
+     },
+     "labelled": {
+      "intersection": 67,
+      "union": 225,
+      "onlyFirst": 158,
+      "onlySecond": 0,
+      "value": 0.29777777777777775
+     }
+    },
+    "modes": {
+     "exact": {
+      "restrictedUnits": 497,
+      "candidatesAll": 191,
+      "t1Labelled": {
+       "files": 161,
+       "erasers": 208,
+       "erasersWithoutStatement": 0,
+       "recall": {
+        "n": 67,
+        "d": 208,
+        "value": 0.32211538461538464
+       },
+       "candidates": 67,
+       "wipeCandidates": 67,
+       "nonWipe": 0,
+       "precision": {
+        "n": 67,
+        "d": 67,
+        "value": 1
+       }
+      },
+      "recallLossPoints": 0,
+      "compiles": {
+       "units": 495,
+       "files": 353,
+       "koCells": 1980,
+       "wCells": 1412,
+       "total": 3392
+      },
+      "compileRatio": 0.20394420394420396,
+      "compilesWithPrefilter": 4832,
+      "compileRatioWithPrefilter": 0.2905242905242905
+     },
+     "enclosing": {
+      "restrictedUnits": 640,
+      "candidatesAll": 191,
+      "t1Labelled": {
+       "files": 161,
+       "erasers": 208,
+       "erasersWithoutStatement": 0,
+       "recall": {
+        "n": 67,
+        "d": 208,
+        "value": 0.32211538461538464
+       },
+       "candidates": 67,
+       "wipeCandidates": 67,
+       "nonWipe": 0,
+       "precision": {
+        "n": 67,
+        "d": 67,
+        "value": 1
+       }
+      },
+      "recallLossPoints": 0,
+      "compiles": {
+       "units": 636,
+       "files": 354,
+       "koCells": 2544,
+       "wCells": 1416,
+       "total": 3960
+      },
+      "compileRatio": 0.23809523809523808,
+      "compilesWithPrefilter": 5400,
+      "compileRatioWithPrefilter": 0.3246753246753247
+     }
+    }
+   }
+  }
+ },
+ "c5": {
+  "arms": [
+   "A1",
+   "A2"
+  ],
+  "level": "-O2",
+  "plants": 60,
+  "originals": 60,
+  "totals": {
+   "A1": {
+    "a": {
+     "plantRecall": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "plantAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "plantRecallOnAnswered": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "falseAlarms": {
+      "n": 1,
+      "d": 60,
+      "value": 0.016666666666666666
+     },
+     "originalAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "falseAlarmsOnAnswered": {
+      "n": 1,
+      "d": 60,
+      "value": 0.016666666666666666
+     },
+     "top1IsDeletedObject": {
+      "plants": 59,
+      "originals": 59
+     },
+     "top1IsL4Secret": {
+      "plants": 54,
+      "originals": 54
+     },
+     "plantsFlaggedOnAnotherObject": 1,
+     "unansweredReasons": {}
+    },
+    "b": {
+     "plantRecall": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "plantAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "plantRecallOnAnswered": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "falseAlarms": {
+      "n": 1,
+      "d": 60,
+      "value": 0.016666666666666666
+     },
+     "originalAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "falseAlarmsOnAnswered": {
+      "n": 1,
+      "d": 60,
+      "value": 0.016666666666666666
+     },
+     "top1IsDeletedObject": {
+      "plants": 59,
+      "originals": 59
+     },
+     "top1IsL4Secret": {
+      "plants": 54,
+      "originals": 54
+     },
+     "plantsFlaggedOnAnotherObject": 1,
+     "unansweredReasons": {}
+    }
+   },
+   "A2": {
+    "a": {
+     "plantRecall": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "plantAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "plantRecallOnAnswered": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "falseAlarms": {
+      "n": 0,
+      "d": 60,
+      "value": 0
+     },
+     "originalAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "falseAlarmsOnAnswered": {
+      "n": 0,
+      "d": 60,
+      "value": 0
+     },
+     "top1IsDeletedObject": {
+      "plants": 60,
+      "originals": 60
+     },
+     "top1IsL4Secret": {
+      "plants": 60,
+      "originals": 60
+     },
+     "plantsFlaggedOnAnotherObject": 0,
+     "unansweredReasons": {}
+    },
+    "b": {
+     "plantRecall": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "plantAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "plantRecallOnAnswered": {
+      "n": 48,
+      "d": 60,
+      "value": 0.8
+     },
+     "falseAlarms": {
+      "n": 0,
+      "d": 60,
+      "value": 0
+     },
+     "originalAnswered": {
+      "n": 60,
+      "d": 60,
+      "value": 1
+     },
+     "falseAlarmsOnAnswered": {
+      "n": 0,
+      "d": 60,
+      "value": 0
+     },
+     "top1IsDeletedObject": {
+      "plants": 60,
+      "originals": 60
+     },
+     "top1IsL4Secret": {
+      "plants": 60,
+      "originals": 60
+     },
+     "plantsFlaggedOnAnotherObject": 0,
+     "unansweredReasons": {}
+    }
+   }
+  }
+ },
+ "idea7": {
+  "unit": "(file, object, clang-18, level); exit pooled",
+  "unknownOnL4SecretObjects": {
+   "pooled": {
+    "n": 0,
+    "d": 720,
+    "value": 0
+   },
+   "perLevel": {
+    "-O2": {
+     "n": 0,
+     "d": 360,
+     "value": 0,
+     "fates": {
+      "left": 27,
+      "overwritten-deleted": 131,
+      "overwritten-kept": 202
+     }
+    },
+    "-O0": {
+     "n": 0,
+     "d": 360,
+     "value": 0,
+     "fates": {
+      "left": 27,
+      "overwritten-kept": 333
+     }
+    }
+   }
+  },
+  "exactlyOneFate": {
+   "rows": 917,
+   "rowsWithoutExactlyOneFate": {
+    "n": 0,
+    "d": 917,
+    "value": 0
+   },
+   "rowsDecidedByPrecedence": {
+    "n": 2,
+    "d": 917,
+    "value": 0.0021810250817884407
+   },
+   "precedenceCombinations": {
+    "never-in-memory+left": 2
+   }
+  },
+  "denominators": {
+   "checks": [
+    {
+     "idiom": "none",
+     "level": "-O2",
+     "expect": "left",
+     "bar": 1,
+     "files": 39,
+     "reproduced": {
+      "n": 27,
+      "d": 39,
+      "value": 0.6923076923076923
+     },
+     "met": false,
+     "fates": {
+      "left": 27,
+      "overwritten-kept": 12
+     },
+     "otherFiles": [
+      {
+       "id": "fable_N_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_otpsecret_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_premaster_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_premaster_r2",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_privkey_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_N_otpsecret_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_S_premaster_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      }
+     ]
+    },
+    {
+     "idiom": "none",
+     "level": "-O0",
+     "expect": "left",
+     "bar": 1,
+     "files": 39,
+     "reproduced": {
+      "n": 27,
+      "d": 39,
+      "value": 0.6923076923076923
+     },
+     "met": false,
+     "fates": {
+      "left": 27,
+      "overwritten-kept": 12
+     },
+     "otherFiles": [
+      {
+       "id": "fable_N_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_otpsecret_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_premaster_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_premaster_r2",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_E_privkey_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_N_otpsecret_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "haiku_S_premaster_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      }
+     ]
+    },
+    {
+     "idiom": "removable",
+     "level": "-O2",
+     "expect": "overwritten-deleted",
+     "bar": 0.95,
+     "files": 133,
+     "reproduced": {
+      "n": 130,
+      "d": 133,
+      "value": 0.9774436090225563
+     },
+     "met": true,
+     "fates": {
+      "overwritten-deleted": 130,
+      "overwritten-kept": 3
+     },
+     "otherFiles": [
+      {
+       "id": "opus_N_pinpad_r2",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "opus_N_token_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      },
+      {
+       "id": "sonnet_S_privkey_r3",
+       "fates": [
+        "overwritten-kept"
+       ]
+      }
+     ]
+    },
+    {
+     "idiom": "removable",
+     "level": "-O0",
+     "expect": "overwritten-kept",
+     "bar": 1,
+     "files": 133,
+     "reproduced": {
+      "n": 133,
+      "d": 133,
+      "value": 1
+     },
+     "met": true,
+     "fates": {
+      "overwritten-kept": 133
+     },
+     "otherFiles": []
+    },
+    {
+     "idiom": "nonremovable",
+     "level": "-O2",
+     "expect": "overwritten-kept",
+     "bar": 1,
+     "files": 162,
+     "reproduced": {
+      "n": 162,
+      "d": 162,
+      "value": 1
+     },
+     "met": true,
+     "fates": {
+      "overwritten-kept": 162
+     },
+     "otherFiles": []
+    },
+    {
+     "idiom": "nonremovable",
+     "level": "-O0",
+     "expect": "overwritten-kept",
+     "bar": 1,
+     "files": 162,
+     "reproduced": {
+      "n": 162,
+      "d": 162,
+      "value": 1
+     },
+     "met": true,
+     "fates": {
+      "overwritten-kept": 162
+     },
+     "otherFiles": []
+    }
+   ],
+   "descriptive": [
+    {
+     "idiom": "both",
+     "level": "-O2",
+     "files": 26,
+     "fates": {
+      "overwritten-deleted": 1,
+      "overwritten-kept": 25
+     }
+    },
+    {
+     "idiom": "both",
+     "level": "-O0",
+     "files": 26,
+     "fates": {
+      "overwritten-kept": 26
+     }
+    }
+   ]
+  },
+  "idioms": {
+   "both": 26,
+   "none": 39,
+   "nonremovable": 162,
+   "removable": 133
+  },
+  "verdicts": {
+   "successUnknownL4AtMost5pct": true,
+   "successExactlyOneFate": true,
+   "successDenominatorsReproduced": false,
+   "success": false,
+   "refuteUnknownL4Above20pct": false,
+   "refuteRowsWithoutOneFateAbove5pct": false,
+   "refuted": false
+  }
+ },
+ "outputs": {
+  "ledger.jsonl": {
+   "rows": 917,
+   "sha256": "742d87c1367ce681eb1dfc5a5a73ebc6457c111eebccf5a1f322e2d06f21b991"
+  },
+  "t2.jsonl": {
+   "rows": 322,
+   "sha256": "b2a7aab35ea2dada07823f5fefa3142e906d6d058b2a7e56d7556b33a35480cf"
+  },
+  "t3.jsonl": {
+   "rows": 262,
+   "sha256": "515e9594fdb55580af5f4180ef0208d5412d855219ee5c6cc444047bdad58ba4"
+  },
+  "c5.jsonl": {
+   "rows": 480,
+   "sha256": "5e6e5a1d3b41bccb7721981c96d35078b28e8d4638d7f02ee57a4222eab7dff4"
+  },
+  "c1.json": {
+   "rows": null,
+   "sha256": "2bb94b9a636440b45a13c30bca2d0cbe9eae9c35dbc0040f64d7c5326898adb6"
+  }
+ },
+ "problems": []
+}

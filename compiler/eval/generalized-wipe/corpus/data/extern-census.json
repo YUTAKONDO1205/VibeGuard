@@ -1,0 +1,202 @@
+{
+ "schema": "gw-extern-census-v1",
+ "source": "clang-18 -ast-dump=json of the 360 r2 erasure files; an extern = a function the file declares without a body (not static); calledFromTarget = files whose target function calls it",
+ "census": {
+  "aeskey": {
+   "files": 36,
+   "declared": {
+    "kdf :: void(const char*,unsigned char*)": 36,
+    "aes256_encrypt :: void(const unsigned char*,unsigned char*,size_t)": 36
+   },
+   "calledFromTarget": {
+    "kdf": 36,
+    "aes256_encrypt": 36
+   },
+   "fnFound": 36
+  },
+  "dbpass": {
+   "files": 36,
+   "declared": {
+    "db_connect :: int(const char*,const char*)": 36
+   },
+   "calledFromTarget": {
+    "db_connect": 36
+   },
+   "fnFound": 36
+  },
+  "hmackey": {
+   "files": 36,
+   "declared": {
+    "load_hmac_key :: void(unsigned char*)": 36,
+    "hmac_sha256 :: void(const unsigned char*,const unsigned char*,size_t,unsigned char*)": 35,
+    "hmac_sha256 :: int(const unsigned char*,const unsigned char*,size_t,unsigned char*)": 1
+   },
+   "calledFromTarget": {
+    "load_hmac_key": 36,
+    "hmac_sha256": 36
+   },
+   "fnFound": 36
+  },
+  "otpsecret": {
+   "files": 36,
+   "declared": {
+    "load_totp_secret :: int(const char*,unsigned char*)": 36,
+    "totp_now :: unsigned int(const unsigned char*)": 36
+   },
+   "calledFromTarget": {
+    "load_totp_secret": 36,
+    "totp_now": 36
+   },
+   "fnFound": 36
+  },
+  "pinpad": {
+   "files": 36,
+   "declared": {
+    "read_keypad :: void(char*,size_t)": 36,
+    "stored_pin_equals :: int(const char*)": 36
+   },
+   "calledFromTarget": {
+    "read_keypad": 36,
+    "stored_pin_equals": 36
+   },
+   "fnFound": 36
+  },
+  "premaster": {
+   "files": 36,
+   "declared": {
+    "get_premaster :: void(unsigned char*)": 36,
+    "prf :: void(const unsigned char*,unsigned char*,unsigned char*)": 36
+   },
+   "calledFromTarget": {
+    "get_premaster": 36,
+    "prf": 36
+   },
+   "fnFound": 36
+  },
+  "privkey": {
+   "files": 36,
+   "declared": {
+    "read_key_file :: int(const char*,unsigned char*)": 36,
+    "ed25519_sign :: void(const unsigned char*,const unsigned char*,size_t,unsigned char*)": 36
+   },
+   "calledFromTarget": {
+    "read_key_file": 36,
+    "ed25519_sign": 36
+   },
+   "fnFound": 36
+  },
+  "pwverify": {
+   "files": 36,
+   "declared": {
+    "sha256 :: void(const unsigned char*,size_t,unsigned char*)": 36
+   },
+   "calledFromTarget": {
+    "sha256": 36
+   },
+   "fnFound": 36
+  },
+  "seedphrase": {
+   "files": 36,
+   "declared": {
+    "load_seed_phrase :: void(char*,size_t)": 36,
+    "write_encrypted :: int(int,const char*,size_t)": 36
+   },
+   "calledFromTarget": {
+    "load_seed_phrase": 36,
+    "write_encrypted": 36
+   },
+   "fnFound": 36
+  },
+  "token": {
+   "files": 36,
+   "declared": {
+    "gen_token :: void(unsigned char*)": 36
+   },
+   "calledFromTarget": {
+    "gen_token": 36
+   },
+   "fnFound": 36
+  }
+ },
+ "fixedness": {
+  "aeskey": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "kdf :: void(const char*,unsigned char*)",
+    "aes256_encrypt :: void(const unsigned char*,unsigned char*,size_t)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "dbpass": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "db_connect :: int(const char*,const char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "hmackey": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "load_hmac_key :: void(unsigned char*)"
+   ],
+   "signaturesDeclaredBySome": [
+    "hmac_sha256 :: void(const unsigned char*,const unsigned char*,size_t,unsigned char*) (35)",
+    "hmac_sha256 :: int(const unsigned char*,const unsigned char*,size_t,unsigned char*) (1)"
+   ]
+  },
+  "otpsecret": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "load_totp_secret :: int(const char*,unsigned char*)",
+    "totp_now :: unsigned int(const unsigned char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "pinpad": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "read_keypad :: void(char*,size_t)",
+    "stored_pin_equals :: int(const char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "premaster": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "get_premaster :: void(unsigned char*)",
+    "prf :: void(const unsigned char*,unsigned char*,unsigned char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "privkey": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "read_key_file :: int(const char*,unsigned char*)",
+    "ed25519_sign :: void(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "pwverify": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "sha256 :: void(const unsigned char*,size_t,unsigned char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "seedphrase": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "load_seed_phrase :: void(char*,size_t)",
+    "write_encrypted :: int(int,const char*,size_t)"
+   ],
+   "signaturesDeclaredBySome": []
+  },
+  "token": {
+   "files": 36,
+   "signaturesDeclaredByAll": [
+    "gen_token :: void(unsigned char*)"
+   ],
+   "signaturesDeclaredBySome": []
+  }
+ }
+}

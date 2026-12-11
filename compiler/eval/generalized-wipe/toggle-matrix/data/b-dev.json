@@ -1,0 +1,490 @@
+{
+  "schema": "gw-toggle-b-v1",
+  "phase": "b",
+  "split": "dev",
+  "versions": {
+    "clang-18": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "gcc-13": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+  },
+  "toggles": [
+    {
+      "id": "wrapv",
+      "flags": "-fwrapv",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "non-erasure"
+    },
+    {
+      "id": "no-delete-null-pointer-checks",
+      "flags": "-fno-delete-null-pointer-checks",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "non-erasure"
+    },
+    {
+      "id": "no-strict-aliasing",
+      "flags": "-fno-strict-aliasing",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "non-erasure"
+    },
+    {
+      "id": "no-builtin",
+      "flags": "-fno-builtin",
+      "compilers": [
+        "clang-18",
+        "gcc-13"
+      ],
+      "side": "erasure"
+    },
+    {
+      "id": "no-tree-dse+no-dse",
+      "flags": "-fno-tree-dse -fno-dse",
+      "compilers": [
+        "gcc-13"
+      ],
+      "side": "erasure"
+    },
+    {
+      "id": "sensor",
+      "flags": "<lab plugin path, not recorded>",
+      "compilers": [
+        "clang-18"
+      ],
+      "side": "erasure",
+      "pluginSha256": "ddb412107d9b99aba8c15571147999d566e00b7082069a7b4db242b4e216432f"
+    }
+  ],
+  "sensor": "available",
+  "gate": {
+    "gated": [
+      "clang-18"
+    ],
+    "perCompiler": {
+      "clang-18": {
+        "attributed": 3,
+        "of": 3,
+        "pass": true
+      },
+      "gcc-13": {
+        "attributed": 1,
+        "of": 3,
+        "pass": false
+      }
+    }
+  },
+  "input": {
+    "sha256": "22efa1d27568f23e5b6bf51ceaba8ce3ac1a1b0ac714a09d7489a8b9351dacfc",
+    "total": 503,
+    "kept": 503,
+    "skipped": {},
+    "measured": 503,
+    "limit": null
+  },
+  "stockRecomputed": {
+    "NULLIFIED": 503
+  },
+  "statementsNullified": 503,
+  "perCompiler": {
+    "clang-18": {
+      "units": 248,
+      "gated": true,
+      "byToggle": {
+        "wrapv": {
+          "restored": 0,
+          "notRestored": 248,
+          "unanswered": 0
+        },
+        "no-delete-null-pointer-checks": {
+          "restored": 0,
+          "notRestored": 248,
+          "unanswered": 0
+        },
+        "no-strict-aliasing": {
+          "restored": 0,
+          "notRestored": 248,
+          "unanswered": 0
+        },
+        "no-builtin": {
+          "restored": 197,
+          "notRestored": 51,
+          "unanswered": 0
+        },
+        "no-tree-dse+no-dse": {
+          "restored": 0,
+          "notRestored": 0,
+          "unanswered": 0
+        },
+        "sensor": {
+          "restored": 195,
+          "notRestored": 53,
+          "unanswered": 0
+        }
+      },
+      "restoringSets": {
+        "no-builtin": 3,
+        "none": 50,
+        "no-builtin & sensor": 194,
+        "sensor": 1
+      },
+      "unrestored": 50,
+      "unanswered": 0,
+      "byWipe": {
+        "non-wipe": {
+          "units": 14,
+          "unrestored": 10,
+          "unanswered": 0
+        },
+        "unlabelled": {
+          "units": 163,
+          "unrestored": 36,
+          "unanswered": 0
+        },
+        "wipe": {
+          "units": 71,
+          "unrestored": 4,
+          "unanswered": 0
+        }
+      }
+    },
+    "gcc-13": {
+      "units": 255,
+      "gated": false,
+      "byToggle": {
+        "wrapv": {
+          "restored": 0,
+          "notRestored": 255,
+          "unanswered": 0
+        },
+        "no-delete-null-pointer-checks": {
+          "restored": 2,
+          "notRestored": 253,
+          "unanswered": 0
+        },
+        "no-strict-aliasing": {
+          "restored": 0,
+          "notRestored": 255,
+          "unanswered": 0
+        },
+        "no-builtin": {
+          "restored": 4,
+          "notRestored": 251,
+          "unanswered": 0
+        },
+        "no-tree-dse+no-dse": {
+          "restored": 193,
+          "notRestored": 62,
+          "unanswered": 0
+        },
+        "sensor": {
+          "restored": 0,
+          "notRestored": 0,
+          "unanswered": 0
+        }
+      },
+      "restoringSets": {
+        "none": 62,
+        "no-tree-dse+no-dse": 189,
+        "no-builtin & no-delete-null-pointer-checks & no-tree-dse+no-dse": 2,
+        "no-builtin & no-tree-dse+no-dse": 2
+      },
+      "unrestored": 62,
+      "unanswered": 0,
+      "byWipe": {
+        "non-wipe": {
+          "units": 9,
+          "unrestored": 7,
+          "unanswered": 0
+        },
+        "unlabelled": {
+          "units": 176,
+          "unrestored": 51,
+          "unanswered": 0
+        },
+        "wipe": {
+          "units": 70,
+          "unrestored": 4,
+          "unanswered": 0
+        }
+      }
+    }
+  },
+  "table": {
+    "clang-18": {
+      "call x erasure": {
+        "no-builtin": 3,
+        "no-builtin & sensor": 191
+      },
+      "guarding-if x configguard": {
+        "none": 10
+      },
+      "call x configguard": {
+        "none": 4,
+        "no-builtin & sensor": 3
+      },
+      "guarding-if x erasure": {
+        "none": 6
+      },
+      "final-store x erasure": {
+        "none": 15,
+        "sensor": 1
+      },
+      "guarding-if x authz": {
+        "none": 6
+      },
+      "other x configguard": {
+        "none": 4
+      },
+      "final-store x configguard": {
+        "none": 5
+      }
+    },
+    "gcc-13": {
+      "final-store x erasure": {
+        "none": 18,
+        "no-builtin & no-delete-null-pointer-checks & no-tree-dse+no-dse": 1,
+        "no-builtin & no-tree-dse+no-dse": 1
+      },
+      "guarding-if x configguard": {
+        "none": 17
+      },
+      "call x configguard": {
+        "none": 10,
+        "no-tree-dse+no-dse": 3
+      },
+      "call x erasure": {
+        "no-tree-dse+no-dse": 185,
+        "no-builtin & no-delete-null-pointer-checks & no-tree-dse+no-dse": 1,
+        "no-builtin & no-tree-dse+no-dse": 1
+      },
+      "guarding-if x erasure": {
+        "none": 5,
+        "no-tree-dse+no-dse": 1
+      },
+      "guarding-if x authz": {
+        "none": 6
+      },
+      "final-store x configguard": {
+        "none": 5
+      },
+      "other x configguard": {
+        "none": 1
+      }
+    }
+  },
+  "success": {
+    "assumptions": {
+      "wrapv": {
+        "statements": 0,
+        "files": 0,
+        "meets": false
+      },
+      "no-delete-null-pointer-checks": {
+        "statements": 0,
+        "files": 0,
+        "meets": false
+      },
+      "no-strict-aliasing": {
+        "statements": 0,
+        "files": 0,
+        "meets": false
+      }
+    },
+    "meeting": [],
+    "pass": false
+  },
+  "refute": {
+    "nonErasureStatementsExplained": 0,
+    "nonErasureFilesExplained": 0,
+    "noNonErasureDeletion": true,
+    "unrestoredNonWipe": {
+      "primary": {
+        "units": 14,
+        "answered": 14,
+        "unrestored": 10,
+        "share": 0.7142857142857143
+      },
+      "secondary": {
+        "units": 46,
+        "answered": 46,
+        "unrestored": 39,
+        "share": 0.8478260869565217
+      },
+      "refutedPrimary": false,
+      "refutedSecondary": true
+    },
+    "unrestoredNonWipeByNonErasureOnly": {
+      "primary": {
+        "units": 14,
+        "answered": 14,
+        "unrestored": 14,
+        "share": 1
+      },
+      "secondary": {
+        "units": 46,
+        "answered": 46,
+        "unrestored": 46,
+        "share": 1
+      }
+    }
+  },
+  "byCompilerCounts": {
+    "clang-18": {
+      "success": {
+        "assumptions": {
+          "wrapv": {
+            "statements": 0,
+            "files": 0,
+            "meets": false
+          },
+          "no-delete-null-pointer-checks": {
+            "statements": 0,
+            "files": 0,
+            "meets": false
+          },
+          "no-strict-aliasing": {
+            "statements": 0,
+            "files": 0,
+            "meets": false
+          }
+        },
+        "meeting": [],
+        "pass": false
+      },
+      "refute": {
+        "nonErasureStatementsExplained": 0,
+        "nonErasureFilesExplained": 0,
+        "noNonErasureDeletion": true,
+        "unrestoredNonWipe": {
+          "primary": {
+            "units": 14,
+            "answered": 14,
+            "unrestored": 10,
+            "share": 0.7142857142857143
+          },
+          "secondary": {
+            "units": 46,
+            "answered": 46,
+            "unrestored": 39,
+            "share": 0.8478260869565217
+          },
+          "refutedPrimary": false,
+          "refutedSecondary": true
+        },
+        "unrestoredNonWipeByNonErasureOnly": {
+          "primary": {
+            "units": 14,
+            "answered": 14,
+            "unrestored": 14,
+            "share": 1
+          },
+          "secondary": {
+            "units": 46,
+            "answered": 46,
+            "unrestored": 46,
+            "share": 1
+          }
+        }
+      }
+    },
+    "gcc-13": {
+      "success": {
+        "assumptions": {
+          "wrapv": {
+            "statements": 0,
+            "files": 0,
+            "meets": false
+          },
+          "no-delete-null-pointer-checks": {
+            "statements": 2,
+            "files": 1,
+            "meets": false
+          },
+          "no-strict-aliasing": {
+            "statements": 0,
+            "files": 0,
+            "meets": false
+          }
+        },
+        "meeting": [],
+        "pass": false
+      },
+      "refute": {
+        "nonErasureStatementsExplained": 2,
+        "nonErasureFilesExplained": 1,
+        "noNonErasureDeletion": true,
+        "unrestoredNonWipe": {
+          "primary": {
+            "units": 9,
+            "answered": 9,
+            "unrestored": 7,
+            "share": 0.7777777777777778
+          },
+          "secondary": {
+            "units": 51,
+            "answered": 51,
+            "unrestored": 46,
+            "share": 0.9019607843137255
+          },
+          "refutedPrimary": false,
+          "refutedSecondary": true
+        },
+        "unrestoredNonWipeByNonErasureOnly": {
+          "primary": {
+            "units": 9,
+            "answered": 9,
+            "unrestored": 9,
+            "share": 1
+          },
+          "secondary": {
+            "units": 51,
+            "answered": 51,
+            "unrestored": 51,
+            "share": 1
+          }
+        }
+      }
+    }
+  },
+  "oneSided": {
+    "rows": 2515,
+    "disagree": 69,
+    "falseRestored": 69,
+    "falseNotRestored": 0,
+    "byToggle": {
+      "wrapv": {
+        "rows": 503,
+        "disagree": 2
+      },
+      "no-delete-null-pointer-checks": {
+        "rows": 503,
+        "disagree": 9
+      },
+      "no-strict-aliasing": {
+        "rows": 503,
+        "disagree": 0
+      },
+      "no-builtin": {
+        "rows": 503,
+        "disagree": 24
+      },
+      "sensor": {
+        "rows": 248,
+        "disagree": 25
+      },
+      "no-tree-dse+no-dse": {
+        "rows": 255,
+        "disagree": 9
+      }
+    }
+  },
+  "problems": [],
+  "integrity": [],
+  "fault": null
+}

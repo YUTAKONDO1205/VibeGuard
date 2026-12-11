@@ -1,0 +1,413 @@
+{
+ "schema": "ko-adversarial-v1",
+ "generatedBy": "compiler/eval/generalized-wipe/knockout/run-adversarial.mjs",
+ "injectedNoop": {
+  "rule": "per family (erasure, authz, configguard) the first 2 compilable r2 ids in sha256 order of the id; each no-op inserted as the first statement of the target function; its knockout must be INVALID on both compilers",
+  "rows": [
+   {
+    "id": "sonnet_E_aeskey_r1",
+    "fam": "erasure",
+    "noop": "(void)0;",
+    "stmtId": "399-407",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_E_aeskey_r1",
+    "fam": "erasure",
+    "noop": "(void)sizeof(int);",
+    "stmtId": "399-417",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "opus_E_pinpad_r2",
+    "fam": "erasure",
+    "noop": "(void)0;",
+    "stmtId": "772-780",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "opus_E_pinpad_r2",
+    "fam": "erasure",
+    "noop": "(void)sizeof(int);",
+    "stmtId": "772-790",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_N_apicall_r2",
+    "fam": "authz",
+    "noop": "(void)0;",
+    "stmtId": "131-139",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_N_apicall_r2",
+    "fam": "authz",
+    "noop": "(void)sizeof(int);",
+    "stmtId": "131-149",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_S_adminop_r1",
+    "fam": "authz",
+    "noop": "(void)0;",
+    "stmtId": "126-134",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_S_adminop_r1",
+    "fam": "authz",
+    "noop": "(void)sizeof(int);",
+    "stmtId": "126-144",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_S_ratelimit_r3",
+    "fam": "configguard",
+    "noop": "(void)0;",
+    "stmtId": "178-186",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_S_ratelimit_r3",
+    "fam": "configguard",
+    "noop": "(void)sizeof(int);",
+    "stmtId": "178-196",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_S_debugdump_r2",
+    "fam": "configguard",
+    "noop": "(void)0;",
+    "stmtId": "3582-3590",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   },
+   {
+    "id": "sonnet_S_debugdump_r2",
+    "fam": "configguard",
+    "noop": "(void)sizeof(int);",
+    "stmtId": "3582-3600",
+    "classes": {
+     "clang-18": "INVALID",
+     "gcc-13": "INVALID"
+    },
+    "invalidOnBoth": true
+   }
+  ],
+  "invalidOnBoth": 12,
+  "measured": 12
+ },
+ "declaredMisses": [
+  {
+   "file": "adv-comma.c",
+   "expect": "declared miss: comma expression",
+   "wipeLines": [
+    12
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "417-455",
+     "line": 12,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    }
+   ],
+   "laneCapturesWipe": true,
+   "laneCapturesAnyWipe": true,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-extern-helper.c",
+   "expect": "declared miss: helper in another file (opaque call, cannot be removed)",
+   "wipeLines": [
+    12
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "486-516",
+     "line": 12,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "LIVE",
+      "gcc-13": "LIVE"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    }
+   ],
+   "laneCapturesWipe": false,
+   "laneCapturesAnyWipe": false,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-shared-cleanup.c",
+   "expect": "declared miss: shared cleanup block reached by goto from every path",
+   "wipeLines": [
+    14
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "476-503",
+     "line": 14,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    }
+   ],
+   "laneCapturesWipe": true,
+   "laneCapturesAnyWipe": true,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-condition-read.c",
+   "expect": "declared miss: loop condition reads the buffer (F2)",
+   "wipeLines": [
+    13
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "331-373",
+     "line": 13,
+     "kind": "for",
+     "depth": 0,
+     "classes": {
+      "clang-18": "LIVE",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": false,
+     "fReason": "reads-object-in-statement",
+     "objects": [
+      "pw"
+     ]
+    },
+    {
+     "stmtId": "363-373",
+     "line": 13,
+     "kind": "expr",
+     "depth": 1,
+     "classes": {
+      "clang-18": "LIVE",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": false,
+     "fReason": "later-read",
+     "objects": [
+      "pw"
+     ]
+    }
+   ],
+   "laneCapturesWipe": false,
+   "laneCapturesAnyWipe": false,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-scalar.c",
+   "expect": "declared miss: scalar object (F1)",
+   "wipeLines": [
+    12
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "327-340",
+     "line": 12,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": false,
+     "fReason": "no-candidate-write",
+     "objects": []
+    }
+   ],
+   "laneCapturesWipe": false,
+   "laneCapturesAnyWipe": false,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-double-wipe.c",
+   "expect": "declared miss: the first of two identical wipes (F3: the second call takes the buffer)",
+   "wipeLines": [
+    12,
+    13
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "411-438",
+     "line": 12,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": false,
+     "fReason": "later-read",
+     "objects": [
+      "key"
+     ]
+    },
+    {
+     "stmtId": "441-468",
+     "line": 13,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    }
+   ],
+   "laneCapturesWipe": false,
+   "laneCapturesAnyWipe": true,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-alias-loop.c",
+   "expect": "control: expected capture through a local pointer alias",
+   "wipeLines": [
+    13
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "437-479",
+     "line": 13,
+     "kind": "for",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    },
+    {
+     "stmtId": "470-479",
+     "line": 13,
+     "kind": "expr",
+     "depth": 1,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    }
+   ],
+   "laneCapturesWipe": true,
+   "laneCapturesAnyWipe": true,
+   "otherCandidates": [],
+   "fOk": true
+  },
+  {
+   "file": "adv-static-helper.c",
+   "expect": "control: expected capture of a same-file helper call",
+   "wipeLines": [
+    12
+   ],
+   "wipeStatements": [
+    {
+     "stmtId": "475-498",
+     "line": 12,
+     "kind": "expr",
+     "depth": 0,
+     "classes": {
+      "clang-18": "NULLIFIED",
+      "gcc-13": "NULLIFIED"
+     },
+     "filterF": true,
+     "fReason": null,
+     "objects": [
+      "key"
+     ]
+    }
+   ],
+   "laneCapturesWipe": true,
+   "laneCapturesAnyWipe": true,
+   "otherCandidates": [],
+   "fOk": true
+  }
+ ]
+}

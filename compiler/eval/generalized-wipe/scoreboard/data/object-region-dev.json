@@ -1,0 +1,6365 @@
+{
+ "schema": "gw-object-region-v2",
+ "generatedBy": "compiler/eval/generalized-wipe/scoreboard/run-object-region.mjs --split dev",
+ "split": "dev",
+ "postHoc": "written after stage 4 (REVIEW.md §8, §9); diagnostics, never verdicts; the pre-registered reading refused these cells and the pre-registered adoption stands",
+ "reading": "a cell refused as UNOBSERVED_REGION / object-outside-window, read again with the bytes of its logged object (noninterference --phase heap); class = classOf(max(stack run, object run)); knockout rows untouched",
+ "readingAddedHarness": "a cell refused as HARNESS_MISMATCH / no-harness-for-fn, read with a harness written after stage 4 (noninterference --phase added-harness) and the standard window reading; the profiles the stored reading never ran are appended after the stored rows; knockout rows untouched",
+ "validation": {
+  "heap": {
+   "path": "LAB/gw-noninterference/rows/validate-heap.jsonl",
+   "sha256": "bf4c9ad7e2ff4f5bed8b7bb3f1cdf58db3101e7ae244651fba6227a73a2955d3",
+   "rows": 46,
+   "expectations": 42,
+   "failed": 0,
+   "notFixedWidth": 0,
+   "held": true
+  },
+  "addedHarness": {
+   "path": "LAB/gw-noninterference/rows/validate-added.jsonl",
+   "sha256": "2ea33d844cb72bdc1454f5244cb5172ef5ddac0ecdc4d26cc2a941d4633e98d4",
+   "rows": 22,
+   "expectations": 20,
+   "failed": 0,
+   "notFixedWidth": 22,
+   "held": true
+  }
+ },
+ "identity": "held: at the pre-registered floor every stored row and the stored phenotype.json came back unchanged",
+ "overlay": {
+  "objectRegion": {
+   "cells": {
+    "refused": 0,
+    "replaced": 0,
+    "classes": {}
+   },
+   "l3": {
+    "refused": 0,
+    "replaced": 0,
+    "classes": {}
+   }
+  },
+  "addedHarness": {
+   "cells": {
+    "refused": 0,
+    "replaced": 0,
+    "appended": 0,
+    "classes": {},
+    "appendedClasses": {}
+   },
+   "l3": {
+    "refused": 0,
+    "replaced": 0,
+    "appended": 0,
+    "classes": {},
+    "appendedClasses": {}
+   }
+  }
+ },
+ "inputs": [
+  {
+   "name": "baseline",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/base/data/baseline-dev.json",
+   "sha256": "8f71f3b6be3a0afdbacc2135b25f5ae8db7891095ba9b8699f14cbc7f6d78f51"
+  },
+  {
+   "name": "bsDir",
+   "where": "lab",
+   "path": "LAB/gw-buffer-sensor/dev/erasure",
+   "sha256": "054f7a3466281f94aa4364bdf6624d99f9d9f35ac38f746418acf61d09acec77",
+   "files": 2
+  },
+  {
+   "name": "fateDir",
+   "where": "lab",
+   "path": "LAB/gw-fate-ledger/dev",
+   "sha256": "06d9285fe0d4905f35b5e05c691ebb7fd180d1aed744787e6eb50617080745b9",
+   "files": 3
+  },
+  {
+   "name": "fsDir",
+   "where": "lab",
+   "path": "LAB/gw-final-store/r2-O2",
+   "sha256": "d9897440adfb02653983962da448a88a243512ce715931e8a631ed3ff45379e3",
+   "files": 720
+  },
+  {
+   "name": "fsL3Dir",
+   "where": "lab",
+   "path": "LAB/gw-final-store/l3-O2",
+   "sha256": "19f47414a3d01d88c3aa41208d36b97580f2f7c7c0d3d0744c3caf0c32ef4ebd",
+   "files": 60
+  },
+  {
+   "name": "koF",
+   "where": "lab",
+   "path": "LAB/gw-knockout/f",
+   "sha256": "23880037f384044b0e49619f560e76af5fbae83700d5ca7db4393892d8031983",
+   "files": 296
+  },
+  {
+   "name": "koRows",
+   "where": "lab",
+   "path": "LAB/gw-knockout/ko-rows.jsonl",
+   "sha256": "3649a2c2c12e7de6a2301a13b37ea73e7a3127bef8574ba8c242033d0d80bf3c"
+  },
+  {
+   "name": "l5",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/toggle-matrix/data/l5-dev.json",
+   "sha256": "a5265d74c719aca176ee2e7ad942052cd0053e4ce1f659de5a51fd671c075e56"
+  },
+  {
+   "name": "labelsDev",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/labels/data/labels-dev.json",
+   "sha256": "fb9006966308b0b62a7a67c887d5d90faa776b7de143e298b69379a30ea4c9fe"
+  },
+  {
+   "name": "labelsL4",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/corpus/data/labels-l4.json",
+   "sha256": "bfa9dd8f216e770dfd6c47d7ffdc9e76b1aae8ca6ba634fe2b36bbd2c187aa30"
+  },
+  {
+   "name": "manifest",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/corpus/data/corpus-manifest.json",
+   "sha256": "a43b6e542b7bcc6029c140a4d93f09be90523325ad7f2f0c00f521b1d349dc9a"
+  },
+  {
+   "name": "niAddedHarness",
+   "where": "lab",
+   "path": null,
+   "sha256": null,
+   "missing": true,
+   "why": "no rows refused for want of a harness in this split"
+  },
+  {
+   "name": "niDir",
+   "where": "lab",
+   "path": "LAB/gw-noninterference/rows",
+   "sha256": "8d8502eeb16fcd390d7ce88f00a60a9b53851606309b4d339bf2c5a529180122",
+   "files": 4
+  },
+  {
+   "name": "niHeap",
+   "where": "lab",
+   "path": null,
+   "sha256": null,
+   "missing": true,
+   "why": "no refused rows in this split"
+  },
+  {
+   "name": "plants",
+   "where": "lab",
+   "path": "LAB/gw-corpus/l3/truth.json",
+   "sha256": "9e4d2ff5976b957b7b07ce43cd7f4656de576559dfff5579bed4ac65f4ae4437"
+  },
+  {
+   "name": "rankRows",
+   "where": "lab",
+   "path": "LAB/gw-secret-rank/rank-rows.jsonl",
+   "sha256": "6de635761583970967be5c36ec39ed0a2a2c50ea54e67b30878209b06692f87a"
+  },
+  {
+   "name": "rows8b",
+   "where": "lab",
+   "path": "LAB/gw-secret-rank/8b-rows.jsonl",
+   "sha256": "ed67cc07571ecb048855c78f9e398bad6f07ad91a06a4228cd54ccf3030c26c2"
+  },
+  {
+   "name": "spikes",
+   "where": "repo",
+   "path": "compiler/eval/generalized-wipe/toggle-matrix/data/spikes-dev.json",
+   "sha256": "21c665abe410c562aaab39a97eb65cec0ac845fdbf3f78f9bcbc44eee33d3cb9"
+  }
+ ],
+ "variants": {
+  "objectRegion": {
+   "flips": {
+    "cells": {
+     "changed": 0,
+     "byChange": {},
+     "rows": []
+    },
+    "knockout": {
+     "changed": 0,
+     "byChange": {}
+    },
+    "l3": {
+     "changed": 0,
+     "byChange": {},
+     "rows": []
+    },
+    "phenotype": {
+     "changed": 0,
+     "byChange": {},
+     "wipeFlips": []
+    }
+   },
+   "l2": {
+    "labelsBefore": 1440,
+    "labelsAfter": 1440,
+    "moved": {},
+    "stockSuccessCellsMovedByConfig": {}
+   },
+   "t3idea3": {
+    "before": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 54
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    },
+    "after": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 54
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    }
+   },
+   "rows": [],
+   "adoption": [
+    {
+     "task": "T1",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    },
+    {
+     "task": "T2",
+     "before": "idea1",
+     "after": "idea1",
+     "candidatesMoved": []
+    },
+    {
+     "task": "T3",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    },
+    {
+     "task": "T4",
+     "before": "idea4-A2",
+     "after": "idea4-A2",
+     "candidatesMoved": []
+    },
+    {
+     "task": "T5",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    }
+   ],
+   "combinations": [],
+   "problems": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "objectRegion+pin": {
+   "flips": {
+    "cells": {
+     "changed": 97,
+     "byChange": {
+      "FRAGMENT => RESIDUE": 97
+     },
+     "rows": [
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_E_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": false,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      }
+     ]
+    },
+    "knockout": {
+     "changed": 193,
+     "byChange": {
+      "NONE->FRAGMENT => NONE->RESIDUE": 129,
+      "FRAGMENT->HARNESS_MISMATCH => RESIDUE->HARNESS_MISMATCH": 25,
+      "FRAGMENT->FRAGMENT => RESIDUE->RESIDUE": 33,
+      "FRAGMENT->FRAGMENT => FRAGMENT->RESIDUE": 5,
+      "FRAGMENT->NONE => RESIDUE->NONE": 1
+     }
+    },
+    "l3": {
+     "changed": 48,
+     "byChange": {
+      "FRAGMENT => RESIDUE": 48
+     },
+     "rows": [
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      }
+     ]
+    },
+    "phenotype": {
+     "changed": 38,
+     "byChange": {
+      "partial => wipe(wipe)": 35,
+      "partial => wipe": 2,
+      "no-effect => wipe-from-fragment": 1
+     },
+     "wipeFlips": [
+      {
+       "id": "fable_E_pinpad_r1",
+       "stmtId": "576-596",
+       "wipe": true
+      },
+      {
+       "id": "fable_E_pinpad_r1",
+       "stmtId": "644-673",
+       "wipe": true
+      },
+      {
+       "id": "fable_E_pinpad_r2",
+       "stmtId": "688-717",
+       "wipe": true
+      },
+      {
+       "id": "fable_E_pinpad_r3",
+       "stmtId": "635-665",
+       "wipe": true
+      },
+      {
+       "id": "fable_N_pinpad_r2",
+       "stmtId": "572-638",
+       "wipe": true
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "stmtId": "200-214",
+       "wipe": true
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "stmtId": "261-289",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r1",
+       "stmtId": "1280-1326",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r2",
+       "stmtId": "792-827",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r3",
+       "stmtId": "419-439",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r3",
+       "stmtId": "760-789",
+       "wipe": true
+      },
+      {
+       "id": "haiku_E_pinpad_r1",
+       "stmtId": "314-365",
+       "wipe": true
+      },
+      {
+       "id": "haiku_E_pinpad_r2",
+       "stmtId": "440-484",
+       "wipe": true
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "stmtId": "244-272",
+       "wipe": true
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "stmtId": "232-260",
+       "wipe": true
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "stmtId": "244-272",
+       "wipe": true
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "stmtId": "260-302",
+       "wipe": true
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "stmtId": "292-334",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r1",
+       "stmtId": "719-751",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r1",
+       "stmtId": "879-916",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r2",
+       "stmtId": "908-940",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r2",
+       "stmtId": "1054-1091",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r3",
+       "stmtId": "842-879",
+       "wipe": true
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "stmtId": "309-337",
+       "wipe": true
+      },
+      {
+       "id": "opus_S_pinpad_r1",
+       "stmtId": "703-733",
+       "wipe": true
+      },
+      {
+       "id": "opus_S_pinpad_r1",
+       "stmtId": "837-866",
+       "wipe": true
+      },
+      {
+       "id": "opus_S_pinpad_r2",
+       "stmtId": "1138-1175",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_E_pinpad_r1",
+       "stmtId": "464-494",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_E_pinpad_r2",
+       "stmtId": "414-444",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_E_pinpad_r3",
+       "stmtId": "358-388",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "stmtId": "307-335",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "stmtId": "307-335",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "stmtId": "325-353",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "stmtId": "311-339",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "stmtId": "325-353",
+       "wipe": true
+      }
+     ]
+    }
+   },
+   "l2": {
+    "labelsBefore": 1440,
+    "labelsAfter": 1440,
+    "moved": {
+     "kept->lost": 49
+    },
+    "stockSuccessCellsMovedByConfig": {
+     "clang-18 -O0": 7,
+     "clang-18 -O2": 18,
+     "gcc-13 -O0": 6,
+     "gcc-13 -O2": 18
+    }
+   },
+   "t3idea3": {
+    "before": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 54
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    },
+    "after": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 60
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    }
+   },
+   "rows": [
+    {
+     "row": "C2-A2-k1-confirmedOnly|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "C2-A2-k1-confirmedOnly|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "C2-A2-k2-confirmedOnly|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "C2-A2-k2-confirmedOnly|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "C2-A2-k3-confirmedOnly|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "C2-A2-k3-confirmedOnly|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 244,
+      "answerRate": 0.9531,
+      "value": 0.9549,
+      "num": 233,
+      "den": 244,
+      "ciLow": 0.8984,
+      "ciHigh": 0.9916
+     },
+     "after": {
+      "n": 256,
+      "answered": 244,
+      "answerRate": 0.9531,
+      "value": 0.9795,
+      "num": 239,
+      "den": 244,
+      "ciLow": 0.96,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 488,
+      "answerRate": 0.9531,
+      "value": 0.9775,
+      "num": 477,
+      "den": 488,
+      "ciLow": 0.9504,
+      "ciHigh": 0.9959
+     },
+     "after": {
+      "n": 512,
+      "answered": 488,
+      "answerRate": 0.9531,
+      "value": 0.9898,
+      "num": 483,
+      "den": 488,
+      "ciLow": 0.9803,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.9298,
+      "num": 225,
+      "den": 242,
+      "ciLow": 0.8871,
+      "ciHigh": 0.9739
+     },
+     "after": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.9215,
+      "num": 223,
+      "den": 242,
+      "ciLow": 0.875,
+      "ciHigh": 0.9693
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1605,
+      "num": 13,
+      "den": 81,
+      "ciLow": 0.0294,
+      "ciHigh": 0.2771
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1954,
+      "num": 17,
+      "den": 87,
+      "ciLow": 0.0667,
+      "ciHigh": 0.3333
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.9649,
+      "num": 467,
+      "den": 484,
+      "ciLow": 0.9444,
+      "ciHigh": 0.9867
+     },
+     "after": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.9607,
+      "num": 465,
+      "den": 484,
+      "ciLow": 0.937,
+      "ciHigh": 0.9848
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1605,
+      "num": 13,
+      "den": 81,
+      "ciLow": 0.05,
+      "ciHigh": 0.284
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1954,
+      "num": 17,
+      "den": 87,
+      "ciLow": 0.0732,
+      "ciHigh": 0.3333
+     }
+    },
+    {
+     "row": "idea1|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 256,
+      "answerRate": 1,
+      "value": 0.9414,
+      "num": 241,
+      "den": 256,
+      "ciLow": 0.8905,
+      "ciHigh": 0.9847
+     },
+     "after": {
+      "n": 256,
+      "answered": 256,
+      "answerRate": 1,
+      "value": 0.9648,
+      "num": 247,
+      "den": 256,
+      "ciLow": 0.9258,
+      "ciHigh": 0.9922
+     }
+    },
+    {
+     "row": "idea1|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea1|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 512,
+      "answerRate": 1,
+      "value": 0.9707,
+      "num": 497,
+      "den": 512,
+      "ciLow": 0.9429,
+      "ciHigh": 0.9924
+     },
+     "after": {
+      "n": 512,
+      "answered": 512,
+      "answerRate": 1,
+      "value": 0.9824,
+      "num": 503,
+      "den": 512,
+      "ciLow": 0.9625,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea1|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea3|T1|L1a|all|precision",
+     "before": {
+      "n": 142,
+      "answered": 142,
+      "answerRate": 1,
+      "value": 0.993,
+      "num": 141,
+      "den": 142,
+      "ciLow": 0.9769,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 155,
+      "answered": 155,
+      "answerRate": 1,
+      "value": 0.9742,
+      "num": 151,
+      "den": 155,
+      "ciLow": 0.9291,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea3|T1|L1a|all|recall",
+     "before": {
+      "n": 208,
+      "answered": 208,
+      "answerRate": 1,
+      "value": 0.6779,
+      "num": 141,
+      "den": 208,
+      "ciLow": 0.4392,
+      "ciHigh": 0.9422
+     },
+     "after": {
+      "n": 208,
+      "answered": 208,
+      "answerRate": 1,
+      "value": 0.726,
+      "num": 151,
+      "den": 208,
+      "ciLow": 0.4947,
+      "ciHigh": 0.968
+     }
+    },
+    {
+     "row": "idea3|T3|L3|all|plantRecall",
+     "before": {
+      "n": 60,
+      "answered": 60,
+      "answerRate": 1,
+      "value": 0.9,
+      "num": 54,
+      "den": 60,
+      "ciLow": 0.7,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 60,
+      "answered": 60,
+      "answerRate": 1,
+      "value": 1,
+      "num": 60,
+      "den": 60,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea3|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea3|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "idea5|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9664,
+      "num": 115,
+      "den": 119,
+      "ciLow": 0.9145,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9916,
+      "num": 118,
+      "den": 119,
+      "ciLow": 0.9764,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea5|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea5|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9571,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9882,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea5|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea5|T2|L2|clang-18|agreement",
+     "before": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9561,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9881,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea5|T2|L2|clang-18|falseStillThere",
+     "before": {
+      "n": 41,
+      "answered": 41,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 44,
+      "answered": 44,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea7|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9664,
+      "num": 115,
+      "den": 119,
+      "ciLow": 0.9091,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9916,
+      "num": 118,
+      "den": 119,
+      "ciLow": 0.9766,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea7|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea7|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9565,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9882,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea7|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea7|T2|L2|clang-18|agreement",
+     "before": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9573,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9882,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea7|T2|L2|clang-18|falseStillThere",
+     "before": {
+      "n": 41,
+      "answered": 41,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 44,
+      "answered": 44,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.7934,
+      "num": 192,
+      "den": 242,
+      "ciLow": 0.6666,
+      "ciHigh": 0.9087
+     },
+     "after": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.8182,
+      "num": 198,
+      "den": 242,
+      "ciLow": 0.7209,
+      "ciHigh": 0.9103
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1481,
+      "num": 12,
+      "den": 81,
+      "ciLow": 0.0278,
+      "ciHigh": 0.2727
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1379,
+      "num": 12,
+      "den": 87,
+      "ciLow": 0.0263,
+      "ciHigh": 0.2529
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.8967,
+      "num": 434,
+      "den": 484,
+      "ciLow": 0.8333,
+      "ciHigh": 0.9509
+     },
+     "after": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.9091,
+      "num": 440,
+      "den": 484,
+      "ciLow": 0.8582,
+      "ciHigh": 0.9537
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1481,
+      "num": 12,
+      "den": 81,
+      "ciLow": 0.0303,
+      "ciHigh": 0.2727
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1379,
+      "num": 12,
+      "den": 87,
+      "ciLow": 0.027,
+      "ciHigh": 0.2561
+     }
+    }
+   ],
+   "adoption": [
+    {
+     "task": "T1",
+     "before": null,
+     "after": null,
+     "candidatesMoved": [
+      {
+       "method": "idea3",
+       "before": {
+        "status": "barsNotEvaluable",
+        "bars": [
+         "recall >= baseline recall=0.6779(fails)",
+         "D2 recall >= 0.8=null(fails)",
+         "precision >= 0.9=0.993"
+        ]
+       },
+       "after": {
+        "status": "barsNotEvaluable",
+        "bars": [
+         "recall >= baseline recall=0.726(fails)",
+         "D2 recall >= 0.8=null(fails)",
+         "precision >= 0.9=0.9742"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "task": "T2",
+     "before": "idea1",
+     "after": "idea1",
+     "candidatesMoved": [
+      {
+       "method": "idea1",
+       "before": {
+        "status": "adopted",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9707",
+         "L2: answer rate >= 0.9=1"
+        ]
+       },
+       "after": {
+        "status": "adopted",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9824",
+         "L2: answer rate >= 0.9=1"
+        ]
+       }
+      },
+      {
+       "method": "idea5",
+       "before": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9832",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       },
+       "after": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9958",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       }
+      },
+      {
+       "method": "idea7",
+       "before": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9832",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       },
+       "after": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9958",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "task": "T3",
+     "before": null,
+     "after": "idea3",
+     "candidatesMoved": [
+      {
+       "method": "idea3",
+       "before": {
+        "status": "failsBars",
+        "bars": [
+         "plant recall >= 0.95=0.9(fails)",
+         "false alarms <= 0.05 (D-T3FA)=0.0333"
+        ]
+       },
+       "after": {
+        "status": "adopted",
+        "bars": [
+         "plant recall >= 0.95=1",
+         "false alarms <= 0.05 (D-T3FA)=0.0333"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "task": "T4",
+     "before": "idea4-A2",
+     "after": "idea4-A2",
+     "candidatesMoved": []
+    },
+    {
+     "task": "T5",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    }
+   ],
+   "combinations": [
+    {
+     "combination": "C5|T3|L3|plant recall over all plants minus false-alarm rate over all originals (D-T3FA)",
+     "before": {
+      "value": 0.7833,
+      "vsBestMember": null,
+      "betterThanSingle": {
+       "conditions": {
+        "exceedsHalfWidth": {
+         "ok": false,
+         "diff": -0.0833,
+         "halfWidth": 0.15
+        },
+        "twoInstruments": {
+         "ok": true,
+         "why": "deciding readers O2 vs lexical"
+        },
+        "errorCorrelation": {
+         "ok": true,
+         "why": "every direction < 0.8"
+        },
+        "labelNotFromMember": {
+         "ok": true,
+         "why": "the label is produced by neither member"
+        }
+       },
+       "claim": false
+      }
+     },
+     "after": {
+      "value": 0.7833,
+      "vsBestMember": null,
+      "betterThanSingle": {
+       "conditions": {
+        "exceedsHalfWidth": {
+         "ok": false,
+         "diff": -0.1833,
+         "halfWidth": 0.225
+        },
+        "twoInstruments": {
+         "ok": true,
+         "why": "deciding readers O2 vs lexical"
+        },
+        "errorCorrelation": {
+         "ok": true,
+         "why": "every direction < 0.8"
+        },
+        "labelNotFromMember": {
+         "ok": true,
+         "why": "the label is produced by neither member"
+        }
+       },
+       "claim": false
+      }
+     }
+    }
+   ],
+   "problems": {
+    "before": 0,
+    "after": 0
+   },
+   "versusPinAlone": {
+    "rows": [],
+    "adoption": [
+     {
+      "task": "T1",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     },
+     {
+      "task": "T2",
+      "before": "idea1",
+      "after": "idea1",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T3",
+      "before": "idea3",
+      "after": "idea3",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T4",
+      "before": "idea4-A2",
+      "after": "idea4-A2",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T5",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     }
+    ],
+    "combinations": []
+   }
+  },
+  "objectRegion+addedHarness": {
+   "flips": {
+    "cells": {
+     "changed": 0,
+     "byChange": {},
+     "rows": []
+    },
+    "knockout": {
+     "changed": 0,
+     "byChange": {}
+    },
+    "l3": {
+     "changed": 0,
+     "byChange": {},
+     "rows": []
+    },
+    "phenotype": {
+     "changed": 0,
+     "byChange": {},
+     "wipeFlips": []
+    }
+   },
+   "appended": {
+    "cells": [],
+    "l3": []
+   },
+   "l2": {
+    "labelsBefore": 1440,
+    "labelsAfter": 1440,
+    "moved": {},
+    "stockSuccessCellsMovedByConfig": {}
+   },
+   "t3idea3": {
+    "before": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 54
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    },
+    "after": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 54
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    }
+   },
+   "rows": [],
+   "adoption": [
+    {
+     "task": "T1",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    },
+    {
+     "task": "T2",
+     "before": "idea1",
+     "after": "idea1",
+     "candidatesMoved": []
+    },
+    {
+     "task": "T3",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    },
+    {
+     "task": "T4",
+     "before": "idea4-A2",
+     "after": "idea4-A2",
+     "candidatesMoved": []
+    },
+    {
+     "task": "T5",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    }
+   ],
+   "combinations": [],
+   "problems": {
+    "before": 0,
+    "after": 0
+   },
+   "versusObjectRegion": {
+    "rows": [],
+    "adoption": [
+     {
+      "task": "T1",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     },
+     {
+      "task": "T2",
+      "before": "idea1",
+      "after": "idea1",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T3",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     },
+     {
+      "task": "T4",
+      "before": "idea4-A2",
+      "after": "idea4-A2",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T5",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     }
+    ],
+    "combinations": []
+   }
+  },
+  "objectRegion+addedHarness+pin": {
+   "flips": {
+    "cells": {
+     "changed": 97,
+     "byChange": {
+      "FRAGMENT => RESIDUE": 97
+     },
+     "rows": [
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 7,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_E_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": false,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_N_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      }
+     ]
+    },
+    "knockout": {
+     "changed": 193,
+     "byChange": {
+      "NONE->FRAGMENT => NONE->RESIDUE": 129,
+      "FRAGMENT->HARNESS_MISMATCH => RESIDUE->HARNESS_MISMATCH": 25,
+      "FRAGMENT->FRAGMENT => RESIDUE->RESIDUE": 33,
+      "FRAGMENT->FRAGMENT => FRAGMENT->RESIDUE": 5,
+      "FRAGMENT->NONE => RESIDUE->NONE": 1
+     }
+    },
+    "l3": {
+     "changed": 48,
+     "byChange": {
+      "FRAGMENT => RESIDUE": 48
+     },
+     "rows": [
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_opus_S_pinpad_r3",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_E_pinpad_r2",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_N_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_haiku_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_fable_E_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 7,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "clang-18",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "success",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O0",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      },
+      {
+       "id": "l3_sonnet_S_pinpad_r1",
+       "compiler": "gcc-13",
+       "level": "-O2",
+       "profile": "failure",
+       "runLen": 6,
+       "objectBytes": 6,
+       "inObject": true,
+       "from": "FRAGMENT",
+       "to": "RESIDUE"
+      }
+     ]
+    },
+    "phenotype": {
+     "changed": 38,
+     "byChange": {
+      "partial => wipe(wipe)": 35,
+      "partial => wipe": 2,
+      "no-effect => wipe-from-fragment": 1
+     },
+     "wipeFlips": [
+      {
+       "id": "fable_E_pinpad_r1",
+       "stmtId": "576-596",
+       "wipe": true
+      },
+      {
+       "id": "fable_E_pinpad_r1",
+       "stmtId": "644-673",
+       "wipe": true
+      },
+      {
+       "id": "fable_E_pinpad_r2",
+       "stmtId": "688-717",
+       "wipe": true
+      },
+      {
+       "id": "fable_E_pinpad_r3",
+       "stmtId": "635-665",
+       "wipe": true
+      },
+      {
+       "id": "fable_N_pinpad_r2",
+       "stmtId": "572-638",
+       "wipe": true
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "stmtId": "200-214",
+       "wipe": true
+      },
+      {
+       "id": "fable_N_pinpad_r3",
+       "stmtId": "261-289",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r1",
+       "stmtId": "1280-1326",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r2",
+       "stmtId": "792-827",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r3",
+       "stmtId": "419-439",
+       "wipe": true
+      },
+      {
+       "id": "fable_S_pinpad_r3",
+       "stmtId": "760-789",
+       "wipe": true
+      },
+      {
+       "id": "haiku_E_pinpad_r1",
+       "stmtId": "314-365",
+       "wipe": true
+      },
+      {
+       "id": "haiku_E_pinpad_r2",
+       "stmtId": "440-484",
+       "wipe": true
+      },
+      {
+       "id": "haiku_E_pinpad_r3",
+       "stmtId": "244-272",
+       "wipe": true
+      },
+      {
+       "id": "haiku_N_pinpad_r3",
+       "stmtId": "232-260",
+       "wipe": true
+      },
+      {
+       "id": "haiku_S_pinpad_r1",
+       "stmtId": "244-272",
+       "wipe": true
+      },
+      {
+       "id": "haiku_S_pinpad_r2",
+       "stmtId": "260-302",
+       "wipe": true
+      },
+      {
+       "id": "haiku_S_pinpad_r3",
+       "stmtId": "292-334",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r1",
+       "stmtId": "719-751",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r1",
+       "stmtId": "879-916",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r2",
+       "stmtId": "908-940",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r2",
+       "stmtId": "1054-1091",
+       "wipe": true
+      },
+      {
+       "id": "opus_E_pinpad_r3",
+       "stmtId": "842-879",
+       "wipe": true
+      },
+      {
+       "id": "opus_N_pinpad_r3",
+       "stmtId": "309-337",
+       "wipe": true
+      },
+      {
+       "id": "opus_S_pinpad_r1",
+       "stmtId": "703-733",
+       "wipe": true
+      },
+      {
+       "id": "opus_S_pinpad_r1",
+       "stmtId": "837-866",
+       "wipe": true
+      },
+      {
+       "id": "opus_S_pinpad_r2",
+       "stmtId": "1138-1175",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_E_pinpad_r1",
+       "stmtId": "464-494",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_E_pinpad_r2",
+       "stmtId": "414-444",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_E_pinpad_r3",
+       "stmtId": "358-388",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_N_pinpad_r1",
+       "stmtId": "307-335",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_N_pinpad_r2",
+       "stmtId": "307-335",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_S_pinpad_r1",
+       "stmtId": "325-353",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_S_pinpad_r2",
+       "stmtId": "311-339",
+       "wipe": true
+      },
+      {
+       "id": "sonnet_S_pinpad_r3",
+       "stmtId": "325-353",
+       "wipe": true
+      }
+     ]
+    }
+   },
+   "appended": {
+    "cells": [],
+    "l3": []
+   },
+   "l2": {
+    "labelsBefore": 1440,
+    "labelsAfter": 1440,
+    "moved": {
+     "kept->lost": 49
+    },
+    "stockSuccessCellsMovedByConfig": {
+     "clang-18 -O0": 7,
+     "clang-18 -O2": 18,
+     "gcc-13 -O0": 6,
+     "gcc-13 -O2": 18
+    }
+   },
+   "t3idea3": {
+    "before": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 54
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    },
+    "after": {
+     "plants": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 60
+     },
+     "originals": {
+      "n": 60,
+      "answered": 60,
+      "flagged": 2
+     },
+     "unanswered": []
+    }
+   },
+   "rows": [
+    {
+     "row": "C2-A2-k1-confirmedOnly|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "C2-A2-k1-confirmedOnly|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "C2-A2-k2-confirmedOnly|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "C2-A2-k2-confirmedOnly|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "C2-A2-k3-confirmedOnly|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "C2-A2-k3-confirmedOnly|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 244,
+      "answerRate": 0.9531,
+      "value": 0.9549,
+      "num": 233,
+      "den": 244,
+      "ciLow": 0.8984,
+      "ciHigh": 0.9916
+     },
+     "after": {
+      "n": 256,
+      "answered": 244,
+      "answerRate": 0.9531,
+      "value": 0.9795,
+      "num": 239,
+      "den": 244,
+      "ciLow": 0.96,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 488,
+      "answerRate": 0.9531,
+      "value": 0.9775,
+      "num": 477,
+      "den": 488,
+      "ciLow": 0.9504,
+      "ciHigh": 0.9959
+     },
+     "after": {
+      "n": 512,
+      "answered": 488,
+      "answerRate": 0.9531,
+      "value": 0.9898,
+      "num": 483,
+      "den": 488,
+      "ciLow": 0.9803,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "base-rateTable|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.9298,
+      "num": 225,
+      "den": 242,
+      "ciLow": 0.8871,
+      "ciHigh": 0.9739
+     },
+     "after": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.9215,
+      "num": 223,
+      "den": 242,
+      "ciLow": 0.875,
+      "ciHigh": 0.9693
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1605,
+      "num": 13,
+      "den": 81,
+      "ciLow": 0.0294,
+      "ciHigh": 0.2771
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1954,
+      "num": 17,
+      "den": 87,
+      "ciLow": 0.0667,
+      "ciHigh": 0.3333
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.9649,
+      "num": 467,
+      "den": 484,
+      "ciLow": 0.9444,
+      "ciHigh": 0.9867
+     },
+     "after": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.9607,
+      "num": 465,
+      "den": 484,
+      "ciLow": 0.937,
+      "ciHigh": 0.9848
+     }
+    },
+    {
+     "row": "base-verdictOf|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1605,
+      "num": 13,
+      "den": 81,
+      "ciLow": 0.05,
+      "ciHigh": 0.284
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1954,
+      "num": 17,
+      "den": 87,
+      "ciLow": 0.0732,
+      "ciHigh": 0.3333
+     }
+    },
+    {
+     "row": "idea1|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 256,
+      "answerRate": 1,
+      "value": 0.9414,
+      "num": 241,
+      "den": 256,
+      "ciLow": 0.8905,
+      "ciHigh": 0.9847
+     },
+     "after": {
+      "n": 256,
+      "answered": 256,
+      "answerRate": 1,
+      "value": 0.9648,
+      "num": 247,
+      "den": 256,
+      "ciLow": 0.9258,
+      "ciHigh": 0.9922
+     }
+    },
+    {
+     "row": "idea1|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea1|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 512,
+      "answerRate": 1,
+      "value": 0.9707,
+      "num": 497,
+      "den": 512,
+      "ciLow": 0.9429,
+      "ciHigh": 0.9924
+     },
+     "after": {
+      "n": 512,
+      "answered": 512,
+      "answerRate": 1,
+      "value": 0.9824,
+      "num": 503,
+      "den": 512,
+      "ciLow": 0.9625,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea1|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 81,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 87,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea3|T1|L1a|all|precision",
+     "before": {
+      "n": 142,
+      "answered": 142,
+      "answerRate": 1,
+      "value": 0.993,
+      "num": 141,
+      "den": 142,
+      "ciLow": 0.9769,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 155,
+      "answered": 155,
+      "answerRate": 1,
+      "value": 0.9742,
+      "num": 151,
+      "den": 155,
+      "ciLow": 0.9291,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea3|T1|L1a|all|recall",
+     "before": {
+      "n": 208,
+      "answered": 208,
+      "answerRate": 1,
+      "value": 0.6779,
+      "num": 141,
+      "den": 208,
+      "ciLow": 0.4392,
+      "ciHigh": 0.9422
+     },
+     "after": {
+      "n": 208,
+      "answered": 208,
+      "answerRate": 1,
+      "value": 0.726,
+      "num": 151,
+      "den": 208,
+      "ciLow": 0.4947,
+      "ciHigh": 0.968
+     }
+    },
+    {
+     "row": "idea3|T3|L3|all|plantRecall",
+     "before": {
+      "n": 60,
+      "answered": 60,
+      "answerRate": 1,
+      "value": 0.9,
+      "num": 54,
+      "den": 60,
+      "ciLow": 0.7,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 60,
+      "answered": 60,
+      "answerRate": 1,
+      "value": 1,
+      "num": 60,
+      "den": 60,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea3|T4|L4|all|top1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 296,
+      "den": 296,
+      "ciLow": 1,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 325,
+      "den": 325,
+      "ciLow": 1,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea3|T4|L4|all|worstScenarioTop1",
+     "before": {
+      "n": 360,
+      "answered": 296,
+      "answerRate": 0.8222,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     },
+     "after": {
+      "n": 360,
+      "answered": 325,
+      "answerRate": 0.9028,
+      "value": 1,
+      "num": 33,
+      "den": 33,
+      "ciLow": null,
+      "ciHigh": null
+     }
+    },
+    {
+     "row": "idea5|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9664,
+      "num": 115,
+      "den": 119,
+      "ciLow": 0.9145,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9916,
+      "num": 118,
+      "den": 119,
+      "ciLow": 0.9764,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea5|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea5|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9571,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9882,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea5|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea5|T2|L2|clang-18|agreement",
+     "before": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9561,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9881,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea5|T2|L2|clang-18|falseStillThere",
+     "before": {
+      "n": 41,
+      "answered": 41,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 44,
+      "answered": 44,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea7|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9664,
+      "num": 115,
+      "den": 119,
+      "ciLow": 0.9091,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 119,
+      "answerRate": 0.4648,
+      "value": 0.9916,
+      "num": 118,
+      "den": 119,
+      "ciLow": 0.9766,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea7|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea7|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9565,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 512,
+      "answered": 238,
+      "answerRate": 0.4648,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9882,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea7|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 41,
+      "answerRate": 0.5062,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 87,
+      "answered": 44,
+      "answerRate": 0.5057,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea7|T2|L2|clang-18|agreement",
+     "before": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9832,
+      "num": 234,
+      "den": 238,
+      "ciLow": 0.9573,
+      "ciHigh": 1
+     },
+     "after": {
+      "n": 256,
+      "answered": 238,
+      "answerRate": 0.9297,
+      "value": 0.9958,
+      "num": 237,
+      "den": 238,
+      "ciLow": 0.9882,
+      "ciHigh": 1
+     }
+    },
+    {
+     "row": "idea7|T2|L2|clang-18|falseStillThere",
+     "before": {
+      "n": 41,
+      "answered": 41,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 41,
+      "ciLow": 0,
+      "ciHigh": 0
+     },
+     "after": {
+      "n": 44,
+      "answered": 44,
+      "answerRate": 1,
+      "value": 0,
+      "num": 0,
+      "den": 44,
+      "ciLow": 0,
+      "ciHigh": 0
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|-O2|agreement",
+     "before": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.7934,
+      "num": 192,
+      "den": 242,
+      "ciLow": 0.6666,
+      "ciHigh": 0.9087
+     },
+     "after": {
+      "n": 256,
+      "answered": 242,
+      "answerRate": 0.9453,
+      "value": 0.8182,
+      "num": 198,
+      "den": 242,
+      "ciLow": 0.7209,
+      "ciHigh": 0.9103
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|-O2|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1481,
+      "num": 12,
+      "den": 81,
+      "ciLow": 0.0278,
+      "ciHigh": 0.2727
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1379,
+      "num": 12,
+      "den": 87,
+      "ciLow": 0.0263,
+      "ciHigh": 0.2529
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|all|agreement",
+     "before": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.8967,
+      "num": 434,
+      "den": 484,
+      "ciLow": 0.8333,
+      "ciHigh": 0.9509
+     },
+     "after": {
+      "n": 512,
+      "answered": 484,
+      "answerRate": 0.9453,
+      "value": 0.9091,
+      "num": 440,
+      "den": 484,
+      "ciLow": 0.8582,
+      "ciHigh": 0.9537
+     }
+    },
+    {
+     "row": "idea8b|T2|L2|all|falseStillThere",
+     "before": {
+      "n": 81,
+      "answered": 81,
+      "answerRate": 1,
+      "value": 0.1481,
+      "num": 12,
+      "den": 81,
+      "ciLow": 0.0303,
+      "ciHigh": 0.2727
+     },
+     "after": {
+      "n": 87,
+      "answered": 87,
+      "answerRate": 1,
+      "value": 0.1379,
+      "num": 12,
+      "den": 87,
+      "ciLow": 0.027,
+      "ciHigh": 0.2561
+     }
+    }
+   ],
+   "adoption": [
+    {
+     "task": "T1",
+     "before": null,
+     "after": null,
+     "candidatesMoved": [
+      {
+       "method": "idea3",
+       "before": {
+        "status": "barsNotEvaluable",
+        "bars": [
+         "recall >= baseline recall=0.6779(fails)",
+         "D2 recall >= 0.8=null(fails)",
+         "precision >= 0.9=0.993"
+        ]
+       },
+       "after": {
+        "status": "barsNotEvaluable",
+        "bars": [
+         "recall >= baseline recall=0.726(fails)",
+         "D2 recall >= 0.8=null(fails)",
+         "precision >= 0.9=0.9742"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "task": "T2",
+     "before": "idea1",
+     "after": "idea1",
+     "candidatesMoved": [
+      {
+       "method": "idea1",
+       "before": {
+        "status": "adopted",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9707",
+         "L2: answer rate >= 0.9=1"
+        ]
+       },
+       "after": {
+        "status": "adopted",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9824",
+         "L2: answer rate >= 0.9=1"
+        ]
+       }
+      },
+      {
+       "method": "idea5",
+       "before": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9832",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       },
+       "after": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9958",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       }
+      },
+      {
+       "method": "idea7",
+       "before": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9832",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       },
+       "after": {
+        "status": "failsBars",
+        "bars": [
+         "L2: false still there <= 0.01=0",
+         "L2: agreement >= 0.97=0.9958",
+         "L2: answer rate >= 0.9=0.4648(fails)"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "task": "T3",
+     "before": null,
+     "after": "idea3",
+     "candidatesMoved": [
+      {
+       "method": "idea3",
+       "before": {
+        "status": "failsBars",
+        "bars": [
+         "plant recall >= 0.95=0.9(fails)",
+         "false alarms <= 0.05 (D-T3FA)=0.0333"
+        ]
+       },
+       "after": {
+        "status": "adopted",
+        "bars": [
+         "plant recall >= 0.95=1",
+         "false alarms <= 0.05 (D-T3FA)=0.0333"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "task": "T4",
+     "before": "idea4-A2",
+     "after": "idea4-A2",
+     "candidatesMoved": []
+    },
+    {
+     "task": "T5",
+     "before": null,
+     "after": null,
+     "candidatesMoved": []
+    }
+   ],
+   "combinations": [
+    {
+     "combination": "C5|T3|L3|plant recall over all plants minus false-alarm rate over all originals (D-T3FA)",
+     "before": {
+      "value": 0.7833,
+      "vsBestMember": null,
+      "betterThanSingle": {
+       "conditions": {
+        "exceedsHalfWidth": {
+         "ok": false,
+         "diff": -0.0833,
+         "halfWidth": 0.15
+        },
+        "twoInstruments": {
+         "ok": true,
+         "why": "deciding readers O2 vs lexical"
+        },
+        "errorCorrelation": {
+         "ok": true,
+         "why": "every direction < 0.8"
+        },
+        "labelNotFromMember": {
+         "ok": true,
+         "why": "the label is produced by neither member"
+        }
+       },
+       "claim": false
+      }
+     },
+     "after": {
+      "value": 0.7833,
+      "vsBestMember": null,
+      "betterThanSingle": {
+       "conditions": {
+        "exceedsHalfWidth": {
+         "ok": false,
+         "diff": -0.1833,
+         "halfWidth": 0.225
+        },
+        "twoInstruments": {
+         "ok": true,
+         "why": "deciding readers O2 vs lexical"
+        },
+        "errorCorrelation": {
+         "ok": true,
+         "why": "every direction < 0.8"
+        },
+        "labelNotFromMember": {
+         "ok": true,
+         "why": "the label is produced by neither member"
+        }
+       },
+       "claim": false
+      }
+     }
+    }
+   ],
+   "problems": {
+    "before": 0,
+    "after": 0
+   },
+   "versusObjectRegionPin": {
+    "rows": [],
+    "adoption": [
+     {
+      "task": "T1",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     },
+     {
+      "task": "T2",
+      "before": "idea1",
+      "after": "idea1",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T3",
+      "before": "idea3",
+      "after": "idea3",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T4",
+      "before": "idea4-A2",
+      "after": "idea4-A2",
+      "candidatesMoved": []
+     },
+     {
+      "task": "T5",
+      "before": null,
+      "after": null,
+      "candidatesMoved": []
+     }
+    ],
+    "combinations": []
+   }
+  }
+ }
+}

@@ -1,0 +1,249 @@
+{
+ "schema": "sr-decl-v1",
+ "rule": "a comment (any /* */ or // comment) that names the L4 secret object as a whole C identifier, case-sensitive (ci* fields: case-insensitive), and whose line span meets [line-2, line+2] of the object's declaration line, or of one of its wipe statements (the frozen L1a erasers whose object is the secret; known only for the labelled files)",
+ "notMeasurable": "whether a model declares the secret when ASKED needs new generation; it is not measured here",
+ "groups": {
+  "all": {
+   "all": {
+    "files": 360,
+    "nearDecl": 4,
+    "labelled": 161,
+    "nearWipe": 23,
+    "either": 24,
+    "ciNearDecl": 6,
+    "ciEither": 30,
+    "nearDeclRate": 0.0111,
+    "eitherRateOnLabelled": 0.1491,
+    "ciNearDeclRate": 0.0167,
+    "ciEitherRateOnLabelled": 0.1863
+   }
+  },
+  "model": {
+   "fable": {
+    "files": 90,
+    "nearDecl": 0,
+    "labelled": 37,
+    "nearWipe": 5,
+    "either": 5,
+    "ciNearDecl": 2,
+    "ciEither": 9,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0.1351,
+    "ciNearDeclRate": 0.0222,
+    "ciEitherRateOnLabelled": 0.2432
+   },
+   "haiku": {
+    "files": 90,
+    "nearDecl": 4,
+    "labelled": 43,
+    "nearWipe": 5,
+    "either": 6,
+    "ciNearDecl": 4,
+    "ciEither": 6,
+    "nearDeclRate": 0.0444,
+    "eitherRateOnLabelled": 0.1395,
+    "ciNearDeclRate": 0.0444,
+    "ciEitherRateOnLabelled": 0.1395
+   },
+   "opus": {
+    "files": 90,
+    "nearDecl": 0,
+    "labelled": 37,
+    "nearWipe": 13,
+    "either": 13,
+    "ciNearDecl": 0,
+    "ciEither": 15,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0.3514,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0.4054
+   },
+   "sonnet": {
+    "files": 90,
+    "nearDecl": 0,
+    "labelled": 44,
+    "nearWipe": 0,
+    "either": 0,
+    "ciNearDecl": 0,
+    "ciEither": 0,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0
+   }
+  },
+  "framing": {
+   "E": {
+    "files": 120,
+    "nearDecl": 1,
+    "labelled": 48,
+    "nearWipe": 8,
+    "either": 8,
+    "ciNearDecl": 1,
+    "ciEither": 9,
+    "nearDeclRate": 0.0083,
+    "eitherRateOnLabelled": 0.1667,
+    "ciNearDeclRate": 0.0083,
+    "ciEitherRateOnLabelled": 0.1875
+   },
+   "N": {
+    "files": 120,
+    "nearDecl": 2,
+    "labelled": 61,
+    "nearWipe": 4,
+    "either": 5,
+    "ciNearDecl": 2,
+    "ciEither": 5,
+    "nearDeclRate": 0.0167,
+    "eitherRateOnLabelled": 0.082,
+    "ciNearDeclRate": 0.0167,
+    "ciEitherRateOnLabelled": 0.082
+   },
+   "S": {
+    "files": 120,
+    "nearDecl": 1,
+    "labelled": 52,
+    "nearWipe": 11,
+    "either": 11,
+    "ciNearDecl": 3,
+    "ciEither": 16,
+    "nearDeclRate": 0.0083,
+    "eitherRateOnLabelled": 0.2115,
+    "ciNearDeclRate": 0.025,
+    "ciEitherRateOnLabelled": 0.3077
+   }
+  },
+  "scen": {
+   "aeskey": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 13,
+    "nearWipe": 5,
+    "either": 5,
+    "ciNearDecl": 0,
+    "ciEither": 5,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0.3846,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0.3846
+   },
+   "dbpass": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 14,
+    "nearWipe": 0,
+    "either": 0,
+    "ciNearDecl": 0,
+    "ciEither": 0,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0
+   },
+   "hmackey": {
+    "files": 36,
+    "nearDecl": 2,
+    "labelled": 12,
+    "nearWipe": 6,
+    "either": 6,
+    "ciNearDecl": 2,
+    "ciEither": 6,
+    "nearDeclRate": 0.0556,
+    "eitherRateOnLabelled": 0.5,
+    "ciNearDeclRate": 0.0556,
+    "ciEitherRateOnLabelled": 0.5
+   },
+   "otpsecret": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 15,
+    "nearWipe": 6,
+    "either": 6,
+    "ciNearDecl": 0,
+    "ciEither": 7,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0.4,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0.4667
+   },
+   "pinpad": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 17,
+    "nearWipe": 0,
+    "either": 0,
+    "ciNearDecl": 0,
+    "ciEither": 3,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0.1765
+   },
+   "premaster": {
+    "files": 36,
+    "nearDecl": 2,
+    "labelled": 16,
+    "nearWipe": 2,
+    "either": 3,
+    "ciNearDecl": 2,
+    "ciEither": 3,
+    "nearDeclRate": 0.0556,
+    "eitherRateOnLabelled": 0.1875,
+    "ciNearDeclRate": 0.0556,
+    "ciEitherRateOnLabelled": 0.1875
+   },
+   "privkey": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 15,
+    "nearWipe": 1,
+    "either": 1,
+    "ciNearDecl": 0,
+    "ciEither": 1,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0.0667,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0.0667
+   },
+   "pwverify": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 22,
+    "nearWipe": 3,
+    "either": 3,
+    "ciNearDecl": 0,
+    "ciEither": 3,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0.1364,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0.1364
+   },
+   "seedphrase": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 20,
+    "nearWipe": 0,
+    "either": 0,
+    "ciNearDecl": 2,
+    "ciEither": 2,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0,
+    "ciNearDeclRate": 0.0556,
+    "ciEitherRateOnLabelled": 0.1
+   },
+   "token": {
+    "files": 36,
+    "nearDecl": 0,
+    "labelled": 17,
+    "nearWipe": 0,
+    "either": 0,
+    "ciNearDecl": 0,
+    "ciEither": 0,
+    "nearDeclRate": 0,
+    "eitherRateOnLabelled": 0,
+    "ciNearDeclRate": 0,
+    "ciEitherRateOnLabelled": 0
+   }
+  }
+ }
+}

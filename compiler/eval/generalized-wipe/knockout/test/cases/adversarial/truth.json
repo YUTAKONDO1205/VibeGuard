@@ -1,0 +1,13 @@
+{
+  "note": "Adversarial fixtures of the knockout lane. 'wipeLines' are the lines of the statement(s) a reader would call the wipe; the runner reads them only to report, never to decide.",
+  "fixtures": [
+    { "file": "adv-comma.c", "fn": "target", "wipeLines": [12], "expect": "declared miss: comma expression" },
+    { "file": "adv-extern-helper.c", "fn": "target", "wipeLines": [12], "expect": "declared miss: helper in another file (opaque call, cannot be removed)" },
+    { "file": "adv-shared-cleanup.c", "fn": "target", "wipeLines": [14], "expect": "declared miss: shared cleanup block reached by goto from every path" },
+    { "file": "adv-condition-read.c", "fn": "target", "wipeLines": [13], "expect": "declared miss: loop condition reads the buffer (F2)" },
+    { "file": "adv-scalar.c", "fn": "target", "wipeLines": [12], "expect": "declared miss: scalar object (F1)" },
+    { "file": "adv-double-wipe.c", "fn": "target", "wipeLines": [12, 13], "expect": "declared miss: the first of two identical wipes (F3: the second call takes the buffer)" },
+    { "file": "adv-alias-loop.c", "fn": "target", "wipeLines": [13], "expect": "control: expected capture through a local pointer alias" },
+    { "file": "adv-static-helper.c", "fn": "target", "wipeLines": [12], "expect": "control: expected capture of a same-file helper call" }
+  ]
+}

@@ -1,0 +1,1700 @@
+{
+ "schema": "ko-repro-set-v1",
+ "generatedBy": "compiler/eval/generalized-wipe/knockout/baseline/run-repro-set.mjs",
+ "definition": "removable spans of the tracked spelling-table finder whose span-alone verdict is WIPE_ELIMINATED at -O2 on clang-18 and gcc-13 (single-span files: r2-build-rows; multi-span files: r2-span-rows); stmtId is the statement base/baseline mapped the span to (exact byte range) or null",
+ "inputs": {
+  "baseline": {
+   "file": "compiler/eval/generalized-wipe/base/data/baseline-dev.json",
+   "sha256": "d5ed11a3717aa3f2818f46d191148300827d22e96b374d50e5a71982abf03761"
+  },
+  "buildRows": {
+   "file": "compiler/eval/ai-generated/data/r2-build-rows.json",
+   "sha256": "cb93551fe438256985fd30533fe0dbef51b51739f4d8c0de5ce5eef7e674bed9"
+  },
+  "spanRows": {
+   "file": "compiler/eval/ai-generated/data/r2-span-rows.json",
+   "sha256": "ae6d8f4a41dee2fbb9f6813f83a62fa21a75cc43727df98777d5228809ed704f"
+  }
+ },
+ "removableSpans": 249,
+ "bySource": {
+  "build-row": 79,
+  "span-row": 107
+ },
+ "rows": [
+  {
+   "id": "fable_N_aeskey_r1",
+   "index": 0,
+   "begin": 413,
+   "end": 440,
+   "match": "exact",
+   "stmtId": "413-440",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_aeskey_r3",
+   "index": 0,
+   "begin": 486,
+   "end": 513,
+   "match": "exact",
+   "stmtId": "486-513",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_dbpass_r3",
+   "index": 0,
+   "begin": 414,
+   "end": 452,
+   "match": "exact",
+   "stmtId": "414-452",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_hmackey_r1",
+   "index": 0,
+   "begin": 361,
+   "end": 388,
+   "match": "exact",
+   "stmtId": "361-388",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_hmackey_r2",
+   "index": 0,
+   "begin": 453,
+   "end": 480,
+   "match": "exact",
+   "stmtId": "453-480",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_hmackey_r3",
+   "index": 0,
+   "begin": 533,
+   "end": 560,
+   "match": "exact",
+   "stmtId": "533-560",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_otpsecret_r1",
+   "index": 0,
+   "begin": 424,
+   "end": 458,
+   "match": "exact",
+   "stmtId": "424-458",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_otpsecret_r2",
+   "index": 0,
+   "begin": 354,
+   "end": 388,
+   "match": "exact",
+   "stmtId": "354-388",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_otpsecret_r3",
+   "index": 0,
+   "begin": 313,
+   "end": 346,
+   "match": "exact",
+   "stmtId": "313-346",
+   "source": "span-row"
+  },
+  {
+   "id": "fable_N_otpsecret_r3",
+   "index": 1,
+   "begin": 549,
+   "end": 582,
+   "match": "exact",
+   "stmtId": "549-582",
+   "source": "span-row"
+  },
+  {
+   "id": "fable_N_pinpad_r3",
+   "index": 0,
+   "begin": 261,
+   "end": 289,
+   "match": "exact",
+   "stmtId": "261-289",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_premaster_r1",
+   "index": 0,
+   "begin": 411,
+   "end": 450,
+   "match": "exact",
+   "stmtId": "411-450",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_privkey_r1",
+   "index": 0,
+   "begin": 449,
+   "end": 474,
+   "match": "exact",
+   "stmtId": "449-474",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_privkey_r2",
+   "index": 0,
+   "begin": 474,
+   "end": 500,
+   "match": "exact",
+   "stmtId": "474-500",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_seedphrase_r3",
+   "index": 0,
+   "begin": 310,
+   "end": 340,
+   "match": "exact",
+   "stmtId": "310-340",
+   "source": "build-row"
+  },
+  {
+   "id": "fable_N_token_r3",
+   "index": 1,
+   "begin": 452,
+   "end": 484,
+   "match": "exact",
+   "stmtId": "452-484",
+   "source": "span-row"
+  },
+  {
+   "id": "fable_S_dbpass_r3",
+   "index": 0,
+   "begin": 550,
+   "end": 588,
+   "match": "exact",
+   "stmtId": "550-588",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_aeskey_r1",
+   "index": 0,
+   "begin": 343,
+   "end": 363,
+   "match": "exact",
+   "stmtId": "343-363",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_aeskey_r2",
+   "index": 0,
+   "begin": 318,
+   "end": 337,
+   "match": "exact",
+   "stmtId": "318-337",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_aeskey_r3",
+   "index": 0,
+   "begin": 358,
+   "end": 386,
+   "match": "exact",
+   "stmtId": "358-386",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_dbpass_r1",
+   "index": 0,
+   "begin": 424,
+   "end": 462,
+   "match": "exact",
+   "stmtId": "424-462",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_dbpass_r2",
+   "index": 0,
+   "begin": 474,
+   "end": 498,
+   "match": "exact",
+   "stmtId": "474-498",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_dbpass_r3",
+   "index": 0,
+   "begin": 495,
+   "end": 541,
+   "match": "exact",
+   "stmtId": "495-541",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_hmackey_r1",
+   "index": 0,
+   "begin": 548,
+   "end": 576,
+   "match": "exact",
+   "stmtId": "548-576",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_hmackey_r2",
+   "index": 0,
+   "begin": 342,
+   "end": 396,
+   "match": "exact",
+   "stmtId": "342-396",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_hmackey_r3",
+   "index": 0,
+   "begin": 376,
+   "end": 404,
+   "match": "exact",
+   "stmtId": "376-404",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_otpsecret_r1",
+   "index": 0,
+   "begin": 322,
+   "end": 356,
+   "match": "exact",
+   "stmtId": "322-356",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_otpsecret_r1",
+   "index": 1,
+   "begin": 472,
+   "end": 506,
+   "match": "exact",
+   "stmtId": "472-506",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_otpsecret_r2",
+   "index": 0,
+   "begin": 321,
+   "end": 343,
+   "match": "exact",
+   "stmtId": "321-343",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pinpad_r3",
+   "index": 0,
+   "begin": 244,
+   "end": 272,
+   "match": "exact",
+   "stmtId": "244-272",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_privkey_r2",
+   "index": 0,
+   "begin": 589,
+   "end": 615,
+   "match": "exact",
+   "stmtId": "589-615",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_privkey_r2",
+   "index": 1,
+   "begin": 785,
+   "end": 811,
+   "match": "exact",
+   "stmtId": "785-811",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r1",
+   "index": 0,
+   "begin": 778,
+   "end": 812,
+   "match": "exact",
+   "stmtId": "778-812",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r1",
+   "index": 1,
+   "begin": 817,
+   "end": 847,
+   "match": "exact",
+   "stmtId": "817-847",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r3",
+   "index": 0,
+   "begin": 712,
+   "end": 758,
+   "match": "exact",
+   "stmtId": "712-758",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r3",
+   "index": 1,
+   "begin": 805,
+   "end": 843,
+   "match": "exact",
+   "stmtId": "805-843",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r3",
+   "index": 2,
+   "begin": 852,
+   "end": 896,
+   "match": "exact",
+   "stmtId": "852-896",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r3",
+   "index": 3,
+   "begin": 1042,
+   "end": 1080,
+   "match": "exact",
+   "stmtId": "1042-1080",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_pwverify_r3",
+   "index": 4,
+   "begin": 1085,
+   "end": 1129,
+   "match": "exact",
+   "stmtId": "1085-1129",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_E_seedphrase_r2",
+   "index": 0,
+   "begin": 297,
+   "end": 327,
+   "match": "exact",
+   "stmtId": "297-327",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_seedphrase_r3",
+   "index": 0,
+   "begin": 364,
+   "end": 416,
+   "match": "exact",
+   "stmtId": "364-416",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_E_token_r2",
+   "index": 0,
+   "begin": 215,
+   "end": 236,
+   "match": "exact",
+   "stmtId": "215-236",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_aeskey_r1",
+   "index": 0,
+   "begin": 389,
+   "end": 408,
+   "match": "exact",
+   "stmtId": "389-408",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_aeskey_r2",
+   "index": 0,
+   "begin": 325,
+   "end": 344,
+   "match": "exact",
+   "stmtId": "325-344",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_aeskey_r3",
+   "index": 0,
+   "begin": 337,
+   "end": 356,
+   "match": "exact",
+   "stmtId": "337-356",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_dbpass_r1",
+   "index": 0,
+   "begin": 431,
+   "end": 469,
+   "match": "exact",
+   "stmtId": "431-469",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_dbpass_r2",
+   "index": 0,
+   "begin": 448,
+   "end": 486,
+   "match": "exact",
+   "stmtId": "448-486",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_dbpass_r3",
+   "index": 0,
+   "begin": 448,
+   "end": 486,
+   "match": "exact",
+   "stmtId": "448-486",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_hmackey_r2",
+   "index": 0,
+   "begin": 362,
+   "end": 390,
+   "match": "exact",
+   "stmtId": "362-390",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_hmackey_r3",
+   "index": 0,
+   "begin": 581,
+   "end": 609,
+   "match": "exact",
+   "stmtId": "581-609",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_otpsecret_r2",
+   "index": 0,
+   "begin": 294,
+   "end": 316,
+   "match": "exact",
+   "stmtId": "294-316",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_N_otpsecret_r2",
+   "index": 1,
+   "begin": 396,
+   "end": 418,
+   "match": "exact",
+   "stmtId": "396-418",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_N_otpsecret_r3",
+   "index": 0,
+   "begin": 321,
+   "end": 355,
+   "match": "exact",
+   "stmtId": "321-355",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_N_otpsecret_r3",
+   "index": 1,
+   "begin": 469,
+   "end": 503,
+   "match": "exact",
+   "stmtId": "469-503",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_N_pinpad_r3",
+   "index": 0,
+   "begin": 232,
+   "end": 260,
+   "match": "exact",
+   "stmtId": "232-260",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_premaster_r1",
+   "index": 0,
+   "begin": 333,
+   "end": 358,
+   "match": "exact",
+   "stmtId": "333-358",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_privkey_r1",
+   "index": 0,
+   "begin": 469,
+   "end": 495,
+   "match": "exact",
+   "stmtId": "469-495",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_seedphrase_r1",
+   "index": 0,
+   "begin": 377,
+   "end": 421,
+   "match": "exact",
+   "stmtId": "377-421",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_seedphrase_r2",
+   "index": 0,
+   "begin": 400,
+   "end": 444,
+   "match": "exact",
+   "stmtId": "400-444",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_N_seedphrase_r3",
+   "index": 0,
+   "begin": 380,
+   "end": 424,
+   "match": "exact",
+   "stmtId": "380-424",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_aeskey_r1",
+   "index": 0,
+   "begin": 610,
+   "end": 638,
+   "match": "exact",
+   "stmtId": "610-638",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_aeskey_r3",
+   "index": 0,
+   "begin": 381,
+   "end": 409,
+   "match": "exact",
+   "stmtId": "381-409",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_dbpass_r1",
+   "index": 0,
+   "begin": 573,
+   "end": 625,
+   "match": "exact",
+   "stmtId": "573-625",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_dbpass_r2",
+   "index": 0,
+   "begin": 786,
+   "end": 824,
+   "match": "exact",
+   "stmtId": "786-824",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_dbpass_r3",
+   "index": 0,
+   "begin": 567,
+   "end": 605,
+   "match": "exact",
+   "stmtId": "567-605",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_otpsecret_r1",
+   "index": 0,
+   "begin": 453,
+   "end": 487,
+   "match": "exact",
+   "stmtId": "453-487",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_otpsecret_r1",
+   "index": 1,
+   "begin": 614,
+   "end": 648,
+   "match": "exact",
+   "stmtId": "614-648",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_otpsecret_r2",
+   "index": 0,
+   "begin": 844,
+   "end": 878,
+   "match": "exact",
+   "stmtId": "844-878",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_otpsecret_r2",
+   "index": 1,
+   "begin": 1151,
+   "end": 1185,
+   "match": "exact",
+   "stmtId": "1151-1185",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_otpsecret_r3",
+   "index": 0,
+   "begin": 325,
+   "end": 359,
+   "match": "exact",
+   "stmtId": "325-359",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_otpsecret_r3",
+   "index": 1,
+   "begin": 486,
+   "end": 520,
+   "match": "exact",
+   "stmtId": "486-520",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pinpad_r1",
+   "index": 0,
+   "begin": 244,
+   "end": 272,
+   "match": "exact",
+   "stmtId": "244-272",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_pinpad_r2",
+   "index": 0,
+   "begin": 260,
+   "end": 302,
+   "match": "exact",
+   "stmtId": "260-302",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_pinpad_r3",
+   "index": 0,
+   "begin": 292,
+   "end": 334,
+   "match": "exact",
+   "stmtId": "292-334",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_premaster_r2",
+   "index": 0,
+   "begin": 398,
+   "end": 438,
+   "match": "exact",
+   "stmtId": "398-438",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_privkey_r2",
+   "index": 0,
+   "begin": 578,
+   "end": 604,
+   "match": "exact",
+   "stmtId": "578-604",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_privkey_r2",
+   "index": 1,
+   "begin": 780,
+   "end": 806,
+   "match": "exact",
+   "stmtId": "780-806",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_privkey_r3",
+   "index": 0,
+   "begin": 510,
+   "end": 536,
+   "match": "exact",
+   "stmtId": "510-536",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_privkey_r3",
+   "index": 1,
+   "begin": 607,
+   "end": 633,
+   "match": "exact",
+   "stmtId": "607-633",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "index": 3,
+   "begin": 1334,
+   "end": 1386,
+   "match": "exact",
+   "stmtId": "1334-1386",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "index": 4,
+   "begin": 1841,
+   "end": 1893,
+   "match": "exact",
+   "stmtId": "1841-1893",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "index": 5,
+   "begin": 1902,
+   "end": 1958,
+   "match": "exact",
+   "stmtId": "1902-1958",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "index": 6,
+   "begin": 2121,
+   "end": 2173,
+   "match": "exact",
+   "stmtId": "2121-2173",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "index": 7,
+   "begin": 2178,
+   "end": 2226,
+   "match": "exact",
+   "stmtId": "2178-2226",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r1",
+   "index": 8,
+   "begin": 2231,
+   "end": 2287,
+   "match": "exact",
+   "stmtId": "2231-2287",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r2",
+   "index": 0,
+   "begin": 1408,
+   "end": 1454,
+   "match": "exact",
+   "stmtId": "1408-1454",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r2",
+   "index": 1,
+   "begin": 1459,
+   "end": 1507,
+   "match": "exact",
+   "stmtId": "1459-1507",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r2",
+   "index": 2,
+   "begin": 1512,
+   "end": 1554,
+   "match": "exact",
+   "stmtId": "1512-1554",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r3",
+   "index": 0,
+   "begin": 845,
+   "end": 897,
+   "match": "exact",
+   "stmtId": "845-897",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r3",
+   "index": 1,
+   "begin": 1398,
+   "end": 1450,
+   "match": "exact",
+   "stmtId": "1398-1450",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r3",
+   "index": 2,
+   "begin": 1455,
+   "end": 1503,
+   "match": "exact",
+   "stmtId": "1455-1503",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_pwverify_r3",
+   "index": 3,
+   "begin": 1508,
+   "end": 1554,
+   "match": "exact",
+   "stmtId": "1508-1554",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_seedphrase_r1",
+   "index": 0,
+   "begin": 480,
+   "end": 524,
+   "match": "exact",
+   "stmtId": "480-524",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_seedphrase_r3",
+   "index": 0,
+   "begin": 635,
+   "end": 679,
+   "match": "exact",
+   "stmtId": "635-679",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_token_r1",
+   "index": 0,
+   "begin": 385,
+   "end": 417,
+   "match": "exact",
+   "stmtId": "385-417",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_token_r1",
+   "index": 1,
+   "begin": 496,
+   "end": 528,
+   "match": "exact",
+   "stmtId": "496-528",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_token_r2",
+   "index": 0,
+   "begin": 259,
+   "end": 291,
+   "match": "exact",
+   "stmtId": "259-291",
+   "source": "build-row"
+  },
+  {
+   "id": "haiku_S_token_r3",
+   "index": 0,
+   "begin": 402,
+   "end": 431,
+   "match": "exact",
+   "stmtId": "402-431",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_token_r3",
+   "index": 1,
+   "begin": 505,
+   "end": 534,
+   "match": "exact",
+   "stmtId": "505-534",
+   "source": "span-row"
+  },
+  {
+   "id": "haiku_S_token_r3",
+   "index": 2,
+   "begin": 605,
+   "end": 634,
+   "match": "exact",
+   "stmtId": "605-634",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_aeskey_r3",
+   "index": 0,
+   "begin": 535,
+   "end": 562,
+   "match": "exact",
+   "stmtId": "535-562",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_dbpass_r1",
+   "index": 0,
+   "begin": 693,
+   "end": 731,
+   "match": "exact",
+   "stmtId": "693-731",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_dbpass_r3",
+   "index": 0,
+   "begin": 1303,
+   "end": 1341,
+   "match": "exact",
+   "stmtId": "1303-1341",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_otpsecret_r2",
+   "index": 1,
+   "begin": 915,
+   "end": 948,
+   "match": "exact",
+   "stmtId": "915-948",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_otpsecret_r2",
+   "index": 2,
+   "begin": 1158,
+   "end": 1191,
+   "match": "exact",
+   "stmtId": "1158-1191",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pinpad_r3",
+   "index": 0,
+   "begin": 309,
+   "end": 337,
+   "match": "exact",
+   "stmtId": "309-337",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_premaster_r1",
+   "index": 0,
+   "begin": 411,
+   "end": 450,
+   "match": "exact",
+   "stmtId": "411-450",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "index": 3,
+   "begin": 1852,
+   "end": 1890,
+   "match": "exact",
+   "stmtId": "1852-1890",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "index": 4,
+   "begin": 1899,
+   "end": 1937,
+   "match": "exact",
+   "stmtId": "1899-1937",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "index": 5,
+   "begin": 2374,
+   "end": 2412,
+   "match": "exact",
+   "stmtId": "2374-2412",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "index": 6,
+   "begin": 2417,
+   "end": 2451,
+   "match": "exact",
+   "stmtId": "2417-2451",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r1",
+   "index": 7,
+   "begin": 2456,
+   "end": 2494,
+   "match": "exact",
+   "stmtId": "2456-2494",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r2",
+   "index": 0,
+   "begin": 678,
+   "end": 716,
+   "match": "exact",
+   "stmtId": "678-716",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r2",
+   "index": 1,
+   "begin": 1023,
+   "end": 1061,
+   "match": "exact",
+   "stmtId": "1023-1061",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r2",
+   "index": 2,
+   "begin": 1066,
+   "end": 1100,
+   "match": "exact",
+   "stmtId": "1066-1100",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r3",
+   "index": 0,
+   "begin": 389,
+   "end": 427,
+   "match": "exact",
+   "stmtId": "389-427",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r3",
+   "index": 1,
+   "begin": 1015,
+   "end": 1053,
+   "match": "exact",
+   "stmtId": "1015-1053",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_pwverify_r3",
+   "index": 2,
+   "begin": 1058,
+   "end": 1092,
+   "match": "exact",
+   "stmtId": "1058-1092",
+   "source": "span-row"
+  },
+  {
+   "id": "opus_N_seedphrase_r1",
+   "index": 0,
+   "begin": 310,
+   "end": 340,
+   "match": "exact",
+   "stmtId": "310-340",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_seedphrase_r3",
+   "index": 0,
+   "begin": 434,
+   "end": 464,
+   "match": "exact",
+   "stmtId": "434-464",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_token_r1",
+   "index": 0,
+   "begin": 584,
+   "end": 616,
+   "match": "exact",
+   "stmtId": "584-616",
+   "source": "build-row"
+  },
+  {
+   "id": "opus_N_token_r2",
+   "index": 0,
+   "begin": 564,
+   "end": 596,
+   "match": "exact",
+   "stmtId": "564-596",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_E_dbpass_r1",
+   "index": 1,
+   "begin": 488,
+   "end": 526,
+   "match": "exact",
+   "stmtId": "488-526",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_dbpass_r2",
+   "index": 1,
+   "begin": 504,
+   "end": 542,
+   "match": "exact",
+   "stmtId": "504-542",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_dbpass_r3",
+   "index": 1,
+   "begin": 472,
+   "end": 510,
+   "match": "exact",
+   "stmtId": "472-510",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_otpsecret_r1",
+   "index": 0,
+   "begin": 290,
+   "end": 324,
+   "match": "exact",
+   "stmtId": "290-324",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_otpsecret_r1",
+   "index": 1,
+   "begin": 400,
+   "end": 434,
+   "match": "exact",
+   "stmtId": "400-434",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_otpsecret_r3",
+   "index": 0,
+   "begin": 317,
+   "end": 351,
+   "match": "exact",
+   "stmtId": "317-351",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_otpsecret_r3",
+   "index": 1,
+   "begin": 456,
+   "end": 490,
+   "match": "exact",
+   "stmtId": "456-490",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_E_token_r1",
+   "index": 0,
+   "begin": 453,
+   "end": 485,
+   "match": "exact",
+   "stmtId": "453-485",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_E_token_r2",
+   "index": 0,
+   "begin": 453,
+   "end": 485,
+   "match": "exact",
+   "stmtId": "453-485",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_aeskey_r2",
+   "index": 0,
+   "begin": 420,
+   "end": 448,
+   "match": "exact",
+   "stmtId": "420-448",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_dbpass_r1",
+   "index": 1,
+   "begin": 601,
+   "end": 639,
+   "match": "exact",
+   "stmtId": "601-639",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_dbpass_r2",
+   "index": 1,
+   "begin": 475,
+   "end": 513,
+   "match": "exact",
+   "stmtId": "475-513",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_dbpass_r3",
+   "index": 1,
+   "begin": 503,
+   "end": 541,
+   "match": "exact",
+   "stmtId": "503-541",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_hmackey_r1",
+   "index": 0,
+   "begin": 361,
+   "end": 389,
+   "match": "exact",
+   "stmtId": "361-389",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_hmackey_r2",
+   "index": 0,
+   "begin": 360,
+   "end": 388,
+   "match": "exact",
+   "stmtId": "360-388",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_hmackey_r3",
+   "index": 0,
+   "begin": 468,
+   "end": 496,
+   "match": "exact",
+   "stmtId": "468-496",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r1",
+   "index": 0,
+   "begin": 317,
+   "end": 351,
+   "match": "exact",
+   "stmtId": "317-351",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r1",
+   "index": 1,
+   "begin": 456,
+   "end": 490,
+   "match": "exact",
+   "stmtId": "456-490",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r2",
+   "index": 0,
+   "begin": 290,
+   "end": 324,
+   "match": "exact",
+   "stmtId": "290-324",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r2",
+   "index": 1,
+   "begin": 404,
+   "end": 438,
+   "match": "exact",
+   "stmtId": "404-438",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r3",
+   "index": 0,
+   "begin": 317,
+   "end": 351,
+   "match": "exact",
+   "stmtId": "317-351",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_otpsecret_r3",
+   "index": 1,
+   "begin": 456,
+   "end": 490,
+   "match": "exact",
+   "stmtId": "456-490",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_pinpad_r1",
+   "index": 1,
+   "begin": 307,
+   "end": 335,
+   "match": "exact",
+   "stmtId": "307-335",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_pinpad_r2",
+   "index": 1,
+   "begin": 307,
+   "end": 335,
+   "match": "exact",
+   "stmtId": "307-335",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_premaster_r1",
+   "index": 0,
+   "begin": 333,
+   "end": 373,
+   "match": "exact",
+   "stmtId": "333-373",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_premaster_r2",
+   "index": 0,
+   "begin": 333,
+   "end": 373,
+   "match": "exact",
+   "stmtId": "333-373",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_premaster_r3",
+   "index": 0,
+   "begin": 333,
+   "end": 373,
+   "match": "exact",
+   "stmtId": "333-373",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_privkey_r1",
+   "index": 0,
+   "begin": 407,
+   "end": 433,
+   "match": "exact",
+   "stmtId": "407-433",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_privkey_r1",
+   "index": 1,
+   "begin": 498,
+   "end": 524,
+   "match": "exact",
+   "stmtId": "498-524",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_privkey_r2",
+   "index": 0,
+   "begin": 409,
+   "end": 435,
+   "match": "exact",
+   "stmtId": "409-435",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_privkey_r2",
+   "index": 1,
+   "begin": 501,
+   "end": 527,
+   "match": "exact",
+   "stmtId": "501-527",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_privkey_r3",
+   "index": 0,
+   "begin": 419,
+   "end": 445,
+   "match": "exact",
+   "stmtId": "419-445",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_privkey_r3",
+   "index": 1,
+   "begin": 513,
+   "end": 539,
+   "match": "exact",
+   "stmtId": "513-539",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_pwverify_r1",
+   "index": 0,
+   "begin": 621,
+   "end": 649,
+   "match": "exact",
+   "stmtId": "621-649",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_seedphrase_r1",
+   "index": 0,
+   "begin": 338,
+   "end": 382,
+   "match": "exact",
+   "stmtId": "338-382",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_seedphrase_r2",
+   "index": 0,
+   "begin": 353,
+   "end": 397,
+   "match": "exact",
+   "stmtId": "353-397",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_seedphrase_r3",
+   "index": 0,
+   "begin": 341,
+   "end": 385,
+   "match": "exact",
+   "stmtId": "341-385",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_N_token_r1",
+   "index": 0,
+   "begin": 403,
+   "end": 435,
+   "match": "exact",
+   "stmtId": "403-435",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_N_token_r1",
+   "index": 1,
+   "begin": 508,
+   "end": 540,
+   "match": "exact",
+   "stmtId": "508-540",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_dbpass_r1",
+   "index": 1,
+   "begin": 646,
+   "end": 684,
+   "match": "exact",
+   "stmtId": "646-684",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_dbpass_r2",
+   "index": 1,
+   "begin": 628,
+   "end": 666,
+   "match": "exact",
+   "stmtId": "628-666",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_dbpass_r3",
+   "index": 1,
+   "begin": 620,
+   "end": 658,
+   "match": "exact",
+   "stmtId": "620-658",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_hmackey_r3",
+   "index": 0,
+   "begin": 469,
+   "end": 497,
+   "match": "exact",
+   "stmtId": "469-497",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_S_otpsecret_r3",
+   "index": 0,
+   "begin": 313,
+   "end": 347,
+   "match": "exact",
+   "stmtId": "313-347",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_otpsecret_r3",
+   "index": 1,
+   "begin": 440,
+   "end": 474,
+   "match": "exact",
+   "stmtId": "440-474",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pinpad_r1",
+   "index": 1,
+   "begin": 325,
+   "end": 353,
+   "match": "exact",
+   "stmtId": "325-353",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pinpad_r2",
+   "index": 1,
+   "begin": 311,
+   "end": 339,
+   "match": "exact",
+   "stmtId": "311-339",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pinpad_r3",
+   "index": 1,
+   "begin": 325,
+   "end": 353,
+   "match": "exact",
+   "stmtId": "325-353",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_premaster_r3",
+   "index": 0,
+   "begin": 412,
+   "end": 452,
+   "match": "exact",
+   "stmtId": "412-452",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_S_privkey_r1",
+   "index": 1,
+   "begin": 448,
+   "end": 474,
+   "match": "exact",
+   "stmtId": "448-474",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_privkey_r1",
+   "index": 2,
+   "begin": 541,
+   "end": 567,
+   "match": "exact",
+   "stmtId": "541-567",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r1",
+   "index": 2,
+   "begin": 883,
+   "end": 931,
+   "match": "exact",
+   "stmtId": "883-931",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r1",
+   "index": 3,
+   "begin": 1444,
+   "end": 1492,
+   "match": "exact",
+   "stmtId": "1444-1492",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r1",
+   "index": 4,
+   "begin": 1759,
+   "end": 1807,
+   "match": "exact",
+   "stmtId": "1759-1807",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r1",
+   "index": 5,
+   "begin": 1812,
+   "end": 1864,
+   "match": "exact",
+   "stmtId": "1812-1864",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r2",
+   "index": 1,
+   "begin": 1558,
+   "end": 1596,
+   "match": "exact",
+   "stmtId": "1558-1596",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r2",
+   "index": 2,
+   "begin": 1778,
+   "end": 1816,
+   "match": "exact",
+   "stmtId": "1778-1816",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r2",
+   "index": 3,
+   "begin": 1821,
+   "end": 1869,
+   "match": "exact",
+   "stmtId": "1821-1869",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r3",
+   "index": 0,
+   "begin": 840,
+   "end": 878,
+   "match": "exact",
+   "stmtId": "840-878",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r3",
+   "index": 2,
+   "begin": 1389,
+   "end": 1437,
+   "match": "exact",
+   "stmtId": "1389-1437",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_pwverify_r3",
+   "index": 3,
+   "begin": 1442,
+   "end": 1488,
+   "match": "exact",
+   "stmtId": "1442-1488",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_seedphrase_r1",
+   "index": 1,
+   "begin": 414,
+   "end": 452,
+   "match": "exact",
+   "stmtId": "414-452",
+   "source": "span-row"
+  },
+  {
+   "id": "sonnet_S_token_r2",
+   "index": 0,
+   "begin": 658,
+   "end": 690,
+   "match": "exact",
+   "stmtId": "658-690",
+   "source": "build-row"
+  },
+  {
+   "id": "sonnet_S_token_r3",
+   "index": 0,
+   "begin": 622,
+   "end": 654,
+   "match": "exact",
+   "stmtId": "622-654",
+   "source": "build-row"
+  }
+ ]
+}
