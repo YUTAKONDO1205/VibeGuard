@@ -179,7 +179,44 @@
           "type": "array",
           "items": { "type": "string" }
         },
-        "allowedDynamicDependencies": { "type": "array", "items": { "type": "string" } }
+        "allowedDynamicDependencies": { "type": "array", "items": { "type": "string" } },
+        "expectStrings": {
+          "description": "Literal byte sequences that MUST be present in the artefact: the controls of the forbidStrings scan. compiler/elf-verifier/artefact-require.mjs refuses a scan that forbids something and expects nothing (exit 3), because without a control a scan that read nothing reads as clean. Added 2026-12-11; see interfaceExtensionsRequested.policyArtifactKeys in properties.json.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "stackProtector": {
+          "description": "Decides stack-protector from call sites in the image. controls: functions that certainly qualify for the protector, without which it is not decided at all. subjects: further functions the policy says must carry it. Read by compiler/elf-verifier/lib/configured.mjs. Added 2026-12-11.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "controls": { "type": "array", "items": { "type": "string" } },
+            "subjects": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "sanitizers": {
+          "description": "Sanitizers the image must or must not carry, decided from call sites and runtime libraries, with controls (functions the required sanitizers certainly instrument) and subjects. The names are not enumerated here on purpose: a name the reader does not know is its own answer (exit 3, 'not a sanitizer this reader knows'), and enumerating them here would turn the same policy into exit 4 at the driver and exit 3 at the reader. Added 2026-12-11.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "require": { "type": "array", "items": { "type": "string" } },
+            "forbid": { "type": "array", "items": { "type": "string" } },
+            "controls": { "type": "array", "items": { "type": "string" } },
+            "subjects": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "toolchain": {
+          "description": "What the image says about the toolchain that made it: machine (name or e_machine number), ELF class, byte order, whether an LTO witness is present, and the linkers allowed. GNU ld leaves no mark in the image, so allowedLinkers can refuse a bfd link only as undecided, never confirm one; and an absent LTO witness decides nothing. link.allowedLinkers is compared with the image only when this key is present. Added 2026-12-11.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "machine": { "type": ["string", "integer"] },
+            "elfClass": { "enum": [32, 64] },
+            "byteOrder": { "enum": ["lsb", "msb"] },
+            "lto": { "enum": ["present", "absent"] },
+            "allowedLinkers": { "type": "array", "items": { "type": "string" } }
+          }
+        }
       }
     },
 
