@@ -45,3 +45,14 @@ compiler/** text eol=lf
 # fixtures under `scripts/fixtures/` are compared as bytes by the A2 test, and
 # they are not part of the defect class.
 scripts/**/*.mjs text eol=lf
+
+# beyond/ (2026-12-11), for the first directory's reason and one of its own.
+# Its tests read PropertyObserver logs from beyond/test/data/observer, and the
+# observer's parser keeps a trailing '\r' in the last field. Measured: with
+# CRLF line ends all three logs read NOT_OBSERVED, including one that is LOST
+# and one that is PRESENT. beyond/lib/compile-layer.mjs now normalises before
+# parsing, so a CRLF log no longer changes the answer. This line keeps the
+# recorded logs byte-identical to what the observer wrote on both sides of
+# /mnt/c, so the digest the unified document carries for a log is the digest
+# of the file the observer produced.
+beyond/** text eol=lf

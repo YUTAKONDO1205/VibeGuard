@@ -510,6 +510,11 @@ jobs:
           # inputs are recorded alive-tv output and one IR snippet, and nothing
           # here runs alive-tv or clang -- the lane itself is a lab run.
           run_suite comparison            compiler/eval/comparison/test/*.test.mjs
+          # beyond/ reads what compiler/ writes (driver records, observer logs)
+          # and joins build, package and deployment observations into one
+          # document. Its suite is pure over recorded records and logs; the one
+          # child process it spawns is node, standing in for a build.
+          run_suite beyond                beyond/test/*.test.mjs
 
       # Python suites that need no toolchain. Same rigour as the WipePinGcc
       # Python step further down: non-empty file, exit 0, and unittest's
