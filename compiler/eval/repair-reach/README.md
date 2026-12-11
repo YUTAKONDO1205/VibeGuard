@@ -401,11 +401,89 @@ counts what the wrapper does to a project, not repairs.
   constant global, `zeroGlobalCopy`, which the switches off leave unhandled;
   with them on, strict builds the library and passes 101/101.
 
-Not measured: why the clang wrapper arms are 80 and 2,380 bytes larger; the
-build time and run time of either project (a measurement was designed and
-started on 2026-11-23 and stopped after its first build: the host machine was
-not idle, and under WSL2 the time the host takes counts as the guest's CPU
-time, so its numbers would not have been the repair's cost).
+Not measured: why the clang wrapper arms are 80 and 2,380 bytes larger.
+
+### Build time and run time, measured 2026-12-11
+
+Both projects were built through the wrapper again, the same way, to measure
+time. The protocol (arms, order, the form of every statement below and what it
+would not say) was written on 2026-11-23, before the first build. A first run
+that day was stopped after one build because the host was busy: under WSL2,
+time the host takes counts as the guest's CPU time. The 2026-12-11 run used the
+same scripts, byte for byte.
+
+How: one logical CPU under WSL2 with its SMT sibling kept idle (at most 0.5%
+busy across 142 pre-checks; load at most 1.41), `make -j1`, CPU time = user +
+sys of each step and all its children. Four arms per compiler: `stock`;
+`plugin`, the repair plugin given to the compiler directly with no wrapper;
+`wrap`, the wrapper in `warn` with its switches off; and `all`, the wrapper with
+the three switches on. Each round builds all four in alternating order, and
+every ratio is against the same round's `stock`. QuickJS ran 6 rounds,
+libsodium 4. A ratio is given as median (min to max). *every round* means the
+arm was slower in every round; *mixed* means it was not.
+
+| step | compiler | `stock` CPU s | `plugin` / `stock` | `wrap` / `plugin` | `all` / `wrap` | `wrap` / `stock` |
+|---|---|---|---|---|---|---|
+| QuickJS build | clang 18 | 15.58 | +3.0% (−2.2 to +5.0), mixed | +2.5% (+1.9 to +4.5), every round | +1.4% (−1.4 to +2.2), mixed | +5.1% (+2.2 to +7.4), every round |
+| QuickJS build | gcc 13 | 20.99 | +0.6% (+0.4 to +2.3), every round | +2.4% (−0.1 to +6.4), mixed | +1.5% (−3.1 to +2.5), mixed | +3.1% (+2.2 to +6.8), every round |
+| libsodium `configure` | clang 18 | 9.12 | +5.3% (+4.9 to +5.6), every round | +87.7% (+86.6 to +88.4), every round | +0.2% (−0.3 to +0.4), mixed | +97.8% (+96.0 to +98.5), every round |
+| libsodium `configure` | gcc 13 | 6.33 | +8.5% (+7.8 to +9.1), every round | +87.3% (+85.0 to +87.9), every round | −0.2% (−2.8 to +0.1), mixed | +102.5% (+101.9 to +104.2), every round |
+| libsodium `make` | clang 18 | 18.20 | +2.2% (+0.2 to +2.5), every round | +34.3% (+33.4 to +38.4), every round | −0.1% (−3.5 to +0.3), mixed | +37.2% (+34.1 to +41.5), every round |
+| libsodium `make` | gcc 13 | 18.31 | +1.0% (+0.7 to +1.6), every round | +24.2% (+21.8 to +25.3), every round | +0.2% (−0.3 to +2.0), mixed | +25.7% (+23.2 to +26.2), every round |
+
+- **Most of the build cost is the wrapper, not the repair.** In `make`, the
+  wrapper adds 44.8 ms of CPU per call with clang 18 (44.2 to 50.7) and 31.8 ms
+  with gcc 13 (29.3 to 33.0). This is (`wrap` − `plugin`) divided by the
+  step's 141 calls: 139 compiles and 2 pass-throughs. A one-line source compiled
+  30 times in each way agrees. The wrapper's compile path is
+  42.6 ms (clang) and 30.8 ms (gcc) above the plugin compile it runs. Of that,
+  22.8 ms and 22.7 ms is Python starting and importing. The plugin itself adds
+  0.9 ms and 1.3 ms. `configure` calls the wrapper 168 times (clang) and 158
+  times (gcc), all on small test programs, which is why its ratio is the
+  largest.
+- Every timed build passed: QuickJS's 11 scripts exit 0 in all 50 builds and
+  libsodium is 101/101 in all 34, warm-ups included. `configure` wrote the same
+  flags in every arm. `plugin` and `wrap` wrote the same object files in every
+  round (11/11 and 141/141). The `.text` sizes did not move across rounds and are
+  those in the tables above.
+- **QuickJS run time** (`qjs tests/microbench.js` total, six pairs alternating
+  with `stock`): `wrap` / `stock` is −1.8% (−2.1 to +5.1) with clang 18, where
+  stock against stock spans ±2.15%. With gcc 13 it is −0.3% (−0.9 to +6.5),
+  against ±6.21%. The `all` and `plugin` binaries are byte-identical to `wrap`'s
+  and were not run. At this number of pairs and this spread, the run time does
+  not tell the wrapper's binary from stock's. That is not a finding of no
+  difference.
+- **libsodium run time could not be read with the planned measure.** The
+  benchmark builds print their own time per iteration, and under WSL2 those
+  prints fall on two levels, in stock-against-stock pairs as well:
+  `pwhash_argon2id` near 90 or 143 G ps, and `sign` near 58 or 113 G ps. One
+  print was 576,460,716,233,204,738, within 0.00001% of 2^64/32. That is the
+  shape of a negative interval read as unsigned, an inference that was not
+  traced. On that measure stock against stock spans ±21% (clang) and ±24% (gcc).
+  The CPU time of the same runs, an auxiliary measure in the protocol, is
+  steady:
+
+  | ratio | clang 18 | gcc 13 |
+  |---|---|---|
+  | `wrap` / `stock` | +0.04% (−1.2 to +0.8) | +0.5% (−0.6 to +0.8) |
+  | `all` / `stock` | +0.5% (−0.3 to +0.7) | byte-identical to `wrap`, not run |
+  | stock against stock | −0.1% (−0.4 to +1.6) | −0.6% (−0.8 to +0.4) |
+- Predictions written before the run that failed:
+  - The wrapper's share of libsodium `make` was predicted at +3 to +10%. The
+    cost per call landed inside its predicted range (clang 25 to 50 ms, gcc 20
+    to 40 ms). The percentage, though, assumed a far longer step: `make` is
+    18 s of CPU, so the share is +34% and +24%.
+  - `configure`'s +87% is above the predicted +20 to +80%.
+  - QuickJS clang 18's `plugin` / `stock` (+3.0%) is above the predicted 0 to
+    +2%.
+- The host side, which the guest's checks cannot see, was logged every minute.
+  Its CPU load was at a median of 27% and at most 53%, a figure that includes
+  the guest's own CPU. On the main steps, `stock` varied by 0.45% to 4.1% across
+  rounds.
+
+Not measured: build and run time in `strict` mode (clang 18's libsodium does
+not build in it); parallel builds; incremental builds; other projects,
+compilers or CPUs; a machine that is not a WSL2 guest.
 
 ## The gcc pass-disable channel
 
@@ -423,6 +501,13 @@ record is `../repair-loop/data/r2-fdisable-tree-gcc-13.json`, and the section
 reads it. The paragraph above is the one-fixture state it replaces. 0/407 is
 about the pass the walk locates (`cddce1` or `fixup_cfg3`). It says nothing
 about taking dead-store elimination out, because the walk never names `dse1`.
+
+**2026-12-11: dead-store elimination itself, taken out by name.** Over the
+same 665 cells, taking out `dse1` alone brings the wipe back in 24 of the 432
+eliminations (`measured-not-retained`), and taking out all seven dse passes
+gcc 13 lists brings it back in 432/432 (`measured-retained`). The section
+*gcc — dead-store elimination itself, taken out by name, 2026-12-11* in
+`../repair-loop/PIN-FAMILIES.md` reads both records.
 
 ## Two readers, and a witness
 
