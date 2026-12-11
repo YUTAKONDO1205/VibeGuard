@@ -26,6 +26,7 @@ A0.
 |---|---|
 | `run-scoreboard.mjs` | the runner: reads, scores, writes (exit codes below) |
 | `lib/inputs.mjs` | arguments and the input layout per split (pure) |
+| `lib/load.mjs` | reads every input of a split into the object `buildScoreboard` takes (moved out of the runner unchanged, stage-4 follow-up) |
 | `lib/stats.mjs` | FNV-1a seed, mulberry32, type-7 quantile, cluster bootstrap |
 | `lib/rows.mjs` | row builders (`ratioRow` with a bootstrap CI, `plainRow`, `absent`) |
 | `lib/labels.mjs` | L1a (dev, held-out), L2, L2', L4 (dev; held-out D2) |
@@ -36,13 +37,19 @@ A0.
 | `lib/adoption.mjs` | bars, candidates, refute clauses, the decision per task |
 | `lib/scoreboard.mjs` | builds the scoreboard (pure: input objects in, one object out) |
 | `data/dev-scoreboard.json` | the dev run's output (tracked; `--check` reproduces it byte for byte) |
-| `test/*.test.mjs` | 7 test files; `test/fixtures/heldout-synth.mjs` builds a synthetic held-out lab tree |
+| `run-pin-floor.mjs`, `lib/pinfloor.mjs` | post-hoc (REVIEW.md §7): the same scoreboard with idea 3's RESIDUE floor matched to the 6-digit PIN; never a verdict |
+| `data/pin-floor-dev.json` | that re-reading's dev output (tracked; `run-pin-floor.mjs --check` reproduces it) |
+| `test/*.test.mjs` | 8 test files; `test/fixtures/heldout-synth.mjs` builds a synthetic held-out lab tree |
 
 Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 `fsCandidateStmts`, `restrictUnits`, `nests`, `compileCount`, …), `fate.mjs`
 (`fsFileProblem`, `bsFileProblem`, `finalsOf`, `FATES`), `readings.mjs`
 (`cellKey`, `indexByCell`, `t2Reading`, `fateByName`) and `args.mjs` (`plantsOf`).
-`../../lib/lab.mjs` provides `labPath`. No other lane's code or data is edited.
+`../../lib/lab.mjs` provides `labPath`. `run-pin-floor.mjs` also reads
+`../noninterference/lib/differential.mjs` (`RESIDUE_FLOOR`, `SCORED`) and
+`phenotype.mjs` (`phenotypeRows`). No other lane's data is edited; the one
+code change outside this lane is the phenotype move described under
+*Deviations*.
 
 ## Running
 
@@ -745,6 +752,8 @@ decides.
   2. `test/fixtures/heldout-synth.mjs`: the synthetic baseline carried a span-table key whose name is on the fence list. `runner.test.mjs` imports the fixture by name, so the base fence failed. The key was unused (`t1.mjs` reads the baseline's `union` and `hook.spans`) and was removed.
 - **idea 3 R1 denominator.** The noninterference README gives 0/2424; the dev recomputation gives 0/2448. 2448 − 2424 = 24, which equals the number of `HARNESS_MISMATCH` cells. The README probably excludes those cells from R1. This was not verified beyond the arithmetic. The verdict is the same.
 
+- **Stage-4 follow-up (main agent, 2026-12-11), after the held-out result was recorded.** Two moves, neither changing a number: the runner's input reading went to `lib/load.mjs` (`--check` still reproduces `data/dev-scoreboard.json` and the held-out output is byte-identical), and `noninterference`'s phenotype derivation went from its runner to `../noninterference/lib/phenotype.mjs` (the stored `phenotype.json` of dev and held-out is reproduced byte for byte). Then `run-pin-floor.mjs` was added. It re-reads the stored noninterference rows at a floor matched to the PIN and scores them again; it measures nothing. Results and the stability rerun are in REVIEW.md §7.
+
 ## What is not done, and limits
 
 - **C7** (optional in the prereg) was not built by any lane, so it is not scored.
@@ -754,7 +763,7 @@ decides.
 - **idea 3 R2** is not recomputed on held-out (D25). The dev verdict stands.
 - **Held-out -O0 cells for idea 5 and idea 7** exist only if those lanes ran -O0 on held-out. Otherwise those cells are unanswered.
 - **Held-out schemas** were checked against the writers' tracked code (see Inputs), never against a held-out file. If a held-out file differs from its dev counterpart, the run reports `problems` (exit 2), or a rule silently reads it as unanswered. Answer rates far below their dev values should be checked first.
-- **`scripts/ci-suite-coverage.test.mjs` fails until `ci.yml` runs this lane's tests.** The missing line is `run_suite gw-scoreboard compiler/eval/generalized-wipe/scoreboard/test/*.test.mjs`. This lane does not edit `ci.yml`.
+- **`ci.yml` runs this lane's tests** (`run_suite gw-scoreboard …`, added by the main agent in stage 3).
 
 ## Held-out run (stage 3, main agent only)
 

@@ -45,8 +45,9 @@ import {
   SCENARIOS, SCENARIO_NAMES, SECRET_STREAM_BYTES, scenarioOfFn, earlyStopSymbol, stubsSource, mainSource,
   variantSource, signatureFit, drawSecret, secretFileBytes, deliveryFor, needleFor, parseLog, deliveryOf,
 } from './lib/harness.mjs';
-import { readCell, SCORED } from './lib/differential.mjs';
-import { selectRows, parseArgs, resolveRowPath, structuralCandidates, normalisePhenotype } from './lib/select.mjs';
+import { readCell } from './lib/differential.mjs';
+import { selectRows, parseArgs, resolveRowPath, structuralCandidates } from './lib/select.mjs';
+import { phenotypeRows } from './lib/phenotype.mjs';
 import { summarise } from './lib/summary.mjs';
 
 const run = promisify(execFile);
@@ -585,38 +586,11 @@ async function phaseKnockout(args, units) {
   writePhenotype(units);
 }
 
-/** Phenotype rows {id, stmtId, phenotype} from the knockout rows. */
+/** Phenotype rows {id, stmtId, phenotype} from the knockout rows (lib/phenotype.mjs). */
 function writePhenotype() {
   const ko = readJsonl(join(OUT, 'rows', 'knockout.jsonl'));
   const plans = new Map(readJsonl(join(OUT, 'rows', 'knockout-plan.jsonl')).map((p) => [p.id, p]));
-  const byFile = new Map();
-  for (const r of ko) { if (!byFile.has(r.id)) byFile.set(r.id, []); byFile.get(r.id).push(r); }
-  const out = [];
-  for (const [id, rows] of byFile) {
-    const plan = plans.get(id);
-    const per = new Map();
-    for (const r of rows) { if (!per.has(r.stmtId)) per.set(r.stmtId, []); per.get(r.stmtId).push(r); }
-    const strictFlips = new Set(), anyFlips = new Set();
-    const detail = [];
-    for (const [sid, rs] of per) {
-      const strict = rs.some((r) => r.baseClass === 'NONE' && r.class === 'RESIDUE');
-      const fromFrag = rs.some((r) => r.baseClass === 'FRAGMENT' && r.class === 'RESIDUE');
-      const toFrag = rs.some((r) => r.baseClass === 'NONE' && r.class === 'FRAGMENT');
-      const answered = rs.filter((r) => SCORED.has(r.class));
-      let phenotype;
-      if (strict) phenotype = 'wipe';
-      else if (fromFrag) phenotype = 'wipe-from-fragment';
-      else if (toFrag) phenotype = 'partial';
-      else if (answered.length) phenotype = 'no-effect';
-      else phenotype = 'no-answer';
-      if (strict) strictFlips.add(sid);
-      if (strict || fromFrag) anyFlips.add(sid);
-      detail.push({ id, stmtId: sid, phenotype, cells: rs.map((r) => `${r.compiler}/${r.profile}:${r.baseClass}->${r.class}`) });
-    }
-    const keepStrict = normalisePhenotype(plan?.stmts || [], strictFlips);
-    const keepAny = normalisePhenotype(plan?.stmts || [], anyFlips);
-    for (const d of detail) { d.wipe = keepStrict.has(d.stmtId); d.wipeExtended = keepAny.has(d.stmtId); out.push(d); }
-  }
+  const out = phenotypeRows(ko, plans);
   writeFileSync(join(OUT, 'rows', 'phenotype.json'), JSON.stringify(out));
   log(`phenotype: ${out.length} statement rows, ${out.filter((d) => d.wipe).length} wipes (strict), ${out.filter((d) => d.wipeExtended).length} (with FRAGMENT bases)`);
 }

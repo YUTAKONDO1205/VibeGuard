@@ -22,19 +22,17 @@
  * 5 --check found a difference, or the output would carry an absolute path;
  * 1 anything else (an uncaught error, i.e. a bug in this lane).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
 
 import { labPath } from '../../lib/lab.mjs';
-import { parseArgs, layout, DEV_OUT, HELDOUT_OUT, absolutePathHits } from './lib/inputs.mjs';
-import { l1aDev, l1aHeldout } from './lib/labels.mjs';
+import { parseArgs, ArgError, DEV_OUT, HELDOUT_OUT, absolutePathHits } from './lib/inputs.mjs';
+import { loadInputs, InputError } from './lib/load.mjs';
 import { buildScoreboard } from './lib/scoreboard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../../..');
-const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 function usage4(msg) {
   process.stderr.write(`run-scoreboard: ${msg}\n`);
@@ -44,108 +42,13 @@ function usage4(msg) {
 let args;
 try { args = parseArgs(process.argv.slice(2)); } catch (e) { usage4(e.message); }
 
-const lay = layout(args.split);
-const record = [];
-const problems = [];
-
-function locate(name) {
-  const spec = lay[name];
-  if (args.inputs[name]) return { path: resolve(args.inputs[name]), shown: 'override', where: 'override' };
-  if (spec.where === 'repo') return { path: resolve(REPO, spec.rel), shown: spec.rel, where: 'repo' };
-  let p;
-  try { p = labPath(spec.rel, { flag: `input ${name}=PATH` }); } catch (e) { usage4(e.message); }
-  return { path: p, shown: `LAB/${spec.rel}`, where: 'lab' };
+let loaded;
+try { loaded = loadInputs({ split: args.split, inputs: args.inputs, repo: REPO }); } catch (e) {
+  if (e instanceof ArgError) usage4(e.message);
+  if (e instanceof InputError) { process.stderr.write(`run-scoreboard: ${e.message}\n`); process.exit(3); }
+  throw e;
 }
-
-const parseJsonl = (text) => text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
-
-function readJsonFile(p) {
-  const buf = readFileSync(p);
-  return { value: JSON.parse(buf.toString('utf8')), sha: sha256(buf) };
-}
-function readJsonlFile(p) {
-  const buf = readFileSync(p);
-  return { value: parseJsonl(buf.toString('utf8')), sha: sha256(buf) };
-}
-const dirSha = (parts) => sha256(parts.map(([n, s]) => `${n}\t${s}\n`).join(''));
-
-/** Read one input; null when it is missing (a problem, or exit 3 when required). */
-function load(name, ids = null) {
-  const spec = lay[name];
-  const loc = locate(name);
-  const rec = { name, where: loc.where, path: loc.shown, sha256: null };
-  record.push(rec);
-  try {
-    if (!existsSync(loc.path)) throw Object.assign(new Error('not found'), { code: 'ENOENT' });
-    if (spec.kind === 'json') { const r = readJsonFile(loc.path); rec.sha256 = r.sha; return r.value; }
-    if (spec.kind === 'jsonl') { const r = readJsonlFile(loc.path); rec.sha256 = r.sha; return r.value; }
-    if (spec.kind === 'jsondir' || spec.kind === 'jsondir-ids') {
-      const names = spec.kind === 'jsondir' ? readdirSync(loc.path).filter((f) => f.endsWith('.json')).sort() : [...new Set(ids || [])].sort().map((id) => `${id}.json`).filter((f) => existsSync(join(loc.path, f)));
-      const m = new Map();
-      const parts = [];
-      for (const f of names) { const r = readJsonFile(join(loc.path, f)); m.set(f.replace(/\.json$/, ''), r.value); parts.push([f, r.sha]); }
-      rec.sha256 = dirSha(parts); rec.files = parts.length;
-      return m;
-    }
-    const sub = { nidir: [['cells', 'cells.jsonl'], ['knockout', 'knockout.jsonl'], ['phenotype', 'phenotype.json'], ['l3', 'l3.jsonl']], bsdir: [['files', 'files.jsonl'], ['rows', 'rows.jsonl']], fatedir: [['ledger', 'ledger.jsonl'], ['t3', 't3.jsonl'], ['c5', 'c5.jsonl']] }[spec.kind];
-    const out = {};
-    const parts = [];
-    for (const [k, f] of sub) {
-      const p = join(loc.path, f);
-      if (!existsSync(p)) { out[k] = null; problems.push(`input ${name}: ${f} missing`); continue; }
-      const r = f.endsWith('.jsonl') ? readJsonlFile(p) : readJsonFile(p);
-      out[k] = r.value; parts.push([f, r.sha]);
-    }
-    rec.sha256 = dirSha(parts); rec.files = parts.length;
-    return out;
-  } catch (e) {
-    if (spec.required) { process.stderr.write(`run-scoreboard: required input ${name} (${loc.shown}) unreadable: ${e.message}\n`); process.exit(3); }
-    problems.push(`input ${name} (${loc.shown}) ${e.code === 'ENOENT' ? 'missing' : `unreadable: ${e.message}`}`);
-    rec.missing = true;
-    return null;
-  }
-}
-
-// ---- read ------------------------------------------------------------------------
-const manifest = load('manifest');
-let l1a;
-if (args.split === 'dev') l1a = { labels: l1aDev(load('labelsDev')), problems: [] };
-else l1a = l1aHeldout(load('labelsV1'), load('labelKey'));
-problems.push(...l1a.problems);
-
-const ni = load('niDir');
-const wipeIds = ni && ni.phenotype ? ni.phenotype.filter((p) => p.wipe === true).map((p) => p.id) : [];
-const bs = load('bsDir');
-const fate = load('fateDir');
-const inp = {
-  manifest,
-  l1a,
-  l2pFile: args.split === 'heldout' ? load('l2prime') : null,
-  labelsL4: load('labelsL4'),
-  baseline: load('baseline'),
-  koRows: load('koRows'),
-  koF: load('koF', wipeIds),
-  fsFiles: load('fsDir'),
-  fsL3Files: load('fsL3Dir'),
-  niCells: ni ? ni.cells : null,
-  niKnockout: ni ? ni.knockout : null,
-  niPhenotype: ni ? ni.phenotype : null,
-  niL3: ni ? ni.l3 : null,
-  rankRows: load('rankRows'),
-  rows8b: load('rows8b'),
-  bsFiles: bs ? bs.files : null,
-  bsRows: bs ? bs.rows : null,
-  ledger: fate ? fate.ledger : null,
-  t3Rows: fate ? fate.t3 : null,
-  c5Rows: fate ? fate.c5 : null,
-  plantsTruth: load('plants'),
-  spikes: load('spikes'),
-  l5: load('l5'),
-  problems,
-};
-if (args.split === 'heldout' && inp.baseline && Array.isArray(inp.baseline.problems)) {
-  for (const p of inp.baseline.problems) problems.push(`baseline-heldout: ${p}`);
-}
+const { inp, record } = loaded;
 
 // ---- score -------------------------------------------------------------------------
 const sb = buildScoreboard(inp, { split: args.split });

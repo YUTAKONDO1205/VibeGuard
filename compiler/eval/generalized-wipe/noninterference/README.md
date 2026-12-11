@@ -47,6 +47,7 @@ this instant, no position depended on the secret. The following are never read:
 | `lib/differential.mjs` | The reading of one cell from its runs (pure): the secret-dependence mask, the class, the co-resident control, the object location, the registers and the refusal reasons. |
 | `lib/select.mjs` | Row selection for `dev` and the sealed `heldout` split (pure), path resolution, argument parsing, the structural knockout filter (clang AST, no callee names) and phenotype normalisation. |
 | `lib/summary.mjs` | The dev results against the prereg thresholds (pure; the runner reads the files). |
+| `lib/phenotype.mjs` | The phenotype rows from the knockout rows (pure). Moved out of the runner unchanged after stage 4, so the scoreboard's post-hoc floor re-reading uses the same code. |
 | `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. |
 | `test/*.test.mjs` | `node:test`. Pure, except one test that spawns the runner with `--rows` on a synthetic manifest. |
 | `data/dev-summary.json` | The dev summary that the numbers below are read from. |
@@ -383,6 +384,13 @@ written, and the lane could read only the dev plants. `--phase l3 --split heldou
 an input path and nothing else: no detector, reader or threshold changed, and
 the dev paths are untouched. It was made after the lanes were frozen at
 `22a9f50`, before any held-out run of any lane.
+
+**Stage-4 follow-up, main agent, 2026-12-11: the phenotype derivation moved to
+`lib/phenotype.mjs`.** `writePhenotype` now calls `phenotypeRows`; the code is
+the same. Recomputed from the stored knockout rows and plans, it reproduces the
+stored `phenotype.json` byte for byte for dev (1696 rows) and held-out (1034).
+The floor stays 8 here. The scoreboard's `run-pin-floor.mjs` re-reads these rows
+at a floor matched to the 6-digit PIN (`../scoreboard/REVIEW.md` §7).
 
 Every item here was decided or written after the preregistration.
 

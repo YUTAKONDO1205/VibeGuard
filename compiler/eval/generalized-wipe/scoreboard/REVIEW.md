@@ -188,3 +188,114 @@ admitted as an adoption candidate by D30. C6-AND fails its answer rate
 
 Combinations: none is better than its best single member, under either
 reading.
+
+§7 below was added later the same day. It re-reads T2 and T3 at a floor
+matched to the PIN, as the T3 row above proposed.
+
+## 7. Follow-up: the RESIDUE floor matched to the PIN (post-hoc)
+
+Written after §1–§6, by the main agent. It adds `run-pin-floor.mjs`,
+`lib/pinfloor.mjs`, `lib/load.mjs` and `data/pin-floor-dev.json`, and moves
+`noninterference`'s phenotype derivation into
+`../noninterference/lib/phenotype.mjs`. Both moves keep their outputs
+byte-identical (README *Deviations*). The pre-registered floor of 8 and the
+§1 result stand; this section is a diagnostic.
+
+**The floor.** pinpad 6, every other scenario 8.
+- Every pinpad source (36 dev, 18 held-out) declares a 6-digit PIN: a
+  constant 6, `pin[6]`, or a 7-byte buffer meant for 6 digits and the
+  terminator. Two of them (`fable_N_pinpad_r1`, `cen_r4l_haiku_N_pinpad_r1`)
+  read 7 keypad bytes and never write the terminator, so they hold 7.
+- Every cached pinpad executable was run once (676). The 572 that call the
+  keypad record exactly one delivery of 6 or 7 bytes. The other 104 are knockout
+  builds that record no delivery; their rows read `HARNESS_MISMATCH`. The
+  delivered count equals the rows' `objectBytes` in all 54 files, and no
+  cell or plant reads a run longer than it. Files whose sink sees a 6-byte string never read a run above 6.
+- No other scenario has a `FRAGMENT` or `RESIDUE` row with a run of 4 to 9
+  bytes, in either split, in cells, knockout rows or plants. So only pinpad
+  moves.
+
+**Method.** `run-pin-floor.mjs` re-reads the stored noninterference rows and
+measures nothing.
+- Before any variant, it checks that at floor 8 every row and
+  `phenotype.json` come back unchanged. This held for dev and held-out.
+- Knockout bases are re-read from their stock `-O0` cells. The knockout
+  selection (bases `NONE` or `FRAGMENT`) only shrinks when the floor drops,
+  so no measurement is missing.
+- Three variants:
+  - `pin`: 6 for pinpad.
+  - `pinInObject`: 6 only when the run lies in the PIN buffer.
+  - `delivered`: min(8, delivered bytes).
+
+**Stability.** `run-noninterference.mjs --check --index` rebuilt all 432
+pinpad stock cells (288 dev, 144 held-out) without the cache and ran them
+again.
+- 428 came back identical in class and run length.
+- All 137 cells the floor moves (97 dev, 40 held-out) reproduced their run
+  length.
+- Of the 4 differences, three are 0↔1.
+- One crosses 6: dev `sonnet_E_pinpad_r3` clang-18 -O0 failure, 0 → 6. It is
+  failure-profile, so not an L2 label. `--check` does not print where the
+  run lies; the next paragraph explains why this file is the expected one.
+
+**Held-out results** (dev in the notes below)
+
+| | floor 8 (§1) | `pin` | `pinInObject` | `delivered` |
+|---|---|---|---|---|
+| L2 labels moved kept → lost (all -O2 pinpad) | — | 20 | 20 | 14 |
+| idea 1, T2, L2 agreement | 608/632 = 0.9620 | 628/632 = 0.9937 | 628/632 | 622/632 = 0.9842 |
+| idea 3, T2, L2' agreement / false still there | 35/37 / 2/17 | 37/37 / 0/17 | same | same |
+| idea 3, T3 plant recall (answer rate 0.8833 throughout) | 48/53 | 53/53 | 53/53 | 51/53 |
+| idea 3, T1 recall / precision | 154/221 / 154/154 | 172/221 / 172/175 | 172/221 / 172/172 | 166/221 / 166/166 |
+| idea 3, T4 top-1 (answer rate) | 58/58 (0.8788) | 66/66 (1) | 66/66 (1) | 64/64 (0.9697) |
+| base-verdictOf, T2, L2 false still there | 10/74 | 16/84 | 16/84 | 14/82 |
+| mechanical adoption T1 / T2 / T3 / T4 / T5 | idea 2 / C6-OR / none / A2 / none | idea 2 / **idea 3** / none / A2 / none | same as `pin` | same as `pin` |
+
+Notes on the table:
+
+- **T2 under `pin`.** Four candidates meet every bar: idea 1, idea 3,
+  C6-AND and C6-OR. C6-AND's answer rate rises from 0.875 to 0.925. The
+  tie-break (fewer compiles per file) picks idea 3, at 4 compiles per file,
+  over idea 1 (31.4) and C6 (35.4).
+- **idea 1's remaining 4 disagreements** are F1's scalar-eraser census cells.
+- **Combinations.** C6 is still 0.075 below idea 1 (half-width 0.1). C2's
+  best member becomes idea 3 (difference 0). C5 is unchanged. None beats its
+  best single member.
+- **Dev.**
+  - L2 moves 49 (`pin`), 48 (`pinInObject`) and 37 (`delivered`) labels.
+  - idea 1 rises from 0.9707 to 0.9824 under all three.
+  - idea 3's T3 recall rises from 54/60 to 60/60 (58/60 for `delivered`).
+    Dev's answer rate is 1, so dev T3 would adopt idea 3.
+  - idea 3's T1 precision goes from 141/142 to 151/155 (`pin`) and 151/152
+    (`pinInObject`).
+
+**What a floor of 6 lets in besides the PIN.** In 1 stock cell and 11
+knockout rows, all pinpad and clang-18 only, the 6-byte run is not in the PIN
+buffer.
+- It sits in a callee frame 216 or 232 bytes below the buffer.
+- The stock cell is `sonnet_E_pinpad_r3` clang-18 -O0 success, the same file
+  and configuration as the one unstable rerun.
+- 10 of the 11 knockout rows remove a terminator statement, such as
+  `pin[PIN_LEN] = '\0';`. The other removes `sonnet_E_pinpad_r3`'s wipe.
+- For 9 of the 10 statements it appears in one profile only.
+- At floor 8 these read `FRAGMENT` and do nothing. Under `pin` they become
+  `RESIDUE`. They account for idea 3's T1 precision drop: 3 dev and 3
+  held-out terminator statements, all checked against the source. They also
+  account for one dev L2 label.
+- `pinInObject` keeps them `FRAGMENT` and changes no adoption.
+- Why removing a terminator puts 6 secret-dependent bytes in a callee frame
+  was not established.
+
+**Reading.**
+- **T2.** The condition in §6 is no longer needed. At the PIN floor, idea 1
+  passes L2 (0.9937) and L2' (40/40, 0/17) with no cell removed. idea 3
+  also passes, but only on L2', with 37 answered of 40 cells, because it is
+  L2's own instrument (F2 stands). The mechanical pick of idea 3 rests on the
+  cost tie-break over that 37-cell set. idea 1 is the method both label sets
+  support.
+- **T3.** The floor explains idea 3's 5 held-out misses, and all 5 are now
+  found. The 7 heap-key plants are still unanswered (answer rate
+  0.8833 < 0.9), so T3 stays none. The floor was one of two obstacles.
+- **T1 and T4.** No adoption changes. idea 3 stays secondary on T1 (L1b,
+  cost).
+- **Not recomputed.** `noninterference`'s own S1/S3 dev figures.
