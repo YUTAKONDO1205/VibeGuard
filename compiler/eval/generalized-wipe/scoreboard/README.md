@@ -39,7 +39,9 @@ A0.
 | `data/dev-scoreboard.json` | the dev run's output (tracked; `--check` reproduces it byte for byte) |
 | `run-pin-floor.mjs`, `lib/pinfloor.mjs` | post-hoc (REVIEW.md §7): the same scoreboard with idea 3's RESIDUE floor matched to the 6-digit PIN; never a verdict |
 | `data/pin-floor-dev.json` | that re-reading's dev output (tracked; `run-pin-floor.mjs --check` reproduces it) |
-| `test/*.test.mjs` | 8 test files; `test/fixtures/heldout-synth.mjs` builds a synthetic held-out lab tree |
+| `run-object-region.mjs`, `lib/objregion.mjs` | post-hoc (REVIEW.md §8): the same scoreboard with the heap cells the window refused read where the object lies (`noninterference --phase heap`), alone and with the PIN floor; never a verdict |
+| `data/object-region-dev.json` | that re-reading's dev output (tracked; `run-object-region.mjs --check` reproduces it while the heap validation file it names by sha256 is unchanged; dev has no refused cell, so nothing moves from the overlay itself) |
+| `test/*.test.mjs` | 9 test files; `test/fixtures/heldout-synth.mjs` builds a synthetic held-out lab tree |
 
 Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 `fsCandidateStmts`, `restrictUnits`, `nests`, `compileCount`, …), `fate.mjs`
@@ -47,7 +49,9 @@ Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 (`cellKey`, `indexByCell`, `t2Reading`, `fateByName`) and `args.mjs` (`plantsOf`).
 `../../lib/lab.mjs` provides `labPath`. `run-pin-floor.mjs` also reads
 `../noninterference/lib/differential.mjs` (`RESIDUE_FLOOR`, `SCORED`) and
-`phenotype.mjs` (`phenotypeRows`). No other lane's data is edited; the one
+`phenotype.mjs` (`phenotypeRows`). `run-object-region.mjs` also reads
+`LAB/gw-noninterference/rows/validate-heap.jsonl` (the heap validation, which
+must have held) and `heap.jsonl` beside the noninterference rows. No other lane's data is edited; the one
 code change outside this lane is the phenotype move described under
 *Deviations*.
 
@@ -753,6 +757,7 @@ decides.
 - **idea 3 R1 denominator.** The noninterference README gives 0/2424; the dev recomputation gives 0/2448. 2448 − 2424 = 24, which equals the number of `HARNESS_MISMATCH` cells. The README probably excludes those cells from R1. This was not verified beyond the arithmetic. The verdict is the same.
 
 - **Stage-4 follow-up (main agent, 2026-12-11), after the held-out result was recorded.** Two moves, neither changing a number: the runner's input reading went to `lib/load.mjs` (`--check` still reproduces `data/dev-scoreboard.json` and the held-out output is byte-identical), and `noninterference`'s phenotype derivation went from its runner to `../noninterference/lib/phenotype.mjs` (the stored `phenotype.json` of dev and held-out is reproduced byte for byte). Then `run-pin-floor.mjs` was added. It re-reads the stored noninterference rows at a floor matched to the PIN and scores them again; it measures nothing. Results and the stability rerun are in REVIEW.md §7.
+- **Second stage-4 follow-up (main agent, 2026-12-11): the heap cells.** `noninterference` gained a post-hoc reading of the cells its window refused because their object lies outside it (its README, *Post-hoc / deviations*), and `run-object-region.mjs` lays those rows over the stored ones and scores again. Two gates come first: the heap validation must have held (exit 5 otherwise), and the identity check of `run-pin-floor.mjs` must hold. `l2Moves` moved from `run-pin-floor.mjs` to `lib/pinfloor.mjs` so both runners share it; `run-pin-floor.mjs --check` and `run-scoreboard.mjs --check` still reproduce their tracked files exactly. Results are in REVIEW.md §8.
 
 ## What is not done, and limits
 

@@ -74,6 +74,13 @@ test('parseArgs: phases, the split, and refusals with exit code 4', () => {
   }
 });
 
+test('parseArgs: the object-region phases; held-out heap needs an explicit plants file', () => {
+  assert.equal(parseArgs(['--phase', 'validate-heap']).phase, 'validate-heap');
+  assert.equal(parseArgs(['--phase', 'heap']).phase, 'heap');
+  assert.throws(() => parseArgs(['--phase', 'heap', '--split', 'heldout']), (e) => e.exitCode === 4);
+  assert.equal(parseArgs(['--phase', 'heap', '--split', 'heldout', '--plants', 'gw-corpus/l3-heldout/truth.json']).plants, 'gw-corpus/l3-heldout/truth.json');
+});
+
 test('parseArgs: held-out L3 needs an explicit plants file', () => {
   assert.throws(() => parseArgs(['--phase', 'l3', '--split', 'heldout']), (e) => e.exitCode === 4);
   assert.equal(parseArgs(['--phase', 'l3', '--split', 'heldout', '--plants', 'gw-corpus/l3-heldout/truth.json']).plants, 'gw-corpus/l3-heldout/truth.json');

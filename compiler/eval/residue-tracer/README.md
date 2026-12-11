@@ -548,6 +548,13 @@ the ones compilers actually emit. `test/observer-record.test.mjs` reads the C
 source as text and holds two constants duplicated on the JavaScript side equal to
 it: the `unobserved` list and `WINDOW_MAX`.
 
+The observer also takes `--regions-log F --regions-out F` (both or neither). They
+were added for `../generalized-wipe/noninterference` after its stage 4: at the
+same stop, it reads the bytes of each object the subject's stubs logged and
+writes them as JSON. This lane never passes them, so nothing here changes, and
+`heap` stays in the `unobserved` list because the rest of the heap is still not
+read. That lane's README (*Post-hoc / deviations*) has the validation.
+
 ## Running it
 
 ```sh

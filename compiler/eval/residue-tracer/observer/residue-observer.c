@@ -68,6 +68,17 @@
  * all 32 bytes would read CLEAN over an 8-byte fragment. Grading the run length
  * is the caller's job (lib/grade.mjs) -- this file counts.
  *
+ * OBJECT REGIONS (optional; --regions-log F --regions-out F, both or neither).
+ * Added for compiler/eval/generalized-wipe/noninterference after its stage 4,
+ * because a buffer the subject allocates on the heap lies outside every stack
+ * window, so a cell holding one could only be refused. With the two flags, at the
+ * same stop and before the child is killed, this program reads the subject's
+ * stub log F (lines "src|snk <hex addr> <n> <0|1>", which the stubs write with
+ * write(2) while the subject runs), reads n bytes at each logged address through
+ * process_vm_readv, and writes them to --regions-out as JSON. Only those regions
+ * are read: "heap" stays in the unobserved list, because the rest of the heap is
+ * still not looked at. Without the flags nothing here changes.
+ *
  * Build:  gcc-13 -O2 -std=gnu11 -Wall -Wextra -o residue-observer residue-observer.c
  */
 #define _GNU_SOURCE
@@ -89,6 +100,8 @@
 
 #define NEEDLE_MAX 4096
 #define WINDOW_MAX (1u << 20)
+#define REGIONS_MAX 16
+#define REGION_BYTES_MAX 4096
 
 static const char *GPR_NAMES[16] = {
     "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
@@ -328,13 +341,15 @@ static struct hit scan_slots(const unsigned char *base, size_t slots, size_t wid
 static void usage(void) {
     fprintf(stderr,
         "usage: residue-observer --needle F --control-needle F --symbol NAME --out F --window F\n"
-        "                        [--below N] [--above N] -- EXE [ARGS...]\n");
+        "                        [--below N] [--above N] [--regions-log F --regions-out F]\n"
+        "                        -- EXE [ARGS...]\n");
     exit(2);
 }
 
 int main(int argc, char **argv) {
     const char *needle_path = NULL, *ctl_path = NULL, *symbol = NULL;
     const char *out_path = NULL, *window_path = NULL;
+    const char *regions_log = NULL, *regions_out = NULL;
     size_t below = 4096, above = 64;
     int sep = -1;
 
@@ -348,11 +363,14 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--window") == 0) window_path = argv[++i];
         else if (strcmp(argv[i], "--below") == 0) below = strtoul(argv[++i], NULL, 0);
         else if (strcmp(argv[i], "--above") == 0) above = strtoul(argv[++i], NULL, 0);
+        else if (strcmp(argv[i], "--regions-log") == 0) regions_log = argv[++i];
+        else if (strcmp(argv[i], "--regions-out") == 0) regions_out = argv[++i];
         else usage();
     }
     if (!needle_path || !ctl_path || !symbol || !out_path || !window_path) usage();
     if (sep < 0 || sep + 1 >= argc) usage();
     if (below + above == 0 || below + above > WINDOW_MAX) usage();
+    if ((regions_log == NULL) != (regions_out == NULL)) usage();
 
     out_fp = fopen(out_path, "w");
     if (!out_fp) { fprintf(stderr, "residue-observer: cannot write --out\n"); return 4; }
@@ -481,6 +499,41 @@ int main(int argc, char **argv) {
     if (!wf) die_json("cannot write --window");
     if (got > 0) fwrite(win, 1, (size_t)got, wf);
     fclose(wf);
+
+    /* The object regions, at the same stop (see OBJECT REGIONS above). A region
+     * that cannot be read whole is written with the bytes that were read and its
+     * bytesRead, and the caller refuses it; it is never padded. */
+    if (regions_log) {
+        FILE *lf = fopen(regions_log, "r");
+        FILE *ro = fopen(regions_out, "w");
+        if (!ro) die_json("cannot write --regions-out");
+        fprintf(ro, "{\"schemaVersion\": \"residue-regions-v0\", \"logRead\": %s, \"regions\": [", lf ? "true" : "false");
+        int count = 0;
+        char line[256];
+        while (lf && count < REGIONS_MAX && fgets(line, sizeof line, lf)) {
+            char tag[8];
+            unsigned long long addr = 0;
+            unsigned long n = 0;
+            int dlv = 0;
+            if (sscanf(line, "%7s %llx %lu %d", tag, &addr, &n, &dlv) != 4) continue;
+            if (strcmp(tag, "src") != 0 && strcmp(tag, "snk") != 0) continue;
+            size_t want = n > REGION_BYTES_MAX ? REGION_BYTES_MAX : (size_t)n;
+            unsigned char *buf = calloc(want ? want : 1, 1);
+            if (!buf) die_json("cannot allocate an object region");
+            ssize_t rgot = want ? read_remote(pid, (uint64_t)addr, buf, want) : 0;
+            if (rgot < 0) rgot = 0;
+            fprintf(ro, "%s{\"tag\": \"%s\", \"addr\": %llu, \"n\": %lu, \"delivered\": %d, "
+                        "\"requested\": %zu, \"bytesRead\": %zd, \"hex\": \"",
+                    count ? ", " : "", tag, addr, n, dlv ? 1 : 0, want, rgot);
+            for (ssize_t b = 0; b < rgot; b++) fprintf(ro, "%02x", buf[b]);
+            fprintf(ro, "\"}");
+            free(buf);
+            count++;
+        }
+        fprintf(ro, "]}\n");
+        fclose(ro);
+        if (lf) fclose(lf);
+    }
 
     /* Did the text this run patched come back byte for byte? Compared against
      * the FILE, not against a remembered copy of what was written, so a restore

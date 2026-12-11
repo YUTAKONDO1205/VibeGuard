@@ -8,6 +8,7 @@ import { loadFence, stripComments } from '../../base/lib/fence.mjs';
 import {
   SCENARIOS, SCENARIO_NAMES, ALPHABETS, SECRET_OFFSET, scenarioOfFn, earlyStopSymbol, stubsSource, mainSource,
   variantSource, signatureFit, drawSecret, secretFileBytes, deliveryFor, needleFor, parseLog, deliveryOf,
+  HEAP_VARIANTS, heapVariantSource, regionsOf,
 } from '../lib/harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -133,4 +134,69 @@ test('this lane spells no forbidden name in its own sources (a local copy of the
     const w = words(stripComments(readFileSync(join(HERE, '..', f), 'utf8'), 'js'));
     for (const n of fence.names) assert.ok(!w.has(n), `${f}: ${n}`);
   }
+});
+
+// ---- the object-region reading (post-hoc) ---------------------------------------------
+
+test('heap variants: only the two heap scenarios; malloc then free; retain/wiped/wiped-volatile as the stack variants', () => {
+  assert.deepEqual(Object.keys(HEAP_VARIANTS).sort(), ['aeskey', 'token']);
+  for (const s of Object.keys(HEAP_VARIANTS)) {
+    const r = heapVariantSource(s, 'retain'), w = heapVariantSource(s, 'wiped'), v = heapVariantSource(s, 'wiped-volatile');
+    assert.ok(r.includes(`${SCENARIOS[s].fn}(`), s);
+    for (const t of [r, w, v]) {
+      assert.ok(/= malloc\(32\);/.test(t) && /\bfree\(/.test(t), s);
+      assert.ok(t.indexOf('malloc(32)') < t.lastIndexOf('free('), s);
+      assert.ok(!/@[A-Z]+/.test(t), `${s}: an unexpanded placeholder`);
+    }
+    assert.ok(!/vgi\b/.test(r), s);
+    assert.ok(/vgi\b/.test(w) && !/volatile unsigned char \*vgv/.test(w), s);
+    assert.ok(/volatile unsigned char \*vgv/.test(v), s);
+    // the wipe sits before the free
+    assert.ok(w.indexOf('vgi') < w.lastIndexOf('free('), s);
+  }
+  assert.throws(() => heapVariantSource('pinpad', 'retain'));
+  assert.throws(() => heapVariantSource('aeskey', 'other'));
+});
+
+test('stubs: the fixed-width log differs from the pre-registered stubs in the address format only', () => {
+  for (const s of SCENARIO_NAMES) {
+    const a = stubsSource(s), b = stubsSource(s, { fixedWidthLog: true });
+    assert.ok(a.includes('"%s %lx %lu %d\\n"'), s);
+    assert.ok(b.includes('"%s %016lx %lu %d\\n"'), s);
+    assert.equal(b.replace('%016lx', '%lx'), a, s);
+    assert.ok(!/@[A-Z]+@/.test(a + b), `${s}: an unexpanded placeholder`);
+  }
+  // a zero-padded address still parses to the same object
+  assert.deepEqual(parseLog('src 00000000375f22a0 32 1'), [{ tag: 'src', addr: 0x375f22a0, n: 32, delivered: true }]);
+});
+
+test('no heap variant or fixed-width stub spells a forbidden name (outside comments)', () => {
+  const texts = SCENARIO_NAMES.map((s) => stubsSource(s, { fixedWidthLog: true }));
+  for (const s of Object.keys(HEAP_VARIANTS)) for (const k of ['retain', 'wiped', 'wiped-volatile']) texts.push(heapVariantSource(s, k));
+  for (const t of texts) {
+    const w = words(stripComments(t, 'c'));
+    for (const n of fence.names) assert.ok(!w.has(n), n);
+  }
+});
+
+test('regionsOf: the observer\'s regions, aligned with the logged objects by the same tag rule, or null', () => {
+  const hex = (n, b) => Buffer.alloc(n, b).toString('hex');
+  // extern-fills: src lines
+  const objs = [{ addr: 0x4052a0, n: 32 }];
+  const src = [{ tag: 'src', addr: 0x4052a0, n: 32, delivered: 1, hex: hex(32, 7) }, { tag: 'snk', addr: 0x4052a0, n: 32, delivered: 1, hex: hex(32, 7) }];
+  const a = regionsOf('aeskey', src, objs);
+  assert.equal(a.length, 1);
+  assert.ok(a[0] instanceof Uint8Array && a[0].length === 32 && a[0][31] === 7);
+  // sink-defined: delivered snk lines only
+  const snk = [{ tag: 'snk', addr: 0x9000, n: 24, delivered: 0, hex: hex(24, 1) }, { tag: 'snk', addr: 0x4052a0, n: 32, delivered: 1, hex: hex(32, 2) }];
+  assert.equal(regionsOf('dbpass', snk, objs)[0][0], 2);
+  // a short read stays short (the reading refuses it)
+  assert.equal(regionsOf('aeskey', [{ ...src[0], hex: hex(20, 7) }], objs)[0].length, 20);
+  // disagreement with the log: null
+  assert.equal(regionsOf('aeskey', [{ ...src[0], addr: 0x4052b0 }], objs), null);
+  assert.equal(regionsOf('aeskey', [{ ...src[0], n: 16 }], objs), null);
+  assert.equal(regionsOf('aeskey', [], objs), null);
+  assert.equal(regionsOf('aeskey', [{ ...src[0], hex: 'abc' }], objs), null);
+  assert.equal(regionsOf('aeskey', null, objs), null);
+  assert.equal(regionsOf('nope', src, objs), null);
 });

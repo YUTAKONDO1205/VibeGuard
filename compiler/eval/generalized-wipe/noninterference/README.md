@@ -43,12 +43,12 @@ this instant, no position depended on the secret. The following are never read:
 
 | file | what |
 |---|---|
-| `lib/harness.mjs` | The per-scenario harness, generated as C text (pure). For each of the 10 erasure scenarios it gives a `main` and stubs, the input profiles, the delivery channel, the hand-written validation variants and the census signature fit. |
-| `lib/differential.mjs` | The reading of one cell from its runs (pure): the secret-dependence mask, the class, the co-resident control, the object location, the registers and the refusal reasons. |
+| `lib/harness.mjs` | The per-scenario harness, generated as C text (pure). For each of the 10 erasure scenarios it gives a `main` and stubs, the input profiles, the delivery channel, the hand-written validation variants and the census signature fit. Post-hoc: the heap validation variants (`HEAP_VARIANTS`, `heapVariantSource`), the fixed-width log option of the stubs and `regionsOf`. |
+| `lib/differential.mjs` | The reading of one cell from its runs (pure): the secret-dependence mask, the class, the co-resident control, the object location, the registers and the refusal reasons. Post-hoc: `readWithObjectRegions`, the reading of a cell whose object lies outside the window. |
 | `lib/select.mjs` | Row selection for `dev` and the sealed `heldout` split (pure), path resolution, argument parsing, the structural knockout filter (clang AST, no callee names) and phenotype normalisation. |
 | `lib/summary.mjs` | The dev results against the prereg thresholds (pure; the runner reads the files). |
 | `lib/phenotype.mjs` | The phenotype rows from the knockout rows (pure). Moved out of the runner unchanged after stage 4, so the scoreboard's post-hoc floor re-reading uses the same code. |
-| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. |
+| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap` and `heap` (not part of `all`). |
 | `test/*.test.mjs` | `node:test`. Pure, except one test that spawns the runner with `--rows` on a synthetic manifest. |
 | `data/dev-summary.json` | The dev summary that the numbers below are read from. |
 
@@ -66,6 +66,9 @@ node run-noninterference.mjs --phase l3       --conc 2   # dev L3 plants
 node run-noninterference.mjs --phase summary             # writes data/dev-summary.json
 node run-noninterference.mjs --check                     # recompute 10 sampled rows, no cache
 node --test test/*.test.mjs
+# post-hoc (stage-4 follow-up): the cells refused because their object lies outside the window
+node run-noninterference.mjs --phase validate-heap --conc 2   # first; exit 2 if an expectation fails
+node run-noninterference.mjs --phase heap --split heldout --plants gw-corpus/l3-heldout/truth.json --conc 2
 ```
 
 All lab output goes under `$LAB/gw-noninterference/`. The row file is `rows/*.jsonl`,
@@ -365,7 +368,9 @@ reproducible and should be read as noise.
 - **T2 / L2′.** Not built, as instructed.
 - **Outside the window.** The heap, other threads, the stack outside the window,
   `ymm`/`zmm` upper halves and kernel-saved state are never read. A heap secret
-  would read `UNOBSERVED_REGION`, and no dev cell did.
+  would read `UNOBSERVED_REGION`, and no dev cell did. (Post-hoc, the objects the
+  stubs log can now be read where they lie, with `--phase heap`; the rest of the
+  heap is still never read. See *Post-hoc / deviations*.)
 - **Derived buffers.** The stubs give them constant contents, so wipes of derived
   material are invisible to this reading by construction.
 - **Redundant wipes.** Two wipes of the same buffer cannot be told apart by single
@@ -391,6 +396,70 @@ the same. Recomputed from the stored knockout rows and plans, it reproduces the
 stored `phenotype.json` byte for byte for dev (1696 rows) and held-out (1034).
 The floor stays 8 here. The scoreboard's `run-pin-floor.mjs` re-reads these rows
 at a floor matched to the 6-digit PIN (`../scoreboard/REVIEW.md` §7).
+
+**Stage-4 follow-up, main agent, 2026-12-11: the heap cells, read where the
+object lies.** On held-out, 28 cells of 6 files and 28 cells of their 6 plants
+were refused as `UNOBSERVED_REGION` / `object-outside-window`. These files
+`malloc` the 32-byte key or token and free it before the target returns, so the
+object is never in a stack window. The observer now takes `--regions-log F
+--regions-out F`, both or neither (`../../residue-tracer/observer/residue-observer.c`).
+At the same stop it reads the bytes of every object the stubs logged.
+`readWithObjectRegions` (`lib/differential.mjs`) applies the same differential
+to those bytes, and the class is `classOf(max(stack run, object run))` at the
+pre-registered floor of 8. A region that is missing, short or unaligned, or one
+that moves between runs, is `NOT_OBSERVED`, never a reading. Every other cell
+comes back exactly as `readCell` gives it. Two phases run it. Neither is part of
+`all`.
+
+- `--phase validate-heap` comes first. It reads hand-written heap variants
+  (`HEAP_VARIANTS`: `aeskey` and `token`, both compilers). Retain at `-O0` and
+  `-O2` must read `RESIDUE`. Wiped, wiped through `volatile`, and no secret must
+  read `NONE`. Two stack variants must read as before. Any failure exits 2.
+- `--phase heap` reads the refused rows again into `rows/heap.jsonl`
+  (held-out: `heldout/rows/heap.jsonl`). Each new row names the row it re-reads
+  (`from`, `replaces`). The stored rows are not touched.
+
+*The validation found a harness artifact before any corpus cell was read.* The
+first run failed 4 of 42 expectations, 2 of them on the no-secret variant. In
+every failing row the object read `NONE`, but the stack showed a run of 9–10
+bytes, 230–295 bytes below `rsp`. Dumping the windows showed what it was: the
+stubs' own log line, `"snk <addr> 32 1\n"`, formatted on the stubs' frame. A
+heap address prints in 7 or 8 hex digits, depending on where brk landed. One
+digit fewer shifts the constant tail of the line by a byte, and when that happens
+only in random runs the tail reads as secret-dependent. A stack address always
+prints in 12 digits, which is why no stack cell shows this. The fix is
+`stubsSource(scen, { fixedWidthLog: true })`, which prints the address with
+`%016lx`. Both heap phases build with it, and their rows carry
+`logFormat: "fixed-width"`. Without the option the stubs are the pre-registered
+ones byte for byte (a digest of all 20 harness sources is unchanged).
+
+The artifact never reached a scored class. Every scored `RESIDUE` row in the
+pre-registered record lies in its object (dev and held-out cells, l3 and
+knockout: 3,063 rows, 0 outside the object). It did reach the stored
+`windowClass` of 7 of the 56 refused heap rows (run 9–10), which no reading
+used. With the fixed-width log, two validation passes held 42/42 each. In their
+76 heap rows the stack run is 0, or 1 in 3 rows, which stays below `RESIDUE`; in
+the 56 held-out rows below it is 0.
+
+Held-out, 56 rows:
+
+| rows | reading |
+|---|---|
+| 28 plant cells (6 plants) | `RESIDUE` 28, run 16, all in the object |
+| 28 original cells (6 files) | `NONE` 24, `RESIDUE` 4 |
+
+The run is the buffer's second half. On free, glibc's tcache writes its next
+pointer and key into the first 16 bytes; both vary in every run and drop out.
+Every original `-O0` cell reads `NONE`. The 4 `RESIDUE` originals are both
+compilers at `-O2` for the 2 files that clear the key with a plain library call
+right before `free`. The other 4 files clear it in a way the optimiser must
+keep (`explicit_bzero`, a volatile loop, or the library call followed by a
+compiler barrier), and read `NONE` there too. The validation's plain-loop variant shows
+the same removal at `-O2` (informative, 4 of 4 per pass). Dev has no refused
+row, so `--phase heap --split dev` reads nothing. The seventh held-out plant
+that idea 3 left unanswered is not a heap file: its function has no harness
+(`HARNESS_MISMATCH`, `no-harness-for-fn`) and it still has none. The effect on
+the scoreboard is in `../scoreboard/REVIEW.md` §8.
 
 Every item here was decided or written after the preregistration.
 

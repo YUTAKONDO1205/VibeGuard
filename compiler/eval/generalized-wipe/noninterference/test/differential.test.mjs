@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  classOf, secretDependent, longestRun, countOnes, indexOf, hexBytes, registerReading, readCell, SCORED, ALL_CLASSES,
+  classOf, secretDependent, longestRun, countOnes, indexOf, hexBytes, registerReading, readCell, readWithObjectRegions, SCORED, ALL_CLASSES,
 } from '../lib/differential.mjs';
 
 // a tiny deterministic generator so the tests do not depend on Math.random
@@ -177,4 +177,83 @@ test('the class vocabulary', () => {
   assert.deepEqual([...SCORED].sort(), ['FRAGMENT', 'NONE', 'RESIDUE']);
   for (const c of SCORED) assert.ok(ALL_CLASSES.includes(c));
   assert.equal(ALL_CLASSES.length, 7);
+});
+
+// ---- the object-region reading (post-hoc) ---------------------------------------------
+
+/**
+ * Runs whose one object lies far outside the window (a heap buffer), with the
+ * observer's read of it. Bytes 0..noise-1 vary in every run (glibc tcache's next
+ * pointer and key after free); the rest hold the secret (random in R, fixed in
+ * F) unless wiped, or a run-independent constant when `nosecret`.
+ */
+function heapRuns({ n = 32, noise = 16, wiped = false, nosecret = false, secretBytes = null, ...o } = {}) {
+  const runs = runsOf({ objAt: 0x100000, objN: n, secretAt: null, ...o });
+  const g = lcg(11);
+  const fixed = bytes(n, () => g());
+  const constR = bytes(n, () => g());
+  return runs.map((r) => {
+    const reg = r.set === 'R' ? (nosecret ? Uint8Array.from(constR) : bytes(n, () => g())) : Uint8Array.from(fixed);
+    if (secretBytes !== null) reg.fill(0x5a, noise + secretBytes);
+    for (let i = 0; i < noise; i++) reg[i] = g();
+    if (wiped) reg.fill(0, noise);
+    return { ...r, regions: [reg] };
+  });
+}
+const R0 = { below: 256, above: 64 };
+
+test('readWithObjectRegions: a cell readCell answers or refuses otherwise comes back exactly as readCell gives it', () => {
+  for (const runs of [runsOf({}), runsOf({ secretAt: null }), runsOf({ kInWindow: false }), runsOf({ objAt: null })]) {
+    assert.deepEqual(readWithObjectRegions({ runs, ...R0 }), readCell({ runs, ...R0 }));
+  }
+  const bad = heapRuns();
+  bad[3] = { ...bad[3], ok: false, why: 'stop-mismatch' };
+  assert.equal(readWithObjectRegions({ runs: bad, ...R0 }).class, 'NOT_OBSERVED');
+  assert.equal(readWithObjectRegions({ runs: bad, ...R0 }).reason, 'stop-mismatch');
+});
+
+test('readWithObjectRegions: a heap object left holding the secret reads RESIDUE; the words that vary in every run drop out', () => {
+  const runs = heapRuns();
+  assert.equal(readCell({ runs, ...R0 }).class, 'UNOBSERVED_REGION');
+  const r = readWithObjectRegions({ runs, ...R0 });
+  assert.equal(r.class, 'RESIDUE');
+  assert.equal(r.reason, null);
+  assert.equal(r.runLen, 16);
+  assert.deepEqual(r.objectRegion, { objects: 1, run: 16, secretBytes: 16, stackRun: 0 });
+  assert.equal(r.control.held, true);
+});
+
+test('readWithObjectRegions: wiped, or no secret at all, reads NONE; a short remnant FRAGMENT', () => {
+  for (const o of [{ wiped: true }, { nosecret: true }]) {
+    const r = readWithObjectRegions({ runs: heapRuns(o), ...R0 });
+    assert.equal(r.class, 'NONE', JSON.stringify(o));
+    assert.equal(r.objectRegion.run, 0);
+  }
+  const f = readWithObjectRegions({ runs: heapRuns({ secretBytes: 5 }), ...R0 });
+  assert.equal(f.class, 'FRAGMENT');
+  assert.equal(f.objectRegion.run, 5);
+});
+
+test('readWithObjectRegions: the stack run and the object run, the longer decides', () => {
+  // a 16-byte secret left on the stack, a 5-byte remnant in the object
+  const r = readWithObjectRegions({ runs: heapRuns({ secretBytes: 5, secretAt: 40 }), ...R0 });
+  assert.equal(r.class, 'RESIDUE');
+  assert.equal(r.runLen, 16);
+  assert.equal(r.objectRegion.stackRun, 16);
+  assert.equal(r.objectRegion.run, 5);
+});
+
+test('readWithObjectRegions: regions that are missing, short, unaligned, moving or empty are NOT_OBSERVED, never a reading', () => {
+  const refusal = (runs) => { const r = readWithObjectRegions({ runs, ...R0 }); return `${r.class}:${r.reason}`; };
+  const a = heapRuns(); a[2] = { ...a[2], regions: null };
+  assert.equal(refusal(a), 'NOT_OBSERVED:object-region-unread');
+  const b = heapRuns(); b[5] = { ...b[5], regions: [b[5].regions[0].subarray(0, 20)] };
+  assert.equal(refusal(b), 'NOT_OBSERVED:object-region-short');
+  const c = heapRuns(); c[4] = { ...c[4], objects: [{ addr: c[4].objects[0].addr, n: 24 }] };
+  assert.equal(refusal(c), 'NOT_OBSERVED:object-region-unaligned');
+  const d = heapRuns(); d[1] = { ...d[1], objects: [{ addr: d[1].lo + 40, n: 32 }] };
+  assert.equal(refusal(d), 'NOT_OBSERVED:object-region-moves-across-window');
+  const e = heapRuns({ n: 0, noise: 0 });
+  assert.equal(refusal(e), 'NOT_OBSERVED:object-region-empty');
+  for (const runs of [a, b, c, d, e]) assert.equal(readWithObjectRegions({ runs, ...R0 }).objectRegion, null);
 });

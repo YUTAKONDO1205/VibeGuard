@@ -29,6 +29,7 @@
  */
 import { RESIDUE_FLOOR, SCORED } from '../../noninterference/lib/differential.mjs';
 import { phenotypeRows } from '../../noninterference/lib/phenotype.mjs';
+import { l2Labels, stockCells } from './labels.mjs';
 
 export const PIN_SCENARIO = 'pinpad';
 export const PIN_DIGITS = 6;
@@ -199,4 +200,20 @@ export function combinationDiffs(sbBefore, sbAfter) {
     if (JSON.stringify(x) !== JSON.stringify(y)) out.push({ combination: k, before: x, after: y });
   }
   return out.sort((p, q) => (p.combination < q.combination ? -1 : 1));
+}
+
+/** How the L2 labels moved between two readings of the same cells (aligned by index). */
+export function l2Moves(before, after) {
+  const a = l2Labels(before.cells), b = l2Labels(after.cells);
+  const t = {};
+  for (const [k, v] of a) { const w = b.get(k); if (w !== v) t[`${v}->${w ?? 'none'}`] = (t[`${v}->${w ?? 'none'}`] || 0) + 1; }
+  const byConfig = {};
+  const stock = new Set(stockCells(before.cells, 'success'));
+  const after1 = after.cells;
+  before.cells.forEach((r, i) => {
+    if (!stock.has(r) || r.class === after1[i].class) return;
+    const c = `${r.compiler} ${r.level}`;
+    byConfig[c] = (byConfig[c] || 0) + 1;
+  });
+  return { labelsBefore: a.size, labelsAfter: b.size, moved: t, stockSuccessCellsMovedByConfig: byConfig };
 }

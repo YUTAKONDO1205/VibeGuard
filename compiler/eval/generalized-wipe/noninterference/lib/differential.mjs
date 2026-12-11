@@ -225,3 +225,57 @@ export function readCell({ runs, below, above, requireObject = true, region = 'd
   if (!out.control.held) return { ...out, class: 'CONTROL_BROKEN', reason: 'control-not-read' };
   return { ...out, class: out.windowClass };
 }
+
+/**
+ * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"): the reading of a
+ * cell whose located object lies outside the stack window -- a heap buffer --
+ * with the object read where it lies. readCell refuses such a cell
+ * (UNOBSERVED_REGION); here the observer has also read, at the same stop, the
+ * bytes of every logged object (`runs[i].regions`, aligned with
+ * `runs[i].objects`), and the object region is read by the same differential.
+ *
+ *   objectRun  the longest secret-dependent run inside an object region that
+ *              lies outside the window (the max over such objects)
+ *   class      classOf(max(stack run, objectRun)) at the pre-registered floor
+ *
+ * Every other cell comes back exactly as readCell gives it. A cell whose regions
+ * are missing, short, or do not match the logged objects is NOT_OBSERVED, never
+ * a reading. The heap outside the logged objects is still not observed.
+ *
+ * @param {object} o  as readCell, plus per run `regions`: Uint8Array[] | null
+ */
+export function readWithObjectRegions({ runs, below, above, requireObject = true }) {
+  const base = readCell({ runs, below, above, requireObject });
+  if (base.class !== 'UNOBSERVED_REGION') return base;
+  const refuse = (reason) => ({ ...base, class: 'NOT_OBSERVED', reason, objectRegion: null });
+  const n0 = runs[0].objects || [];
+  for (const r of runs) {
+    const objs = r.objects || [];
+    if (objs.length !== n0.length || objs.some((o, i) => o.n !== n0[i].n)) return refuse('object-region-unaligned');
+    if (!Array.isArray(r.regions) || r.regions.length !== objs.length) return refuse('object-region-unread');
+    if (r.regions.some((b, i) => !(b instanceof Uint8Array) || b.length !== objs[i].n)) return refuse('object-region-short');
+  }
+  const R = runs.filter((r) => r.set === 'R'), F = runs.filter((r) => r.set === 'F');
+  const outside = (r, i) => { const off = r.objects[i].addr - r.lo; return off < 0 || off + r.objects[i].n > below; };
+  let objectRun = 0, objectSecretBytes = 0, objectsRead = 0;
+  for (let i = 0; i < n0.length; i++) {
+    if (!runs.every((r) => outside(r, i))) {
+      if (runs.some((r) => outside(r, i))) return refuse('object-region-moves-across-window');
+      continue;
+    }
+    if (n0[i].n === 0) continue;
+    const mask = secretDependent(R.map((r) => r.regions[i]), F.map((r) => r.regions[i]));
+    objectRun = Math.max(objectRun, longestRun(mask).len);
+    objectSecretBytes += countOnes(mask);
+    objectsRead++;
+  }
+  if (!objectsRead) return refuse('object-region-empty');
+  const runLen = Math.max(base.runLen, objectRun);
+  return {
+    ...base,
+    class: classOf(runLen),
+    reason: null,
+    runLen,
+    objectRegion: { objects: objectsRead, run: objectRun, secretBytes: objectSecretBytes, stackRun: base.runLen },
+  };
+}

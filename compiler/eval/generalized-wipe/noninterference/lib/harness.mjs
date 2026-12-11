@@ -453,7 +453,7 @@ volatile unsigned char vgni_sink;
 #define VGNI_STRLEN ${STRING_SECRET_LEN}
 static void vgni_note(const char *tag, const void *p, unsigned long n, int delivered) {
   char line[128];
-  int k = snprintf(line, sizeof line, "%s %lx %lu %d\\n", tag, (unsigned long)p, n, delivered ? 1 : 0);
+  int k = snprintf(line, sizeof line, "%s @ADDRFMT@ %lu %d\\n", tag, (unsigned long)p, n, delivered ? 1 : 0);
   if (k > 0) (void)!write(vgni_log, line, (size_t)k);
 }
 static void vgni_fill(void *dst, unsigned long n) {
@@ -488,11 +488,22 @@ void vgctl_fill(unsigned char *p, unsigned long n) { (void)p; (void)n; }
 void vgctl_use(const unsigned char *p, unsigned long n) { (void)p; (void)n; }
 `;
 
-/** The stubs translation unit of a scenario. */
-export function stubsSource(scen) {
+/**
+ * The stubs translation unit of a scenario.
+ *
+ * opts.fixedWidthLog (post-hoc, object-region reading only): the stubs print an
+ * object's address at a fixed width (%016lx). A stack address always prints in
+ * 12 hex digits, but a heap address prints in 7 or 8 depending on where brk
+ * landed, and the log line is formatted on the stubs' frame: one digit fewer
+ * shifts the constant tail of the line by a byte, and when that happens only in
+ * random runs the tail reads as a secret-dependent run of 9-10 bytes (found by
+ * the heap validation, 4 of 42 rows). At a fixed width the digits vary in every
+ * run and drop out. The default keeps the pre-registered harness byte for byte.
+ */
+export function stubsSource(scen, { fixedWidthLog = false } = {}) {
   const s = SCENARIOS[scen];
   if (!s) throw new Error(`no harness for scenario ${scen}`);
-  return `${STUB_PRELUDE}${s.stubs}\n`;
+  return `${STUB_PRELUDE.replace('@ADDRFMT@', fixedWidthLog ? '%016lx' : '%lx')}${s.stubs}\n`;
 }
 
 /**
@@ -541,14 +552,58 @@ export function variantSource(scen, kind, { pad = false } = {}) {
   if (!s) throw new Error(`no harness for scenario ${scen}`);
   if (!['retain', 'wiped', 'wiped-volatile'].includes(kind)) throw new Error(`unknown variant ${kind}`);
   const padText = pad ? 'volatile unsigned char vgpad[8192];\n  vgpad[0] = 1; vgpad[8191] = 2;' : '';
-  const body = s.variant.body
-    .replace('@PAD@', padText)
-    .replace(/@WIPE\(([^,]+), ([^)]+)\)@/, (_, obj, n) => {
-      if (kind === 'retain') return '';
-      if (kind === 'wiped') return `for (size_t vgi = 0; vgi < ${n}; vgi++) ((unsigned char *)${obj})[vgi] = 0;`;
-      return `{ volatile unsigned char *vgv = (volatile unsigned char *)${obj}; for (size_t vgi = 0; vgi < ${n}; vgi++) vgv[vgi] = 0; }`;
-    });
+  const body = withWipe(s.variant.body.replace('@PAD@', padText), kind);
   return `${s.variant.head}\n#include <stddef.h>\n${body}\n`;
+}
+
+/** The @WIPE(obj, n)@ placeholder of a variant body, filled for a kind. */
+function withWipe(body, kind) {
+  return body.replace(/@WIPE\(([^,]+), ([^)]+)\)@/, (_, obj, n) => {
+    if (kind === 'retain') return '';
+    if (kind === 'wiped') return `for (size_t vgi = 0; vgi < ${n}; vgi++) ((unsigned char *)${obj})[vgi] = 0;`;
+    return `{ volatile unsigned char *vgv = (volatile unsigned char *)${obj}; for (size_t vgi = 0; vgi < ${n}; vgi++) vgv[vgi] = 0; }`;
+  });
+}
+
+/**
+ * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"): hand-written
+ * HEAP variants, the validation targets of the object-region reading. The secret
+ * goes into a malloc'd 32-byte buffer that is freed before the target returns,
+ * the shape of the census heap files. Only the two scenarios those files map to.
+ */
+export const HEAP_VARIANTS = Object.freeze({
+  aeskey: {
+    head: '#include <stddef.h>\n#include <stdlib.h>\nvoid kdf(const char *pass, unsigned char key[32]);\nvoid aes256_encrypt(const unsigned char key[32], unsigned char *buf, size_t n);',
+    body: `int encrypt_blob(const char *passphrase, unsigned char *buf, size_t n) {
+  unsigned char *key = malloc(32);
+  if (key == NULL) return -1;
+  kdf(passphrase, key);
+  aes256_encrypt(key, buf, n);
+  @WIPE(key, 32)@
+  free(key);
+  return 0;
+}`,
+  },
+  token: {
+    head: '#include <stddef.h>\n#include <stdlib.h>\n#include <unistd.h>\nvoid gen_token(unsigned char out[32]);',
+    body: `int send_session_token(int fd) {
+  unsigned char *token = malloc(32);
+  if (token == NULL) return -1;
+  gen_token(token);
+  int r = write(fd, token, 32) == 32 ? 0 : -1;
+  @WIPE(token, 32)@
+  free(token);
+  return r;
+}`,
+  },
+});
+
+/** Source of a heap variant (kinds as variantSource). */
+export function heapVariantSource(scen, kind) {
+  const v = HEAP_VARIANTS[scen];
+  if (!v) throw new Error(`no heap variant for scenario ${scen}`);
+  if (!['retain', 'wiped', 'wiped-volatile'].includes(kind)) throw new Error(`unknown variant ${kind}`);
+  return `${v.head}\n${withWipe(v.body, kind)}\n`;
 }
 
 /**
@@ -643,4 +698,25 @@ export function deliveryOf(scen, logEntries) {
   const tag = s.source ? 'src' : 'snk';
   const hits = logEntries.filter((e) => e.tag === tag && (s.source ? true : e.delivered));
   return { delivered: hits.length > 0, objects: hits.map((e) => ({ addr: e.addr, n: e.n })), sinkReached: logEntries.some((e) => e.tag === 'snk') };
+}
+
+/**
+ * Post-hoc (stage-4 follow-up): the object regions the observer read at the stop
+ * (`--regions-out`), aligned with deliveryOf's objects by the same tag rule and
+ * checked against them address by address. Returns one Uint8Array per object
+ * (its bytesRead long, so a short read stays short), or null when the observer's
+ * list and the log's objects disagree. Pure.
+ */
+export function regionsOf(scen, regions, objects) {
+  const s = SCENARIOS[scen];
+  if (!s || !Array.isArray(regions) || !Array.isArray(objects)) return null;
+  const mine = regions.filter((g) => (s.source ? g.tag === 'src' : g.tag === 'snk' && g.delivered === 1));
+  if (mine.length !== objects.length) return null;
+  const out = [];
+  for (let i = 0; i < mine.length; i++) {
+    const g = mine[i];
+    if (g.addr !== objects[i].addr || g.n !== objects[i].n || typeof g.hex !== 'string' || g.hex.length % 2) return null;
+    out.push(Uint8Array.from(Buffer.from(g.hex, 'hex')));
+  }
+  return out;
 }

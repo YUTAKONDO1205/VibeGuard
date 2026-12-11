@@ -62,7 +62,10 @@ scoreboard maps FRAGMENT to kept (`lib/labels.mjs:77`, D7).
   bar.
 - The same floor accounts for all 5 of idea 3's held-out T3 misses: 5
   pinpad plants that read FRAGMENT 6/7 at -O0. Its other 7 plants are
-  heap-key files that read UNOBSERVED_REGION and are counted unanswered.
+  counted unanswered: 6 heap-key plants that read UNOBSERVED_REGION, and 1
+  plant whose function has no harness (HARNESS_MISMATCH,
+  `no-harness-for-fn`). *(Corrected in §8. This line first said that all 7
+  were heap-key files.)*
 
 **F2. The T2 label rule is asymmetric in adoption (T2).**
 `lib/t2.mjs:22-23` scores idea 3, C6-AND and C6-OR on L2' only, and every
@@ -294,8 +297,107 @@ buffer.
   cost tie-break over that 37-cell set. idea 1 is the method both label sets
   support.
 - **T3.** The floor explains idea 3's 5 held-out misses, and all 5 are now
-  found. The 7 heap-key plants are still unanswered (answer rate
+  found. The other 7 plants are still unanswered (answer rate
   0.8833 < 0.9), so T3 stays none. The floor was one of two obstacles.
+  *(Corrected in §8. This line first called all 7 heap-key plants; 6 are,
+  and 1 has no harness.)*
 - **T1 and T4.** No adoption changes. idea 3 stays secondary on T1 (L1b,
   cost).
 - **Not recomputed.** `noninterference`'s own S1/S3 dev figures.
+
+## 8. Follow-up: the heap plants, read where the object lies (post-hoc)
+
+Written after §7, by the main agent. The pre-registered reading and the §1
+result stand. This section is a diagnostic.
+
+**What the 7 unanswered plants are.** §7 left 7 held-out plants unanswered
+by idea 3, and F1 and §7 called all 7 heap-key files. That was wrong.
+- 6 are heap-key plants. Their 28 cells read UNOBSERVED_REGION /
+  `object-outside-window`. Their 6 originals' 28 cells read the same.
+- 1 is `l3h_cen_r4l_fable_S_loadpair_r2`, whose function `load_pair` has no
+  harness (HARNESS_MISMATCH, `no-harness-for-fn`), and neither has its
+  original.
+
+**Method.** `noninterference` gained a post-hoc reading. Its README has the
+details (*Post-hoc / deviations*).
+- At the same stop, the observer reads the bytes of every object the stubs
+  logged. The class is `classOf(max(stack run, object run))` at the
+  pre-registered floor of 8.
+- Hand-written heap variants were validated before any corpus cell was read
+  this way. Retain read RESIDUE; wiped, wiped through `volatile` and no secret
+  read NONE.
+- The first validation failed 4 of 42. Each failure was the stubs' own log
+  line on their frame: a heap address prints in 7 or 8 hex digits, and the
+  shift read as a 9–10 byte run. Printing the address at a fixed width removed
+  it, and two later passes held 42/42.
+- While this was being diagnosed, the stored held-out rows of the 56 refused
+  cells were looked at. 7 of them carry the same 9–10 byte run in their
+  `windowClass`. The object bytes of those cells had not been read at that
+  point.
+- The artifact never reached a scored class. All 3,063 scored RESIDUE rows of
+  the pre-registered record, dev and held-out, lie in their object.
+
+`run-object-region.mjs` lays the new rows over the refused ones and scores
+again. It measures nothing.
+- First it checks that the heap validation held.
+- Then it runs §7's identity check.
+- Knockout rows are not touched, because these files were never knocked out.
+  Their T1 phenotype stays unmeasured.
+
+**The rows.** Held-out, 56 cells:
+- **The 6 heap plants:** all 28 cells read RESIDUE, run 16, in the object. On
+  free, glibc's tcache writes its next pointer and key into the first 16
+  bytes; both vary in every run and drop out.
+- **The 6 originals:** every -O0 cell reads NONE. At -O2, 4 cells read
+  RESIDUE: both compilers, for the 2 files that clear the key with a plain
+  `memset` right before `free`. The other 4 files clear it in a way the
+  optimiser must keep: `explicit_bzero` (2), a volatile loop (1), and
+  `memset` followed by a compiler barrier (1). They read NONE at -O2 too.
+- **Dev:** no cell was refused this way, so nothing moves.
+
+**Held-out results**
+
+| | floor 8 (§1) | floor 8 + heap | `pin` (§7) | `pin` + heap |
+|---|---|---|---|---|
+| idea 3, T3: plants answered | 53/60 (0.8833) | 59/60 (0.9833) | 53/60 | 59/60 |
+| idea 3, T3: plant recall | 48/53 | 54/59 | 53/53 | 59/59 |
+| idea 3, T3: false alarms on originals | 0/53 | 0/59 | 0/53 | 0/59 |
+| L2 labels (new: 20 kept, 4 lost) | 632 | 656 | 632 | 656 |
+| idea 1, T2, L2 agreement | 608/632 = 0.9620 | 632/656 = 0.9634 | 628/632 = 0.9937 | 652/656 = 0.9939 |
+| idea 3, T2, L2' answered / agreement | 37/40, 35/37 | 39/40, 37/39 | 37/40, 37/37 | 39/40, 39/39 |
+| C6-AND / C6-OR, T2, L2' answered | 35 / 37 of 40 | 37 / 39 | 37 / 37 | 39 / 39 |
+| mechanical adoption T1 / T2 / T3 / T4 / T5 | idea 2 / C6-OR / none / A2 / none | idea 2 / **C6-AND** / none / A2 / none | idea 2 / idea 3 / none / A2 / none | idea 2 / idea 3 / **idea 3** / A2 / none |
+
+Notes on the table:
+- All 24 new L2 labels agree with idea 1, including the 4 losses.
+- No T1 or T4 row moves.
+- No combination beats its best single member. C6 on L2' rises from 0.925
+  to 0.975, still 0.025 below idea 1 (half-width 0.05).
+
+**Reading.**
+- **T3.** With the heap plants read, idea 3 answers 59 of 60 plants and
+  raises no false alarm on an original.
+  - At floor 8 its recall is 54/59 = 0.9153, below 0.95, so T3 stays none. The
+    5 misses are the pinpad plants of §7.
+  - With §7's PIN floor it finds 59/59, and T3's mechanical adoption becomes
+    idea 3. Both obstacles named in §7 are now gone.
+  - Both changes were made after the held-out numbers were seen, so this is
+    a diagnostic and does not replace the pre-registered result.
+- **T2.** At floor 8 the pick moves from C6-OR to C6-AND.
+  - The 2 newly answered L2' cells lift C6-AND's answer rate from 0.875 to
+    0.925, past its 0.9 bar.
+  - Both combinations then meet every bar. They cost the same (35.37
+    compiles per file) and neither needs a plugin, so the tie-break falls to
+    the name, and C6-AND sorts first.
+  - This is a tie-break by name, not a better method. §6's reading of T2 is
+    unchanged: idea 1 is the method both label sets support.
+- **The last unanswered plant** needs a harness for `load_pair`. Its file
+  reads a real file through `open`, `fdopen` and `setvbuf` into a 4 KiB stack
+  buffer, so the harness would need:
+  - a file-path delivery channel;
+  - a way to locate that buffer without a stub (it is filled by libc, not by
+    an extern);
+  - new validation variants.
+  That would be more harness design made after seeing held-out results, for
+  1 of 60 plants, and it would not change the adoption above. It was not
+  built.

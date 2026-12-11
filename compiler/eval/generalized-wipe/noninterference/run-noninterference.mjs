@@ -44,8 +44,9 @@ import { longestRun as needleRun } from '../../residue-tracer/lib/scan.mjs';
 import {
   SCENARIOS, SCENARIO_NAMES, SECRET_STREAM_BYTES, scenarioOfFn, earlyStopSymbol, stubsSource, mainSource,
   variantSource, signatureFit, drawSecret, secretFileBytes, deliveryFor, needleFor, parseLog, deliveryOf,
+  HEAP_VARIANTS, heapVariantSource, regionsOf,
 } from './lib/harness.mjs';
-import { readCell } from './lib/differential.mjs';
+import { readCell, readWithObjectRegions } from './lib/differential.mjs';
 import { selectRows, parseArgs, resolveRowPath, structuralCandidates } from './lib/select.mjs';
 import { phenotypeRows } from './lib/phenotype.mjs';
 import { summarise } from './lib/summary.mjs';
@@ -112,11 +113,11 @@ async function observerPath() {
 
 const harnessCache = new Map();
 /** main.o and stubs.o of a scenario for one compiler, always -O0. */
-async function harnessObjs(scen, cc) {
-  const key = `${scen}|${cc}`;
+async function harnessObjs(scen, cc, { fixedWidthLog = false } = {}) {
+  const key = `${scen}|${cc}|${fixedWidthLog ? 'fixed' : 'stock'}`;
   if (harnessCache.has(key)) return harnessCache.get(key);
   const p = (async () => {
-    const m = mainSource(scen), s = stubsSource(scen);
+    const m = mainSource(scen), s = stubsSource(scen, { fixedWidthLog });
     const tag = sha256(`${m}\0${s}\0${cc}\0${HARNESS_FLAGS.join(' ')}`).slice(0, 16);
     const dir = join(ROOT, 'harness', scen, cc, tag);
     mkdirSync(dir, { recursive: true });
@@ -190,7 +191,7 @@ async function xbAsm(src, cc, level, scratch) {
  * The frame of `fn` is read from objdump of that executable.
  * @returns {{ok, why?, exe?, frame?, bodySha?, compileControlHeld?, asmSha?, exeKey?, xbRecord?}}
  */
-async function buildExe({ src, scen, cc, level, fn, variant, arm, slot, noCache = false }) {
+async function buildExe({ src, scen, cc, level, fn, variant, arm, slot, noCache = false, fixedWidthLog = false }) {
   let asmPath, bodySha = null, compileControlHeld = null, xbRecord = null;
   let tmpAsmDir = null;
   if (arm === 'xb') {
@@ -215,7 +216,7 @@ async function buildExe({ src, scen, cc, level, fn, variant, arm, slot, noCache 
   }
   const asmText = readFileSync(asmPath);
   const asmSha = sha256(asmText);
-  const h = await harnessObjs(scen, cc);
+  const h = await harnessObjs(scen, cc, { fixedWidthLog });
   const exeKey = sha256(`${asmSha}\0${cc}\0${h.tag}\0${LINK_FLAGS.join(' ')}`);
   const exeDir = join(ROOT, 'exe', exeKey.slice(0, 2));
   const exe = join(exeDir, `${exeKey}.exe`), meta = join(exeDir, `${exeKey}.json`);
@@ -300,7 +301,7 @@ function failureKind(error) {
 /**
  * Run one cell: 6 random + 6 fixed runs, interleaved, then the differential reading.
  */
-async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null, aboveOverride = null, below: belowFixed = null, nosecret = false, region = 'dead' }) {
+async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null, aboveOverride = null, below: belowFixed = null, nosecret = false, region = 'dead', objectRegions = false }) {
   const sc = SCENARIOS[scen];
   const need = frame?.requiredBelow;
   if (!frame || !frame.parsed) return { reading: { class: 'NOT_OBSERVED', reason: `subject-frame-unparsed:${frame?.why || ''}` } };
@@ -324,12 +325,13 @@ async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null,
     writeFileSync(p('secret.bin'), secretFileBytes(K, S));
     writeFileSync(p('needle.bin'), needleFor(scen, S));
     writeFileSync(p('k.bin'), K);
-    for (const f of ['obs.json', 'win.bin', 'log.txt']) rmSync(p(f), { force: true });
+    for (const f of ['obs.json', 'win.bin', 'log.txt', 'regions.json']) rmSync(p(f), { force: true });
     let stdinPath = null;
     if (dlv.stdin) { writeFileSync(p('stdin.txt'), dlv.stdin); stdinPath = p('stdin.txt'); }
     const env = { VGNI: '1', ...dlv.env };
     const args = ['--needle', p('needle.bin'), '--control-needle', p('k.bin'), '--symbol', symbol || fn,
       '--out', p('obs.json'), '--window', p('win.bin'), '--below', String(below), '--above', String(above),
+      ...(objectRegions ? ['--regions-log', p('log.txt'), '--regions-out', p('regions.json')] : []),
       '--', exe, p('secret.bin'), p('log.txt'), profile === 'failure' ? 'f' : 's'];
     const sp = await spawnObserver(args, { env, stdinPath });
     let obs = null;
@@ -352,6 +354,11 @@ async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null,
       if (!a1 || !a2) r.why = 'second-scan-disagrees';
       else { r.ok = true; r.win = win; r.lo = obs.window.lo; r.gprHex = obs.gprHex; r.xmmHex = obs.xmmHex; needles[set].push(obs.stack.longestRunBytes); }
     }
+    if (objectRegions) {
+      let rg = null;
+      try { rg = JSON.parse(readFileSync(p('regions.json'), 'utf8')); } catch { rg = null; }
+      r.regions = rg && rg.logRead ? regionsOf(scen, rg.regions, dl.objects) : null;
+    }
     if (r.harness) r.delivered = true; // a harness failure is reported as such, not as non-delivery
     runs.push(r);
     // A run the target never finished (a knockout can turn a loop infinite) or a
@@ -359,7 +366,7 @@ async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null,
     // cannot turn it into a reading, so they are not spent.
     if (r.harness || /^observer-killed/.test(r.why || '')) break;
   }
-  const reading = readCell({ runs, below, above, region });
+  const reading = objectRegions ? readWithObjectRegions({ runs, below, above }) : readCell({ runs, below, above, region });
   const mm = (xs) => (xs.length ? [Math.min(...xs), Math.max(...xs)] : null);
   return { reading, window: { below, above, requiredBelow: need ?? null, frameForm: frame.form }, needle: { rand: mm(needles.R), fixed: mm(needles.F) },
     sinkReached: runs.every((r) => r.sinkReached) };
@@ -379,6 +386,7 @@ function rowOf({ unit, scen, variant, arm, cc, level, profile, build, obs, split
     bodySha: build?.bodySha ?? null, compileControlHeld: build?.compileControlHeld ?? null,
     asmSha: build?.asmSha ?? null, exeKey: build?.exeKey ?? null, xbRecord: build?.xbRecord ?? null,
     nRand: rd.nRand ?? null, nFixed: rd.nFixed ?? null,
+    ...(rd.objectRegion !== undefined ? { objectRegion: rd.objectRegion } : {}),
   };
 }
 
@@ -635,6 +643,112 @@ async function phaseL3(args) {
   writeFileSync(join(OUT, 'rows', 'l3-plants.json'), JSON.stringify(lim.map((u) => ({ id: u.id, sourceId: u.sourceId, scenario: u.scenario }))));
 }
 
+// ---- object regions (post-hoc, stage-4 follow-up) -----------------------------------
+
+/**
+ * The hand-written heap variants, read with the object regions. Run before any
+ * corpus cell is read this way; exit 2 if an expectation fails. The stack
+ * variant rows check that an object inside the window reads as before.
+ */
+async function phaseValidateHeap(args) {
+  const conc = args.conc || 2;
+  const slots = makeSlots(conc);
+  const path = join(OUT, 'rows', 'validate-heap.jsonl');
+  rmSync(path, { force: true });
+  const jobs = [];
+  for (const scen of Object.keys(HEAP_VARIANTS).sort()) {
+    const fn = SCENARIOS[scen].fn;
+    const profs = SCENARIOS[scen].profiles;
+    for (const cc of COMPILERS) {
+      jobs.push({ scen, cc, fn, name: 'heap-retain', kind: 'retain', level: '-O0', profiles: profs, expect: 'RESIDUE', heap: true });
+      jobs.push({ scen, cc, fn, name: 'heap-retain', kind: 'retain', level: '-O2', profiles: profs, expect: 'RESIDUE', heap: true });
+      jobs.push({ scen, cc, fn, name: 'heap-wiped', kind: 'wiped', level: '-O0', profiles: profs, expect: 'NONE', heap: true });
+      jobs.push({ scen, cc, fn, name: 'heap-wiped-volatile', kind: 'wiped-volatile', level: '-O0', profiles: profs, expect: 'NONE', heap: true });
+      jobs.push({ scen, cc, fn, name: 'heap-wiped-volatile', kind: 'wiped-volatile', level: '-O2', profiles: profs, expect: 'NONE', heap: true });
+      jobs.push({ scen, cc, fn, name: 'heap-nosecret', kind: 'retain', level: '-O0', profiles: ['success'], expect: 'NONE', heap: true, nosecret: true });
+      jobs.push({ scen, cc, fn, name: 'heap-wiped-plain-O2', kind: 'wiped', level: '-O2', profiles: ['success'], expect: null, heap: true });
+      jobs.push({ scen, cc, fn, name: 'stack-retain', kind: 'retain', level: '-O0', profiles: ['success'], expect: 'RESIDUE', heap: false });
+      jobs.push({ scen, cc, fn, name: 'stack-wiped', kind: 'wiped', level: '-O0', profiles: ['success'], expect: 'NONE', heap: false });
+    }
+  }
+  const results = await pool(jobs, (j) => slots.with(async (slot) => {
+    const src = Buffer.from(j.heap ? heapVariantSource(j.scen, j.kind) : variantSource(j.scen, j.kind));
+    const build = await buildExe({ src, scen: j.scen, cc: j.cc, level: j.level, fn: j.fn, variant: `validate-heap:${j.name}`, arm: 'stock', slot, fixedWidthLog: true });
+    const out = [];
+    for (const profile of j.profiles) {
+      const obs = build.ok ? await observeCell({ exe: build.exe, frame: build.frame, scen: j.scen, fn: j.fn, profile, slot, nosecret: !!j.nosecret, objectRegions: true }) : null;
+      const row = rowOf({ unit: { id: `validate-heap:${j.scen}:${j.name}` }, scen: j.scen, variant: j.name, arm: 'stock', cc: j.cc, level: j.level, profile, build, obs, split: 'validate' });
+      row.expect = j.expect;
+      row.logFormat = 'fixed-width';
+      // a heap variant must have been read through its region; a stack variant must not
+      const viaRegion = !!row.objectRegion;
+      row.pass = j.expect === null ? null : row.class === j.expect && viaRegion === j.heap;
+      out.push(row);
+      appendRow(path, row);
+    }
+    return out;
+  }), conc);
+  slots.cleanup();
+  const rows = results.flat();
+  const failed = rows.filter((r) => r.pass === false);
+  for (const r of rows) {
+    log(`validate-heap ${r.scenario.padEnd(7)} ${r.compiler.padEnd(8)} ${r.level} ${r.profile.padEnd(7)} ${String(r.variant).padEnd(20)} `
+      + `${String(r.class).padEnd(17)} run=${r.runLen ?? '-'} obj=${r.objectRegion ? r.objectRegion.run : '-'} ctl=${r.control?.len ?? '-'} expect=${r.expect ?? '-'} ${r.pass === null ? '' : r.pass ? 'ok' : 'FAIL'}${r.reason ? ` [${r.reason}]` : ''}`);
+  }
+  log(`validate-heap: ${rows.filter((r) => r.pass === true).length} ok, ${failed.length} failed, ${rows.filter((r) => r.pass === null).length} informative`);
+  return { rows, failed };
+}
+
+/**
+ * The cells and plants the window refused because their object lies outside it
+ * (UNOBSERVED_REGION, object-outside-window), read again with the object
+ * regions into rows/heap.jsonl. The stored rows are not touched; each new row
+ * names the row it re-reads (`from`, `replaces`).
+ */
+async function phaseHeap(args) {
+  const conc = args.conc || 2;
+  const path = join(OUT, 'rows', 'heap.jsonl');
+  const done = new Set(readJsonl(path).map(cellKeyOf));
+  const refused = (r) => r.class === 'UNOBSERVED_REGION' && r.reason === 'object-outside-window';
+  const fromCells = readJsonl(join(OUT, 'rows', 'cells.jsonl')).filter(refused).map((r) => ({ r, from: 'cells' }));
+  const fromL3 = readJsonl(join(OUT, 'rows', 'l3.jsonl')).filter(refused).map((r) => ({ r, from: 'l3' }));
+  const units = new Map(unitsFor({ ...args, only: null, limit: null }).map((u) => [u.id, u]));
+  if (fromL3.length) {
+    const rel = args.plants || 'gw-corpus/l3/truth.json';
+    const truth = JSON.parse(readFileSync(labFile(rel), 'utf8'));
+    for (const p of truth.plants || []) units.set(p.id, { id: p.id, abs: labFile(p.labPath), fn: p.fn, scenario: scenarioOfFn(p.fn) });
+  }
+  const groups = new Map();
+  for (const x of [...fromCells, ...fromL3]) {
+    const k = `${x.from}|${x.r.id}|${x.r.variant}|${x.r.compiler}|${x.r.level}`;
+    if (!groups.has(k)) groups.set(k, { ...x, profiles: [] });
+    groups.get(k).profiles.push(x.r);
+  }
+  log(`heap: ${fromCells.length} cell rows and ${fromL3.length} plant rows refused as object-outside-window, ${groups.size} builds`);
+  const slots = makeSlots(conc);
+  await pool([...groups.values()], (g) => slots.with(async (slot) => {
+    const u = units.get(g.r.id);
+    const todo = g.profiles.filter((r) => !done.has(cellKeyOf(r)));
+    if (!todo.length) return;
+    let build;
+    if (!u || !u.scenario) build = { ok: false, why: 'unit-not-found' };
+    else build = await buildExe({ src: readFileSync(u.abs), scen: u.scenario, cc: g.r.compiler, level: g.r.level, fn: u.fn, variant: g.r.variant, arm: g.r.arm, slot, fixedWidthLog: true });
+    for (const r of todo) {
+      const obs = build.ok ? await observeCell({ exe: build.exe, frame: build.frame, scen: u.scenario, fn: u.fn, profile: r.profile, slot, objectRegions: true }) : null;
+      const row = rowOf({ unit: { id: r.id }, scen: r.scenario, variant: r.variant, arm: r.arm, cc: r.compiler, level: r.level, profile: r.profile, build, obs, split: args.split });
+      row.from = g.from;
+      row.replaces = cellKeyOf(r);
+      row.logFormat = 'fixed-width';
+      appendRow(path, row);
+    }
+  }), conc);
+  slots.cleanup();
+  const rows = readJsonl(path);
+  const t = {};
+  for (const r of rows) { const k = `${r.from} ${r.class}${r.reason ? `:${r.reason}` : ''}`; t[k] = (t[k] || 0) + 1; }
+  log(`heap: ${rows.length} rows: ${JSON.stringify(t)}`);
+}
+
 // ---- --check ------------------------------------------------------------------------
 
 function sampleRows(rows, n) {
@@ -700,9 +814,12 @@ async function main() {
   for (const cc of COMPILERS) { try { await compilerVersion(cc); } catch { die(5, `${cc} is not on PATH`); } }
   OBSERVER = await observerPath();
   if (args.check) return runCheck(args);
-  const units = args.phase === 'census' || args.phase === 'validate' || args.phase === 'summary' ? [] : unitsFor(args);
+  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap'].includes(args.phase) ? [] : unitsFor(args);
   const ph = args.phase;
   if (ph === 'census' || ph === 'all') await phaseCensus();
+  // post-hoc phases (stage-4 follow-up); never part of 'all'
+  if (ph === 'validate-heap') { const v = await phaseValidateHeap(args); if (v.failed.length) process.exitCode = 2; return; }
+  if (ph === 'heap') return phaseHeap(args);
   if (ph === 'validate' || ph === 'all') { const v = await phaseValidate(args); if (v.failed.length && ph === 'validate') process.exitCode = 2; }
   if (ph === 'cells' || ph === 'all') await phaseCells(args, units);
   if (ph === 'knockout' || ph === 'all') await phaseKnockout(args, units);

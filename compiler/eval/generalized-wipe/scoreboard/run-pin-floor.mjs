@@ -28,8 +28,7 @@ import { labPath } from '../../lib/lab.mjs';
 import { ArgError, absolutePathHits } from './lib/inputs.mjs';
 import { loadInputs, InputError } from './lib/load.mjs';
 import { buildScoreboard } from './lib/scoreboard.mjs';
-import { l2Labels, stockCells } from './lib/labels.mjs';
-import { PIN_DIGITS, PIN_SCENARIO, identityDiffs, reclassNi, rowFlips, rowDiffs, adoptionDiffs, combinationDiffs } from './lib/pinfloor.mjs';
+import { PIN_DIGITS, PIN_SCENARIO, identityDiffs, reclassNi, rowFlips, rowDiffs, adoptionDiffs, combinationDiffs, l2Moves } from './lib/pinfloor.mjs';
 import { RESIDUE_FLOOR } from '../noninterference/lib/differential.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -91,21 +90,6 @@ if (!stored) refuse5('no noninterference rows: nothing to re-read');
 const sb0 = buildScoreboard(base.inp, { split: args.split });
 
 // ---- each variant --------------------------------------------------------------------
-function l2Moves(before, after) {
-  const a = l2Labels(before.cells), b = l2Labels(after.cells);
-  const t = {};
-  for (const [k, v] of a) { const w = b.get(k); if (w !== v) t[`${v}->${w ?? 'none'}`] = (t[`${v}->${w ?? 'none'}`] || 0) + 1; }
-  const byConfig = {};
-  const stock = new Set(stockCells(before.cells, 'success'));
-  const after1 = after.cells;
-  before.cells.forEach((r, i) => {
-    if (!stock.has(r) || r.class === after1[i].class) return;
-    const c = `${r.compiler} ${r.level}`;
-    byConfig[c] = (byConfig[c] || 0) + 1;
-  });
-  return { labelsBefore: a.size, labelsAfter: b.size, moved: t, stockSuccessCellsMovedByConfig: byConfig };
-}
-
 const variants = {};
 const full = {};
 for (const v of SHOWN) {
