@@ -39,8 +39,8 @@ A0.
 | `data/dev-scoreboard.json` | the dev run's output (tracked; `--check` reproduces it byte for byte) |
 | `run-pin-floor.mjs`, `lib/pinfloor.mjs` | post-hoc (REVIEW.md §7): the same scoreboard with idea 3's RESIDUE floor matched to the 6-digit PIN; never a verdict |
 | `data/pin-floor-dev.json` | that re-reading's dev output (tracked; `run-pin-floor.mjs --check` reproduces it) |
-| `run-object-region.mjs`, `lib/objregion.mjs` | post-hoc (REVIEW.md §8): the same scoreboard with the heap cells the window refused read where the object lies (`noninterference --phase heap`), alone and with the PIN floor; never a verdict |
-| `data/object-region-dev.json` | that re-reading's dev output (tracked; `run-object-region.mjs --check` reproduces it while the heap validation file it names by sha256 is unchanged; dev has no refused cell, so nothing moves from the overlay itself) |
+| `run-object-region.mjs`, `lib/objregion.mjs` | post-hoc (REVIEW.md §8, §9): the same scoreboard with the heap cells the window refused read where the object lies (`noninterference --phase heap`), alone and with the PIN floor; then also with the `load_pair` cells read with the harness added after stage 4 (`noninterference --phase added-harness`); never a verdict |
+| `data/object-region-dev.json` | that re-reading's dev output (tracked; `run-object-region.mjs --check` reproduces it while the two validation files it names by sha256 are unchanged; dev has no refused cell of either kind, so nothing moves from the overlays themselves) |
 | `test/*.test.mjs` | 9 test files; `test/fixtures/heldout-synth.mjs` builds a synthetic held-out lab tree |
 
 Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
@@ -50,8 +50,9 @@ Code reused read-only from `../fate-ledger/lib`: `c1.mjs` (`c1Summary`,
 `../../lib/lab.mjs` provides `labPath`. `run-pin-floor.mjs` also reads
 `../noninterference/lib/differential.mjs` (`RESIDUE_FLOOR`, `SCORED`) and
 `phenotype.mjs` (`phenotypeRows`). `run-object-region.mjs` also reads
-`LAB/gw-noninterference/rows/validate-heap.jsonl` (the heap validation, which
-must have held) and `heap.jsonl` beside the noninterference rows. No other lane's data is edited; the one
+`LAB/gw-noninterference/rows/validate-heap.jsonl` and `validate-added.jsonl`
+(the two post-hoc validations, which must have held) and `heap.jsonl` and
+`added-harness.jsonl` beside the noninterference rows. No other lane's data is edited; the one
 code change outside this lane is the phenotype move described under
 *Deviations*.
 
@@ -758,6 +759,7 @@ decides.
 
 - **Stage-4 follow-up (main agent, 2026-12-11), after the held-out result was recorded.** Two moves, neither changing a number: the runner's input reading went to `lib/load.mjs` (`--check` still reproduces `data/dev-scoreboard.json` and the held-out output is byte-identical), and `noninterference`'s phenotype derivation went from its runner to `../noninterference/lib/phenotype.mjs` (the stored `phenotype.json` of dev and held-out is reproduced byte for byte). Then `run-pin-floor.mjs` was added. It re-reads the stored noninterference rows at a floor matched to the PIN and scores them again; it measures nothing. Results and the stability rerun are in REVIEW.md §7.
 - **Second stage-4 follow-up (main agent, 2026-12-11): the heap cells.** `noninterference` gained a post-hoc reading of the cells its window refused because their object lies outside it (its README, *Post-hoc / deviations*), and `run-object-region.mjs` lays those rows over the stored ones and scores again. Two gates come first: the heap validation must have held (exit 5 otherwise), and the identity check of `run-pin-floor.mjs` must hold. `l2Moves` moved from `run-pin-floor.mjs` to `lib/pinfloor.mjs` so both runners share it; `run-pin-floor.mjs --check` and `run-scoreboard.mjs --check` still reproduce their tracked files exactly. Results are in REVIEW.md §8.
+- **Third stage-4 follow-up (main agent, 2026-12-11): the `load_pair` cells.** At the user's request, `noninterference` gained a harness for the one held-out function none of its 10 scenarios fits (its README, *Post-hoc / deviations*). `lib/objregion.mjs` gained `overlayAddedHarness`: a row that names a refused row replaces it, a profile the stored reading never ran is appended after the stored rows (so position-paired comparisons still line up), and a file is read whole or not at all. `run-object-region.mjs` gained a third gate (the added harness's validation must have held) and two variants, `objectRegion+addedHarness` and `objectRegion+addedHarness+pin`, each compared with its variant without the added harness. The output schema became `gw-object-region-v2`. The two earlier variants come out exactly as before, on dev and held-out. Results are in REVIEW.md §9.
 
 ## What is not done, and limits
 

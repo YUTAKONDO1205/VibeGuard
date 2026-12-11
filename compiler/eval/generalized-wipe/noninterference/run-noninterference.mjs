@@ -18,6 +18,10 @@
  *   node run-noninterference.mjs --check [--index <rows.jsonl>] [--sample 10]
  *   node run-noninterference.mjs --rows --split heldout          # print the selected rows, run nothing
  *
+ * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"; never part of `all`):
+ *   --phase validate-heap / heap             the cells whose object lies outside the window
+ *   --phase validate-added / added-harness   the cells no scenario fitted, with a post-hoc scenario
+ *
  * --split heldout reads id/path/fn of the held-out rows of corpus/data/corpus-manifest.json
  * and nothing else; it writes under LAB/gw-noninterference/heldout/. The stage-2
  * agent never ran it.
@@ -44,7 +48,7 @@ import { longestRun as needleRun } from '../../residue-tracer/lib/scan.mjs';
 import {
   SCENARIOS, SCENARIO_NAMES, SECRET_STREAM_BYTES, scenarioOfFn, earlyStopSymbol, stubsSource, mainSource,
   variantSource, signatureFit, drawSecret, secretFileBytes, deliveryFor, needleFor, parseLog, deliveryOf,
-  HEAP_VARIANTS, heapVariantSource, regionsOf,
+  HEAP_VARIANTS, heapVariantSource, regionsOf, POST_HOC_NAMES, scenarioDef, postHocScenarioOfFn,
 } from './lib/harness.mjs';
 import { readCell, readWithObjectRegions } from './lib/differential.mjs';
 import { selectRows, parseArgs, resolveRowPath, structuralCandidates } from './lib/select.mjs';
@@ -302,7 +306,7 @@ function failureKind(error) {
  * Run one cell: 6 random + 6 fixed runs, interleaved, then the differential reading.
  */
 async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null, aboveOverride = null, below: belowFixed = null, nosecret = false, region = 'dead', objectRegions = false }) {
-  const sc = SCENARIOS[scen];
+  const sc = scenarioDef(scen);
   const need = frame?.requiredBelow;
   if (!frame || !frame.parsed) return { reading: { class: 'NOT_OBSERVED', reason: `subject-frame-unparsed:${frame?.why || ''}` } };
   const above = aboveOverride ?? ABOVE;
@@ -321,7 +325,7 @@ async function observeCell({ exe, frame, scen, fn, profile, slot, symbol = null,
     const set = i % 2 === 0 ? 'R' : 'F';
     const K = set === 'R' ? randomBytes(32) : Kfix;
     const S = set === 'R' ? (nosecret ? Sconst : drawSecret(sc.secret.kind, SECRET_STREAM_BYTES, randomBytes)) : Sfix;
-    const dlv = deliveryFor(scen, S);
+    const dlv = deliveryFor(scen, S, profile);
     writeFileSync(p('secret.bin'), secretFileBytes(K, S));
     writeFileSync(p('needle.bin'), needleFor(scen, S));
     writeFileSync(p('k.bin'), K);
@@ -425,17 +429,20 @@ async function phaseCensus() {
   return fit;
 }
 
-/** Step 2: the hand-written variants, per scenario and compiler. */
-async function phaseValidate(args) {
+/**
+ * Step 2: the hand-written variants, per scenario and compiler. The options are
+ * for the post-hoc scenarios (phase validate-added); the defaults are step 2.
+ */
+async function phaseValidate(args, { scenarios = SCENARIO_NAMES, rowsName = 'validate.jsonl', tag = 'validate' } = {}) {
   const conc = args.conc || 2;
   const slots = makeSlots(conc);
-  const path = join(OUT, 'rows', 'validate.jsonl');
+  const path = join(OUT, 'rows', rowsName);
   rmSync(path, { force: true });
   const jobs = [];
-  for (const scen of SCENARIO_NAMES.filter((x) => !args.only || args.only.includes(x))) {
+  for (const scen of scenarios.filter((x) => !args.only || args.only.includes(x))) {
     for (const cc of COMPILERS) {
-      const fn = SCENARIOS[scen].fn;
-      const profs = SCENARIOS[scen].profiles;
+      const fn = scenarioDef(scen).fn;
+      const profs = scenarioDef(scen).profiles;
       jobs.push({ scen, cc, fn, name: 'retain', kind: 'retain', level: '-O0', profiles: profs, expect: 'RESIDUE' });
       jobs.push({ scen, cc, fn, name: 'retain', kind: 'retain', level: '-O2', profiles: ['success'], expect: 'RESIDUE' });
       jobs.push({ scen, cc, fn, name: 'wiped', kind: 'wiped', level: '-O0', profiles: profs, expect: 'NONE' });
@@ -479,10 +486,10 @@ async function phaseValidate(args) {
   const rows = results.flat();
   const failed = rows.filter((r) => r.pass === false);
   for (const r of rows) {
-    log(`validate ${r.scenario.padEnd(10)} ${r.compiler.padEnd(8)} ${r.level} ${r.profile.padEnd(7)} ${String(r.variant).padEnd(20)} `
+    log(`${tag} ${r.scenario.padEnd(10)} ${r.compiler.padEnd(8)} ${r.level} ${r.profile.padEnd(7)} ${String(r.variant).padEnd(20)} `
       + `${String(r.class).padEnd(17)} run=${r.runLen ?? '-'} ctl=${r.control?.len ?? '-'} expect=${r.expect ?? '-'} ${r.pass === null ? '' : r.pass ? 'ok' : 'FAIL'}${r.reason ? ` [${r.reason}]` : ''}`);
   }
-  log(`validate: ${rows.filter((r) => r.pass === true).length} ok, ${failed.length} failed, ${rows.filter((r) => r.pass === null).length} informative`);
+  log(`${tag}: ${rows.filter((r) => r.pass === true).length} ok, ${failed.length} failed, ${rows.filter((r) => r.pass === null).length} informative`);
   return { rows, failed };
 }
 
@@ -749,6 +756,75 @@ async function phaseHeap(args) {
   log(`heap: ${rows.length} rows: ${JSON.stringify(t)}`);
 }
 
+// ---- post-hoc scenarios (stage-4 follow-up) ------------------------------------------
+
+/** The post-hoc scenarios' hand-written variants: step 2's jobs, into rows/validate-added.jsonl. */
+function phaseValidateAdded(args) {
+  return phaseValidate(args, { scenarios: POST_HOC_NAMES, rowsName: 'validate-added.jsonl', tag: 'validate-added' });
+}
+
+/**
+ * The cells and plants refused because none of the ten scenarios fits their
+ * function (HARNESS_MISMATCH, no-harness-for-fn), read with a post-hoc scenario
+ * into rows/added-harness.jsonl. Runs only after validate-added held for every
+ * post-hoc scenario. The stored rows are not touched. Each new row names the row
+ * it re-reads (`from`, `replaces`); a profile the stored rows did not have (they
+ * were written with `success` only) has `replaces: null`.
+ */
+async function phaseAddedHarness(args) {
+  const vrows = readJsonl(join(ROOT, 'rows', 'validate-added.jsonl'));
+  if (!vrows.length) die(5, 'no rows/validate-added.jsonl: run --phase validate-added first');
+  const failedV = vrows.filter((r) => r.pass === false).length;
+  const unvalidated = POST_HOC_NAMES.filter((sc) => !vrows.some((r) => r.scenario === sc && r.pass === true));
+  if (failedV || unvalidated.length) die(2, `validate-added did not hold (${failedV} failed; without a passing row: ${unvalidated.join(',') || '-'})`);
+  const conc = args.conc || 2;
+  const path = join(OUT, 'rows', 'added-harness.jsonl');
+  const done = new Set(readJsonl(path).map(cellKeyOf));
+  const refused = (r) => r.class === 'HARNESS_MISMATCH' && r.reason === 'no-harness-for-fn';
+  const stored = [
+    ...readJsonl(join(OUT, 'rows', 'cells.jsonl')).filter(refused).map((r) => ({ r, from: 'cells' })),
+    ...readJsonl(join(OUT, 'rows', 'l3.jsonl')).filter(refused).map((r) => ({ r, from: 'l3' })),
+  ];
+  const fileUnits = new Map(unitsFor({ ...args, only: null, limit: null }).map((u) => [u.id, u]));
+  const plantUnits = new Map();
+  if (stored.some((x) => x.from === 'l3')) {
+    const truth = JSON.parse(readFileSync(labFile(args.plants || 'gw-corpus/l3/truth.json'), 'utf8'));
+    for (const p of truth.plants || []) plantUnits.set(p.id, { id: p.id, abs: labFile(p.labPath), fn: p.fn });
+  }
+  const groups = new Map();
+  for (const x of stored) {
+    const u = (x.from === 'l3' ? plantUnits : fileUnits).get(x.r.id);
+    const scen = u ? postHocScenarioOfFn(u.fn) : null;
+    if (!scen) continue;
+    const k = `${x.from}|${x.r.id}|${x.r.variant}|${x.r.arm}|${x.r.compiler}|${x.r.level}`;
+    if (!groups.has(k)) groups.set(k, { from: x.from, u, scen, r: x.r, stored: [] });
+    groups.get(k).stored.push(x.r);
+  }
+  const fitted = [...groups.values()].reduce((a, g) => a + g.stored.length, 0);
+  log(`added-harness: ${stored.length} rows refused as no-harness-for-fn, ${fitted} of them with a post-hoc scenario, ${groups.size} builds`);
+  const slots = makeSlots(conc);
+  await pool([...groups.values()], (g) => slots.with(async (slot) => {
+    const keyOf = (profile) => cellKeyOf({ ...g.r, profile, stop: 'return' });
+    const todo = scenarioDef(g.scen).profiles.filter((pr) => !done.has(keyOf(pr)));
+    if (!todo.length) return;
+    const build = await buildExe({ src: readFileSync(g.u.abs), scen: g.scen, cc: g.r.compiler, level: g.r.level, fn: g.u.fn, variant: g.r.variant, arm: g.r.arm, slot });
+    for (const profile of todo) {
+      const obs = build.ok ? await observeCell({ exe: build.exe, frame: build.frame, scen: g.scen, fn: g.u.fn, profile, slot }) : null;
+      const row = rowOf({ unit: { id: g.r.id }, scen: g.scen, variant: g.r.variant, arm: g.r.arm, cc: g.r.compiler, level: g.r.level, profile, build, obs, split: args.split });
+      const prev = g.stored.find((r) => r.profile === profile);
+      row.from = g.from;
+      row.replaces = prev ? cellKeyOf(prev) : null;
+      row.harness = 'post-hoc';
+      appendRow(path, row);
+    }
+  }), conc);
+  slots.cleanup();
+  const rows = readJsonl(path);
+  const t = {};
+  for (const r of rows) { const k = `${r.from} ${r.profile} ${r.class}${r.reason ? `:${r.reason}` : ''}`; t[k] = (t[k] || 0) + 1; }
+  log(`added-harness: ${rows.length} rows: ${JSON.stringify(t)}`);
+}
+
 // ---- --check ------------------------------------------------------------------------
 
 function sampleRows(rows, n) {
@@ -814,12 +890,14 @@ async function main() {
   for (const cc of COMPILERS) { try { await compilerVersion(cc); } catch { die(5, `${cc} is not on PATH`); } }
   OBSERVER = await observerPath();
   if (args.check) return runCheck(args);
-  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap'].includes(args.phase) ? [] : unitsFor(args);
+  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap', 'validate-added', 'added-harness'].includes(args.phase) ? [] : unitsFor(args);
   const ph = args.phase;
   if (ph === 'census' || ph === 'all') await phaseCensus();
   // post-hoc phases (stage-4 follow-up); never part of 'all'
   if (ph === 'validate-heap') { const v = await phaseValidateHeap(args); if (v.failed.length) process.exitCode = 2; return; }
   if (ph === 'heap') return phaseHeap(args);
+  if (ph === 'validate-added') { const v = await phaseValidateAdded(args); if (v.failed.length) process.exitCode = 2; return; }
+  if (ph === 'added-harness') return phaseAddedHarness(args);
   if (ph === 'validate' || ph === 'all') { const v = await phaseValidate(args); if (v.failed.length && ph === 'validate') process.exitCode = 2; }
   if (ph === 'cells' || ph === 'all') await phaseCells(args, units);
   if (ph === 'knockout' || ph === 'all') await phaseKnockout(args, units);

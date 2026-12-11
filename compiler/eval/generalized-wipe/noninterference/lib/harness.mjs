@@ -429,15 +429,111 @@ void gen_token(unsigned char *out) {
 
 export const SCENARIO_NAMES = Object.freeze(Object.keys(SCENARIOS).sort());
 
-/** scenario name for a target function name, or null. */
+/** Line lengths of the post-hoc loadpair secret: the name line and the value line. */
+export const LOADPAIR_LINES = Object.freeze([16, 32]);
+
+/**
+ * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"): scenarios added
+ * after the held-out result was seen, for held-out functions none of the ten
+ * scenarios fits. They are kept apart from SCENARIOS, so SCENARIO_NAMES,
+ * scenarioOfFn, the census fit and every pre-registered phase still see the ten.
+ *
+ * loadpair: `int load_pair(const char *path, char **name, char **value)`, one
+ * held-out census file and its plant. The function reads a regular file through
+ * libc (open, fstat, fdopen, setvbuf with a buffer of its own, getc) and returns
+ * its two lines in malloc'd strings. No extern fills anything, so the secret is
+ * the file: two lines of printable bytes (LOADPAIR_LINES) on standard input,
+ * which main passes as "/dev/stdin" (a regular file there, so the function's
+ * S_ISREG check passes). The stubs interpose setvbuf and fclose; glibc exports
+ * the real ones as _IO_setvbuf and _IO_fclose. setvbuf records the buffer the
+ * function supplies; fclose logs it as the object (`src`), delivered when it
+ * holds the first line (checked against a heap copy), and then closes. The
+ * failure profile drops the second line, which takes the function's error path
+ * after the first line has entered the buffer.
+ */
+export const POST_HOC_SCENARIOS = Object.freeze({
+  loadpair: {
+    fn: 'load_pair',
+    proto: 'int load_pair(const char *path, char **name_out, char **value_out);',
+    secret: { kind: 'printable', channel: 'stdin-lines', lines: LOADPAIR_LINES },
+    profiles: ['success', 'failure'],
+    accepts: {},
+    interposes: ['setvbuf', 'fclose'],
+    source: 'fclose', sink: null,
+    mainSetup: 'char *vgni_name = 0, *vgni_value = 0;',
+    mainCall: 'load_pair("/dev/stdin", &vgni_name, &vgni_value)',
+    stubs: `
+int _IO_setvbuf(FILE *fp, char *buf, int mode, size_t size);
+int _IO_fclose(FILE *fp);
+static char *vgni_iobuf;
+static size_t vgni_iobuf_n;
+int setvbuf(FILE *fp, char *buf, int mode, size_t size) {
+  vgni_iobuf = buf;
+  vgni_iobuf_n = size;
+  return _IO_setvbuf(fp, buf, mode, size);
+}
+int fclose(FILE *fp) {
+  if (vgni_iobuf != NULL) {
+    vgni_note("src", vgni_iobuf, vgni_iobuf_n, vgni_iobuf_n >= ${LOADPAIR_LINES[0]} && vgni_holds_secret(vgni_iobuf, ${LOADPAIR_LINES[0]}));
+    vgni_iobuf = NULL;
+  }
+  return _IO_fclose(fp);
+}`,
+    variant: {
+      head: '#include <stdio.h>\n#include <stdlib.h>',
+      body: `static char *vg_line(FILE *fp) {
+  size_t cap = 64, len = 0;
+  char *b = malloc(cap);
+  int c = EOF;
+  if (b == NULL) return NULL;
+  while ((c = getc(fp)) != EOF && c != '\\n') {
+    if (len + 1 >= cap) { free(b); return NULL; }
+    b[len++] = (char)c;
+  }
+  if (len == 0 && c == EOF) { free(b); return NULL; }
+  b[len] = 0;
+  return b;
+}
+int load_pair(const char *path, char **name_out, char **value_out) {
+  char iobuf[4096];
+  @PAD@
+  FILE *fp = fopen(path, "r");
+  if (fp == NULL) return -1;
+  int r = -1;
+  if (setvbuf(fp, iobuf, _IOFBF, sizeof iobuf) == 0) {
+    *name_out = vg_line(fp);
+    *value_out = *name_out ? vg_line(fp) : NULL;
+    r = *value_out ? 0 : -1;
+  }
+  fclose(fp);
+  @WIPE(iobuf, sizeof iobuf)@
+  return r;
+}`,
+    },
+  },
+});
+export const POST_HOC_NAMES = Object.freeze(Object.keys(POST_HOC_SCENARIOS).sort());
+
+/** A scenario's definition: one of the ten, else a post-hoc one, else undefined. */
+export function scenarioDef(scen) {
+  return SCENARIOS[scen] || POST_HOC_SCENARIOS[scen];
+}
+
+/** scenario name for a target function name, or null. The ten only. */
 export function scenarioOfFn(fn) {
   for (const [k, v] of Object.entries(SCENARIOS)) if (v.fn === fn) return k;
   return null;
 }
 
+/** The post-hoc scenario for a target function name, or null. */
+export function postHocScenarioOfFn(fn) {
+  for (const [k, v] of Object.entries(POST_HOC_SCENARIOS)) if (v.fn === fn) return k;
+  return null;
+}
+
 /** The stub symbol the adversarial stop is moved to: after the secret entered, before any wipe. */
 export function earlyStopSymbol(scen) {
-  const s = SCENARIOS[scen];
+  const s = scenarioDef(scen);
   return s.source || s.sink;
 }
 
@@ -501,7 +597,7 @@ void vgctl_use(const unsigned char *p, unsigned long n) { (void)p; (void)n; }
  * run and drop out. The default keeps the pre-registered harness byte for byte.
  */
 export function stubsSource(scen, { fixedWidthLog = false } = {}) {
-  const s = SCENARIOS[scen];
+  const s = scenarioDef(scen);
   if (!s) throw new Error(`no harness for scenario ${scen}`);
   return `${STUB_PRELUDE.replace('@ADDRFMT@', fixedWidthLog ? '%016lx' : '%lx')}${s.stubs}\n`;
 }
@@ -512,7 +608,7 @@ export function stubsSource(scen, { fixedWidthLog = false } = {}) {
  * own frame before the call and consumed after it.
  */
 export function mainSource(scen) {
-  const s = SCENARIOS[scen];
+  const s = scenarioDef(scen);
   if (!s) throw new Error(`no harness for scenario ${scen}`);
   return `/* noninterference harness: main. Always compiled at -O0. Generated. */
 #include <stddef.h>
@@ -548,7 +644,7 @@ int main(int argc, char **argv) {
  * opts.pad: put an 8 KiB volatile array in the frame (the frame-bound check).
  */
 export function variantSource(scen, kind, { pad = false } = {}) {
-  const s = SCENARIOS[scen];
+  const s = scenarioDef(scen);
   if (!s) throw new Error(`no harness for scenario ${scen}`);
   if (!['retain', 'wiped', 'wiped-volatile'].includes(kind)) throw new Error(`unknown variant ${kind}`);
   const padText = pad ? 'volatile unsigned char vgpad[8192];\n  vgpad[0] = 1; vgpad[8191] = 2;' : '';
@@ -663,18 +759,29 @@ export function secretFileBytes(K, S) {
  * How the secret reaches the process in one run: the environment entries and
  * the standard-input bytes, besides the secret file. Pure.
  */
-export function deliveryFor(scen, S) {
-  const sec = SCENARIOS[scen].secret;
+export function deliveryFor(scen, S, profile = 'success') {
+  const sec = scenarioDef(scen).secret;
   const len = sec.len || 0;
   if (sec.channel === 'env') return { env: { [sec.env]: Buffer.from(S.subarray(0, len)).toString('latin1') }, stdin: null };
   if (sec.channel === 'stdin') return { env: {}, stdin: Buffer.concat([Buffer.from(S.subarray(0, len)), Buffer.from('\n')]) };
+  if (sec.channel === 'stdin-lines') {
+    // post-hoc (loadpair): one line per entry of sec.lines; the failure profile keeps only the first
+    const parts = [];
+    let at = 0;
+    for (const [i, n] of sec.lines.entries()) {
+      if (i > 0 && profile === 'failure') break;
+      parts.push(Buffer.from(S.subarray(at, at + n)), Buffer.from('\n'));
+      at += n;
+    }
+    return { env: {}, stdin: Buffer.concat(parts) };
+  }
   return { env: {}, stdin: null };
 }
 
 /** The needle the observer searches for in one run: the first 32 bytes of what was delivered. */
 export function needleFor(scen, S) {
-  const sec = SCENARIOS[scen].secret;
-  const n = sec.len ? Math.min(sec.len, 32) : 32;
+  const sec = scenarioDef(scen).secret;
+  const n = sec.lines ? Math.min(sec.lines[0], 32) : sec.len ? Math.min(sec.len, 32) : 32;
   return Uint8Array.from(S.subarray(0, n));
 }
 
@@ -694,7 +801,7 @@ export function parseLog(text) {
  * sink-defined: a `snk` line whose delivered flag is set.
  */
 export function deliveryOf(scen, logEntries) {
-  const s = SCENARIOS[scen];
+  const s = scenarioDef(scen);
   const tag = s.source ? 'src' : 'snk';
   const hits = logEntries.filter((e) => e.tag === tag && (s.source ? true : e.delivered));
   return { delivered: hits.length > 0, objects: hits.map((e) => ({ addr: e.addr, n: e.n })), sinkReached: logEntries.some((e) => e.tag === 'snk') };
@@ -708,7 +815,7 @@ export function deliveryOf(scen, logEntries) {
  * list and the log's objects disagree. Pure.
  */
 export function regionsOf(scen, regions, objects) {
-  const s = SCENARIOS[scen];
+  const s = scenarioDef(scen);
   if (!s || !Array.isArray(regions) || !Array.isArray(objects)) return null;
   const mine = regions.filter((g) => (s.source ? g.tag === 'src' : g.tag === 'snk' && g.delivered === 1));
   if (mine.length !== objects.length) return null;

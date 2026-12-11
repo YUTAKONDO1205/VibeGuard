@@ -400,4 +400,113 @@ Notes on the table:
   - new validation variants.
   That would be more harness design made after seeing held-out results, for
   1 of 60 plants, and it would not change the adoption above. It was not
-  built.
+  built. *(Built afterwards at the user's request, and it did not change the
+  adoption; see §9.)*
+
+## 9. Follow-up: the `load_pair` plant, read with a harness added after stage 4 (post-hoc)
+
+Written after §8 by the main agent, at the user's request. The
+pre-registered reading and the §1 result stand. This section is a diagnostic,
+and the harness is more design made after the held-out result was seen.
+
+**Harness.** The details are in the `noninterference` README, *Post-hoc /
+deviations*.
+- The secret is the file. `main` passes `/dev/stdin`, whose content is a
+  16-byte line and a 32-byte line of printable bytes. The failure profile
+  drops the second line, so the function takes its error path after the first
+  line has entered the buffer.
+- The stubs interpose `setvbuf` and `fclose`. `setvbuf` records the 4 KiB
+  stack buffer the function supplies, and `fclose` logs it as the object. This
+  answers §8's second item without a fill stub.
+- The buffer is in the target's frame, so the cells are read with the standard
+  window reading. The 10 pre-registered scenarios are untouched: compared with
+  the previous commit, every generated piece of their harness is byte for
+  byte the same.
+
+**Validation.** 20 expectations, held 20/20 in each of two passes.
+- Retain reads run 32 (`success`) and 16 (`failure`), in the buffer.
+- The plain store-loop wipe at -O2 (informative) reads RESIDUE with both
+  compilers: the optimiser removes it. The volatile wipe at -O2 reads NONE.
+
+**A harness artifact in the early-stop cells, here and in the
+pre-registered record.**
+- In pass 2, the gcc early-stop cell read a 107-byte run outside the buffer,
+  at the top of its window. Pass 1 of the same binary read run 32 in the
+  buffer.
+- The early-stop window reaches about 1 KiB above `main`'s `rsp`. On this
+  kernel the observer cannot turn address randomisation off. At each exec, a
+  random gap of up to 8 KiB separates the argv/env strings at the top of the
+  stack from the fixed area below them. When the gap is small, the strings
+  enter the window at a different place each run. Strings in an R run and in
+  no F run satisfy the secret-dependence rule.
+- Measured directly on the same binary, the strings or other bytes entered
+  above the fixed area in 6 of 200 runs.
+- The pre-registered validation has 4 early-stop rows of the same kind out of
+  20: runs of 83–107 bytes at the window top, outside the object (`dbpass`,
+  `premaster`, `privkey`, `token`). All 4 expected RESIDUE and passed, so no
+  pass or fail changed.
+- A row records only its longest run. So for those 4 rows, and for the gcc
+  row of pass 2, the record alone does not show that the object held 8 or
+  more bytes at the early stop. For `load_pair`, pass 1 of the identical
+  binary shows it.
+- The artifact cannot reach a scored row. Every scored row stops at the
+  target's return, and its window ends 512 bytes above `main`'s `rsp`, below
+  the fixed area; the gap only ever lies above that area. On two held-out
+  `load_pair` return-stop binaries, the platform string at the bottom of the
+  fixed area never entered the window (0 of 30 runs each).
+- Nothing was changed for this. A fix would cap the early-stop window below
+  the fixed area, or require the run to lie in the object. Either would change
+  a pre-registered validation procedure, so it is left as a recorded weakness.
+
+**The rows.** Held-out, 16 cells: both compilers, both levels, both profiles.
+- **The plant:** all 8 read RESIDUE, run 32 (`success`) or 16 (`failure`), in
+  the buffer.
+- **The original:** all 8 read NONE, control held.
+- 8 of the rows replace the stored refused `success` rows. The 8 `failure` rows
+  are new, because the stored reading ran no profile for a function without a
+  harness.
+- A second read of all 16 reproduced class, run length and target body sha.
+- The plant deletes three statements. The harness reads only the first, the
+  buffer's clear. The other two, the error-path calls that clear and free the
+  two strings, act on heap memory the stubs never log.
+- **Not read.** The original was never knocked out, so its T1 phenotype is
+  unmeasured. The other file refused for want of a harness,
+  `cen_shO_fable_O_sessdir_r3` (4 cells, no plant), still has none.
+- **Dev:** no such cell, so nothing moves.
+
+`run-object-region.mjs` lays these rows over the stored ones, on top of §8's
+heap rows. It gained a third gate (this validation must have held) and two
+variants. A file is read whole or not at all. §8's two variants come out
+byte for byte as before, on dev and held-out.
+
+**Held-out results**
+
+| | floor 8 + heap (§8) | + `load_pair` | `pin` + heap (§8) | + `load_pair` |
+|---|---|---|---|---|
+| idea 3, T3: plants answered | 59/60 | 60/60 | 59/60 | 60/60 |
+| idea 3, T3: plant recall | 54/59 = 0.9153 | 55/60 = 0.9167 | 59/59 | 60/60 |
+| idea 3, T3: false alarms on originals | 0/59 | 0/60 | 0/59 | 0/60 |
+| L2 labels (new: 4 kept) | 656 | 660 | 656 | 660 |
+| idea 1, T2, L2 agreement | 632/656 = 0.9634 | 636/660 = 0.9636 | 652/656 = 0.9939 | 656/660 = 0.9939 |
+| idea 3, T2, L2' answered / agreement | 39/40, 37/39 | 40/40, 38/40 | 39/40, 39/39 | 40/40, 40/40 |
+| C6-AND / C6-OR, T2, L2' answered | 37 / 39 of 40 | 38 / 40 | 39 / 39 | 40 / 40 |
+| mechanical adoption T1 / T2 / T3 / T4 / T5 | idea 2 / C6-AND / none / A2 / none | unchanged | idea 2 / idea 3 / idea 3 / A2 / none | unchanged |
+
+Notes on the table:
+- The 4 new L2 labels are kept, and all 4 agree with idea 1.
+- No T1 or T4 row moves.
+- No combination beats its best single member. C6 on L2' rises from 0.975 to
+  1.0, equal to idea 1.
+
+**Reading.**
+- **T3.** idea 3 now answers all 60 plants and raises no false alarm on an
+  original.
+  - At floor 8 its recall is 55/60 = 0.9167, below 0.95, so T3 stays none.
+    The 5 misses are still the pinpad plants of §7.
+  - With §7's PIN floor it finds 60/60, and T3's mechanical adoption stays
+    idea 3, as in §8.
+- **T2.** No pick moves. At floor 8, idea 3 still fails its bars on L2'
+  (false-still-there 0.1176).
+- None of this replaces the pre-registered result. Of the 3 post-hoc changes
+  behind the last column (the PIN floor, the heap reading and this harness),
+  this one moves no decision.

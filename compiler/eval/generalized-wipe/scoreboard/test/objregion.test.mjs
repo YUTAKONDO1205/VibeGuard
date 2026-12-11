@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { overlayObjectRegions, validationHeld, idea3T3Summary, isRefusedOutside, cellKeyOf } from '../lib/objregion.mjs';
+import { overlayObjectRegions, overlayAddedHarness, validationHeld, idea3T3Summary, isRefusedOutside, isRefusedNoHarness, cellKeyOf } from '../lib/objregion.mjs';
 import { reclassNi, rowFlips } from '../lib/pinfloor.mjs';
 import { phenotypeRows } from '../../noninterference/lib/phenotype.mjs';
 
@@ -81,6 +81,82 @@ test('overlay: refuses rows it cannot trust', () => {
   assert.throws(() => overlayObjectRegions(n, [{ ...h, scenario: 'token' }]), /different cell/);
 });
 
+// the rows refused for want of a harness (HARNESS_MISMATCH, no-harness-for-fn), and the added harness's rows
+const noH = (o) => cell({ id: 'q1', scenario: null, class: 'HARNESS_MISMATCH', reason: 'no-harness-for-fn', ...o });
+const addRow = (r, o) => ({ ...r, scenario: 'loadpair', class: 'NONE', reason: null, runLen: 0, windowClass: 'NONE', from: 'cells', replaces: cellKeyOf(r), harness: 'post-hoc', ...o });
+function niNoHarness() {
+  const n = ni();
+  const cells = [noH({}), n.cells[2], noH({ level: '-O2' }), noH({ id: 'q2' })];
+  const l3 = [n.l3[0], noH({ id: 'p2' })];
+  return { ...n, cells, l3 };
+}
+function addedRows(n) {
+  const fail = (r, o) => addRow({ ...r, profile: 'failure' }, { replaces: null, ...o });
+  return [
+    addRow(n.cells[0]), addRow(n.cells[2]), fail(n.cells[0]),
+    addRow(n.l3[1], { from: 'l3', class: 'RESIDUE', runLen: 32 }), fail(n.l3[1], { from: 'l3', class: 'RESIDUE', runLen: 16 }),
+  ];
+}
+
+test('isRefusedNoHarness: only the no-harness-for-fn refusal', () => {
+  assert.equal(isRefusedNoHarness(noH({})), true);
+  assert.equal(isRefusedNoHarness(noH({ reason: 'scenario-mismatch' })), false);
+  assert.equal(isRefusedNoHarness(cell({})), false);
+});
+
+test('overlayAddedHarness: replaces what it names, appends the new profiles after the stored rows, leaves the rest', () => {
+  const n = niNoHarness();
+  const a = addedRows(n);
+  const o = overlayAddedHarness(n, a);
+  assert.equal(o.ni.cells.length, 5);
+  assert.equal(o.ni.cells[0], a[0]);
+  assert.equal(o.ni.cells[1], n.cells[1]);
+  assert.equal(o.ni.cells[2], a[1]);
+  assert.equal(o.ni.cells[3], n.cells[3]); // q2 has no added row: stays refused
+  assert.equal(o.ni.cells[4], a[2]);
+  assert.deepEqual(o.ni.l3, [n.l3[0], a[3], a[4]]);
+  assert.equal(o.ni.knockout, n.knockout);
+  assert.equal(o.ni.phenotype, n.phenotype);
+  assert.deepEqual(o.counts, {
+    cells: { refused: 3, replaced: 2, appended: 1, classes: { NONE: 2 }, appendedClasses: { NONE: 1 } },
+    l3: { refused: 1, replaced: 1, appended: 1, classes: { RESIDUE: 1 }, appendedClasses: { RESIDUE: 1 } },
+  });
+  // composes with the heap overlay and the floor re-reading; knockout and phenotype untouched,
+  // and the position-paired flips see exactly the replaced rows
+  const after = reclassNi(overlayAddedHarness(overlayObjectRegions(n, []).ni, a).ni, n.plans, 'prereg');
+  const f = rowFlips(n, after);
+  assert.deepEqual(f.cells.byChange, { 'HARNESS_MISMATCH => NONE': 2 });
+  assert.deepEqual(f.l3.byChange, { 'HARNESS_MISMATCH => RESIDUE': 1 });
+  assert.equal(f.knockout.changed, 0);
+  assert.equal(f.phenotype.changed, 0);
+  // no rows, no change
+  const e = overlayAddedHarness(n, []);
+  assert.deepEqual(e.ni.cells, n.cells);
+  assert.equal(e.counts.cells.replaced, 0);
+});
+
+test('overlayAddedHarness: refuses rows it cannot trust', () => {
+  const n = niNoHarness();
+  const a = addedRows(n);
+  const without = (i) => a.filter((_, j) => j !== i);
+  assert.throws(() => overlayAddedHarness(n, [{ ...a[0], harness: undefined }, ...a.slice(1)]), /post-hoc/);
+  assert.throws(() => overlayAddedHarness(n, [{ ...a[0], from: 'knockout' }, ...a.slice(1)]), /cells or l3/);
+  assert.throws(() => overlayAddedHarness(n, [{ ...a[0], scenario: null }, ...a.slice(1)]), /no scenario/);
+  assert.throws(() => overlayAddedHarness(n, [...a, a[0]]), /twice/);
+  assert.throws(() => overlayAddedHarness(n, [...a, a[2]]), /twice/);
+  // names another cell than itself
+  assert.throws(() => overlayAddedHarness(n, [{ ...a[0], level: '-O1' }, ...a.slice(1)]), /different cell/);
+  // replaces a row that is not refused for want of a harness, or no row at all
+  assert.throws(() => overlayAddedHarness(n, [...a, addRow(n.cells[1])]), /replace no refused row/);
+  assert.throws(() => overlayAddedHarness(n, [...a, addRow(cell({ id: 'zz' }))]), /replace no refused row/);
+  // a file is read whole or not at all
+  assert.throws(() => overlayAddedHarness(n, without(1)), /replace 1 of the 2 refused cells rows of q1: a file is read whole/);
+  // appends a cell the stored rows have, or to a file it did not replace
+  assert.throws(() => overlayAddedHarness(n, [...a, addRow(n.cells[1], { replaces: null, scenario: 'pinpad' })]), /already have/);
+  assert.throws(() => overlayAddedHarness(n, [...a, addRow({ ...n.cells[3], profile: 'failure' }, { replaces: null })]), /none of whose refused rows/);
+  assert.throws(() => overlayAddedHarness(n, [...without(0).filter((r) => r !== a[1])]), /none of whose refused rows/);
+});
+
 test('validationHeld: every expectation passed, every row fixed-width, at least one expectation', () => {
   const ok = { expect: 'NONE', pass: true, logFormat: 'fixed-width' };
   const info = { expect: null, pass: null, logFormat: 'fixed-width' };
@@ -91,6 +167,12 @@ test('validationHeld: every expectation passed, every row fixed-width, at least 
   assert.equal(validationHeld([info]).held, false);
   assert.equal(validationHeld([]).held, false);
   assert.equal(validationHeld(null).held, false);
+  // the added harness's validation needs no fixed-width log, but still every expectation
+  const plain = { expect: 'RESIDUE', pass: true };
+  assert.equal(validationHeld([plain]).held, false);
+  assert.equal(validationHeld([plain], { requireFixedWidth: false }).held, true);
+  assert.equal(validationHeld([plain, { ...plain, pass: false }], { requireFixedWidth: false }).held, false);
+  assert.equal(validationHeld([{ expect: null, pass: null }], { requireFixedWidth: false }).held, false);
 });
 
 test('idea3T3Summary: answered and flagged per kind; the unanswered with their -O0 classes', () => {
@@ -112,7 +194,7 @@ test('idea3T3Summary: answered and flagged per kind; the unanswered with their -
   assert.equal(idea3T3Summary({ plantsTruth: null, niL3: [], niCells: [] }), null);
 });
 
-test('run-object-region: argument refusals and LAB unset exit 4; no validation, or one that failed, exit 5', () => {
+test('run-object-region: argument refusals and LAB unset exit 4; a validation missing or failed exits 5', () => {
   const run = (args, env) => spawnSync(process.execPath, [RUNNER, ...args], { encoding: 'utf8', cwd: REPO, env });
   const base = { ...process.env };
   delete base.LAB;
@@ -129,7 +211,16 @@ test('run-object-region: argument refusals and LAB unset exit 4; no validation, 
     writeFileSync(join(lab, 'gw-noninterference', 'rows', 'validate-heap.jsonl'), `${JSON.stringify({ expect: 'NONE', pass: false, logFormat: 'fixed-width' })}\n`);
     const s = run(['--split', 'heldout'], { ...base, LAB: lab });
     assert.equal(s.status, 5, s.stderr);
-    assert.match(s.stderr, /did not hold/);
+    assert.match(s.stderr, /heap validation did not hold/);
+    // the heap validation holds; the added harness's validation is missing, then failed
+    writeFileSync(join(lab, 'gw-noninterference', 'rows', 'validate-heap.jsonl'), `${JSON.stringify({ expect: 'NONE', pass: true, logFormat: 'fixed-width' })}\n`);
+    const t = run(['--split', 'heldout'], { ...base, LAB: lab });
+    assert.equal(t.status, 5, t.stderr);
+    assert.match(t.stderr, /validate-added first/);
+    writeFileSync(join(lab, 'gw-noninterference', 'rows', 'validate-added.jsonl'), `${JSON.stringify({ expect: 'RESIDUE', pass: false })}\n`);
+    const u = run(['--split', 'heldout'], { ...base, LAB: lab });
+    assert.equal(u.status, 5, u.stderr);
+    assert.match(u.stderr, /added-harness validation did not hold/);
   } finally {
     rmSync(lab, { recursive: true, force: true });
   }

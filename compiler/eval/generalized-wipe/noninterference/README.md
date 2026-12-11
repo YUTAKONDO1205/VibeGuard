@@ -43,12 +43,12 @@ this instant, no position depended on the secret. The following are never read:
 
 | file | what |
 |---|---|
-| `lib/harness.mjs` | The per-scenario harness, generated as C text (pure). For each of the 10 erasure scenarios it gives a `main` and stubs, the input profiles, the delivery channel, the hand-written validation variants and the census signature fit. Post-hoc: the heap validation variants (`HEAP_VARIANTS`, `heapVariantSource`), the fixed-width log option of the stubs and `regionsOf`. |
+| `lib/harness.mjs` | The per-scenario harness, generated as C text (pure). For each of the 10 erasure scenarios it gives a `main` and stubs, the input profiles, the delivery channel, the hand-written validation variants and the census signature fit. Post-hoc: the heap validation variants (`HEAP_VARIANTS`, `heapVariantSource`), the fixed-width log option of the stubs and `regionsOf`; the `loadpair` scenario (`POST_HOC_SCENARIOS`, `scenarioDef`), kept apart from the 10. |
 | `lib/differential.mjs` | The reading of one cell from its runs (pure): the secret-dependence mask, the class, the co-resident control, the object location, the registers and the refusal reasons. Post-hoc: `readWithObjectRegions`, the reading of a cell whose object lies outside the window. |
 | `lib/select.mjs` | Row selection for `dev` and the sealed `heldout` split (pure), path resolution, argument parsing, the structural knockout filter (clang AST, no callee names) and phenotype normalisation. |
 | `lib/summary.mjs` | The dev results against the prereg thresholds (pure; the runner reads the files). |
 | `lib/phenotype.mjs` | The phenotype rows from the knockout rows (pure). Moved out of the runner unchanged after stage 4, so the scoreboard's post-hoc floor re-reading uses the same code. |
-| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap` and `heap` (not part of `all`). |
+| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap`, `heap`, `validate-added` and `added-harness` (not part of `all`). |
 | `test/*.test.mjs` | `node:test`. Pure, except one test that spawns the runner with `--rows` on a synthetic manifest. |
 | `data/dev-summary.json` | The dev summary that the numbers below are read from. |
 
@@ -69,6 +69,9 @@ node --test test/*.test.mjs
 # post-hoc (stage-4 follow-up): the cells refused because their object lies outside the window
 node run-noninterference.mjs --phase validate-heap --conc 2   # first; exit 2 if an expectation fails
 node run-noninterference.mjs --phase heap --split heldout --plants gw-corpus/l3-heldout/truth.json --conc 2
+# post-hoc: the cells refused because their function had no harness (load_pair)
+node run-noninterference.mjs --phase validate-added --conc 2  # first; exit 2 if an expectation fails
+node run-noninterference.mjs --phase added-harness --split heldout --plants gw-corpus/l3-heldout/truth.json --conc 2
 ```
 
 All lab output goes under `$LAB/gw-noninterference/`. The row file is `rows/*.jsonl`,
@@ -457,9 +460,110 @@ keep (`explicit_bzero`, a volatile loop, or the library call followed by a
 compiler barrier), and read `NONE` there too. The validation's plain-loop variant shows
 the same removal at `-O2` (informative, 4 of 4 per pass). Dev has no refused
 row, so `--phase heap --split dev` reads nothing. The seventh held-out plant
-that idea 3 left unanswered is not a heap file: its function has no harness
-(`HARNESS_MISMATCH`, `no-harness-for-fn`) and it still has none. The effect on
-the scoreboard is in `../scoreboard/REVIEW.md` §8.
+that idea 3 left unanswered is not a heap file: its function had no harness
+(`HARNESS_MISMATCH`, `no-harness-for-fn`). It got one afterwards (next
+paragraph). The effect on the scoreboard is in `../scoreboard/REVIEW.md` §8.
+
+**Stage-4 follow-up, main agent, 2026-12-11: a harness for `load_pair`.**
+Written at the user's request after §8 of `../scoreboard/REVIEW.md`, so it is
+more harness design made after the held-out result was seen. One held-out
+census file, `cen_r4l_fable_S_loadpair_r2`, and its plant were refused because
+none of the 10 scenarios fits `int load_pair(const char *path, char **name,
+char **value)`. The function opens a regular file, gives it a 4 KiB stack
+buffer with `setvbuf`, reads two lines with `getc` into `malloc`'d strings,
+closes the file and clears the buffer with a volatile loop. On its error path
+it also clears and frees the strings.
+
+- The scenario is `loadpair` in `POST_HOC_SCENARIOS` (`lib/harness.mjs`), kept
+  apart from the 10: `SCENARIO_NAMES`, `scenarioOfFn`, the census fit and
+  every pre-registered phase still see only the 10. Compared with the
+  previous commit, every generated piece of the 10 (stubs with and without the
+  fixed-width log, `main`, the validation variants, the early-stop symbol,
+  delivery for both profiles, the needle) comes out byte for byte the same.
+- No extern fills anything, so the secret is the file: a 16-byte line and a
+  32-byte line of printable bytes on standard input, which `main` passes as
+  `/dev/stdin`. The observer's standard input is a regular file there, so the
+  function's `S_ISREG` check passes. The failure profile drops the second line,
+  so the function takes its error path after the first line has entered the
+  buffer.
+- The stubs interpose `setvbuf` and `fclose` (glibc exports the real ones as
+  `_IO_setvbuf` and `_IO_fclose`). `setvbuf` records the buffer the function
+  supplies; `fclose` logs it as the object (`src`), delivered when its first 16
+  bytes are the first line (checked against a heap copy), and then closes.
+- The buffer is in the target's own frame, so at the return stop it lies in the
+  dead window and the cells are read with the standard `readCell`, not the
+  object-region reading. The early-stop symbol is `fclose`.
+
+Two phases run it. Neither is part of `all`.
+
+- `--phase validate-added` comes first and writes `rows/validate-added.jsonl`.
+  Its variants are the 10 scenarios' kinds written for `load_pair`: retain
+  (`-O0` both profiles, `-O2`) must read `RESIDUE`; a plain store-loop wipe at
+  `-O0` (both profiles), a volatile wipe at `-O2` and no secret must read
+  `NONE`; the early stop must read `RESIDUE`; the padded frame must read
+  `RESIDUE` with the window grown and be refused with it held at 4096. Any
+  failure exits 2.
+- `--phase added-harness` reads the refused rows again into
+  `rows/added-harness.jsonl` (held-out: `heldout/rows/added-harness.jsonl`),
+  every profile of the scenario. A row that re-reads a stored row names it
+  (`from`, `replaces`); the stored rows were written with `success` only, so
+  each `failure` row has `replaces: null`. Every row carries
+  `harness: "post-hoc"`. The stored rows are not touched. Without a passing
+  `validate-added` the phase exits 5 (missing) or 2 (failed).
+
+The validation held 20/20 in each of two passes. Retain reads run 32 with
+`success` (the 32-byte line; the newline between the lines is constant) and
+run 16 with `failure`, in the 4096-byte buffer. The padded frame with the
+window held at 4096 is refused (`window-shallower-than-subject-frame:12496`).
+The plain store-loop wipe at `-O2` (informative) reads `RESIDUE` with both
+compilers in both passes: the optimiser removes it.
+
+*The validation also surfaced a second harness artifact, present in the
+pre-registered record too.* In pass 2 the gcc early-stop cell read a run of 107
+bytes outside the buffer, at the top of its window; in pass 1 the same binary
+read run 32 in the buffer. The early-stop window is grown upward by the target's
+frame plus 1024 bytes, so it ends about 1 KiB above `main`'s `rsp`. On this kernel
+`ADDR_NO_RANDOMIZE` does not take effect (see the observer's comment), so at
+each exec the kernel leaves a random gap of up to 8 KiB between the argv/env
+strings at the top of the stack and the fixed area below them (the `x86_64`
+platform string, the random bytes, auxv). When the gap is small the strings
+enter the window, at a different place each run. If that happens in an `R` run
+and in no `F` run, the bytes vary across `R` and are constant across `F`, which
+is the secret-dependence rule. Run directly 200 times on the same binary with
+the same inputs, the early-stop window held strings or other bytes above the
+fixed area in 6 runs; in 30 further runs the platform string sat at the same
+offset (9353) every time. The pre-registered `rows/validate.jsonl` has 4 early-stop rows of this kind
+out of 20 (runs of 83–107 bytes at the window top, outside the object:
+`dbpass`, `premaster`, `privkey`, `token`). All of them expected `RESIDUE` and
+passed, so no pass or fail changed. But a row records only its longest run, so
+for those 4 rows and the gcc row of pass 2 the record alone does not show that
+the object itself held 8 or more bytes. For `load_pair`, pass 1 of the identical
+binary did. The artifact cannot reach a return-stop row: those windows end 512
+bytes above `main`'s `rsp`, below the fixed area, and the gap only ever lies
+above that area. Measured on two held-out `load_pair` return-stop binaries, the
+platform string never entered the window (0 of 30 runs each), and in 200 runs of
+one of them the highest nonzero byte was always at the same offset. Every scored
+`RESIDUE` row of the record lies in its object (above), and no return-stop
+`RESIDUE` row in either validation file lies outside it. Nothing was changed in
+the harness for this.
+
+Held-out, 16 rows:
+
+| rows | reading |
+|---|---|
+| 8 plant cells (both compilers, both levels, both profiles) | `RESIDUE` 8: run 32 (`success`) or 16 (`failure`), all in the buffer |
+| 8 original cells (the same configurations) | `NONE` 8, control held |
+
+4 rows of each replace a stored refused row (the `success` cells) and 4 are new
+(`failure`). A second read of all 16 reproduced class, run length and target
+body sha. The plant deletes three statements: the buffer's clear and, on the
+error path, the two calls that clear and free the strings. The harness logs
+only the buffer, so it reads the first deletion and not the other two. Dev has no
+`load_pair` file, so `--phase added-harness --split dev` reads nothing. The
+original was never knocked out, so its T1 phenotype stays unmeasured. The other
+held-out file refused this way (`cen_shO_fable_O_sessdir_r3`, 4 cells, no
+plant) still has no harness. The effect on the scoreboard is in
+`../scoreboard/REVIEW.md` §9.
 
 Every item here was decided or written after the preregistration.
 

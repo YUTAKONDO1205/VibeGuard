@@ -9,6 +9,7 @@ import {
   SCENARIOS, SCENARIO_NAMES, ALPHABETS, SECRET_OFFSET, scenarioOfFn, earlyStopSymbol, stubsSource, mainSource,
   variantSource, signatureFit, drawSecret, secretFileBytes, deliveryFor, needleFor, parseLog, deliveryOf,
   HEAP_VARIANTS, heapVariantSource, regionsOf,
+  POST_HOC_SCENARIOS, POST_HOC_NAMES, LOADPAIR_LINES, scenarioDef, postHocScenarioOfFn,
 } from '../lib/harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -199,4 +200,72 @@ test('regionsOf: the observer\'s regions, aligned with the logged objects by the
   assert.equal(regionsOf('aeskey', [{ ...src[0], hex: 'abc' }], objs), null);
   assert.equal(regionsOf('aeskey', null, objs), null);
   assert.equal(regionsOf('nope', src, objs), null);
+});
+
+// ---- post-hoc scenarios ---------------------------------------------------------------
+
+test('post-hoc scenarios stay apart from the ten: names, fn lookup, the census fit', () => {
+  assert.deepEqual(POST_HOC_NAMES, ['loadpair']);
+  assert.equal(SCENARIO_NAMES.length, 10);
+  assert.ok(!SCENARIO_NAMES.includes('loadpair'));
+  assert.equal(scenarioOfFn('load_pair'), null);
+  assert.equal(postHocScenarioOfFn('load_pair'), 'loadpair');
+  assert.equal(postHocScenarioOfFn(SCENARIOS.aeskey.fn), null);
+  assert.equal(scenarioDef('loadpair'), POST_HOC_SCENARIOS.loadpair);
+  assert.equal(scenarioDef('aeskey'), SCENARIOS.aeskey);
+  assert.equal(scenarioDef('nope'), undefined);
+  assert.ok(!signatureFit({ census: {} }).some((r) => r.scenario === 'loadpair'));
+});
+
+test('loadpair: two lines on standard input, the failure profile drops the second; the ten ignore the profile', () => {
+  const S = Uint8Array.from(Buffer.from('ABCDEFGHIJKLMNOPabcdefghijklmnopqrstuvwxyz012345tail'));
+  assert.deepEqual(LOADPAIR_LINES, [16, 32]);
+  const ok = deliveryFor('loadpair', S);
+  assert.deepEqual(ok.env, {});
+  assert.equal(ok.stdin.toString('latin1'), 'ABCDEFGHIJKLMNOP\nabcdefghijklmnopqrstuvwxyz012345\n');
+  assert.equal(deliveryFor('loadpair', S, 'failure').stdin.toString('latin1'), 'ABCDEFGHIJKLMNOP\n');
+  assert.deepEqual([...needleFor('loadpair', S)], [...S.subarray(0, 16)]);
+  for (const s of SCENARIO_NAMES) assert.deepEqual(deliveryFor(s, S, 'failure'), deliveryFor(s, S), s);
+  assert.equal(SCENARIOS.loadpair, undefined);
+});
+
+test('loadpair: main passes /dev/stdin; the stubs interpose setvbuf and fclose and log the buffer at fclose', () => {
+  const sc = POST_HOC_SCENARIOS.loadpair;
+  assert.equal(earlyStopSymbol('loadpair'), 'fclose');
+  assert.ok(mainSource('loadpair').includes('load_pair("/dev/stdin", &vgni_name, &vgni_value)'));
+  const st = stubsSource('loadpair');
+  assert.ok(/int setvbuf\(FILE \*fp, char \*buf, int mode, size_t size\) \{[^}]*return _IO_setvbuf\(fp, buf, mode, size\);/.test(st));
+  assert.ok(/int fclose\(FILE \*fp\) \{[\s\S]*vgni_note\("src", vgni_iobuf, vgni_iobuf_n,[^;]*vgni_holds_secret\(vgni_iobuf, 16\)\);[\s\S]*return _IO_fclose\(fp\);/.test(st));
+  // the buffer is logged before the real fclose, and forgotten after
+  assert.ok(st.indexOf('vgni_note("src"') < st.indexOf('return _IO_fclose'));
+  assert.ok(st.includes('vgni_iobuf = NULL;'));
+  assert.deepEqual(sc.profiles, ['success', 'failure']);
+  // deliveryOf: extern-fills rule, src lines are the object
+  const d = deliveryOf('loadpair', parseLog('src 7ffd1000 4096 1\nsnk 10 4 1'));
+  assert.equal(d.delivered, true);
+  assert.deepEqual(d.objects, [{ addr: 0x7ffd1000, n: 4096 }]);
+  assert.equal(deliveryOf('loadpair', parseLog('')).delivered, false);
+});
+
+test('loadpair: the validation variants as the ten (retain / wiped / wiped-volatile / pad), wipe after fclose', () => {
+  const r = variantSource('loadpair', 'retain'), w = variantSource('loadpair', 'wiped'), v = variantSource('loadpair', 'wiped-volatile');
+  for (const t of [r, w, v]) {
+    assert.ok(t.includes('int load_pair(const char *path, char **name_out, char **value_out)'));
+    assert.ok(t.includes('setvbuf(fp, iobuf, _IOFBF, sizeof iobuf)'));
+    assert.ok(!/@[A-Z]+/.test(t));
+  }
+  assert.ok(!/vgi\b/.test(r));
+  assert.ok(/vgi\b/.test(w) && !/volatile unsigned char \*vgv/.test(w));
+  assert.ok(/volatile unsigned char \*vgv/.test(v));
+  assert.ok(w.indexOf('fclose(fp);') < w.indexOf('vgi'));
+  assert.ok(/vgpad\[8192\]/.test(variantSource('loadpair', 'retain', { pad: true })));
+});
+
+test('no loadpair text spells a forbidden name (outside comments)', () => {
+  const texts = [stubsSource('loadpair'), stubsSource('loadpair', { fixedWidthLog: true }), mainSource('loadpair')];
+  for (const k of ['retain', 'wiped', 'wiped-volatile']) for (const pad of [false, true]) texts.push(variantSource('loadpair', k, { pad }));
+  for (const t of texts) {
+    const w = words(stripComments(t, 'c'));
+    for (const n of fence.names) assert.ok(!w.has(n), n);
+  }
 });
