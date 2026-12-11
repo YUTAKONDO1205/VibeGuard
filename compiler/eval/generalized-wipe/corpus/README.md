@@ -27,6 +27,7 @@ manifest is repo-relative (`pathBase: "repo"`) or LAB-relative (`pathBase: "lab"
 | `plant-missing.mjs` | the L3 tool: deletes the frozen L1a erasers from 60 r2 files (dev), or with `--origin census` from 60 census held-out files | `LAB/gw-corpus/l3/`, `LAB/gw-corpus/l3-heldout/` |
 | `build-l2prime.mjs` | the L2' reader packet (40 sampled held-out cells + 12 plant cells), by `prereg-stage1.json` `l2prime`; refuses (exit 2) if that rule's hash moved; `--check` rebuilds in memory (exit 5 on a difference) | `LAB/gw-corpus/l2p-packet/`, `LAB/gw-corpus/l2p-key.json` |
 | `check-lab.mjs` | read-only check of the lab against the manifests, the key and the recomputed selections; `--compile`, `--roles` | nothing (a scratch dir under `LAB/gw-corpus/tmp/`, removed) |
+| `run-roles-census.mjs` | post-hoc (`../scoreboard/REVIEW.md` §11): L4 for the 100 census held-out files by `run-roles.mjs`'s procedure; `--check` rebuilds from fresh AST dumps and writes nothing | `LAB/gw-corpus/ast-census/` (cache), `data/labels-l4-census.json` |
 | `lib/` | the pure parts (selection, transforms, sampler, roles, AST summary, packet, seal) | — |
 | `test/` | `node:test`, pure: no compiler, no lab | — |
 
@@ -255,6 +256,32 @@ Added in this session (none changes a frozen artifact):
   seal is not rewritten (before, every run rewrote `sealedAt`).
 - `test/runners.test.mjs` (new); an assertion message in `test/select.test.mjs`
   that said the opposite of what it asserts was corrected.
+
+**Post-hoc, after stage 4 (2026-12-11): census L4** (`../scoreboard/REVIEW.md`
+§11). The pre-registered record gave the census files no L4. A reviewer
+pointed out that the role table resolves on the census erasure files.
+`run-roles-census.mjs` labels them with `run-roles.mjs`'s procedure, unchanged.
+It takes a file's census task as the scenario, applies `secret-roles.json` with
+`applyRole` by argument position, and dumps the AST with clang-18 and the shared
+FLAGS. It writes `data/labels-l4-census.json` beside `data/labels-l4.json`,
+which is untouched. The labels were frozen in their own commit before anything
+was scored with them.
+- **Resolved: 92 of 100**, the 92 E10 files, 1 secret object each, all of them
+  local arrays. In all 92 the role's externs are declared with r2's parameter
+  lists and the target function is found. So the contract check run-roles.mjs
+  makes per scenario holds here per file.
+- **Unresolved: 8**, all because their census task has no row in the table:
+  heapkey 5, heaptoken 1, loadpair 1, sessdir 1.
+  - The 6 heap files have the aeskey or token target function and externs.
+    The row for that function would pick a local pointer to `malloc`'d memory
+    (`byFn` in the file, described and never used as a label). That object is
+    not in the T4 unit, which holds local arrays or records and pointer
+    parameters.
+  - loadpair and sessdir have no row by task or by function.
+- No labeller audit was run on census. The 60-file L4 audit is r2's.
+- `run-roles-census.mjs --check` rebuilt all 100 rows from fresh dumps and
+  matched the tracked file (exit 0). With one `declLine` changed in that file it
+  exited 5. Tests: `test/roles-census.test.mjs`.
 
 ## Limitations
 

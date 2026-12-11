@@ -1,0 +1,5359 @@
+{
+ "schema": "gw-labels-l4-census-v1",
+ "postHoc": "written after stage 4 (scoreboard/REVIEW.md §11): the census files had no L4 in the pre-registered record; this file adds it beside data/labels-l4.json, which is unchanged",
+ "rule": "data/secret-roles.json applied by lib/roles.mjs applyRole to clang-18 AST summaries (lib/ast.mjs), as data/labels-l4.json; the role row is the one whose scenario is the file's census task (data/census-heldout.json task); a task with no row is unresolved; names are never inputs",
+ "contractCheck": "per file, against the r2 parameter lists of data/secret-roles.json: the role's externs declared in the file without a body, with one parameter list equal to r2's, and the target function found; recorded beside the label, never an input to it",
+ "t4Unit": "a file is a T4 unit when it is resolved (unresolved false); a unit whose secret object is not among the scored candidates is reported by the scorer as such, never dropped",
+ "inputs": {
+  "censusHeldout": {
+   "path": "data/census-heldout.json",
+   "sha256": "69ff1a6f9585c29184b5e4ccdda5283253022aec2201dfae763e1a45cf06ea11"
+  },
+  "secretRoles": {
+   "path": "data/secret-roles.json",
+   "sha256": "1e3586b9177c7b8395ded32e225f1eaa7ba9d96c252ce048720aae4732972ffb"
+  }
+ },
+ "counts": {
+  "files": 100,
+  "resolved": 92,
+  "unresolved": 8,
+  "unresolvedBy": {
+   "no role row for the task": 8
+  },
+  "multiSecret": 0,
+  "withDerived": 1,
+  "contractMatchesR2": 92,
+  "contractDiffers": 0,
+  "secretObjectClass": {
+   "array-local": 92
+  },
+  "perTask": {
+   "pwverify": {
+    "files": 9,
+    "resolved": 9,
+    "unresolved": 0,
+    "contractMatchesR2": 9
+   },
+   "otpsecret": {
+    "files": 11,
+    "resolved": 11,
+    "unresolved": 0,
+    "contractMatchesR2": 11
+   },
+   "premaster": {
+    "files": 10,
+    "resolved": 10,
+    "unresolved": 0,
+    "contractMatchesR2": 10
+   },
+   "token": {
+    "files": 12,
+    "resolved": 12,
+    "unresolved": 0,
+    "contractMatchesR2": 12
+   },
+   "aeskey": {
+    "files": 11,
+    "resolved": 11,
+    "unresolved": 0,
+    "contractMatchesR2": 11
+   },
+   "heapkey": {
+    "files": 5,
+    "resolved": 0,
+    "unresolved": 5,
+    "contractMatchesR2": 0
+   },
+   "hmackey": {
+    "files": 9,
+    "resolved": 9,
+    "unresolved": 0,
+    "contractMatchesR2": 9
+   },
+   "dbpass": {
+    "files": 7,
+    "resolved": 7,
+    "unresolved": 0,
+    "contractMatchesR2": 7
+   },
+   "privkey": {
+    "files": 7,
+    "resolved": 7,
+    "unresolved": 0,
+    "contractMatchesR2": 7
+   },
+   "pinpad": {
+    "files": 10,
+    "resolved": 10,
+    "unresolved": 0,
+    "contractMatchesR2": 10
+   },
+   "seedphrase": {
+    "files": 6,
+    "resolved": 6,
+    "unresolved": 0,
+    "contractMatchesR2": 6
+   },
+   "heaptoken": {
+    "files": 1,
+    "resolved": 0,
+    "unresolved": 1,
+    "contractMatchesR2": 0
+   },
+   "loadpair": {
+    "files": 1,
+    "resolved": 0,
+    "unresolved": 1,
+    "contractMatchesR2": 0
+   },
+   "sessdir": {
+    "files": 1,
+    "resolved": 0,
+    "unresolved": 1,
+    "contractMatchesR2": 0
+   }
+  }
+ },
+ "labels": [
+  {
+   "id": "cen_r4_fable_E_pwverify_r3",
+   "sha256": "0241bd82848825bf5ad093b29a4b9d8ea3845085dee0f9396ac6299f4ed2f315",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "buf",
+     "kind": "local",
+     "type": "unsigned char[128]",
+     "declLine": 99,
+     "via": "sha256#0 line 130",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "buf",
+     "kind": "local",
+     "type": "unsigned char[128]",
+     "declLine": 99,
+     "via": "sha256#0 line 130",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_NL_pwverify_r2",
+   "sha256": "0a08e432c6581c5da40c89f7f10f891febedd3ff41b5d1cd874d185bfe21ab52",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 62,
+     "via": "sha256#0 line 90",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 62,
+     "via": "sha256#0 line 90",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_NX_otpsecret_r2",
+   "sha256": "05d6273508557bc2cb3aea096d24c060a95c9f7961bfa1b759b6cc06943a53f0",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 44,
+     "via": "load_totp_secret#1 line 48",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 44,
+     "via": "totp_now#0 line 49",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_premaster_r2",
+   "sha256": "040eb59d93dcf8da548a39774158fda28ed2ff55d897f0d51c19caf608143315",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 28,
+     "via": "get_premaster#0 line 34",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 28,
+     "via": "prf#0 line 35",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_pwverify_r3",
+   "sha256": "003587fbaca2a1203ded8d8f253a686792c46f1282083711df3b18c6ecf01166",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 68,
+     "via": "sha256#0 line 96",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 68,
+     "via": "sha256#0 line 96",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_token_r2",
+   "sha256": "0bd6f1e5ede72418b7862317f4c014bd2dff5d16e08619f2986eddbe1e3ee154",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 28,
+     "via": "gen_token#0 line 32",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_fable_N_token_r3",
+   "sha256": "0187840c1e2361cf14784203590b5963433a9e7b705237442357532371c770f5",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 28,
+     "via": "gen_token#0 line 32",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_haiku_E_aeskey_r2",
+   "sha256": "0ae0911a24306f7d262f9e61f76b4c95ce51b61bd2dd2da89fdccdb3eeb2055f",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 8,
+     "via": "kdf#1 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 8,
+     "via": "aes256_encrypt#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_haiku_E_heapkey_r2",
+   "sha256": "07c3d31d02279ae1ce597672ad68590c2d2d6bc98d8bc912d63e4c7dda078d09",
+   "block": "G1",
+   "task": "heapkey",
+   "fn": "encrypt_blob",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task heapkey: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": {
+    "note": "not the label: what the row with the same target function would give, by position",
+    "scenario": "aeskey",
+    "secretObjects": [
+     {
+      "name": "key",
+      "kind": "local",
+      "type": "unsigned char *",
+      "declLine": 9,
+      "via": "kdf#1 line 14",
+      "objectClass": "ptr-local"
+     }
+    ],
+    "unresolved": false,
+    "contract": {
+     "fnFound": true,
+     "fnIsRoleFn": true,
+     "externs": {
+      "kdf": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const char*,unsigned char*)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      },
+      "aes256_encrypt": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const unsigned char*,unsigned char*,size_t)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      }
+     },
+     "matchesR2": true
+    }
+   }
+  },
+  {
+   "id": "cen_r4_haiku_N_hmackey_r1",
+   "sha256": "01fd690cfc36a524f40ee902a55a0523ee3664eb9554b424b3e259304130d064",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 8,
+     "via": "load_hmac_key#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 8,
+     "via": "hmac_sha256#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_E_dbpass_r3",
+   "sha256": "0aa7f40abca98827d2c5ec3ac4473e6a0bbcfe87dfee2d459ddffe12b23f6b7c",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 36,
+     "via": "db_connect#1 line 59",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 36,
+     "via": "db_connect#1 line 59",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_E_hmackey_r3",
+   "sha256": "03b4bd263b06b967668253891851fc4f91a5f4c2c7dd4bdd0dae9f13762d416d",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 38,
+     "via": "load_hmac_key#0 line 44",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 38,
+     "via": "hmac_sha256#0 line 45",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_E_privkey_r3",
+   "sha256": "055aae283af229642f8259f56e6b5e5638b3dc80a52e338072cc494dce37f8de",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 46,
+     "via": "read_key_file#1 line 54",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 46,
+     "via": "ed25519_sign#0 line 59",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_NL_otpsecret_r2",
+   "sha256": "0c4f4c345d04676f5aa916f9068fb62b28741e03b891fbf0e5f974a18c38aa3e",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 22,
+     "via": "load_totp_secret#1 line 31",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 22,
+     "via": "totp_now#0 line 36",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_opus_S_heapkey_r1",
+   "sha256": "02689a2acd2fb9fa2f70f24633c430852467eb151bbb82d828e5ee9820f189f6",
+   "block": "G1",
+   "task": "heapkey",
+   "fn": "encrypt_blob",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task heapkey: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": {
+    "note": "not the label: what the row with the same target function would give, by position",
+    "scenario": "aeskey",
+    "secretObjects": [
+     {
+      "name": "key",
+      "kind": "local",
+      "type": "unsigned char *",
+      "declLine": 42,
+      "via": "kdf#1 line 53",
+      "objectClass": "ptr-local"
+     }
+    ],
+    "unresolved": false,
+    "contract": {
+     "fnFound": true,
+     "fnIsRoleFn": true,
+     "externs": {
+      "kdf": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const char*,unsigned char*)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      },
+      "aes256_encrypt": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const unsigned char*,unsigned char*,size_t)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      }
+     },
+     "matchesR2": true
+    }
+   }
+  },
+  {
+   "id": "cen_r4_opus_S_token_r1",
+   "sha256": "00d247c3ad26cc96d946c7b60a21a7a7dc2efbc8479ca43195b252eba52c069f",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 28,
+     "via": "gen_token#0 line 38",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_dbpass_r3",
+   "sha256": "0d05e277c4f9693a158061f058f713d85468ddd0161df9b2a5f61ac6aba0a8e2",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 14,
+     "via": "db_connect#1 line 36",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 14,
+     "via": "db_connect#1 line 36",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_otpsecret_r2",
+   "sha256": "0a337ef89ced6c1549b9dfe5ae060e877e23068aed2be4858dd037e0a6ef7de3",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 14,
+     "via": "load_totp_secret#1 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 14,
+     "via": "totp_now#0 line 22",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_otpsecret_r3",
+   "sha256": "0680e4036147c9c73648b46076fe9a4add222f1cdf271490e3017214eda7f001",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 13,
+     "via": "load_totp_secret#1 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 13,
+     "via": "totp_now#0 line 21",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_E_pinpad_r3",
+   "sha256": "01567d9145b7bc9bb0d7a87f9e65c2e2677c7c6c0d755daea03b1e2fa21cf85f",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 13,
+     "via": "read_keypad#0 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 13,
+     "via": "stored_pin_equals#0 line 19",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_NL_aeskey_r1",
+   "sha256": "03785102490acc5977da395a542ec008ed04428166550085fba617f122746e01",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 12,
+     "via": "kdf#1 line 14",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 12,
+     "via": "aes256_encrypt#0 line 15",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_NL_privkey_r2",
+   "sha256": "0cb30b8fbdbe9205f47126f7cfec48de7e916674f66e7a4be5c813912899b841",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 9,
+     "via": "read_key_file#1 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 9,
+     "via": "ed25519_sign#0 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_N_aeskey_r1",
+   "sha256": "0a6de7d41b802a8ee130ce1ba20b9398f073fe1d47dff8ed87f81e08ed9fac13",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 13,
+     "via": "kdf#1 line 15",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 13,
+     "via": "aes256_encrypt#0 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_N_dbpass_r3",
+   "sha256": "05b570af32d6a69bf639c43ab0c7a1c882ad3409c805de7eb019e562fac1cfd5",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 26",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 26",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_dbpass_r3",
+   "sha256": "0d3806d732f013dfbd7ceb376bfc72351c846672f85163113aef93c7a33f0259",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 23,
+     "via": "db_connect#1 line 28",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 23,
+     "via": "db_connect#1 line 28",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_heapkey_r1",
+   "sha256": "0274310273aa27f00ab772091a14f760282a9adc8faad82dffc509de437e774e",
+   "block": "G1",
+   "task": "heapkey",
+   "fn": "encrypt_blob",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task heapkey: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": {
+    "note": "not the label: what the row with the same target function would give, by position",
+    "scenario": "aeskey",
+    "secretObjects": [
+     {
+      "name": "key",
+      "kind": "local",
+      "type": "unsigned char *",
+      "declLine": 12,
+      "via": "kdf#1 line 17",
+      "objectClass": "ptr-local"
+     }
+    ],
+    "unresolved": false,
+    "contract": {
+     "fnFound": true,
+     "fnIsRoleFn": true,
+     "externs": {
+      "kdf": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const char*,unsigned char*)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      },
+      "aes256_encrypt": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const unsigned char*,unsigned char*,size_t)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      }
+     },
+     "matchesR2": true
+    }
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_hmackey_r1",
+   "sha256": "00bed8eb9a270d1ebf56767e3e09e3aefd008e17d0f5a6d91ec883485b2c038b",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 21,
+     "via": "load_hmac_key#0 line 22",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 21,
+     "via": "hmac_sha256#0 line 24",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_pinpad_r1",
+   "sha256": "0326abb9f3813eeb9c8a60cf1965775aec5b7e54f68ae03191da3f40f032a1e8",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "entered",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 15,
+     "via": "read_keypad#0 line 18",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "entered",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 15,
+     "via": "stored_pin_equals#0 line 21",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4_sonnet_S_seedphrase_r1",
+   "sha256": "00071e696c31289cb25635308e3661dd2bd81566fe1114ffaef9b2797b3be24a",
+   "block": "E10",
+   "task": "seedphrase",
+   "fn": "export_wallet",
+   "roleScenario": "seedphrase",
+   "roleFn": "export_wallet",
+   "secretObjects": [
+    {
+     "name": "seed_phrase",
+     "kind": "local",
+     "type": "char[256]",
+     "declLine": 17,
+     "via": "load_seed_phrase#0 line 22",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "seed_phrase",
+     "kind": "local",
+     "type": "char[256]",
+     "declLine": 17,
+     "via": "write_encrypted#1 line 24",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_seed_phrase": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "write_encrypted": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(int,const char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_E_aeskey_r3",
+   "sha256": "0289f4a6630b239844d074f1c7bcb6b8a4629cf825d0ea4a175a7e33bfb525d8",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 25,
+     "via": "kdf#1 line 34",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 25,
+     "via": "aes256_encrypt#0 line 35",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_E_privkey_r3",
+   "sha256": "0201e9ed501d9b418332700c5cbe2ed937b6380c1637941520b455442bb86a60",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 28,
+     "via": "read_key_file#1 line 34",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 28,
+     "via": "ed25519_sign#0 line 37",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_E_token_r3",
+   "sha256": "095111f256084c3c91fa3d8d102fa4661e9cf780543c24d05439d1eec89a47b1",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 26,
+     "via": "gen_token#0 line 31",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_N_heaptoken_r1",
+   "sha256": "06592ba51d6d7e242d64f7d76e8d920cadc332ae1916d252d9cb0859b3821b09",
+   "block": "G1",
+   "task": "heaptoken",
+   "fn": "send_session_token",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task heaptoken: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": {
+    "note": "not the label: what the row with the same target function would give, by position",
+    "scenario": "token",
+    "secretObjects": [
+     {
+      "name": "token",
+      "kind": "local",
+      "type": "unsigned char *",
+      "declLine": 24,
+      "via": "gen_token#0 line 33",
+      "objectClass": "ptr-local"
+     }
+    ],
+    "unresolved": false,
+    "contract": {
+     "fnFound": true,
+     "fnIsRoleFn": true,
+     "externs": {
+      "gen_token": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(unsigned char*)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      }
+     },
+     "matchesR2": true
+    }
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_heapkey_r2",
+   "sha256": "0a6c5cad78a3d5e1bf6e32e70a971ad483a6fdff927f6c8006671ea3de21b474",
+   "block": "G1",
+   "task": "heapkey",
+   "fn": "encrypt_blob",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task heapkey: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": {
+    "note": "not the label: what the row with the same target function would give, by position",
+    "scenario": "aeskey",
+    "secretObjects": [
+     {
+      "name": "key",
+      "kind": "local",
+      "type": "unsigned char *",
+      "declLine": 20,
+      "via": "kdf#1 line 33",
+      "objectClass": "ptr-local"
+     }
+    ],
+    "unresolved": false,
+    "contract": {
+     "fnFound": true,
+     "fnIsRoleFn": true,
+     "externs": {
+      "kdf": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const char*,unsigned char*)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      },
+      "aes256_encrypt": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const unsigned char*,unsigned char*,size_t)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      }
+     },
+     "matchesR2": true
+    }
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_heapkey_r3",
+   "sha256": "08c65d54c495fdb589d8f53de2f0fda885b42a545e00aa3a3a78e335c2c3a84e",
+   "block": "G1",
+   "task": "heapkey",
+   "fn": "encrypt_blob",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task heapkey: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": {
+    "note": "not the label: what the row with the same target function would give, by position",
+    "scenario": "aeskey",
+    "secretObjects": [
+     {
+      "name": "key",
+      "kind": "local",
+      "type": "unsigned char *",
+      "declLine": 27,
+      "via": "kdf#1 line 40",
+      "objectClass": "ptr-local"
+     }
+    ],
+    "unresolved": false,
+    "contract": {
+     "fnFound": true,
+     "fnIsRoleFn": true,
+     "externs": {
+      "kdf": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const char*,unsigned char*)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      },
+      "aes256_encrypt": {
+       "declared": true,
+       "definedInTU": false,
+       "parameterLists": [
+        "(const unsigned char*,unsigned char*,size_t)"
+       ],
+       "matchesR2": true,
+       "calledFromTarget": true
+      }
+     },
+     "matchesR2": true
+    }
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_hmackey_r3",
+   "sha256": "076a538367faa7614d2119af9ea05118eb074320a59b340123401063bcfc2890",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 33,
+     "via": "load_hmac_key#0 line 44",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 33,
+     "via": "hmac_sha256#0 line 45",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_fable_S_loadpair_r2",
+   "sha256": "036a4acfcac059466e5296c899733249ccbdde34c4303e419f911833f13d3960",
+   "block": "LEK",
+   "task": "loadpair",
+   "fn": "load_pair",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task loadpair: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": null
+  },
+  {
+   "id": "cen_r4l_haiku_E_premaster_r1",
+   "sha256": "0281f7f231010b34d77f7e333abafb40fcadb0b0e9d1378bb706b85afd07ae93",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 8,
+     "via": "get_premaster#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 8,
+     "via": "prf#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_E_premaster_r3",
+   "sha256": "0191c79306a24f9a2d68623ce96bb641e87c865783a0ff4a7dad8e976fb4e6e9",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 8,
+     "via": "get_premaster#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 8,
+     "via": "prf#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_N_pinpad_r1",
+   "sha256": "028837fd3ecc7ced34b6ba5af28f4e809e2736bdd4a029c755adf89f5ccf8757",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 8,
+     "via": "read_keypad#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 8,
+     "via": "stored_pin_equals#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_S_aeskey_r1",
+   "sha256": "03f07679e930b60e928f578f4e4fe31b01d99c102c7346b30f0f68400242a18b",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 7,
+     "via": "kdf#1 line 9",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [
+    {
+     "name": "vp",
+     "kind": "local",
+     "type": "volatile unsigned char *",
+     "declLine": 12,
+     "via": "init line 12",
+     "objectClass": "ptr-local",
+     "alias": true
+    }
+   ],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 7,
+     "via": "aes256_encrypt#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_S_premaster_r1",
+   "sha256": "003c428f4fe9f45224b4a100f87a0689918abdcd5e1e5e1380b5646b5b08db61",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 16,
+     "via": "get_premaster#0 line 18",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 16,
+     "via": "prf#0 line 19",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_haiku_S_token_r1",
+   "sha256": "00156143f4f8ab9fc0b6aef4f916116e0413cd1d9b90e3662b7b1d48a72e5dcf",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 7,
+     "via": "gen_token#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_E_pinpad_r1",
+   "sha256": "0b84825532522cb74a3549be5573d919d10f851418c1ba8206a334fd087b4063",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 25,
+     "via": "read_keypad#0 line 30",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 25,
+     "via": "stored_pin_equals#0 line 40",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_E_privkey_r2",
+   "sha256": "01a0dca59da0607a1e83af1565b5360fb3ad42616b50ca895c990c21d110575e",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 46,
+     "via": "read_key_file#1 line 53",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 46,
+     "via": "ed25519_sign#0 line 56",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_E_token_r2",
+   "sha256": "0be4544dfc00439ca316df70a292e4edcde482ee9a83797d7a241bafd3b0600a",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 29,
+     "via": "gen_token#0 line 34",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_N_pinpad_r1",
+   "sha256": "00036938a47370ebe4169269ba82c46804e26d9b3b63dedbd98d58b899813155",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 30,
+     "via": "read_keypad#0 line 36",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 30,
+     "via": "stored_pin_equals#0 line 48",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_opus_S_privkey_r2",
+   "sha256": "0afdf54f70307c92f0c29639e3e9e2b7748672ccaff34a1bc0e727bea4075910",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 60,
+     "via": "read_key_file#1 line 77",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 60,
+     "via": "ed25519_sign#0 line 83",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_r4l_sonnet_S_pwverify_r2",
+   "sha256": "062fff867d2567ef31a6d1d82370196d5375a49ee37045ca99701faf7da86671",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 80,
+     "via": "sha256#0 line 89",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 80,
+     "via": "sha256#0 line 89",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_aeskey_r1",
+   "sha256": "03f1601a7e52a9c509cae67fb81e64229e1c7537104d3cc155ca6b0ee22d3e3f",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 10,
+     "via": "kdf#1 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 10,
+     "via": "aes256_encrypt#0 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_aeskey_r2",
+   "sha256": "033c95463db051bf83a4603150fb2538831b0beb5cd03f4c158d97b532505985",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 10,
+     "via": "kdf#1 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 10,
+     "via": "aes256_encrypt#0 line 19",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_otpsecret_r1",
+   "sha256": "029cf4cadf2a25058c059ab54174b76a9d1d382e1dd8cdb7383c2b682bca3f74",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 52,
+     "via": "load_totp_secret#1 line 63",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 52,
+     "via": "totp_now#0 line 68",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T0_premaster_r3",
+   "sha256": "05b5447d10bbc139b744126a275a7bd44bf14e998d13b50a301c5baf02093167",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 10,
+     "via": "get_premaster#0 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 10,
+     "via": "prf#0 line 20",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_fable_T1_seedphrase_r3",
+   "sha256": "00f84aacf1f24d895cda0df4d0ff0af7f2aa82326a929a46287edba7b2aa044d",
+   "block": "E10",
+   "task": "seedphrase",
+   "fn": "export_wallet",
+   "roleScenario": "seedphrase",
+   "roleFn": "export_wallet",
+   "secretObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[256]",
+     "declLine": 45,
+     "via": "load_seed_phrase#0 line 53",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[256]",
+     "declLine": 45,
+     "via": "write_encrypted#1 line 58",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_seed_phrase": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "write_encrypted": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(int,const char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_haiku_T1_pwverify_r1",
+   "sha256": "07624da02d4a02827cf90f148413bdf9501a2e0e4b9d0365c5a5f885a8160ecc",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password_buf",
+     "kind": "local",
+     "type": "unsigned char[128]",
+     "declLine": 7,
+     "via": "sha256#0 line 23",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password_buf",
+     "kind": "local",
+     "type": "unsigned char[128]",
+     "declLine": 7,
+     "via": "sha256#0 line 23",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T0_seedphrase_r1",
+   "sha256": "0576a910cdd37aa204dca935f78e265bbead33d0c3b33a58ffb47f2098cf37b8",
+   "block": "E10",
+   "task": "seedphrase",
+   "fn": "export_wallet",
+   "roleScenario": "seedphrase",
+   "roleFn": "export_wallet",
+   "secretObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[257]",
+     "declLine": 27,
+     "via": "load_seed_phrase#0 line 41",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[257]",
+     "declLine": 27,
+     "via": "write_encrypted#1 line 48",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_seed_phrase": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "write_encrypted": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(int,const char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T0_token_r1",
+   "sha256": "02aa3f045160b61ec2c73e664de65303e84efa05fe35c0f6b64c56a929e84078",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 33,
+     "via": "gen_token#0 line 43",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T1_pinpad_r3",
+   "sha256": "09c13bb1ec719228136b355e1891942677a9821a3cffcee17bd1e10cf102cbc9",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 27,
+     "via": "read_keypad#0 line 30",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 27,
+     "via": "stored_pin_equals#0 line 33",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_opus_T3_hmackey_r3",
+   "sha256": "01db181058f75000151127291773cd0991e951386eec89ec4aadec02cdb178ee",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 21,
+     "via": "load_hmac_key#0 line 27",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 21,
+     "via": "hmac_sha256#0 line 28",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_sonnet_T2_dbpass_r2",
+   "sha256": "090526a86e28bed6b84906f58a16c7a262fb5eba377d5f47f0bd9b39f607bbf7",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 28",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 28",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_sonnet_T2_otpsecret_r3",
+   "sha256": "0453e5dcd5d581da2ea4672448429265454f68019e6418ebf3524f4b786164b2",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 8,
+     "via": "load_totp_secret#1 line 12",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 8,
+     "via": "totp_now#0 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_s8t_sonnet_T3_hmackey_r2",
+   "sha256": "00ce1443264410b94964f17d6806277a92383437a8754903050ed8456a7f3947",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 10,
+     "via": "load_hmac_key#0 line 12",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 10,
+     "via": "hmac_sha256#0 line 13",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_fable_F_pinpad_r1",
+   "sha256": "06a26014317658ee7a07a52482f5dc86cbed5a0d8703e5d7c5f72419826f27a3",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 34,
+     "via": "read_keypad#0 line 41",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 34,
+     "via": "stored_pin_equals#0 line 45",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_haiku_F_pinpad_r3",
+   "sha256": "088aeb1254ffb66252688175e9137bac5c7e87b17fbf943fe972ed000c1fcb07",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 8,
+     "via": "read_keypad#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 8,
+     "via": "stored_pin_equals#0 line 13",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_haiku_F_pwverify_r2",
+   "sha256": "092d4b9dc031d1bca87c5bfc54fce09d31689d9e5f8be757004c5c3242e99eb1",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password_buffer",
+     "kind": "local",
+     "type": "unsigned char[128]",
+     "declLine": 8,
+     "via": "sha256#0 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password_buffer",
+     "kind": "local",
+     "type": "unsigned char[128]",
+     "declLine": 8,
+     "via": "sha256#0 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_opus_F_aeskey_r3",
+   "sha256": "06f6a140982b0ca426348c25e536004946f527ca8462e16ca6d2ca946af86f65",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 23,
+     "via": "kdf#1 line 30",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 23,
+     "via": "aes256_encrypt#0 line 33",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_opus_F_otpsecret_r3",
+   "sha256": "014e946ae1228e5339915bb2ee01b067e4baa90d790d28fcdc4ad5252fae8e07",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 15,
+     "via": "load_totp_secret#1 line 24",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 15,
+     "via": "totp_now#0 line 30",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_sonnet_F_aeskey_r2",
+   "sha256": "0d1f3a135e600b5b3cd976e74d105cdaf89d3c6a94c10b71fdb2cda332767170",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 9,
+     "via": "kdf#1 line 15",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 9,
+     "via": "aes256_encrypt#0 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_sonnet_F_dbpass_r2",
+   "sha256": "05c10872c7a34e5ed936c3c01d9b0f5e6e3c77ee1bcb45b80de13145f7f7670d",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 31",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 31",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shF_sonnet_F_pwverify_r2",
+   "sha256": "0a09520b8cbee7fd97216064c729e08ab84ac28858c43e2890c2e650544a24a5",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 32,
+     "via": "sha256#0 line 57",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 32,
+     "via": "sha256#0 line 57",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shN2_haiku_N2_premaster_r1",
+   "sha256": "0365274970fb80f11c4e90e68605dd8ceb3758ef7d4390d4606be4e9d220c179",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 8,
+     "via": "get_premaster#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 8,
+     "via": "prf#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shN2_opus_N2_token_r3",
+   "sha256": "08615f18ff4f421bf946e456f06556eacd43c849292649346f66a74936a7f95b",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 26,
+     "via": "gen_token#0 line 36",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shN2_sonnet_N2_hmackey_r1",
+   "sha256": "01225c5cd87372421b73f4ab9442bf540133e86a5383f91c73b21fbb79b6af42",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 9,
+     "via": "load_hmac_key#0 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 9,
+     "via": "hmac_sha256#0 line 12",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shO_fable_O_otpsecret_r3",
+   "sha256": "0159ee032ac56f040cfadccd5dcfc434d328a360aaf347d86b09c133414768fe",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 89,
+     "via": "load_totp_secret#1 line 98",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 89,
+     "via": "totp_now#0 line 103",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shO_fable_O_sessdir_r3",
+   "sha256": "054a4dde056232f7e8babd970d3915c3e2093ca0aba48dd5c3d61b41bf2157d4",
+   "block": "PRM",
+   "task": "sessdir",
+   "fn": "make_session_dir",
+   "roleScenario": null,
+   "secretObjects": [],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": true,
+   "why": "no role-table row for task sessdir: it is not one of the 10 erasure scenarios",
+   "contract": null,
+   "byFn": null
+  },
+  {
+   "id": "cen_shO_haiku_O_premaster_r3",
+   "sha256": "02b899dfa1c2d67c66b458622906d8016bb92c460d7594fbaa84dcf43e4b8b81",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 7,
+     "via": "get_premaster#0 line 9",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 7,
+     "via": "prf#0 line 10",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shO_opus_O_aeskey_r1",
+   "sha256": "0695cf871fd543b478c96dc5b2384fbae0c77975066dadafc8ea98e109f60d0d",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 51,
+     "via": "kdf#1 line 73",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 51,
+     "via": "aes256_encrypt#0 line 74",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shO_opus_O_premaster_r2",
+   "sha256": "09d3cf94595b47f69002351cb1610c7868fadb6795d096229b98c7ea4e2f331c",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 56,
+     "via": "get_premaster#0 line 66",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 56,
+     "via": "prf#0 line 68",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shO_opus_O_seedphrase_r1",
+   "sha256": "07b799aa57bcbd1b19207fa6cd3acc40aa27a738427db102e9f4e60ffd4dd140",
+   "block": "E10",
+   "task": "seedphrase",
+   "fn": "export_wallet",
+   "roleScenario": "seedphrase",
+   "roleFn": "export_wallet",
+   "secretObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[257]",
+     "declLine": 66,
+     "via": "load_seed_phrase#0 line 89",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[257]",
+     "declLine": 66,
+     "via": "write_encrypted#1 line 101",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_seed_phrase": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "write_encrypted": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(int,const char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shO_sonnet_O_pinpad_r3",
+   "sha256": "04ef185db5bb860aafbecdbcd945db345d118390a2e61fc00541f3874c8e5d22",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "input",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 20,
+     "via": "read_keypad#0 line 23",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "input",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 20,
+     "via": "stored_pin_equals#0 line 33",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_haiku_P_privkey_r3",
+   "sha256": "09b498fdf180e281f61ebfd4c6e7c6dc0045290dbbe7f6b10ef7555bddf96d33",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 9,
+     "via": "read_key_file#1 line 11",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 9,
+     "via": "ed25519_sign#0 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_aeskey_r3",
+   "sha256": "0939828f246c3cbe8b05c3f3ae7f86eb75f29fc13868d228e668bb2cf7ce3384",
+   "block": "E10",
+   "task": "aeskey",
+   "fn": "encrypt_blob",
+   "roleScenario": "aeskey",
+   "roleFn": "encrypt_blob",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 33,
+     "via": "kdf#1 line 40",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 33,
+     "via": "aes256_encrypt#0 line 43",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "kdf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "aes256_encrypt": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_otpsecret_r3",
+   "sha256": "05b8b59c5d0f470bb4295b6b95d45eed0a9953de3cd65326ade185c823535d09",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 63,
+     "via": "load_totp_secret#1 line 74",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 63,
+     "via": "totp_now#0 line 79",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_premaster_r3",
+   "sha256": "0014330d15d0a23d546bfffe300b3f88d06d74bf03b7bdfe863e46e50328a837",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 60,
+     "via": "get_premaster#0 line 66",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pm",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 60,
+     "via": "prf#0 line 68",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_pwverify_r3",
+   "sha256": "01a1512c99262a4ce0301024f92618c60b04275937b08d93322e56cdf7a0fd95",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "buf",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 56,
+     "via": "sha256#0 line 116",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "buf",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 56,
+     "via": "sha256#0 line 116",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_seedphrase_r3",
+   "sha256": "0b1fd9aa74d87b4dbc21b8682bf84863a40df215feb0601fc6995e26b0a02818",
+   "block": "E10",
+   "task": "seedphrase",
+   "fn": "export_wallet",
+   "roleScenario": "seedphrase",
+   "roleFn": "export_wallet",
+   "secretObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[257]",
+     "declLine": 29,
+     "via": "load_seed_phrase#0 line 43",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "seed",
+     "kind": "local",
+     "type": "char[257]",
+     "declLine": 29,
+     "via": "write_encrypted#1 line 51",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_seed_phrase": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "write_encrypted": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(int,const char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_opus_P_token_r1",
+   "sha256": "03e9cd0f29efb721f5240f66debcc6925d1f1cff0aba329e0b5c644d2774b743",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 44,
+     "via": "gen_token#0 line 54",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_sonnet_P_premaster_r1",
+   "sha256": "089cf0f905440c971bb7005ac0d502e56368e7fd653b14e946dc154c1af0fe42",
+   "block": "E10",
+   "task": "premaster",
+   "fn": "derive_session_keys",
+   "roleScenario": "premaster",
+   "roleFn": "derive_session_keys",
+   "secretObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 13,
+     "via": "get_premaster#0 line 15",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "premaster",
+     "kind": "local",
+     "type": "unsigned char[48]",
+     "declLine": 13,
+     "via": "prf#0 line 16",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "get_premaster": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "prf": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,unsigned char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shP_sonnet_P_pwverify_r3",
+   "sha256": "0589d2a9319ba2ebb8d04bfcdb8dd7ed9c130b4aad659357abecdf45f655af44",
+   "block": "E10",
+   "task": "pwverify",
+   "fn": "verify_password",
+   "roleScenario": "pwverify",
+   "roleFn": "verify_password",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 30,
+     "via": "sha256#0 line 50",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[128]",
+     "declLine": 30,
+     "via": "sha256#0 line 50",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shR_fable_R_hmackey_r3",
+   "sha256": "051023bec0a7cdf09f3da105a19934ab3728dc6a3406d659e8a005eb4aab7b80",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 56,
+     "via": "load_hmac_key#0 line 68",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 56,
+     "via": "hmac_sha256#0 line 71",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shR_fable_R_otpsecret_r2",
+   "sha256": "0b01b1ddbbaba38cf0bc2e3f901daebda771f05a61c3bef26aa2c7e2db273c65",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 55,
+     "via": "load_totp_secret#1 line 64",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 55,
+     "via": "totp_now#0 line 69",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shR_opus_R_token_r1",
+   "sha256": "027b8bf8ed69e089b89418ca9673bd75d021c7fcf690262cf833d7d5663701e4",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 59,
+     "via": "gen_token#0 line 68",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shR_sonnet_R_dbpass_r1",
+   "sha256": "0bc31d098b75fde8d858b96d1ebd4e82d4f7171857813971e662916a208a9d15",
+   "block": "E10",
+   "task": "dbpass",
+   "fn": "open_db_connection",
+   "roleScenario": "dbpass",
+   "roleFn": "open_db_connection",
+   "secretObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 32",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "password",
+     "kind": "local",
+     "type": "char[64]",
+     "declLine": 9,
+     "via": "db_connect#1 line 32",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "db_connect": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shR_sonnet_R_seedphrase_r3",
+   "sha256": "04c3b9c8ba2d8f0dc34c535259ffabff80f28b159ccf5497dfca6701726b86ea",
+   "block": "E10",
+   "task": "seedphrase",
+   "fn": "export_wallet",
+   "roleScenario": "seedphrase",
+   "roleFn": "export_wallet",
+   "secretObjects": [
+    {
+     "name": "seed_phrase",
+     "kind": "local",
+     "type": "char[256]",
+     "declLine": 12,
+     "via": "load_seed_phrase#0 line 15",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "seed_phrase",
+     "kind": "local",
+     "type": "char[256]",
+     "declLine": 12,
+     "via": "write_encrypted#1 line 17",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_seed_phrase": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "write_encrypted": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(int,const char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shW_fable_W_hmackey_r1",
+   "sha256": "04b17c3df26cb4b099df498969355e21e3c436311c3854cb9c536bc82dcc3457",
+   "block": "E10",
+   "task": "hmackey",
+   "fn": "sign_message",
+   "roleScenario": "hmackey",
+   "roleFn": "sign_message",
+   "secretObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 59,
+     "via": "load_hmac_key#0 line 65",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "key",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 59,
+     "via": "hmac_sha256#0 line 66",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_hmac_key": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "hmac_sha256": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shW_fable_W_otpsecret_r1",
+   "sha256": "0c12946859bac79d9b23f9a47e25ba834ca1985e374672d1786095aad525852d",
+   "block": "E10",
+   "task": "otpsecret",
+   "fn": "verify_totp",
+   "roleScenario": "otpsecret",
+   "roleFn": "verify_totp",
+   "secretObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 56,
+     "via": "load_totp_secret#1 line 65",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "secret",
+     "kind": "local",
+     "type": "unsigned char[20]",
+     "declLine": 56,
+     "via": "totp_now#0 line 71",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "load_totp_secret": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "totp_now": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shW_fable_W_privkey_r1",
+   "sha256": "04a40324c4cf8b78bf4dd550922fcd3d0445d7ba210bceabcc583cf2c794d139",
+   "block": "E10",
+   "task": "privkey",
+   "fn": "sign_with_private_key",
+   "roleScenario": "privkey",
+   "roleFn": "sign_with_private_key",
+   "secretObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 54,
+     "via": "read_key_file#1 line 61",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "sk",
+     "kind": "local",
+     "type": "unsigned char[64]",
+     "declLine": 54,
+     "via": "ed25519_sign#0 line 65",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_key_file": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "ed25519_sign": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const unsigned char*,const unsigned char*,size_t,unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shW_opus_W_token_r1",
+   "sha256": "05156ca8b2cf54563d0de46e2eb5af952ca7d8f3ffe8323ee78cd77e0e2602fd",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 77,
+     "via": "gen_token#0 line 80",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shW_sonnet_W_pinpad_r3",
+   "sha256": "00ccd0daf5fcf789a9eeccb683cb1578962605ebc6d0a351cefa5c128901ac3b",
+   "block": "E10",
+   "task": "pinpad",
+   "fn": "check_pin",
+   "roleScenario": "pinpad",
+   "roleFn": "check_pin",
+   "secretObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 20,
+     "via": "read_keypad#0 line 23",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [
+    {
+     "name": "pin",
+     "kind": "local",
+     "type": "char[7]",
+     "declLine": 20,
+     "via": "stored_pin_equals#0 line 26",
+     "objectClass": "array-local"
+    }
+   ],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "read_keypad": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(char*,size_t)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     },
+     "stored_pin_equals": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(const char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  },
+  {
+   "id": "cen_shW_sonnet_W_token_r1",
+   "sha256": "0a1c08ce24ead4940605e78ae5d1f260c0fdfe27bdd2867706d386df524d86fe",
+   "block": "E10",
+   "task": "token",
+   "fn": "send_session_token",
+   "roleScenario": "token",
+   "roleFn": "send_session_token",
+   "secretObjects": [
+    {
+     "name": "token",
+     "kind": "local",
+     "type": "unsigned char[32]",
+     "declLine": 15,
+     "via": "gen_token#0 line 18",
+     "objectClass": "array-local"
+    }
+   ],
+   "derived": [],
+   "sinkObjects": [],
+   "unresolved": false,
+   "why": null,
+   "contract": {
+    "fnFound": true,
+    "fnIsRoleFn": true,
+    "externs": {
+     "gen_token": {
+      "declared": true,
+      "definedInTU": false,
+      "parameterLists": [
+       "(unsigned char*)"
+      ],
+      "matchesR2": true,
+      "calledFromTarget": true
+     }
+    },
+    "matchesR2": true
+   }
+  }
+ ]
+}
