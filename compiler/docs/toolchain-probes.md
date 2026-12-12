@@ -725,6 +725,17 @@ but neither is present and neither reports W+X segments.
 
 ## 5.3 Alive2 — verdict: custom LLVM build required, hours-scale. Did not start a build.
 
+> **Corrected 2026-12-11.** The verdict above holds for Alive2's `opt`/`clang` translation
+> validation plugins and is wrong for the tool the comparison lane needs. The standalone
+> `alive-tv` needs RTTI only, not exceptions: Alive2 `v20.0` (`c0f5434f`) configured against
+> Ubuntu 24.04's stock `llvm-20-dev` 20.1.2 with `-DBUILD_LLVM_UTILS=ON -DBUILD_TV=OFF` and
+> built in about a minute, once `libzstd-dev` and `re2c` were installed. No LLVM was built from
+> source. The "not determined" question at the end of this section is answered for LLVM 20,
+> not for LLVM 18, which still has no tag; the lane feeds clang-18 IR to the LLVM 20 build.
+> Recipe and the two version-skew effects that were measured (TBAA in the source, `nocapture`
+> in the target): `../eval/comparison/README.md`. The text below is the probe as it was
+> recorded.
+
 Measured prerequisites:
 
 | requirement (from Alive2 `CMakeLists.txt`, fetched) | this box | met? |

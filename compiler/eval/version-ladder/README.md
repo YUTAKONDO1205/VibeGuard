@@ -687,6 +687,29 @@ literal in the runner written for the apt-only sweep — is wrong about the
 record it sits in. The record was not hand-corrected. The runner's literal now
 says only that the rows are rebuildable.
 
+## A second machine
+
+Everything above was measured on one host. Since 2026-12-11 the CI job
+`cross-machine-anchor` (`.github/workflows/ci.yml`) runs two things on a
+GitHub-hosted `ubuntu-24.04` runner:
+
+- the anchor: `--ccs clang-18,gcc-13 --ids removable --no-subjects`, every
+  level;
+- the docker rung: `docker-gcc-13` beside `gcc-13` at -O2. The image is pulled
+  by the digest this directory's `data/version-ladder.json` names for it.
+
+The job fails unless every compared anchor cell reproduces the tracked verdict
+and every docker cell agrees with the apt rung. It reads the record back
+rather than trusting the exit code alone.
+
+On the recording host the anchor command gave 1330/1330 in 19 s. The job's
+inline checks were run against that record and against `data/`, and each
+fails when one disagreement is planted. **What the runner itself reads is not
+known until the job has run.** That covers whether its clang-18 and gcc-13 are
+the same builds (it prints their digests), whether the pinned digest still
+pulls, and whether the verdicts reproduce. Nothing in this README claims a
+second-machine result before then.
+
 ## What the corpus sweep found
 
 **2026-12-07: `data/version-ladder-sweep.json` was re-made** with the five docker

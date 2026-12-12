@@ -125,6 +125,14 @@ def handshake_of(kv, rec):
         h["afterPassObservations"] = None
     h["digestVerified"] = recompute_digest(rec) == rec.get("evidenceDigest")
 
+    # The toolchain's exit code is part of the handshake (2026-12-11). Until then
+    # a record found after a compile or link that exited non-zero was graded like
+    # any other. It could not be wrong in the envelope as measured -- no cell had
+    # both -- but it became reachable when the observer started rewriting its
+    # record after every pass of the -O0 ThinLTO backend (IrCheckpoints.cpp,
+    # recordPostOptAtPass): a link that dies part way leaves a well-formed record
+    # of an earlier pass. A record from a run that did not finish is not a reading
+    # of the build, so the cell is labelled by its rc like one that wrote nothing.
     h["ok"] = bool(
         h["component"] == COMPONENT
         and h["schemaVersion"] == SCHEMA
@@ -132,6 +140,7 @@ def handshake_of(kv, rec):
         and h["afterPassObservations"] is not None
         and h["afterPassObservations"] > 0
         and h["moduleId"]
+        and kv.get("rc", "3") == "0"
     )
     # A link-stage cell that reports a compile-stage module identifier is
     # reporting the pre-link reading under a backend label. The bitcode for

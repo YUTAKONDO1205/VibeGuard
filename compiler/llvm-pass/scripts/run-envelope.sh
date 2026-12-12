@@ -161,14 +161,17 @@ for subj in erasure authz-folded ndebug-guard; do
     # buildThinLTODefaultPipeline returns at -O0 before invoking any extension
     # point, so there is nowhere for the observer to stand. If that ever stops
     # being true, check-envelope.py fails this declaration the same way.
+    #
+    # 2026-12-11: it stopped being true in the way that matters. The -O0 backend
+    # still invokes no extension point, but lld still runs the plugin's
+    # registration for it and its passes still fire the pass-instrumentation
+    # callbacks, and the observer now takes both checkpoints from those
+    # (IrCheckpoints.cpp, recordPreOptAtFirstPass). No backend cell is declared
+    # broken any more, so a backend cell that writes no record is a
+    # disagreement in check-envelope.py, which also checks each -O0 thin-backend
+    # reading against the thin-prelink -O0 reading of the same bitcode.
     cell "$subj" "$O" 0 full-backend host 0 -
-    if [ "$O" = "-O0" ]; then
-      cell "$subj" "$O" 0 thin-backend host 0 - \
-           CELL_EXPECTED_BROKEN=1 \
-           CELL_EXPECTED_BROKEN_REASON="thin-backend-O0-invokes-no-extension-point"
-    else
-      cell "$subj" "$O" 0 thin-backend host 0 -
-    fi
+    cell "$subj" "$O" 0 thin-backend host 0 -
   done
 done
 

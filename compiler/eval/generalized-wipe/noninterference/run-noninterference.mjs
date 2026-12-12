@@ -21,6 +21,8 @@
  * Post-hoc (stage-4 follow-up, README "Post-hoc / deviations"; never part of `all`):
  *   --phase validate-heap / heap             the cells whose object lies outside the window
  *   --phase validate-added / added-harness   the cells no scenario fitted, with a post-hoc scenario
+ *   --phase followup-knockout --split heldout  step 4 for the originals those two re-read
+ *                                            (REVIEW.md §12), into heldout/followup-knockout/
  *
  * --split heldout reads id/path/fn of the held-out rows of corpus/data/corpus-manifest.json
  * and nothing else; it writes under LAB/gw-noninterference/heldout/. The stage-2
@@ -54,6 +56,7 @@ import { readCell, readWithObjectRegions, cutAtExecSp } from './lib/differential
 import { selectRows, parseArgs, resolveRowPath, structuralCandidates } from './lib/select.mjs';
 import { phenotypeRows } from './lib/phenotype.mjs';
 import { summarise } from './lib/summary.mjs';
+import { followupBases, validationHeld, phenotypeSummary } from './lib/followup.mjs';
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -94,7 +97,9 @@ function setupLab(split) {
   for (const d of ['rows']) mkdirSync(join(OUT, d), { recursive: true });
 }
 const labFile = (rel) => labPath(rel, { flag: 'lab' });
-const log = (msg) => { const line = `${new Date().toISOString()} ${msg}\n`; process.stdout.write(line); try { appendFileSync(join(OUT, 'progress.log'), line); } catch { /* */ } };
+// a post-hoc phase that writes under a directory of its own logs there too
+let LOG_DIR = null;
+const log = (msg) => { const line = `${new Date().toISOString()} ${msg}\n`; process.stdout.write(line); try { appendFileSync(join(LOG_DIR || OUT, 'progress.log'), line); } catch { /* */ } };
 
 function readJsonl(path) {
   if (!existsSync(path)) return [];
@@ -856,6 +861,93 @@ async function phaseAddedHarness(args) {
   log(`added-harness: ${rows.length} rows: ${JSON.stringify(t)}`);
 }
 
+/**
+ * Post-hoc (REVIEW.md §12): step 4 for the held-out originals whose -O0 cells
+ * step 4 found refused (lib/followup.mjs). Bases: the -O0 as-written stock cells
+ * of rows/heap.jsonl and rows/added-harness.jsonl that read NONE or FRAGMENT.
+ * Plan: every ablatable statement (step 4's held-out plan). Each knockout cell
+ * is made with its base's reading. Runs only after validate-heap and
+ * validate-added held. Writes knockout.jsonl, knockout-plan.jsonl,
+ * phenotype.json and progress.log under heldout/followup-knockout/; nothing
+ * outside it is written but the content-addressed build caches.
+ */
+async function phaseFollowupKnockout(args) {
+  const vh = validationHeld(readJsonl(join(ROOT, 'rows', 'validate-heap.jsonl')));
+  const va = validationHeld(readJsonl(join(ROOT, 'rows', 'validate-added.jsonl')), { requireFixedWidth: false });
+  if (!vh.held || !va.held) die(2, `followup-knockout: a validation did not hold (heap ${JSON.stringify(vh)}; added ${JSON.stringify(va)})`);
+  const dir = join(OUT, 'followup-knockout');
+  mkdirSync(dir, { recursive: true });
+  LOG_DIR = dir;
+  const heapRows = readJsonl(join(OUT, 'rows', 'heap.jsonl'));
+  const addedRows = readJsonl(join(OUT, 'rows', 'added-harness.jsonl'));
+  if (!heapRows.length && !addedRows.length) die(5, 'followup-knockout: no rows/heap.jsonl or rows/added-harness.jsonl to take bases from');
+  const knockedOut = new Set(readJsonl(join(OUT, 'rows', 'knockout.jsonl')).map((r) => r.id));
+  let fb;
+  try { fb = followupBases({ heapRows, addedRows, knockedOut }); } catch (e) { die(5, `followup-knockout: ${e.message}`); }
+  log(`followup-knockout: validations held (heap ${vh.expectations}, added ${va.expectations} expectations); ${fb.bases.length} files with a NONE/FRAGMENT -O0 base, ${fb.skipped.length} without`);
+  for (const s of fb.skipped) log(`followup-knockout: no base for ${s.id} (${s.classesAtO0.join(' ')})`);
+  const units = new Map(unitsFor({ ...args, only: null, limit: null }).map((u) => [u.id, u]));
+  const path = join(dir, 'knockout.jsonl');
+  const planPath = join(dir, 'knockout-plan.jsonl');
+  const done = new Set(readJsonl(path).map(cellKeyOf));
+  const planned = new Map(readJsonl(planPath).map((p) => [p.id, p]));
+  const conc = args.conc || 2;
+  const slots = makeSlots(conc);
+  const jobs = [];
+  for (const b of fb.bases) {
+    const u = units.get(b.id);
+    if (!u) die(5, `followup-knockout: ${b.id} is not a held-out unit`);
+    const scen = b.reading === 'addedHarness' ? postHocScenarioOfFn(u.fn) : u.scenario;
+    if (scen !== b.scenario) die(5, `followup-knockout: ${b.id}: the unit's scenario ${scen} is not its base rows' ${b.scenario}`);
+    let plan = planned.get(b.id);
+    if (!plan) {
+      try {
+        const kp = await knockoutPlan(u, new Set(), true);
+        plan = { id: b.id, all: kp.all, stmtIds: [...kp.ids], nStmts: kp.rec.stmts.length, stmts: kp.rec.stmts.map((s) => ({ id: s.id, kind: s.kind, parentId: s.parentId, ablatable: s.ablatable, beginOffset: s.beginOffset, endOffset: s.endOffset, beginLine: s.beginLine, endLine: s.endLine })), reading: b.reading, scenario: b.scenario };
+      } catch (e) { plan = { id: b.id, all: null, stmtIds: [], error: String(e.message).slice(0, 120), stmts: [], reading: b.reading, scenario: b.scenario }; }
+      appendRow(planPath, plan);
+      planned.set(b.id, plan);
+    }
+    for (const sid of plan.stmtIds) {
+      const st = plan.stmts.find((s) => s.id === sid);
+      for (const cc of COMPILERS) {
+        const profs = b.profiles.filter((p) => p.compiler === cc);
+        if (profs.length) jobs.push({ u, b, st, cc, profs });
+      }
+    }
+  }
+  log(`followup-knockout: ${jobs.length} (file, statement, compiler) builds planned`);
+  let n = 0;
+  const t0 = Date.now();
+  await pool(jobs, (j) => slots.with(async (slot) => {
+    const { u, b, st, cc, profs } = j;
+    const variant = `ko:${st.id}`;
+    const regions = b.reading === 'objectRegions';
+    const todo = profs.filter((p) => !done.has(cellKeyOf({ id: u.id, variant, arm: 'stock', compiler: cc, level: '-O0', profile: p.profile })));
+    if (!todo.length) return;
+    let build;
+    try { build = await buildExe({ src: knockout(readFileSync(u.abs), [[st.beginOffset, st.endOffset]]), scen: b.scenario, cc, level: '-O0', fn: u.fn, variant, arm: 'stock', slot, fixedWidthLog: regions }); }
+    catch (e) { build = { ok: false, why: `knockout-refused:${String(e.message).slice(0, 60)}` }; }
+    for (const p of todo) {
+      const obs = build.ok ? await observeCell({ exe: build.exe, frame: build.frame, scen: b.scenario, fn: u.fn, profile: p.profile, slot, objectRegions: regions }) : null;
+      const row = rowOf({ unit: u, scen: b.scenario, variant, arm: 'stock', cc, level: '-O0', profile: p.profile, build, obs, split: args.split });
+      row.stmtId = st.id; row.baseClass = p.baseClass; row.base = p.base; row.reading = b.reading;
+      if (regions) row.logFormat = 'fixed-width'; else row.harness = 'post-hoc';
+      appendRow(path, row);
+    }
+    if (++n % 25 === 0) log(`followup-knockout: ${n}/${jobs.length} (${Math.round((Date.now() - t0) / 1000)}s)`);
+  }), conc);
+  slots.cleanup();
+  const ko = readJsonl(path);
+  const plans = new Map(readJsonl(planPath).map((p) => [p.id, p]));
+  const phen = phenotypeRows(ko, plans);
+  writeFileSync(join(dir, 'phenotype.json'), JSON.stringify(phen));
+  const t = {};
+  for (const r of ko) { const k = `${r.reading} ${r.baseClass}->${r.class}${r.reason ? `:${r.reason}` : ''}`; t[k] = (t[k] || 0) + 1; }
+  log(`followup-knockout: ${ko.length} rows: ${JSON.stringify(t)}`);
+  log(`followup-knockout: phenotype ${JSON.stringify(phenotypeSummary(phen))}`);
+}
+
 // ---- --check ------------------------------------------------------------------------
 
 function sampleRows(rows, n) {
@@ -921,7 +1013,7 @@ async function main() {
   for (const cc of COMPILERS) { try { await compilerVersion(cc); } catch { die(5, `${cc} is not on PATH`); } }
   OBSERVER = await observerPath();
   if (args.check) return runCheck(args);
-  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap', 'validate-added', 'added-harness', 'validate-early'].includes(args.phase) ? [] : unitsFor(args);
+  const units = ['census', 'validate', 'summary', 'validate-heap', 'heap', 'validate-added', 'added-harness', 'validate-early', 'followup-knockout'].includes(args.phase) ? [] : unitsFor(args);
   const ph = args.phase;
   if (ph === 'census' || ph === 'all') await phaseCensus();
   // post-hoc phases (stage-4 follow-up); never part of 'all'
@@ -930,6 +1022,7 @@ async function main() {
   if (ph === 'validate-added') { const v = await phaseValidateAdded(args); if (v.failed.length) process.exitCode = 2; return; }
   if (ph === 'validate-early') { const v = await phaseValidateEarly(args); if (v.failed.length) process.exitCode = 2; return; }
   if (ph === 'added-harness') return phaseAddedHarness(args);
+  if (ph === 'followup-knockout') return phaseFollowupKnockout(args);
   if (ph === 'validate' || ph === 'all') { const v = await phaseValidate(args); if (v.failed.length && ph === 'validate') process.exitCode = 2; }
   if (ph === 'cells' || ph === 'all') await phaseCells(args, units);
   if (ph === 'knockout' || ph === 'all') await phaseKnockout(args, units);

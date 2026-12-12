@@ -622,7 +622,11 @@ public:
   /// is missing from it is reported on stderr by reportResolution and still
   /// recorded. In a per-module compile and in the merged full-LTO module there
   /// is only one module, so selecting "the first" and "the one" coincide.
-  void recordPreOpt(Module &M, bool RequireSubject = false) {
+  ///
+  /// The 2026-12-11 caller, recordPreOptAtFirstPass, passes true for the same
+  /// reason the ThinLTO backend's extension-point caller does: it runs once per
+  /// backend module.
+  void recordPreOpt(const Module &M, bool RequireSubject = false) {
     if (SawPre) return;
     if (RequireSubject) {
       const Function *F = M.getFunction(C.TargetFn);
@@ -650,6 +654,39 @@ public:
     ModuleCallsPre = irck::moduleWideCallSites(M, effectiveSymbols());
     seedHistory();
     snapshot(M, "pre-opt-ir");
+  }
+
+  /// pre-opt-ir checkpoint for a pipeline that offers no extension point to
+  /// stand on (added 2026-12-11). Called from the before-pass instrumentation
+  /// callback, and only in a pipeline whose construction scheduled none of this
+  /// plugin's pre-opt observers -- see `PreScheduled` in the registration. It
+  /// reads the module as the first pass of that pipeline receives it.
+  ///
+  /// Measured on LLVM 18.1.3 (clang-18, lld-18) with a lab probe plugin that
+  /// printed every extension-point invocation and every before/after-pass
+  /// callback: the ThinLTO backend at -O0 invokes none of the six module-level
+  /// extension points, lld still runs this plugin's registration once per
+  /// backend module and
+  /// hands it a PassBuilder with instrumentation callbacks, and the callbacks
+  /// fire for the seven module passes that backend runs (VerifierPass,
+  /// WholeProgramDevirtPass, LowerTypeTestsPass twice,
+  /// EliminateAvailableExternallyPass, GlobalDCEPass, VerifierPass). That
+  /// backend is the only pipeline in the envelope with no extension point.
+  ///
+  /// One more, outside the envelope, was measured with the same build: a compile
+  /// under `-Xclang -disable-llvm-passes -S -emit-llvm` builds no pipeline but
+  /// runs the IR printer as a pass, so it now writes a record whose checkpoints
+  /// straddle that one pass (one after-pass observation, nothing optimised);
+  /// before this change it wrote none. The same compile with `-c` runs no
+  /// new-pass-manager pass and still writes none.
+  ///
+  /// The module gate is the ThinLTO backend's own: RequireSubject, so only the
+  /// module holding the subject's definition is selected, and the sessions of
+  /// the other backend modules never write.
+  void recordPreOptAtFirstPass(const Module &M) {
+    if (SawPre) return;
+    recordPreOpt(M, /*RequireSubject=*/true);
+    PreAtFirstPass = SawPre;
   }
 
   /// Runs once per after-pass callback, before the per-unit reading, and does
@@ -746,9 +783,37 @@ public:
   }
 
   /// post-optimisation checkpoint. Writes the record.
-  void recordPostOptAndEmit(Module &M) {
+  void recordPostOptAndEmit(const Module &M) {
     if (!SawPre || Emitted || &M != Selected) return;
     Emitted = true;
+    readPostOpt(M);
+    emit();
+  }
+
+  /// post-optimisation checkpoint for the pipeline recordPreOptAtFirstPass
+  /// reads (added 2026-12-11). There is no extension point at the end of that
+  /// pipeline either, and nothing tells an instrumentation callback that the
+  /// pass it is watching is the last one. So the reading is taken after EVERY
+  /// module pass of the selected module and the record is rewritten each time:
+  /// the file left at OBS_OUT is the one written after the last pass, which is
+  /// the module the backend hands to code generation. A link that dies part way
+  /// leaves a record of an earlier pass. Such a link exits non-zero, and
+  /// build-envelope.py does not grade a record from a cell whose toolchain
+  /// exited non-zero (handshake_of); the cell reads UNSUPPORTED.
+  ///
+  /// Only Module-level callbacks are used. A function pass runs inside a
+  /// module-level adaptor whose own after-pass callback follows it, so nothing
+  /// that changes the module is missed; the LLVM 18 -O0 ThinLTO backend runs
+  /// module passes only.
+  void recordPostOptAtPass(const Module &M) {
+    if (!PreAtFirstPass || &M != Selected) return;
+    Emitted = true;
+    readPostOpt(M);
+    emit();
+  }
+
+private:
+  void readPostOpt(const Module &M) {
     if (const Function *F = M.getFunction(C.TargetFn)) Post = irck::collectFacts(*F, C.Ext);
     if (const Function *F = M.getFunction(C.ControlFn)) PostCtl = irck::collectFacts(*F, C.Ext);
     if (hasNegative())
@@ -764,10 +829,8 @@ public:
     ResiduePost = irck::declaredButUncalledSymbols(M, effectiveSymbols());
     snapshot(M, "post-opt-ir");
     snapshotModule(M, "post-opt-module");
-    emit();
   }
 
-private:
   const std::vector<std::string> &effectiveSymbols() const {
     return C.Which == Extractor::ForbiddenCallee ? C.Ext.ForbiddenSymbols
                                                  : C.Ext.EffectSymbols;
@@ -790,7 +853,7 @@ private:
     }
   }
 
-  void snapshot(Module &M, StringRef Tag) {
+  void snapshot(const Module &M, StringRef Tag) {
     if (C.SnapshotDir.empty()) return;
     std::error_code EC;
     raw_fd_ostream Out(C.SnapshotDir + "/" + Tag.str() + ".ll", EC, sys::fs::OF_Text);
@@ -804,7 +867,7 @@ private:
       }
   }
 
-  void snapshotModule(Module &M, StringRef Tag) {
+  void snapshotModule(const Module &M, StringRef Tag) {
     if (C.SnapshotDir.empty()) return;
     std::error_code EC;
     raw_fd_ostream Out(C.SnapshotDir + "/" + Tag.str() + ".ll", EC, sys::fs::OF_Text);
@@ -1295,6 +1358,9 @@ private:
   int64_t LastTarget = 0, LastControl = 0, CtlMin = 0;
   bool HaveTarget = false, HaveControl = false, HaveCtlMin = false;
   bool SawPre = false, Emitted = false;
+  // The pre-opt reading came from recordPreOptAtFirstPass, so the post-opt
+  // reading is taken by recordPostOptAtPass and by nothing else.
+  bool PreAtFirstPass = false;
   // The module the pre-opt checkpoint selected. Compared by identity, never by
   // name: a ThinLTO backend module and the bitcode it came from share a name.
   const Module *Selected = nullptr;
@@ -1367,10 +1433,19 @@ llvmGetPassPluginInfo() {
             // registration callback runs once per PassBuilder, and the linker
             // builds one per LTO backend task, so the flag is per pipeline.
             auto StartSeen = std::make_shared<bool>(false);
+            // Whether THIS PassBuilder's pipeline scheduled a pre-opt observer
+            // at any extension point (added 2026-12-11). Set while the pipeline
+            // is being built, which in clang and in lld's LTO backend is
+            // finished before its first pass runs, so the before-pass callback
+            // below reads a settled value. False only for a pipeline with no
+            // extension point this plugin stands on.
+            auto PreScheduled = std::make_shared<bool>(false);
 
             PB.registerPipelineStartEPCallback(
-                [StartSeen](ModulePassManager &MPM, OptimizationLevel) {
+                [StartSeen, PreScheduled](ModulePassManager &MPM,
+                                          OptimizationLevel) {
                   *StartSeen = true;
+                  *PreScheduled = true;
                   MPM.addPass(PreOptObserver());
                 });
             PB.registerOptimizerLastEPCallback(
@@ -1389,7 +1464,8 @@ llvmGetPassPluginInfo() {
             // Full LTO: one merged module (ld-temp.o) and two extension
             // points made for exactly this, invoked at -O0 as well as above it.
             PB.registerFullLinkTimeOptimizationEarlyEPCallback(
-                [](ModulePassManager &MPM, OptimizationLevel) {
+                [PreScheduled](ModulePassManager &MPM, OptimizationLevel) {
+                  *PreScheduled = true;
                   MPM.addPass(PreOptObserver());
                 });
             PB.registerFullLinkTimeOptimizationLastEPCallback(
@@ -1404,19 +1480,40 @@ llvmGetPassPluginInfo() {
             // is added only to a pipeline whose PipelineStart never ran, which
             // is the backend's. A per-module compile's pass list is unchanged.
             //
-            // NOT REACHED, and said so rather than worked around: the ThinLTO
-            // backend at -O0 returns from buildThinLTODefaultPipeline before
-            // any extension point is invoked, so a thin-backend -O0 cell still
-            // writes no record and is still BROKEN_MEASUREMENT, for that
-            // narrower reason.
+            // Until 2026-12-11 the ThinLTO backend at -O0 was NOT REACHED here:
+            // buildThinLTODefaultPipeline returns at -O0 before any extension
+            // point is invoked, so a thin-backend -O0 cell wrote no record and
+            // was declared BROKEN_MEASUREMENT for that reason. It is reached
+            // now through the pass-instrumentation callbacks below.
             PB.registerPipelineEarlySimplificationEPCallback(
-                [StartSeen](ModulePassManager &MPM, OptimizationLevel) {
-                  if (!*StartSeen) MPM.addPass(ThinBackendPreOptObserver());
+                [StartSeen, PreScheduled](ModulePassManager &MPM,
+                                          OptimizationLevel) {
+                  if (!*StartSeen) {
+                    *PreScheduled = true;
+                    MPM.addPass(ThinBackendPreOptObserver());
+                  }
                 });
 
             if (PassInstrumentationCallbacks *PIC =
                     PB.getPassInstrumentationCallbacks()) {
               auto S = TheSession;
+              // ── A pipeline with no extension point (added 2026-12-11) ────
+              // The ThinLTO backend at -O0. No pass can be added to it, so the
+              // two checkpoints are taken from the instrumentation callbacks
+              // instead: pre-opt before the first module pass runs, post-opt
+              // after every module pass (Session::recordPreOptAtFirstPass,
+              // Session::recordPostOptAtPass). Gated on PreScheduled, so a
+              // pipeline that has a pre-opt observer -- every compile, every
+              // full-LTO backend, the ThinLTO backend at -O1 and up -- is read
+              // exactly as before, and the callback returns at its first line.
+              // Callbacks read the IR and change nothing, as the observer
+              // passes do.
+              PIC->registerBeforeNonSkippedPassCallback(
+                  [S, PreScheduled](StringRef, Any IR) {
+                    if (*PreScheduled) return;
+                    if (const auto **MPtr = any_cast<const Module *>(&IR))
+                      S->recordPreOptAtFirstPass(**MPtr);
+                  });
               PIC->registerAfterPassCallback(
                   [S](StringRef PassID, Any IR, const PreservedAnalyses &) {
                     if (const auto **FPtr = any_cast<const Function *>(&IR)) {
@@ -1428,6 +1525,9 @@ llvmGetPassPluginInfo() {
                       S->noteModule(PassID, **MPtr);
                       for (const Function &F : **MPtr)
                         if (!F.isDeclaration()) S->recordAfterPass(PassID, F);
+                      // A no-op unless this session's pre-opt reading came
+                      // from recordPreOptAtFirstPass.
+                      S->recordPostOptAtPass(**MPtr);
                     }
                   });
             }

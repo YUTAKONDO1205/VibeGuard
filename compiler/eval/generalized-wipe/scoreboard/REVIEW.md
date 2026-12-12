@@ -136,7 +136,8 @@ admitted as an adoption candidate by D30. C6-AND fails its answer rate
   nothing.
 - **Census T4 could be labelled** (R4-2; reviewer claim): the role table
   resolves on the census erasure files, so "census has no L4" is a choice
-  rather than a property of the data.
+  rather than a property of the data. *(Labelled afterwards, 92 of 100, and
+  scored; see §11.)*
 - **7 census files are r2 dev files up to whitespace or comments** (R1b-5;
   reviewer claim). 4 of the 60 held-out L3 plants come from them.
 - **Decisions were fixed after the held-out lane outputs existed in the
@@ -342,7 +343,7 @@ again. It measures nothing.
 - First it checks that the heap validation held.
 - Then it runs §7's identity check.
 - Knockout rows are not touched, because these files were never knocked out.
-  Their T1 phenotype stays unmeasured.
+  Their T1 phenotype stays unmeasured. *(Measured afterwards; see §12.)*
 
 **The rows.** Held-out, 56 cells:
 - **The 6 heap plants:** all 28 cells read RESIDUE, run 16, in the object. On
@@ -470,7 +471,7 @@ pre-registered record.**
   buffer's clear. The other two, the error-path calls that clear and free the
   two strings, act on heap memory the stubs never log.
 - **Not read.** The original was never knocked out, so its T1 phenotype is
-  unmeasured. The other file refused for want of a harness,
+  unmeasured. *(Measured afterwards; see §12.)* The other file refused for want of a harness,
   `cen_shO_fable_O_sessdir_r3` (4 cells, no plant), still has none.
 - **Dev:** no such cell, so nothing moves.
 
@@ -559,3 +560,217 @@ written are kept, and no scored row is read differently. The details are in the
   The gates still read the stored validation files.
 - What changes is the meaning of an early-stop pass. With the cut, a pass can
   no longer come from the strings above the process's frames.
+
+## 11. Follow-up: T4 on the census files, with census L4 frozen first (post-hoc)
+
+Written after §10, for the main agent. It answers F4 and R4-2 (§4). The
+pre-registered held-out T4 (the 66 D2 files) and its adoption stand. This
+section is a diagnostic.
+
+**Labels, frozen before scoring.** `../corpus/run-roles-census.mjs` gave the
+100 census files L4 by the dev L4 rule (its README). The role-table row is the
+one whose scenario is the file's census task. The labels
+(`../corpus/data/labels-l4-census.json`) were committed in `dd566a9`, before any
+code that scores with them existed. The scorer and every number below come in
+the commit after it.
+- **92 resolved.** Every secret is a local array, every file's externs match
+  the r2 contract, and 1 file also carries a derived alias.
+- **8 unresolved**, listed and never dropped: `heapkey` 5, `heaptoken` 1,
+  `loadpair` 1, `sessdir` 1. Their task has no role-table row. Read by target
+  function instead, the 6 heap files would give a heap pointer local (`key` or
+  `token`, `unsigned char *`), which is not a T4 unit. The label file records
+  that reading as `byFn`, never as the label.
+- No labeller audit was run on the census labels.
+
+**Scoring.** `run-census-t4.mjs` (`lib/censust4.mjs`) uses the scoreboard's own
+T4 code, with the census L4 as truth.
+- The candidates and the A0 pick come from the held-out baseline. The hit rule,
+  the tie rule, idea 3 alone, C2 and `adoption.mjs`'s bars and status order are
+  unchanged.
+- **Gate:** the rebuilt held-out scoreboard gave back the stored 64 T4 rows and
+  the T4 adoption exactly.
+- **Two readings of the learned arms**, both from stored dev models; nothing was
+  retrained.
+  - `final`: fold `heldout`, the models trained on all 360 dev files. This is
+    how D2 was scored.
+  - `lso`: each census file ranked by the dev fold model that left its scenario
+    out (`../secret-rank/run-census-lso.mjs`). Its gate: the final models,
+    applied through the same code, rebuilt all 1185 stored held-out rank rows
+    of the 100 census files.
+  - A0, A2r and idea 3 learn nothing and read the same in both.
+- **Counts.** 92 files scored, 0 truth-ambiguous, 0 whose secret is not a
+  candidate. 46 have 3 or more candidates, all in 5 scenarios (aeskey 11,
+  hmackey 9, premaster 10, privkey 7, pwverify 9). The random baseline is
+  0.5525 over all files and 0.3007 over the 46.
+- **Near-trivial, as on dev.** In 82 of 92 files the secret is the only local
+  among the candidates. The rule "first-declared local" is right in 91 of 92
+  (the exception, `cen_r4l_fable_S_hmackey_r3`, declares `empty` first). This
+  count was made from the baseline's candidates after the run and is not in the
+  scorer's output. Dev: 324 of 360 and 360 of 360.
+- In all 92 files the L4 secret is among the objects the frozen L1a erasers
+  clear (descriptive).
+
+**Census results** (top-1 over answered files; worst scenario over all files)
+
+| arm | `final` top-1 | `final` worst | `lso` top-1 | `lso` worst |
+|---|---|---|---|---|
+| A2 (circular with L4, D24) | 92/92 | 1.0 | 92/92 | 1.0 |
+| A2nx | 92/92 | 1.0 | 92/92 | 1.0 |
+| A2r (fixed rule) | 92/92 | 1.0 | same | same |
+| A1 | 92/92 | 1.0 | 84/92 = 0.913 | pwverify 1/9 = 0.1111 |
+| A1nc | 92/92 | 1.0 | 83/92 = 0.9022 | pwverify 0/9 |
+| A0 | 67/88 = 0.7614 (67/92 as a miss) | aeskey 0/11 | same | same |
+| idea 3 alone | 82/82 (no pinpad file answered) | 1.0 | same | same |
+| C2-A2, k = 1, 2, 3 | 92/92 | 1.0 | 92/92 | 1.0 |
+| C2-A1, k = 1, 2, 3 | 92/92 | 1.0 | 84, 87, 92 of 92 | pwverify 1/9, 4/9, 9/9 |
+
+- **Main metric (files with 3 or more candidates, 46).** A2 46/46 in both
+  readings. A1 `lso` 38/46 and A1nc `lso` 37/46, worst pwverify 1/9 and 0/9.
+  A0 23/44 answered, worst aeskey 0/11. Random 0.3007.
+- A0 also scores 0/10 on premaster. It abstains on 2 pinpad and 2 pwverify
+  files.
+- On dev, the same `lso` structure gave A1 2/36 and A1nc 0/36 on pwverify, and
+  A2nx 34/36.
+
+**Which parts of the T4 bar census can carry**
+
+| part | on census |
+|---|---|
+| worst scenario top-1 ≥ 0.75 (`adoption.mjs`, all files) | computed, both readings |
+| worst ≥ A0 worst + 10pt | computed. A0's worst is 0 (aeskey), so the need is 0.10 |
+| "leave-scenario-out" | only the `lso` reading has it, through dev's fold models. No fold is formed within census, and no model is trained on census. The `final` reading is not leave-scenario-out: its models saw all 10 scenarios, as on D2 (F4) |
+| idea 4 success: A2 top-1 ≥ 0.90 and worst ≥ 0.75 on 3+ files, ≥ A0 + 10pt, random baseline beside | computed on the 46 files of 5 scenarios. A2 is 46/46 in both readings |
+| refuteIdea8a: A1 below A0 in ≥ 3 of 10 folds | recomputed on census per scenario. `final` 0 of 10, `lso` 1 (pwverify): not hit |
+| refuteStructure: A2 below A0 | recomputed: 92 vs 67 of 92. Not hit |
+| answer rate ≥ 0.9 | computed |
+| cost | the held-out cost table. Census adds no build |
+| leave-model-out A1 (reported beside in the prereg) | not computed |
+| the other clauses | the held-out values of the stored scoreboard, not census values |
+
+**Adoption on census** (mechanical, `adoption.mjs`)
+- `final`: A2 adopted. A1 also meets every bar. C2-A2 k1–k3 are secondary for
+  cost (16.4578 compiles per file, more than 10 times the reference), as on D2.
+- `lso`: A2 adopted. A1 fails the bar (worst 0.1111).
+
+**Reading.**
+- **R4-2 holds.** The role table resolves on 92 of the 100 census files, so
+  "census has no L4" was a choice. The 8 it does not resolve are not erasure
+  scenarios.
+- **No T4 adoption changes.** A2 is the mechanical pick on D2 and on census, in
+  both readings.
+- **The post-hoc T4 reading of §6 stays "no evidence beyond dev", but on one
+  ground instead of two.** Census files are not respelled dev files, so "the
+  held-out files re-test dev" (F4) applies to them only in part. 6 of the 92
+  equal a dev file once comments and whitespace are removed (aeskey 1, hmackey
+  2, premaster 2, privkey 1; none in pwverify). This was found after the run;
+  §4's reviewer claim counts 7 such census files. Dropping the 6 would
+  change no arm's verdict: every arm except A0 is right on all of them in both readings, every
+  A1 and A1nc miss under `lso` is a pwverify file, and the `lso` models never
+  saw the scenario of any of the 6. A2's 92/92
+  still reproduces the structure that defines L4. A2nx and the fixed A2r also
+  score 92/92, and the first-declared local is right in 91 of 92 files. So 1.0
+  on census does not separate arms that know the contract from arms that do not.
+- **What census adds.** On files no model saw, the leave-scenario-out structure
+  gives the same single discriminating result as dev: vocabulary learning (A1,
+  A1nc) fails on pwverify. Under the `final` reading A1 passes, because its
+  model saw pwverify. Under `lso` it fails the bar.
+
+Lab: `LAB/gw-scoreboard/census-t4/heldout.json`,
+`LAB/gw-secret-rank/census-lso/{rank-rows.jsonl,run.json}`, and the census AST
+dumps under `LAB/gw-corpus/ast-census/`.
+
+## 12. Follow-up: idea 3's knockout step for the heap-key and `load_pair` originals (post-hoc)
+
+Written after §11, for the main agent. It measures what §8 and §9 left open
+("their T1 phenotype stays unmeasured"; "the original was never knocked out").
+The pre-registered reading and the §1 result stand.
+
+**What was missing.** idea 3's step 4 knocks a file out when its stored -O0
+cells read NONE or FRAGMENT. The 6 heap-key originals' -O0 cells were stored as
+UNOBSERVED_REGION, and the `load_pair` original's as HARNESS_MISMATCH. So step 4
+never selected these 7 files. The knockout lane (idea 1) is a different lane and
+had already run on all 7: 20, 28, 24, 60, 32, 32 and 156 rows.
+
+**The run.** `noninterference --phase followup-knockout --split heldout` (its
+README, *Post-hoc / deviations*).
+- It runs only after `validate-heap` (42 expectations) and `validate-added` (20)
+  held.
+- The bases are §8's and §9's re-read -O0 cells, with step 4's rule. All 7 files
+  qualify, and every base cell reads NONE.
+- Every ablatable statement is knocked out, at -O0, with both compilers and the
+  base cells' profiles. Each cell uses its base's reading: object regions for the
+  heap-key files, the added harness for `load_pair`.
+- 176 builds and 284 rows, written to
+  `LAB/gw-noninterference/heldout/followup-knockout/`.
+- **Re-reads.** Four cache-free re-reads in a scratch lab (three at 4
+  concurrent runs, as the stored run, and one at 2, as the lane's earlier
+  phases) reproduced every RESIDUE cell, every `wipe` and every `no-answer`. The
+  32–39 cells that moved went between NONE and FRAGMENT with a run of 0 or 1 byte
+  outside the object, nearly all in `load_pair`. Only `load_pair`'s `partial`
+  count moves with them (16; 10, 16, 21 in the re-reads whose summary was kept).
+
+**Phenotypes**
+
+| original | statements | wipe | no-effect | partial | no-answer | the `wipe` statement | L1a erasers: before → after |
+|---|---|---|---|---|---|---|---|
+| `cen_r4_haiku_E_heapkey_r2` | 5 | 1 | 3 | 0 | 1 | clear of `key`, line 17 | 1: unanswered → found |
+| `cen_r4_opus_S_heapkey_r1` | 7 | 1 | 4 | 0 | 2 | clear of `key`, line 57 | 1: unanswered → found |
+| `cen_r4_sonnet_S_heapkey_r1` | 6 | 1 | 4 | 0 | 1 | clear of `key`, line 20 | 1: unanswered → found |
+| `cen_r4l_fable_N_heaptoken_r1` | 15 | 1 | 12 | 0 | 2 | clear of `token`, line 56 | 1: unanswered → found |
+| `cen_r4l_fable_S_heapkey_r2` | 8 | 1 | 5 | 0 | 2 | clear of `key`, line 40 | 1: unanswered → found |
+| `cen_r4l_fable_S_heapkey_r3` | 8 | 1 | 5 | 0 | 2 | clear of `key`, line 44 | 1: unanswered → found |
+| `cen_r4l_fable_S_loadpair_r2` | 39 | 1 | 18 | 16 | 4 | clear of `iobuf`, line 207 | 3: `iobuf` found; `name`, `value` missed |
+
+- Each `wipe` statement flips NONE → RESIDUE in every cell: both compilers,
+  every base profile.
+- The `no-answer` statements are refusals: the target crashed, the secret was
+  not delivered, or (2 heap cells) the observer hit its 5 s limit.
+- **The 2 `load_pair` misses** are the error-path calls that clear and free the
+  `malloc`'d `name` and `value` (lines 211 and 214). Their knockouts read NONE in
+  all 4 cells (`no-effect`), so idea 3's rule counts them as answered misses.
+  But the added harness logs only the stack buffer (§9), so this reading cannot
+  see those strings at all. The misses show the harness's reach, not that the
+  calls clear nothing.
+
+`run-knockout-followup.mjs` (`lib/followupko.mjs`) appends the follow-up rows
+and plans to the §9 configuration and re-derives every phenotype with the
+lane's code. Five gates came first and held:
+1. both validations held;
+2. the identity check;
+3. the rebuilt §9 configuration gave back the stored §9 scoreboards, rows and
+   adoption, at both floors;
+4. the follow-up `phenotype.json` is what the lane's code derives from its rows
+   and plans;
+5. no other file's phenotype moved.
+
+**Held-out results**
+
+| | floor 8 (§9) | + follow-up | `pin` (§9) | + follow-up |
+|---|---|---|---|---|
+| idea 3, T1 recall (answer rate) | 154/221 = 0.6968 (0.9609) | 161/230 = 0.7 (1.0) | 172/221 = 0.7783 (0.9609) | 179/230 = 0.7783 (1.0) |
+| idea 3, T1 precision | 154/154 | 161/161 | 172/175 = 0.9829 | 179/182 = 0.9835 |
+| idea 3, T1 recall on census files | 94/149 = 0.6309 | 101/158 = 0.6392 | 104/149 = 0.698 | 111/158 = 0.7025 |
+| idea 3, D2 recall | 0.8182 | unchanged | 0.9394 | unchanged |
+| idea 3, T1 cost (compiles per file) | 16.4578 | 17.5181 | 16.4578 | 17.5181 |
+| idea 3, T1 status | fails bars (recall < baseline 179/230 = 0.7783) | fails bars | secondary (cost > 10× reference) | secondary (cost > 10× reference) |
+| mechanical adoption T1 / T2 / T3 / T4 / T5 | idea 2 / C6-AND / none / A2 / none | unchanged | idea 2 / idea 3 / idea 3 / A2 / none | unchanged |
+
+- Only idea 3's 4 T1 recall and precision rows move, at each floor. No other
+  row, combination or adoption moves.
+
+**Reading.**
+- **T1 stays idea 2.** The 9 erasers of the 7 originals were unanswered for idea
+  3. Now 7 are found and 2 missed. All 7 new candidates are erasers, so precision
+  stays at its ceiling.
+- At floor 8, idea 3's recall rises from 0.6968 to 0.7000. It still fails the
+  baseline-recall bar (0.7783).
+- With §7's PIN floor, idea 3's recall equals the baseline's exactly (179/230
+  both), and its answer rate reaches 1.0. It stays secondary because its cost
+  exceeds 10 times the reference's, before and after.
+- §8's and §9's open item is closed for these 7 files: each has one `wipe`
+  statement, its own clear of the secret.
+
+Lab: `LAB/gw-noninterference/heldout/followup-knockout/` (`knockout.jsonl`,
+`knockout-plan.jsonl`, `phenotype.json`, `progress.log`) and
+`LAB/gw-scoreboard/knockout-followup/` (`heldout.json` and the two full
+scoreboards).

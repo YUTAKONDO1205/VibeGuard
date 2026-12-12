@@ -506,6 +506,15 @@ jobs:
           run_suite gw-toggle-matrix      compiler/eval/generalized-wipe/toggle-matrix/test/*.test.mjs
           run_suite gw-fate-ledger        compiler/eval/generalized-wipe/fate-ledger/test/*.test.mjs
           run_suite gw-scoreboard         compiler/eval/generalized-wipe/scoreboard/test/*.test.mjs
+          # The comparison lane's reader for alive-tv output (arm 6). Pure: the
+          # inputs are recorded alive-tv output and one IR snippet, and nothing
+          # here runs alive-tv or clang -- the lane itself is a lab run.
+          run_suite comparison            compiler/eval/comparison/test/*.test.mjs
+          # beyond/ reads what compiler/ writes (driver records, observer logs)
+          # and joins build, package and deployment observations into one
+          # document. Its suite is pure over recorded records and logs; the one
+          # child process it spawns is node, standing in for a build.
+          run_suite beyond                beyond/test/*.test.mjs
 
       # Python suites that need no toolchain. Same rigour as the WipePinGcc
       # Python step further down: non-empty file, exit 0, and unittest's
@@ -681,6 +690,34 @@ jobs:
           IRCK_PLUGIN="$RUNNER_TEMP/build/llvm-pass/libIrCheckpoints.so" \
             bash compiler/llvm-pass/scripts/run-properties.sh
           python3 compiler/llvm-pass/scripts/check-properties.py --lab "$RUNNER_TEMP/lab/llvm-pass-properties"
+
+      # Added 2026-12-11 with the observer's reading of lld's ThinLTO backend at
+      # -O0, the one envelope pipeline with no extension point: both checkpoints
+      # come from pass-instrumentation callbacks there. The suite links the
+      # envelope's three -O0 thin-backend cells through observe-config.sh with
+      # the plugin built above and asserts the record names target.o, its effect
+      # count matches the thin-prelink -O0 compile of the same source, and the
+      # executable is byte-identical without the plugin. HERE and not in
+      # native-toolchain's run_suite list because it spawns a linker and needs
+      # this job's plugin; with either missing it FAILS (VG_IRCK_LINK_ALLOW_SKIP
+      # is the only way to skip, and nothing here sets it). Measured under WSL
+      # with clang-18 18.1.3 and LLD 18.1.3: 13 cases, 13 pass, 0 skipped; not
+      # yet seen on a runner when this step was added.
+      - name: compiler/llvm-pass/test-link (the ThinLTO backend at -O0, needs ld.lld-18)
+        env:
+          IRCK_PLUGIN: ${{ runner.temp }}/build/llvm-pass/libIrCheckpoints.so
+        run: |
+          set -eu
+          run_suite() {
+            name=$1; shift
+            n=$#
+            for f in "$@"; do [ -e "$f" ] || { echo "::error::${name}: pattern matched no file (${f})"; exit 1; }; done
+            [ "$n" -gt 0 ] || { echo "::error::${name}: no test files"; exit 1; }
+            echo "--- ${name}: ${n} file(s)"
+            node --test "$@"
+          }
+          [ -s "$IRCK_PLUGIN" ] || { echo "::error::libIrCheckpoints.so is missing or empty, so there is nothing to link with"; exit 1; }
+          run_suite llvm-pass-link compiler/llvm-pass/test-link/*.test.mjs
 
       - name: Build the property observer (pass-instrumentation/observer)
         run: |
@@ -973,4 +1010,103 @@ jobs:
             for (const b of bad) console.log(`::error::noninvasive.json: ${b}`);
             if (bad.length > 0) process.exit(1);
             console.log(`noninvasive.json: ${checks.length} checks, ${r.passed} passed, ${r.failed} failed; pluginSha256 ${r.pluginSha256} is the libPropertyObserver.so this job built`);
+          '
+
+  # A second machine. Every erasure verdict this tree quotes for clang-18 and
+  # gcc-13 was measured on one host (compiler/eval/ai-generated/data/
+  # r2-build-rows.json), and so was the docker rungs' agreement with the apt
+  # ones (compiler/eval/version-ladder/README.md, "What the docker rungs
+  # found"). This job runs the version ladder's own anchor on a GitHub-hosted
+  # runner -- another machine, kernel and CPU -- and fails unless every compared
+  # cell reproduces the tracked verdict. The ladder's exit code is the check: 0
+  # only when at least one cell was compared and every compared cell agreed
+  # (README, "The anchor"). The record is then read back as well, because a 0
+  # with nothing compared is exactly the hole that README describes.
+  # On the recording host, 2026-12-11, the same command: 1330/1330, 19 s.
+  #
+  # The docker half pulls gcc:13 by the digest the tracked record names for
+  # docker-gcc-13 -- read from the record here, never typed -- and runs it
+  # beside the apt gcc-13 at -O2. The ladder itself still never fetches (it
+  # runs every container --pull=never --network=none); the pull is this step's,
+  # as the README's procedure gives it to a person. On the recording host the
+  # digest the record names is the one that was pinned (Docker Desktop's image
+  # store reports the pinned manifest digest as the image id); a digest that
+  # no longer resolves on the registry fails the pull, and the step says so.
+  cross-machine-anchor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: Install clang-18 and gcc-13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 gcc-13
+
+      # Printed so the run can be read against the digests the record names
+      # for the recording host's binaries (version-ladder.json manifest.versions).
+      - name: Toolchain versions and digests on this runner
+        run: |
+          set -u
+          clang-18 --version | head -1
+          gcc-13 --version | head -1
+          sha256sum "$(readlink -f "$(command -v clang-18)")" "$(readlink -f "$(command -v gcc-13)")"
+
+      - name: The anchor on this runner (clang-18, gcc-13, the removable corpus, every level)
+        run: |
+          set -u
+          out="$RUNNER_TEMP/vl-apt"
+          set +e
+          node compiler/eval/version-ladder/run-version-ladder.mjs --out "$out" \
+            --ccs clang-18,gcc-13 --ids removable --no-subjects --conc 4
+          rc=$?
+          set -e
+          [ "$rc" -eq 0 ] || { echo "::error::the version ladder exited $rc on this runner (2: a compared cell disagreed with the tracked verdict, or nothing was compared; README, Running it)"; exit 1; }
+          VL="$out/version-ladder.json" node -e '
+            const a = JSON.parse(require("node:fs").readFileSync(process.env.VL, "utf8")).manifest.anchor;
+            if (!(a.checked > 0) || a.agreed !== a.checked || a.problem !== null || a.disagreements.length !== 0) {
+              console.log(`::error::anchor ${a.agreed}/${a.checked}, problem ${a.problem}, ${a.disagreements.length} disagreement(s)`);
+              process.exit(1);
+            }
+            console.log(`anchor on this runner: ${a.agreed}/${a.checked} cells reproduce the tracked verdict`);
+          '
+
+      - name: The docker rung on this runner (docker-gcc-13 beside gcc-13, -O2)
+        run: |
+          set -u
+          digest=$(node -e '
+            const d = JSON.parse(require("node:fs").readFileSync("compiler/eval/version-ladder/data/version-ladder.json", "utf8"));
+            const v = d.manifest.docker.probes["docker image inspect"]["docker-gcc-13"].detail;
+            if (!/^sha256:[0-9a-f]{64}$/.test(v)) { console.error(`the record names no digest for docker-gcc-13: ${v}`); process.exit(1); }
+            process.stdout.write(v);
+          ')
+          docker pull "gcc@$digest" || { echo "::error::gcc@$digest, the digest the record names, did not pull"; exit 1; }
+          printf '{"docker-gcc-13":"%s"}\n' "$digest" > "$RUNNER_TEMP/docker-pins.json"
+          out="$RUNNER_TEMP/vl-docker"
+          set +e
+          node compiler/eval/version-ladder/run-version-ladder.mjs --out "$out" \
+            --ccs gcc-13,docker-gcc-13 --opts -O2 --ids removable --no-subjects \
+            --docker-pins "$RUNNER_TEMP/docker-pins.json" --conc 4
+          rc=$?
+          set -e
+          [ "$rc" -eq 0 ] || { echo "::error::the version ladder exited $rc with the docker rung (3: docker cells read against nothing; 6: identity guard; 7: rung not obtained)"; exit 1; }
+          VL="$out/version-ladder.json" node -e '
+            const m = JSON.parse(require("node:fs").readFileSync(process.env.VL, "utf8")).manifest;
+            const x = m.docker.crossDistribution;
+            const a = m.anchor;
+            const bad = [];
+            if (!(x.compared > 0)) bad.push(`crossDistribution compared ${x.compared} cells`);
+            if (x.differences.length !== 0) bad.push(`${x.differences.length} docker cell(s) disagree with the apt rung: ${JSON.stringify(x.differences.slice(0, 5))}`);
+            if (x.problem !== null) bad.push(`crossDistribution problem: ${x.problem}`);
+            if (!(a.checked > 0) || a.agreed !== a.checked) bad.push(`anchor ${a.agreed}/${a.checked}`);
+            for (const b of bad) console.log(`::error::${b}`);
+            if (bad.length > 0) process.exit(1);
+            console.log(`docker-gcc-13 on this runner: ${x.agreed}/${x.compared} cells agree with the apt gcc-13; anchor ${a.agreed}/${a.checked}`);
           '

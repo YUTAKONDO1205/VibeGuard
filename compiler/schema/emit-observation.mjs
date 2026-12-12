@@ -12,10 +12,16 @@
 // its validator". That was true and it was the honest hole: a form nobody can
 // write is a form nobody has tested against a writer. validate-observation.mjs
 // had exactly one caller — its own test file. This is the writer. It does not
-// invent a consumer for the records (there is no Beyond-side component in this
-// tree, and building a fake one would be worse than the hole), but it closes the
-// half that can be closed: there is now an implementation that produces the
-// form, and the validator accepts what it produces.
+// invent a consumer for the records (building a fake one would be worse than
+// the hole), but it closes the half that can be closed: there is now an
+// implementation that produces the form, and the validator accepts what it
+// produces.
+//
+// 2026-12-11: a Beyond-side component now exists (beyond/, at the repository
+// root). It is still not a consumer of THIS form. It reads the driver's records
+// and the PropertyObserver's log directly and writes its own document
+// (beyond/schema/unified.schema.json). So the sentence above stays true for
+// observation records, and the gap it names is still open.
 //
 // THE ONE RULE THIS FILE IS FOR
 //

@@ -249,9 +249,13 @@ there is no call for it to see in either function.
 
 ## 6. What this does not measure
 
-- **`I` is not the Beyond integrated system.** No `beyond/` directory exists in
-  this repository. `I` is the union of the five components that do exist, and it
-  is labelled that way in the output.
+- **`I` is not the Beyond integrated system.** `I` is the union of the five
+  components, and it is labelled that way in the output. When this lane was
+  run, no `beyond/` directory existed. Since 2026-12-11 one does, and it is
+  measured as arm ⑨ of the comparison lane (`../comparison`), not as a
+  configuration here. It reads the same observer log as one of these
+  components and adds the build, package and deployment layers. An ablation
+  run that removed one of those layers has not been done.
 - **`E`'s recall is close to tautological.** E and the ground-truth oracle ask
   nearly the same question one layer apart — is the effect still in the subject
   at the end. 1.000 is not evidence that an artefact check is the best detector.

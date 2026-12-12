@@ -1,4 +1,9 @@
-// Every test directory under compiler/ is named in .github/workflows/ci.yml.
+// Every test directory under compiler/ and beyond/ is named in
+// .github/workflows/ci.yml.
+//
+// beyond/ was added on 2026-12-11. Like compiler/ it is a tree of node:test
+// suites that no workspace's `npm test` reaches, so it has the same failure
+// mode and is scanned the same way.
 //
 // WHY
 //
@@ -86,8 +91,8 @@ function pyTests(root, out = []) {
 
 describe('CI runs every suite this tree has', () => {
   const yml = readFileSync(CI, 'utf8');
-  const dirs = suiteDirs(join(REPO, 'compiler'));
-  const pys = pyTests(join(REPO, 'compiler'));
+  const dirs = [...suiteDirs(join(REPO, 'compiler')), ...suiteDirs(join(REPO, 'beyond'))];
+  const pys = [...pyTests(join(REPO, 'compiler')), ...pyTests(join(REPO, 'beyond'))];
 
   it('names every Python test file by name, since Python is run by filename here', () => {
     expect(pys.length).toBeGreaterThan(0);
@@ -121,6 +126,7 @@ describe('CI runs every suite this tree has', () => {
   it('found some suites, so this file is not asserting over an empty set', () => {
     expect(dirs.length).toBeGreaterThan(10);
     expect(dirs).toContain('compiler/eval/oracle-agreement/test');
+    expect(dirs).toContain('beyond/test');
   });
 
   it('names every one of them, from a step that actually runs tests', () => {

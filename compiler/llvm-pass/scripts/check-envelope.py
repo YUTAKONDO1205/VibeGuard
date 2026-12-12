@@ -25,7 +25,11 @@ What is asserted, and why it is an expectation rather than a transcription:
 
   * The LTO axis. A pre-link LTO compile still runs an optimisation pipeline, so
     it must be observable. A cell that is declared broken must actually break,
-    and a cell that is not declared broken must not.
+    and a cell that is not declared broken must not. Since 2026-12-11 no LTO
+    cell is declared broken: the ThinLTO backend at -O0, which invokes no
+    extension point, is read from pass-instrumentation callbacks, and each of
+    its readings is checked against the thin-prelink -O0 reading of the same
+    bitcode.
 
   * The target axis. Nothing is asserted about the verdict. Whether a security
     property survives differently on another target is what the axis exists to
@@ -272,6 +276,54 @@ def main():
                     problems.append("%s %s %s: a link-stage cell reported module %r; "
                                     "that is a pre-link reading under a backend label" %
                                     (subj, opt, lto, mid))
+
+    # --- the ThinLTO backend at -O0 -------------------------------------------
+    # Written 2026-12-11, before the first reading of these three cells existed;
+    # until then they were declared broken, because that pipeline invokes no
+    # extension point. The observer now reads it from pass-instrumentation
+    # callbacks (IrCheckpoints.cpp, recordPreOptAtFirstPass), which is a new way
+    # to stand in a pipeline, so what it reads there is checked against a stage
+    # it did not take the reading from.
+    #
+    # On LLVM 18 the ThinLTO backend at -O0 runs VerifierPass,
+    # WholeProgramDevirtPass, LowerTypeTestsPass twice,
+    # EliminateAvailableExternallyPass and GlobalDCEPass, and nothing that edits a
+    # function body. At -O0 the thin link imports nothing. So:
+    #
+    #   * the backend's first checkpoint must read the effect count that the
+    #     thin-prelink -O0 compile's last checkpoint left in the same bitcode. A
+    #     reading of the wrong module, or of the right module at the wrong
+    #     moment, breaks this;
+    #   * its last checkpoint must read that count again, since no pass in that
+    #     backend can change it;
+    #   * and the two cells must therefore agree on the state.
+    #
+    # These are expectations about the pipeline, not about the property: whether
+    # the effect is there is whatever the prelink cell measured.
+    for subj in ("erasure", "authz-folded", "ndebug-guard"):
+        be = find(subj, "-O0", lto="thin-backend")
+        pl = find(subj, "-O0", lto="thin-prelink")
+        if be is None or pl is None or meas(be) in BROKEN or meas(pl) in BROKEN:
+            continue   # a missing or broken cell is already reported above
+        bse, pse = be.get("subjectEffect") or {}, pl.get("subjectEffect") or {}
+        if bse.get("preOpt") != pse.get("postOpt"):
+            problems.append("%s -O0 thin-backend: the backend's first checkpoint "
+                            "read %r effect site(s), and the thin-prelink -O0 "
+                            "compile left %r in the bitcode it links; at -O0 the "
+                            "thin link imports nothing, so these are the same "
+                            "module and the observer read some other one, or "
+                            "read it at some other moment" %
+                            (subj, bse.get("preOpt"), pse.get("postOpt")))
+        if bse.get("postOpt") != bse.get("preOpt"):
+            problems.append("%s -O0 thin-backend: the effect count moved %r -> %r "
+                            "inside a backend pipeline with no pass that edits a "
+                            "function body" %
+                            (subj, bse.get("preOpt"), bse.get("postOpt")))
+        if be["state"] != pl["state"]:
+            problems.append("%s -O0: thin-backend reads %s and thin-prelink reads %s; "
+                            "the -O0 backend cannot change the effect, so the two "
+                            "readings of one bitcode module must agree" %
+                            (subj, be["state"], pl["state"]))
 
     # --- the target axis, and the confound that would spoil it ---------------
     # A cross-target cell is only worth reading next to a native cell that

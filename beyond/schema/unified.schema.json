@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "beyond-unified-v0",
+  "title": "Beyond unified findings",
+  "description": "One document per observed build: each layer's answer as records carrying the same eleven fields, and one verdict. Written by beyond/lib/unify.mjs and validated with compiler/driver/lib/jsonschema.mjs, whose keyword subset this file keeps to. Property states are the six of compiler/schema/interfaces.md section 3, not extended; verdict states are the verdictState of compiler/schema/observation.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["unifiedVersion", "verdict", "observations", "findings"],
+  "properties": {
+    "unifiedVersion": { "const": "beyond-unified-v0" },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "exitCode", "layers", "unobserved"],
+      "properties": {
+        "state": { "$ref": "#/definitions/verdictState" },
+        "exitCode": { "enum": [0, 2, 3, 4] },
+        "layers": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/verdictState" }
+        },
+        "unobserved": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "observations": { "type": "array", "items": { "$ref": "#/definitions/observation" } },
+    "findings": { "type": "array", "items": { "$ref": "#/definitions/finding" } }
+  },
+  "definitions": {
+    "verdictState": { "enum": ["VERIFIED_CLEAN", "FINDINGS_PRESENT", "VERIFICATION_INCOMPLETE", "EVIDENCE_MISMATCH"] },
+    "propertyState": { "enum": ["PRESENT", "ABSENT", "LOST", "REINTRODUCED", "NOT_APPLICABLE", "NOT_OBSERVED"] },
+    "layer": { "enum": ["compile", "build", "package", "deploy"] },
+    "observation": {
+      "description": "All eleven section-18 fields are required; a field that does not apply is null, never omitted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layer", "propertyId", "propertyState", "delta", "sourceAnchor", "artifactLocation", "causeStage", "toolIdentity", "evidenceDigest", "coverage", "confidence", "explanationState"],
+      "properties": {
+        "layer": { "$ref": "#/definitions/layer" },
+        "propertyId": { "type": "string", "pattern": "^[a-z][a-z0-9.-]*$" },
+        "propertyState": { "$ref": "#/definitions/propertyState" },
+        "delta": { "type": ["object", "null"] },
+        "sourceAnchor": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["file", "function"],
+          "properties": {
+            "file": { "type": ["string", "null"] },
+            "function": { "type": ["string", "null"] }
+          }
+        },
+        "artifactLocation": { "type": ["string", "null"], "pattern": "^[^/]" },
+        "causeStage": { "enum": ["compile", "lto-backend", "link", "build", "post-build", "package", "deploy", null] },
+        "toolIdentity": { "type": ["object", "null"] },
+        "evidenceDigest": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "coverage": { "type": ["object", "null"] },
+        "confidence": { "enum": ["measured-with-control", "measured", "measured-incomplete", "not-measured"] },
+        "explanationState": { "enum": ["EXPLAINED", "EXPLAINED_INCOMPLETE", "CHANGED_AFTER_BUILD", "UNEXPLAINED", "MISMATCHED", "NOT_OBSERVED", "NOT_APPLICABLE"] }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "severity", "layer", "title", "detail", "artifact"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^BEYOND-(CMP|BLD|PKG|DEP)-[0-9]{3}$" },
+        "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+        "layer": { "$ref": "#/definitions/layer" },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "artifact": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

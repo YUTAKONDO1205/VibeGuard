@@ -12,17 +12,23 @@
 //
 // EXPECT IS REQUIRED WHEN ANYTHING IS FORBIDDEN. A policy that forbids byte
 // sequences and names no sequence that must be present gets exit 3, not exit 0.
-// `artifact.expectStrings` is not in the schema today; it is accepted here from
-// the policy file and from `--expect`, and the shape is reported rather than
-// added to the schema, which is what interfaces.md asks a component to do when
-// it needs a key the schema does not have.
+// `artifact.expectStrings` is accepted here from the policy file and from
+// `--expect`.
 //
-// THREE MORE KEYS THE SCHEMA DOES NOT HAVE (2026-12-07), on the same terms:
+// THREE MORE KEYS, decided by ./lib/configured.mjs:
 //   artifact.stackProtector  { controls: [fn], subjects: [fn] }
 //   artifact.sanitizers      { require: [name], forbid: [name], controls: [fn], subjects: [fn] }
 //   artifact.toolchain       { machine, elfClass, byteOrder, lto: "present"|"absent", allowedLinkers }
-// They are decided by ./lib/configured.mjs and each is shape-checked below
-// with exit 4, because a string where a list belongs iterates per character.
+// Until 2026-12-11 none of the four was in policy.schema.json: this file
+// reported their shape instead, as interfaces.md asks of a component that needs
+// a key the schema does not have, and the driver -- which validates a policy
+// against the schema before anything else -- refused every policy that used
+// one with exit 4. They were added to the schema that day by user instruction
+// (properties.json interfaceExtensionsRequested.policyArtifactKeys keeps the
+// request beside the grant), with exactly the shapes checked below. The checks
+// here stay: this reader is run on policy files directly, without the driver's
+// validation in front of it, and a string where a list belongs iterates per
+// character.
 // `link.allowedLinkers` -- which IS in the schema, and which the link wrapper
 // already enforces at the link step -- is compared with the image only when
 // the policy also carries `artifact.toolchain`. Reading it unasked would turn
@@ -88,6 +94,21 @@ const isStringList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'str
  * character, and a control named "v" is a control that can never be found.
  */
 function shapeError(art, link) {
+  // A misspelt key (`subject` for `subjects`) must not be ignored: an ignored
+  // subject is a function nobody checked, and the run would read as if it had
+  // been. policy.schema.json refuses the same keys; the link wrapper refuses an
+  // unknown link key for the same reason.
+  const KNOWN = {
+    stackProtector: ['controls', 'subjects'],
+    sanitizers: ['require', 'forbid', 'controls', 'subjects'],
+    toolchain: ['machine', 'elfClass', 'byteOrder', 'lto', 'allowedLinkers'],
+  };
+  for (const [key, allowed] of Object.entries(KNOWN)) {
+    const v = art[key];
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) continue;
+    const extra = Object.keys(v).filter((k) => !allowed.includes(k));
+    if (extra.length) return `artifact.${key}.${extra[0]} is not a key this reader knows (${allowed.join(', ')}); refusing rather than ignoring it`;
+  }
   const sp = art.stackProtector;
   if (sp !== undefined) {
     if (sp === null || typeof sp !== 'object' || Array.isArray(sp)) return 'artifact.stackProtector must be an object';
@@ -197,8 +218,10 @@ function main(argv) {
     // scan reports CLEAN and the process exits 0 -- on precisely the artefact
     // the control existed to catch. That is the silent exit 0 this component was
     // written to make impossible, arriving through the one key it cannot afford
-    // to leave unshaped. policy.schema.json does not carry `expectStrings`, so
-    // there is no upstream validator to fall back on; this is the check.
+    // to leave unshaped. policy.schema.json carries `expectStrings` since
+    // 2026-12-11, but this reader is run on policy files without the driver's
+    // validation in front of it, so there is no upstream validator to fall back
+    // on; this is the check.
     if (art.expectStrings !== undefined && !Array.isArray(art.expectStrings)) {
       process.stderr.write('artefact-require: artifact.expectStrings must be an array. ' +
         'A scalar string would spread into one control per character, and a scan whose ' +

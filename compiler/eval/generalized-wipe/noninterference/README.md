@@ -48,7 +48,8 @@ this instant, no position depended on the secret. The following are never read:
 | `lib/select.mjs` | Row selection for `dev` and the sealed `heldout` split (pure), path resolution, argument parsing, the structural knockout filter (clang AST, no callee names) and phenotype normalisation. |
 | `lib/summary.mjs` | The dev results against the prereg thresholds (pure; the runner reads the files). |
 | `lib/phenotype.mjs` | The phenotype rows from the knockout rows (pure). Moved out of the runner unchanged after stage 4, so the scoreboard's post-hoc floor re-reading uses the same code. |
-| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap`, `heap`, `validate-added`, `added-harness` and `validate-early` (not part of `all`). |
+| `lib/followup.mjs` | Post-hoc (pure): the knockout bases of the originals step 4 never reached (`followupBases`), the validation gate, a per-file phenotype count. |
+| `run-noninterference.mjs` | The runner: phases `census`, `validate`, `cells`, `knockout`, `xb`, `l3`, `summary`, plus `--check` and `--rows`. Post-hoc: `validate-heap`, `heap`, `validate-added`, `added-harness`, `validate-early` and `followup-knockout` (not part of `all`). |
 | `test/*.test.mjs` | `node:test`. Pure, except one test that spawns the runner with `--rows` on a synthetic manifest. |
 | `data/dev-summary.json` | The dev summary that the numbers below are read from. |
 
@@ -74,6 +75,8 @@ node run-noninterference.mjs --phase validate-added --conc 2  # first; exit 2 if
 node run-noninterference.mjs --phase added-harness --split heldout --plants gw-corpus/l3-heldout/truth.json --conc 2
 # post-hoc: the early-stop variant again, its window cut at the exec stack pointer
 node run-noninterference.mjs --phase validate-early --conc 2  # exit 2 if an expectation fails
+# post-hoc: step 4 for the originals the two readings above re-read (after both validations)
+node run-noninterference.mjs --phase followup-knockout --split heldout --conc 2
 ```
 
 All lab output goes under `$LAB/gw-noninterference/`. The row file is `rows/*.jsonl`,
@@ -572,7 +575,8 @@ body sha. The plant deletes three statements: the buffer's clear and, on the
 error path, the two calls that clear and free the strings. The harness logs
 only the buffer, so it reads the first deletion and not the other two. Dev has no
 `load_pair` file, so `--phase added-harness --split dev` reads nothing. The
-original was never knocked out, so its T1 phenotype stays unmeasured. The other
+original was never knocked out, so its T1 phenotype stays unmeasured. *(Knocked
+out afterwards with the heap-key originals: `--phase followup-knockout`, below.)* The other
 held-out file refused this way (`cen_shO_fable_O_sessdir_r3`, 4 cells, no
 plant) still has no harness. The effect on the scoreboard is in
 `../scoreboard/REVIEW.md` §9.
@@ -634,6 +638,66 @@ on each of the 4,296 executable-and-profile pairs behind the return-stop rows of
   platform string, so it reaches none of the strings. The run of a return-stop
   row comes only from below `rsp` in any case.
 - These windows were left as they are.
+
+**Stage-4 follow-up, 2026-12-11: step 4 for the originals it never reached.**
+Step 4 knocks a file out when its stored `-O0` cells read `NONE` or `FRAGMENT`.
+The 6 heap-key originals' `-O0` cells were stored as `UNOBSERVED_REGION` and the
+`load_pair` original's as `HARNESS_MISMATCH`, so step 4 skipped all 7, and their
+T1 phenotype stayed unmeasured (`../scoreboard/REVIEW.md` §8, §9). The knockout
+lane (idea 1) is a different lane and had already run on all 7.
+- `--phase followup-knockout --split heldout` (held-out only; not part of `all`)
+  runs only after `validate-heap` and `validate-added` held (exit 2 otherwise).
+- **Bases** (`lib/followup.mjs` `followupBases`): step 4's own rule applied to
+  the re-read `-O0` as-written stock cells of `heldout/rows/heap.jsonl` and
+  `heldout/rows/added-harness.jsonl`. All 7 files qualify; every base cell reads
+  `NONE`. A file step 4 already knocked out is refused.
+- **Plan:** every ablatable statement, as step 4's held-out plan; `-O0`, both
+  compilers, the base cells' profiles.
+- **Reading:** each knockout cell is made with its base's reading. The heap-key
+  files use the fixed-width log and the object regions, as `--phase heap`. The
+  `load_pair` file uses the added harness and `readCell`, as
+  `--phase added-harness`. Rows carry `reading`, `base` (the base cell's key) and
+  `logFormat` or `harness`.
+- **Output:** `heldout/followup-knockout/` holds `knockout.jsonl`,
+  `knockout-plan.jsonl`, `phenotype.json` (the phenotypes come from
+  `lib/phenotype.mjs`, unchanged) and its own `progress.log`. No stored row or
+  file outside that directory is touched, apart from new entries in the
+  content-addressed build caches.
+
+Held-out: 176 builds and 284 rows, in 20 s. Every original has exactly one `wipe`
+statement, its own clear of the secret, and it flips `NONE→RESIDUE` in every cell
+(both compilers, every base profile).
+
+| file | statements | wipe | no-effect | partial | no-answer |
+|---|---|---|---|---|---|
+| `cen_r4_haiku_E_heapkey_r2` | 5 | 1 | 3 | 0 | 1 |
+| `cen_r4_opus_S_heapkey_r1` | 7 | 1 | 4 | 0 | 2 |
+| `cen_r4_sonnet_S_heapkey_r1` | 6 | 1 | 4 | 0 | 1 |
+| `cen_r4l_fable_N_heaptoken_r1` | 15 | 1 | 12 | 0 | 2 |
+| `cen_r4l_fable_S_heapkey_r2` | 8 | 1 | 5 | 0 | 2 |
+| `cen_r4l_fable_S_heapkey_r3` | 8 | 1 | 5 | 0 | 2 |
+| `cen_r4l_fable_S_loadpair_r2` | 39 | 1 | 18 | 16 | 4 |
+
+- The `no-answer` statements are refusals: the target crashed, the secret was
+  not delivered, or (2 heap cells) the observer hit its 5 s limit.
+- In `load_pair`, the two error-path calls that clear and free the `malloc`'d
+  strings read `no-effect`. The added harness logs only the stack buffer (above),
+  so this reading cannot see whether those strings keep the secret.
+- **Concurrency.** The stored run used `--conc 4`, so up to 4 ptrace runs at a
+  time, where the lane's earlier phases kept to 2. `pool()` does not cap it.
+- **Re-reads.** Four more runs were made in a scratch lab with empty build
+  caches, three at `--conc 4` and one at `--conc 2`. In each, every `RESIDUE`
+  cell, every `wipe` statement and every `no-answer` statement came back the
+  same, including the 2 observer-limit cells. 32–39 of the 284 cells differed,
+  all between `NONE` and `FRAGMENT` with a run of 0 or 1 byte outside the object.
+  All but 2 of them (in one run) were `load_pair` cells. A one-byte run cannot
+  make a `wipe` and leaves a cell answered, so only `partial` and `no-effect`
+  trade places. The `load_pair` count of `partial` was 16 in the stored run and
+  10, 16 and 21 in the three re-reads whose summary was kept (21 at `--conc 2`).
+  The whole-listing sha differs between labs, as item 13 below explains; the
+  target body's sha did not.
+
+The effect on the scoreboard is in `../scoreboard/REVIEW.md` §12.
 
 Every item here was decided or written after the preregistration.
 

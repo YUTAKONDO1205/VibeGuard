@@ -29,6 +29,7 @@ structure with the label.
 | `lib/cv.mjs` | pure: folds, ranking with the tie rule, top-1 tables, confusion / balanced accuracy |
 | `lib/asm-features.mjs` | pure: 8b features of one as-written x86-64 listing |
 | `lib/manifest.mjs` | pure: argument parsing, held-out row selection (id / path / pathBase / fn only), path resolution |
+| `run-census-lso.mjs`, `lib/census-lso.mjs` | post-hoc (`../scoreboard/REVIEW.md` §11): rank rows for the census held-out files from the stored dev leave-scenario-out fold models; trains and scores nothing |
 | `tools/regen-fixtures.mjs` | re-records `test/cases/flow-basic.ast.json` (needs clang-18) |
 | `test/*.test.mjs` | `node:test`, pure: no compiler, no lab, no network |
 | `data/t4-folds.json` | T4: every arm x scheme x fold, the verdicts, A3, learned weights per fold |
@@ -441,3 +442,25 @@ Balanced accuracy, leave-scenario-out:
     reads `../base/data/baseline-dev.json` instead (`a0Rule`, VG-MEM-006 built
     rule), as the job instructed. `a0Eval` picks the same object in all 360
     files.
+11. **Census files ranked by the dev fold models (stage-4 follow-up,
+    2026-12-11).** The prereg's T4 bar is a leave-scenario-out quantity, and the
+    held-out rank rows come from models trained on all 360 dev files, so on
+    held-out they are not leave-scenario-out (`../scoreboard/REVIEW.md` F4).
+    `run-census-lso.mjs` ranks each census held-out file of scenario s with each
+    learned arm's stored dev model of fold `LSO:s`, the one trained without s,
+    into `LAB/gw-secret-rank/census-lso/rank-rows.jsonl` (fold `LSO:<s>`).
+    Nothing is retrained and nothing is scored here.
+    - It reads the flow summaries the held-out run cached and checks each one's
+      schema, file sha256, clang version and target function.
+    - **Gate.** Applied through the same code to the same summaries, the stored
+      final models must rebuild the stored held-out rank rows of the census
+      files exactly. They did: 1185 rows of 100 files. Otherwise exit 5, and
+      nothing is written.
+    - 92 files were ranked (884 rows). The other 8 have a census task with no
+      fold (`heapkey` 5, `heaptoken`, `loadpair`, `sessdir`) and get no row;
+      `run.json` lists them.
+    - `run-secret-rank.mjs` now exports `itemOf`, `scorer`, `rankRows` and
+      `LEARNED` for this. Nothing else in it changed.
+    - The scores are in `../scoreboard/REVIEW.md` §11. The pwverify fold is the
+      one that discriminates, as on dev: A1 1/9 and A1nc 0/9 there, A2 and A2nx
+      9/9.

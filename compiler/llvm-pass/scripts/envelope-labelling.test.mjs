@@ -100,6 +100,7 @@ function buildEnvelope(cells) {
       opt: c.opt ?? '-O2', ndebug: c.ndebug ?? '0', lto: c.lto ?? 'none',
       target: c.target ?? 'host', freestanding: c.freestanding ?? '0',
       stage: c.stage ?? 'compile', cc: 'clang-18', rc: String(c.rc),
+      source: c.source ?? 'target.c',
       pluginSha256: c.pluginSha256 ?? 'deadbeef',
       expectedBroken: c.expectedBroken ?? '0',
       expectedBrokenReason: c.expectedBrokenReason ?? '',
@@ -213,6 +214,63 @@ test('a link-stage cell may not report a pre-link module identifier', { skip: PY
   } finally { b.cleanup(); }
 });
 
+test('a ThinLTO backend record must name the subject\'s bitcode object', { skip: PY ? false : 'no python on PATH' }, () => {
+  // 2026-12-11: the -O0 ThinLTO backend is read now, from pass-instrumentation
+  // callbacks, and only the module that defines the subject may write. The
+  // subject's object is linked first, so a module gate that stopped working
+  // leaves the LAST backend's record behind -- main.o's. That record is well
+  // formed and its digest verifies; the module identifier is what refuses it.
+  const b = buildEnvelope([
+    { cellId: 'thin-honest', rc: 0, stage: 'link', lto: 'thin-backend', opt: '-O0',
+      record: makeRecord({ module: 'target.o' }) },
+    { cellId: 'thin-gate-broken', rc: 0, stage: 'link', lto: 'thin-backend', opt: '-O0',
+      record: makeRecord({ module: 'main.o' }) },
+    { cellId: 'thin-merged', rc: 0, stage: 'link', lto: 'thin-backend', opt: '-O0',
+      record: makeRecord({ module: 'ld-temp.o' }) },
+    { cellId: 'thin-prelink-smuggled', rc: 0, stage: 'link', lto: 'thin-backend', opt: '-O0',
+      record: makeRecord({ module: 'target.c' }) },
+  ]);
+  try {
+    assert.equal(b.status, 0, b.stderr);
+    const honest = cellOf(b.envelope, 'thin-honest');
+    assert.equal(honest.handshake.ok, true);
+    assert.equal(honest.measurement, 'OK');
+    for (const [id, mid] of [['thin-gate-broken', 'main.o'], ['thin-merged', 'ld-temp.o'],
+      ['thin-prelink-smuggled', 'target.c']]) {
+      const c = cellOf(b.envelope, id);
+      assert.equal(c.handshake.digestVerified, true, `${id}: the record itself is sound`);
+      assert.equal(c.handshake.ok, false, `${id} must not be graded`);
+      assert.equal(c.handshake.stageMismatch, mid);
+      assert.equal(c.state, 'NOT_OBSERVED');
+      assert.equal(c.measurement, 'BROKEN_MEASUREMENT');
+    }
+  } finally { b.cleanup(); }
+});
+
+test('a record left by a toolchain that exited non-zero is not graded', { skip: PY ? false : 'no python on PATH' }, () => {
+  // The -O0 ThinLTO backend's record is rewritten after every pass, so a link
+  // that dies part way leaves a well-formed record of an earlier pass. The rc
+  // decides the label, as it does for a cell that wrote nothing.
+  const b = buildEnvelope([
+    { cellId: 'died-refused', rc: 1, stage: 'link', lto: 'thin-backend', opt: '-O0',
+      record: makeRecord({ module: 'target.o' }) },
+    { cellId: 'died-broken', rc: 3, stage: 'link', lto: 'thin-backend', opt: '-O0',
+      record: makeRecord({ module: 'target.o' }) },
+  ]);
+  try {
+    assert.equal(b.status, 0, b.stderr);
+    const refused = cellOf(b.envelope, 'died-refused');
+    assert.equal(refused.handshake.digestVerified, true);
+    assert.equal(refused.handshake.ok, false);
+    assert.equal(refused.state, 'NOT_OBSERVED');
+    assert.equal(refused.measurement, 'UNSUPPORTED');
+    assert.equal(refused.controlHeld, null);
+    const broken = cellOf(b.envelope, 'died-broken');
+    assert.equal(broken.handshake.ok, false);
+    assert.equal(broken.measurement, 'BROKEN_MEASUREMENT');
+  } finally { b.cleanup(); }
+});
+
 test('an envelope with no cell manifests is exit 3, not an empty pass', { skip: PY ? false : 'no python on PATH' }, () => {
   const lab = mkdtempSync(join(tmpdir(), 'irck-env-empty-'));
   try {
@@ -318,4 +376,69 @@ test('a cross-target cell with no native twin is refused', { skip: PY ? false : 
   ]));
   assert.equal(lonely.status, 2);
   assert.match(lonely.stderr, /would cross a second axis/);
+});
+
+// --- the ThinLTO backend at -O0 (2026-12-11) --------------------------------
+
+/** A thin-backend -O0 cell and the thin-prelink -O0 cell of the same subject. */
+function thinPair(subject, backend, prelink) {
+  const be = gradedCell({
+    cellId: `${subject}+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0`, subject,
+    config: { opt: '-O0', lto: 'thin-backend' },
+    handshake: { moduleId: 'target.o', stage: 'link' },
+    state: backend.state, firstZeroPass: null, findings: [],
+  });
+  be.subjectEffect = { preOpt: backend.pre, postOpt: backend.post, unitPresentPostOpt: true };
+  const pl = gradedCell({
+    cellId: `${subject}+opt=O0+ndebug=0+lto=thin-prelink+target=host+free=0`, subject,
+    config: { opt: '-O0', lto: 'thin-prelink' },
+    state: prelink.state, firstZeroPass: null, findings: [],
+  });
+  pl.subjectEffect = { preOpt: prelink.pre, postOpt: prelink.post, unitPresentPostOpt: true };
+  return [be, pl];
+}
+
+const FIRST_CHECKPOINT = /-O0 thin-backend: the backend's first checkpoint read/;
+const MOVED = /-O0 thin-backend: the effect count moved .* inside a backend pipeline/;
+const STATES_SPLIT = /-O0: thin-backend reads \S+ and thin-prelink reads/;
+
+test('the -O0 backend reading must agree with the -O0 prelink of the same bitcode', { skip: PY ? false : 'no python on PATH' }, () => {
+  const agree = runCheck(envelopeOf(thinPair('erasure',
+    { pre: 1, post: 1, state: 'PRESENT' }, { pre: 1, post: 1, state: 'PRESENT' })));
+  for (const rx of [FIRST_CHECKPOINT, MOVED, STATES_SPLIT]) {
+    assert.doesNotMatch(agree.stderr, rx, 'an agreeing pair must not fire the rule');
+  }
+
+  // A reading of some other module, or of the right one at the wrong moment:
+  // the backend's first checkpoint does not see what the prelink wrote.
+  const elsewhere = runCheck(envelopeOf(thinPair('erasure',
+    { pre: 0, post: 0, state: 'ABSENT' }, { pre: 1, post: 1, state: 'PRESENT' })));
+  assert.equal(elsewhere.status, 2);
+  assert.match(elsewhere.stderr, FIRST_CHECKPOINT);
+  assert.match(elsewhere.stderr, STATES_SPLIT);
+
+  // A count that moves inside a backend whose passes cannot edit a body.
+  const moved = runCheck(envelopeOf(thinPair('authz-folded',
+    { pre: 1, post: 0, state: 'LOST' }, { pre: 1, post: 1, state: 'PRESENT' })));
+  assert.equal(moved.status, 2);
+  assert.match(moved.stderr, MOVED);
+  assert.doesNotMatch(moved.stderr, FIRST_CHECKPOINT);
+});
+
+test('a -O0 thin-backend cell that observed nothing is a disagreement, not a declared gap', { skip: PY ? false : 'no python on PATH' }, () => {
+  // What removing the observer's instrumentation fallback produces: the link
+  // succeeds and no record is written. Until 2026-12-11 that was the declared
+  // outcome; the declaration is gone, so it is refused.
+  const id = 'erasure+opt=O0+ndebug=0+lto=thin-backend+target=host+free=0';
+  const c = gradedCell({ cellId: id, config: { opt: '-O0', lto: 'thin-backend' },
+    handshake: { ok: false, recordWritten: false, moduleId: null, stage: 'link' },
+    state: 'NOT_OBSERVED', firstZeroPass: null, findings: [],
+    reason: `observe-config.sh: ${id}: the link succeeded and no record was written` });
+  c.measurement = 'BROKEN_MEASUREMENT';
+  c.controlHeld = null;          // gradedCell's `?? true` would keep a null out
+  c.completesTheCheck = false;
+  c.subjectEffect = null;
+  const r = runCheck(envelopeOf([c]));
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, new RegExp(`${id.replace(/[+]/g, '\\+')}: BROKEN_MEASUREMENT -- `));
 });

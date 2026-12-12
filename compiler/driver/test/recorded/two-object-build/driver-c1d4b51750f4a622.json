@@ -1,0 +1,180 @@
+{
+  "build": {
+    "artifacts": [
+      {
+        "bytes": 1096,
+        "path": "target.o",
+        "sha256": "6fbd98d3832fbd04c8e7da5c43b305405a8c814dd96d6234acd3791c7983e30a"
+      }
+    ],
+    "observation": null,
+    "shipping": {
+      "attempted": true,
+      "exitCode": 0,
+      "signal": null,
+      "spawnError": null
+    }
+  },
+  "checks": {
+    "flags": {
+      "required": [],
+      "forbidden": [],
+      "optLevel": {
+        "configured": false,
+        "effective": "-O2",
+        "allowed": [],
+        "fromEnvironment": false
+      },
+      "environmentOverride": {
+        "present": false,
+        "recoverable": true,
+        "prepended": [],
+        "appended": []
+      }
+    },
+    "pluginIntegrity": {
+      "complete": true,
+      "findingCount": 0,
+      "malformedFindings": 0,
+      "pipelineAvailable": true,
+      "pipelineConstrained": false,
+      "pipelineLength": 29
+    },
+    "properties": {
+      "catalogue": {
+        "path": "schema/properties.json",
+        "schemaVersion": "properties-v0",
+        "sha256": "bda42f4aaefdc2d1539390d2ff019511e76615c8e68fea0fd2c35e6a6d342a88",
+        "entryCount": 24,
+        "status": "loaded"
+      },
+      "claim": "the policy declares no properties[]; no security property was requested, checked, or claimed to hold",
+      "complete": true,
+      "configured": false,
+      "counts": {
+        "checked": 0,
+        "inputs": 0,
+        "skipped": 0
+      },
+      "entries": [],
+      "requested": 0,
+      "unanswerable": 0,
+      "usable": 0,
+      "verdict": "not-configured"
+    },
+    "responseFiles": {
+      "expanded": 0,
+      "unresolved": 0
+    },
+    "toolchainPin": {
+      "compilerReconciliation": "in-pin",
+      "compilerInPinSet": true,
+      "mismatchCount": 0,
+      "mismatches": [],
+      "status": "match",
+      "unobserved": [],
+      "unobservedCount": 0,
+      "versions": [
+        {
+          "name": "clang-18",
+          "pinned": null,
+          "observed": null,
+          "method": "not-pinned",
+          "verdict": "not-pinned"
+        },
+        {
+          "name": "clang++-18",
+          "pinned": null,
+          "observed": null,
+          "method": "not-pinned",
+          "verdict": "not-pinned"
+        }
+      ]
+    }
+  },
+  "component": "driver",
+  "context": {
+    "generatedAt": "2023-11-14T22:13:20.000Z",
+    "timeSource": "SOURCE_DATE_EPOCH",
+    "sourceDateEpoch": 1700000000,
+    "sourceDateEpochFrom": "policy",
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v18.19.1",
+      "cpus": 12
+    },
+    "timings": {
+      "shippingMs": 45
+    }
+  },
+  "driver": "vgcc",
+  "exitCode": 0,
+  "exitReason": "clean",
+  "findings": [],
+  "invocation": {
+    "action": "compile",
+    "argv": [
+      "-O2",
+      "-c",
+      "target.c",
+      "-o",
+      "target.o"
+    ],
+    "cwd": ".",
+    "driver": "vgcc",
+    "linkInputs": [],
+    "optLevels": [
+      "-O2"
+    ],
+    "output": "target.o",
+    "plugins": {
+      "frontend": [],
+      "legacyLoad": [],
+      "pass": []
+    },
+    "responseFilesExpanded": 0,
+    "sources": [
+      "target.c"
+    ],
+    "unpairedXclang": 0
+  },
+  "mode": "c",
+  "policy": {
+    "policyVersion": "policy-v0",
+    "failOn": "high",
+    "sha256": "90e1747c6e037918fb9b854ca00e44f8235e99aef105df97f096da1dab54daa7",
+    "path": ".vgpolicy.json",
+    "failOnIncomplete": false,
+    "requireDigestMatch": true
+  },
+  "recordVersion": "compiler-evidence-v0",
+  "toolchain": {
+    "clang": "18.1.3",
+    "compiler": {
+      "inPinSet": true,
+      "invokedAs": "clang-18",
+      "located": true,
+      "overriddenByFlag": false,
+      "pinnedAs": "clang-18",
+      "reconciliation": "in-pin",
+      "resolvedFrom": "pin"
+    },
+    "digest": "92ca250b0faf9c7039effde0a612426192ffb07603fb1151fafa92621cdf94e1",
+    "packages": [
+      {
+        "name": "clang-18",
+        "version": null,
+        "sha256": "8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45"
+      },
+      {
+        "name": "clang++-18",
+        "version": null,
+        "sha256": "8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45"
+      }
+    ],
+    "pinConfigured": true,
+    "pinStatus": "match"
+  },
+  "evidenceDigest": "c1d4b51750f4a622a31d265d3665f29f5216698cb99badd461ac4b5ee4e460d7"
+}

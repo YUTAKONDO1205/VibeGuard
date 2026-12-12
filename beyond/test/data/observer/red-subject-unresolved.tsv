@@ -1,0 +1,8 @@
+HANDSHAKE	obs-log-v1	target.c	handle_requestX	wipe_kept	llvm.memset,memset,explicit_bzero,bzero,__memset_chk	standard	0
+SUBJECTRES	1	target.c	subject	handle_requestX	not-in-module
+SUBJECTRES	1	target.c	control	wipe_kept	resolved
+UNIT	1	Annotation2MetadataPass	wipe_kept	wipe_kept	BORN
+EV	1	before	Annotation2MetadataPass	module	wipe_kept	wipe_kept	control	1	PRESENT	1
+SUMMARY	wipe_kept	wipe_kept	control	0	-	-	-	-	-1	PRESENT	1	0	0	0	LIVE	-	-	1
+HIST	wipe_kept	0	1	before	Annotation2MetadataPass	1	PRESENT
+STATS	650	1	1	1	0	standard

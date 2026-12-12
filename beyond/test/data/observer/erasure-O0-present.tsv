@@ -1,0 +1,12 @@
+HANDSHAKE	obs-log-v1	target.c	handle_request	wipe_kept	llvm.memset,memset,explicit_bzero,bzero,__memset_chk	standard	0
+SUBJECTRES	1	target.c	subject	handle_request	resolved
+SUBJECTRES	1	target.c	control	wipe_kept	resolved
+UNIT	1	AlwaysInlinerPass	handle_request	handle_request	BORN
+UNIT	1	AlwaysInlinerPass	wipe_kept	wipe_kept	BORN
+EV	1	before	AlwaysInlinerPass	module	handle_request	handle_request	subject	1	PRESENT	1
+EV	1	before	AlwaysInlinerPass	module	wipe_kept	wipe_kept	control	1	PRESENT	1
+SUMMARY	handle_request	handle_request	subject	0	-	-	-	-	-1	PRESENT	1	0	0	0	LIVE	-	-	1
+SUMMARY	wipe_kept	wipe_kept	control	0	-	-	-	-	-1	PRESENT	1	0	0	0	LIVE	-	-	1
+HIST	handle_request	0	1	before	AlwaysInlinerPass	1	PRESENT
+HIST	wipe_kept	0	1	before	AlwaysInlinerPass	1	PRESENT
+STATS	12	2	2	2	0	standard

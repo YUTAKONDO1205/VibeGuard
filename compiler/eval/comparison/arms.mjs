@@ -12,16 +12,18 @@
 // `cannotReport` is what keeps each row readable as "this is the question it
 // was built for" rather than "this is how far down it came".
 //
-// Two arms do not run here, and they do not run for different reasons. Those
-// reasons are carried in separate fields with separate codes, because
-// collapsing them into one "unavailable" is exactly the kind of vocabulary loss
-// that makes a result unreadable a month later:
+// An arm that does not run in a cell says why, and the two reasons are carried
+// in separate fields with separate codes, because collapsing them into one
+// "unavailable" is exactly the kind of vocabulary loss that makes a result
+// unreadable a month later:
 //
-//   TOOL_ABSENT     the arm is real and runnable in principle; this host does
-//                   not have it installed. Ours to fix, not a property of the
-//                   arm.
+//   TOOL_ABSENT     the arm is real and runnable; the host that ran the lane
+//                   did not have it. Ours to fix, not a property of the arm.
+//                   Arm 6 on a host without alive-tv (its `whenAbsent`).
 //   SUBJECT_ABSENT  there is no implementation to point the runner at. Nothing
-//                   to install; the thing does not exist yet.
+//                   to install; the thing does not exist yet. Arm 9 carried it
+//                   until 2026-12-11, when beyond/ was added; no arm carries
+//                   it now, and the code stays for the next one that does.
 //
 // Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
 
@@ -180,22 +182,34 @@ export const ARMS = [
     id: 6,
     key: 'alive2',
     label: 'Alive2 (translation validation)',
-    status: 'unsupported',
-    unsupportedReason: 'TOOL_ABSENT',
-    unsupportedDetail:
-      'alive-tv is not installed on this host and building it needs z3 plus an '
-      + 'LLVM build, which was not done in this session. This is a fact about '
-      + 'our machine, not about Alive2.',
-    layer: 'IR',
+    // Runnable since 2026-12-11. Until then this arm was `unsupported` with
+    // TOOL_ABSENT and a detail saying alive-tv needed "an LLVM build". That was
+    // true of Alive2's opt/clang plugins, which need an LLVM built with
+    // exceptions; the standalone alive-tv needs only RTTI, and builds against
+    // Ubuntu's llvm-20-dev (with libzstd-dev and re2c) in under a minute.
+    status: 'runnable',
+    // Emitted, with this reason, by a run that cannot find alive-tv.
+    whenAbsent: {
+      unsupportedReason: 'TOOL_ABSENT',
+      unsupportedDetail:
+        'alive-tv was not found (--alive-tv <path>, or alive-tv on PATH). This is '
+        + 'a fact about the host that ran the lane, not about Alive2.',
+    },
+    layer: 'IR (the pre/post pair arm 7 writes, the same bytes)',
     relationship: 'complementary',
     reports: [
-      '(when available) whether an optimisation was a refinement of its input -- i.e. whether the transformation was semantics-preserving in the language of the IR',
+      'for every function in the pre/post IR pair, whether the optimised function is a refinement of the unoptimised one: REFINES, DOES_NOT_REFINE, FAILED_TO_PROVE or ALIVE2_ERROR (lib/alive-tv.mjs)',
+      'when Alive2 refuses the subject or control because the SOURCE carries !tbaa (it does at -O1 and above), a second reading on a copy of pre.ll with the TBAA attachments removed (pre.tbaa-stripped.ll, kept in the cell). It is one-sided: a REFINES there carries over to the original pair, a DOES_NOT_REFINE does not and is recorded as strippedVerdict beside the unchanged ALIVE2_ERROR',
     ],
     cannotReport: [
       'whether a semantics-preserving transformation destroyed a security property. Deleting a dead store to a secret buffer is a correct optimisation; the whole problem is that it is correct',
       'attribution of a security property loss to a pass, because "security property" is not a term in its specification',
+      'MEASURED 2026-12-11 (Alive2 v20.0, LLVM 20.1.2, default options; the `alive2-stack-store-between-calls` scope record in every run repeats it): removing a store to a STACK buffer between two external calls that both receive the buffer reads REFINES, while the same removal on a GLOBAL buffer reads DOES_NOT_REFINE. Every wipe in this fixture set is on a stack buffer, so on these fixtures a REFINES is not evidence that the wipe was dead. Why Alive2 reads the stack case that way was not established here',
+      'anything about clang-18 semantics that LLVM 20 reads differently: the IR is clang-18 text, parsed by the LLVM 20 that alive-tv is built against, because Alive2 publishes no tag for LLVM 18',
+      'MEASURED 2026-12-11: a target whose parameters clang-18 marked `nocapture` (LLVM 18\'s spelling) is refused ("Unsupported attribute: nocapture"); this Alive2 reads only the `captures(...)` form. In the lane that is nullcheck mit-off at -O1..-O3, which stay VERIFICATION_INCOMPLETE. Respelling it `captures(none)` by hand made both functions read REFINES, but the lane does not respell the target: a rewrite there is not covered by the one-sided argument that makes the TBAA reading sound',
     ],
-    verdictVocab: ['UNSUPPORTED'],
+    verdictVocab: ['OUT_OF_SCOPE', 'VERIFICATION_INCOMPLETE', 'NO_PROPERTY_DECLARED', 'UNSUPPORTED'],
+    refinementVocab: ['REFINES', 'DOES_NOT_REFINE', 'FAILED_TO_PROVE', 'ALIVE2_ERROR'],
     note:
       'Explicitly NOT a competitor. The plan states the relationship as '
       + 'complementary: functional translation validation (is the transform '
@@ -252,25 +266,40 @@ export const ARMS = [
   {
     id: 9,
     key: 'beyond-integrated',
-    label: 'Beyond integrated version',
-    status: 'unsupported',
-    unsupportedReason: 'SUBJECT_ABSENT',
-    unsupportedDetail:
-      'There is no implementation to run. No `beyond/` directory exists in the '
-      + 'repository and nothing imports such a component. This is not a missing '
-      + 'installation that could be fixed by installing something -- the '
-      + 'comparison subject does not exist yet.',
-    layer: 'n/a',
-    reports: [],
-    cannotReport: [
-      'everything, at present. Any number attributed to this arm would be invented.',
+    label: 'Beyond integrated version (beyond/ over the driver)',
+    // Runnable since 2026-12-11. Until then `unsupported` / SUBJECT_ABSENT: no
+    // beyond/ directory existed, and the row was kept so that "not measured"
+    // could not turn into "not part of the comparison".
+    status: 'runnable',
+    whenAbsent: {
+      unsupportedReason: 'TOOL_ABSENT',
+      unsupportedDetail:
+        'beyond/cli/beyond.mjs, the C driver or the driver\'s make-pin tool was '
+        + 'not found under --repo, or make-pin wrote no pin. A fact about the '
+        + 'checkout or the host that ran the lane.',
+    },
+    layer: 'build, package and deployment, joined to the compile reading arm 8 wrote',
+    reports: [
+      'for each of the four artifacts the cell builds (three objects and app), whether a driver invocation whose record re-derives wrote it with these bytes: EXPLAINED, EXPLAINED_INCOMPLETE, CHANGED_AFTER_BUILD or UNEXPLAINED',
+      'whether the packaged and the deployed app are byte-identical to the explained one',
+      'one unified verdict over the compile, build, package and deploy layers, every observation in the same eleven fields (beyond/schema/unified.schema.json)',
+      'a property state only when the build, package and deploy layers are all VERIFIED_CLEAN and the driver compiled target.c with the flags arm 8 observed; otherwise VERIFICATION_INCOMPLETE',
     ],
-    verdictVocab: ['UNSUPPORTED'],
+    cannotReport: [
+      'a compile-time reading of its own. Its compile layer IS arm 8\'s observer.tsv for the cell, from a separate invocation with the same source and flags (the driver\'s shipping compile loads no observer; compiler/driver/lib/run.mjs runs its own observation separately too). Where the chain verifies, its property column repeats arm 8\'s by construction -- that is not agreement and must not be read as such',
+      'that the source the observer compiled is byte-identical to the source the driver compiled: a driver record names its sources without digesting them. Here both read the same file in the cell directory, and the flags are compared (`binding.sameCompileFlags`)',
+      'who wrote a record. A record must re-derive its digest to explain anything; that is integrity, not authenticity',
+      'anything, on this fixture set, that the matrix could use to tell it apart from arm 8: every cell is an honest build, so every build-layer answer is EXPLAINED. What the build layer can tell apart is shown by the harness controls (a post-link patch, a compile round the driver, a stale deployment, a rewritten record), not by the cells',
+      'what a host later executes: there is no runtime verification',
+    ],
+    verdictVocab: ['PRESENT', 'LOST', 'ABSENT', 'REINTRODUCED', 'NOT_OBSERVED', 'VERIFICATION_INCOMPLETE', 'NO_PROPERTY_DECLARED', 'UNSUPPORTED'],
     note:
-      'Recorded as an arm so that its absence is visible in the same table as '
-      + 'the arms that ran. Deleting the row would turn "we did not measure '
-      + 'this" into "this was not part of the comparison", which is a different '
-      + 'and false claim.',
+      'The question this arm adds is not "did the property survive" -- arm 8 '
+      + 'answers that, and this arm reads arm 8\'s answer -- but "is the '
+      + 'artifact that ships the one the answer is about". Its column in the '
+      + 'matrix is therefore expected to equal arm 8\'s wherever the chain '
+      + 'verifies, and a difference there would be a defect in the join, not '
+      + 'a finding about the property.',
   },
 ];
 

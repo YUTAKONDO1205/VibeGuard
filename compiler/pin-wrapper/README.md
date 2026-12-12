@@ -255,12 +255,18 @@ because the translation unit is the granularity, and so does this wrapper.
   through `CC`.
 - **Cost.** `WPIN_SCOPE=module` also pins initialisers (`= {0}`); the buffer
   barrier, when the pin turns it on, is not placed on a buffer that is only
-  initialised (`../schema/wipe-pin.md` §14.6). The effect on speed was not
-  measured. On size, two real builds (`../eval/repair-reach/README.md`, *A real
-  build through the wrapper*): QuickJS's `qjs` `.text` 96 bytes larger with
-  clang 18 and 96 smaller with gcc 13; `libsodium.a` 80 bytes larger with the
-  switches off and 2,380 with them on with clang 18, 191 with gcc 13. Why was
-  not read.
+  initialised (`../schema/wipe-pin.md` §14.6). On size, two real builds
+  (`../eval/repair-reach/README.md`, *A real build through the wrapper*):
+  QuickJS's `qjs` `.text` 96 bytes larger with clang 18 and 96 smaller with
+  gcc 13; `libsodium.a` 80 bytes larger with the switches off and 2,380 with
+  them on with clang 18, 191 with gcc 13. Why was not read. On time, the same
+  two builds (same README, *Build time and run time, measured 2026-12-11*):
+  this wrapper adds 44.8 ms (clang 18) and 31.8 ms (gcc 13) of CPU per call
+  in libsodium's `make`, most of it Python starting, against about 1 ms for the
+  plugin. That
+  is +34% and +24% on libsodium's `make`, and +5.1% and +3.1% on QuickJS's
+  build. QuickJS's run time does not tell the result from stock at six pairs,
+  and libsodium's could not be read with the planned measure.
 
 ## Tests
 
