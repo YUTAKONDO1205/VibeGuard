@@ -14,6 +14,129 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+No scan rule moved, so `ENGINE_VERSION` stays at `0.3.4` and a scan reports what 0.3.7
+reported. Everything below is in `compiler/`, `beyond/` and the two evidence packages.
+
+### Added
+
+- **A driver record can be checked by someone else.** `evidence-verify-driver-record`
+  (`packages/evidence-verifier`) and `compiler/evidence/verify.mjs --driver-record` read
+  the record the compiler driver writes and compare it with the files it names. The two
+  share no code; they are held to one set of test vectors. The driver does not yet write
+  the block that says which properties were read (`checks.propertyObservation`), so a
+  record made under a policy that requests a property is exit 3 in both, and only one
+  whose policy requests none can be clean.
+- **`evidence-v1` records are accepted by the independent verifier**, with their ledger
+  audited (`VG-ART-064` to `VG-ART-068`, `--declared`).
+- **`compiler/provenance/tools/verify-signature.mjs`** checks the detached signature on
+  the driver, link, evidence, measurement and wipe-pin records and on bundle manifests.
+  Until now only provenance had a command that verified it. A record of any other kind is
+  exit 3, also when its signature is good.
+- **`compiler/fallback-observer`**, a program to pass as `--vg-observer` when a policy has
+  a `fallback` block. There was only a test double before. Its README has a complete policy
+  and the answers it gives.
+- **`compiler/eval/oss`**: one translation unit from each of eleven open-source projects,
+  observed from source the reader fetches (pinned commit and sha256). Tarsnap and Crypto++
+  are the two that had not been observed.
+- **`compiler/eval/repro`**: the inputs of the ablation, the comparison, the second-vendor
+  cross-check and the negative controls are in the repository now, with a runner that builds
+  what they need, measures them and compares every verdict with a recorded one. Until now
+  three of the four could only be run on one machine. The ablation's older table for
+  component F used a verifier and bundles that are not in this repository, and it is not
+  reproduced; there is a new table for the tracked verifier.
+- **Confirming a repair on your own code**: `compiler/pin-wrapper/vgpin-confirm` decides, in
+  the object file of any C or C++ unit, whether each wipe the repair plugin repaired is
+  there: in every function it was inlined into, and with every call that leads to it. It
+  compiles the unit again with that one wipe taken out and compares the two objects, so no
+  marker or edit of the source is needed. `VG_PIN_CONFIRM=1` makes `vgpin-cc` run it in a
+  build and withhold an object that does not show every repair. Until now that question
+  could be answered only for the sources of the evaluation. On 27 files of five open-source
+  projects, with clang-18 and gcc-13, it confirmed 370 of 374 repairs, 3 are in code nothing
+  calls, and one file was stopped although its wipe is there. It needs a second build of the
+  plugin (`libWipeKnockout.so`, `libWipeKnockoutGcc.so`), pinned beside the first, and
+  compiles a unit with *n* repairs *n* + 6 times more. With `-flto`, `-S` or a link in the same
+  command it decides nothing and is exit 3. It says nothing about a wipe the plugin did not
+  repair.
+- **`evidence-verify --record-root`** names the directory a driver record's paths are read
+  from, and `intro-scan.mjs --cflag` passes one flag of the real build to the reference
+  build. A flag the detector does not know is exit 4.
+
+### Changed
+
+- **A verifier says "incomplete" where it used to say "clean".** A cell that is `UNOBSERVED`
+  or that no ledger account mentions, a state and a verdict that disagree, a property with
+  no states, an `unresolved[]` entry and a coverage shortfall are exit 3. An argument a
+  command does not know is exit 3 as well; it used to be ignored. A bundle whose
+  `manifest.json` is missing is exit 3 too, and so is an unknown value of `--fail-on` or
+  `--mode`. A file in a bundle that nothing lists is `VG-ART-086`, and a sealed manifest is
+  checked against its own digest. JSON with one name twice in an object is exit 4. A
+  pipeline that relied on exit 0 for any of these will now stop.
+- **`run-ablation.mjs` and `run-comparison.mjs` have no default path for the plugins they
+  load.** The default named one machine's build directory. A path that is missing is exit 4,
+  and a run whose own controls did not hold is exit 3. An unknown fixture, level, compiler,
+  case or option is exit 4 in both and in `run-negative-controls.mjs`; it used to select
+  nothing, and the run passed.
+- **`sign-evidence.mjs` does not sign a file reached through a symbolic link**, one that
+  is not UTF-8, or one that gives a name twice in one object. `beyond` does not read a
+  signature file as a record, and refuses a signature with no record beside it.
+- **The introduction detector no longer explains an element by the shape of its name.** It
+  compares the object with what the same compiler emits for the same source once all
+  assembler text is taken out. When that comparison cannot be made the answer is
+  Unresolved (exit 3). Code that carries the name of a data element (`_ZTV...`, a string
+  literal) is not explained by that name. One name is left open, and its README says so:
+  a function called `__cxx_global_var_init.<n>` in a program that has such initialisers.
+- **Strict mode with the clang repair plugin stops only where there may be something to
+  repair.** A memset whose fill is a constant that is not zero no longer stops a build, nor
+  does a copy of length 0, nor the C library header's own wrapper. libsodium builds and
+  passes its 101 tests with the three switches on; with them off 37 of its files stop, each
+  on a wipe the plugin would repair if asked.
+- **A fill that is not a constant is now something strict mode stops on, in both plugins**,
+  because it may be zero at run time. `WPIN_BARRIER_CALLS=1` puts a barrier after it. gcc
+  builds that passed before can stop: libstdc++'s own fill templates are such a memset, so
+  a C++ build normally needs that switch. Build the plugins and `vgpin-cc` from the same
+  tree.
+
+### Fixed
+
+- **A bundle that names a file outside itself verified clean.** A manifest listing
+  `../outside.txt` with the right digest is now refused (`VG-ART-093`) by both verifiers,
+  and `packages/evidence-bundle` refuses to write one.
+- **A `__proto__` key was left out of a record's digest**, so it could be added to a sealed
+  or signed record without a verifier noticing. The link wrapper and the introduction
+  detector had the same fault in their own copies.
+- **Three correct programs were reported as injected** (two under AddressSanitizer, one
+  under UBSan). They no longer are.
+- **Injected code named like a C++ internal symbol (`_ZTV...`) passed without a finding**
+  unless it called something outside the object. It is reported now.
+- **`fallback.profile: "auto"` could not resolve for any property a policy can name.** It
+  does for `survive.secure-wipe`, `survive.authorization-check` and
+  `survive.fail-closed-branch`. Properties with no measurement behind them are refused
+  with `fallback-property-not-measured`.
+- **gcc: a wipe written as a copy of zeroes was neither repaired nor reported** when
+  FORTIFY is off and the size is 1, 2, 4, 8 or 16 bytes. `memcpy`, `memmove`, `mempcpy` and
+  `bcopy` from a constant of zeroes are read now before the compiler takes them apart, at
+  every length, in C and C++.
+- **Wipes written as an assignment** (`ctx = (struct T){0};`, `ctx = T{};`,
+  `ctx = zero_ctx;`) are read by both plugins. `WPIN_ZERO_COPY=1` repairs them. Without it a
+  build stops on those that are the last thing done to a local object, and only counts the
+  others.
+- **clang: a repaired wipe could still be lost.** When a copy onto the same buffer followed
+  the wipe, clang shortened the repaired `memset` and dropped the rest, while the record
+  said it was repaired. The plugin puts a barrier after such a wipe.
+- **clang: a wipe in a helper that is not inlined was lost with the call.** clang kept the
+  helper, with its repaired `memset`, and deleted the calls of it from `-O2` on, because it
+  takes a function that only writes through its argument for one without other effect. The
+  record said repaired, a strict build exited 0, and the whole buffer stayed. The plugin
+  marks such a wipe so that the calls are kept. gcc was not affected. A helper that clears
+  its argument with a plain loop still loses its calls on clang 17 to 20, and only a line on
+  stderr says so.
+- **A repair could make a program call itself without end** in a unit that defines its own
+  `memset`, `memcpy` or `memmove`. The plugins leave such a wipe alone and report it.
+
+Some forms are read by neither plugin: zeroes reached through a parameter, a template or a
+function's return value, and loops over elements wider than a byte. A strict build passes and
+the wipe can be gone. Both READMEs list the forms that were found, under *Not counted*.
+
 ## [0.3.7] - 2026-12-07
 
 **The engine moves, and for the second time it is not additive — but in one direction

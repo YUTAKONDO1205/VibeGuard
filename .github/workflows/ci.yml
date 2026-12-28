@@ -510,11 +510,30 @@ jobs:
           # inputs are recorded alive-tv output and one IR snippet, and nothing
           # here runs alive-tv or clang -- the lane itself is a lab run.
           run_suite comparison            compiler/eval/comparison/test/*.test.mjs
+          # Eleven open-source units: the recipe, the recorded results and the
+          # README held against one another, and the whole runner over a one-file
+          # project with a stand-in for the compiler. No clang and no checkout;
+          # the half that needs clang-18 and the observer is in native-plugins.
+          run_suite oss                   compiler/eval/oss/test/*.test.mjs
+          # The reproduction package (compiler/eval/repro) and the lane it made
+          # runnable from tracked files: the recorded expectations, the runner's
+          # refusals and the tamper cases, without a compiler.
+          run_suite ablation              compiler/eval/ablation/test/*.test.mjs
+          run_suite repro                 compiler/eval/repro/test/*.test.mjs
           # beyond/ reads what compiler/ writes (driver records, observer logs)
           # and joins build, package and deployment observations into one
           # document. Its suite is pure over recorded records and logs; the one
           # child process it spawns is node, standing in for a build.
           run_suite beyond                beyond/test/*.test.mjs
+          # The introduction detector's controls runner (2026-12-23): which
+          # negative runs lack a paired positive, how a run is counted, and the
+          # exit codes, over synthetic rows. The compiling half is a step of
+          # native-plugins below.
+          run_suite negative-controls     compiler/eval/negative-controls/test/*.test.mjs
+          # compiler/fallback-observer (2026-12-23): the binding file, the IR and
+          # objdump readers and the observer's refusals, over recorded text. The
+          # half that loads the plugin is a step of native-plugins below.
+          run_suite fallback-observer     compiler/fallback-observer/test/*.test.mjs
 
       # Python suites that need no toolchain. Same rigour as the WipePinGcc
       # Python step further down: non-empty file, exit 0, and unittest's
@@ -532,6 +551,7 @@ jobs:
                    compiler/eval/metamorphic/test/test_run_all_projection.py \
                    compiler/pin-wrapper/test/test_vgpin_parse.py \
                    compiler/pin-wrapper/test/test_vgpin_cc.py \
+                  compiler/pin-wrapper/test/test_vgpin_confirm.py \
                    compiler/wipe-witness/test/test_witness_check.py \
                    compiler/claude-code/test/test_hook_static.py \
                    compiler/llvm-repair/test/test_check_fixture_loop.py; do
@@ -719,6 +739,45 @@ jobs:
           [ -s "$IRCK_PLUGIN" ] || { echo "::error::libIrCheckpoints.so is missing or empty, so there is nothing to link with"; exit 1; }
           run_suite llvm-pass-link compiler/llvm-pass/test-link/*.test.mjs
 
+      # Added 2026-12-23 with compiler/fallback-observer, the program a user
+      # passes as --vg-observer when a policy has a `fallback` block. The suite
+      # drives it with the plugin built above, opt-18, llc-18, clang-18,
+      # clang++-18 and objdump, and runs the compiler driver end to end with
+      # `fallback.profile: "auto"`. HERE and not in native-toolchain because
+      # that job never builds the plugin. Measured under WSL with clang-18
+      # 18.1.3; not yet seen on a runner when this step was added.
+      - name: compiler/fallback-observer/test-plugin (the real plugin, opt, llc and driver)
+        env:
+          IRCK_PLUGIN: ${{ runner.temp }}/build/llvm-pass/libIrCheckpoints.so
+        run: |
+          set -eu
+          run_suite() {
+            name=$1; shift
+            n=$#
+            for f in "$@"; do [ -e "$f" ] || { echo "::error::${name}: pattern matched no file (${f})"; exit 1; }; done
+            [ "$n" -gt 0 ] || { echo "::error::${name}: no test files"; exit 1; }
+            echo "--- ${name}: ${n} file(s)"
+            node --test "$@"
+          }
+          [ -s "$IRCK_PLUGIN" ] || { echo "::error::libIrCheckpoints.so is missing or empty, so the observer has nothing to run"; exit 1; }
+          run_suite fallback-observer-plugin compiler/fallback-observer/test-plugin/*.test.mjs
+
+      # The introduction detector over its own controls: every negative control
+      # must come back clean and every planted element must be reported, with the
+      # same compiler and flags on both sides. Exit 0 all met; 2 a false
+      # positive, a missed injection or a fixture that lost its structure; 3 a
+      # negative run with no paired positive; 5 a tool is missing. Until
+      # 2026-12-23 three of the eighteen negative controls came back wrong
+      # (AddressSanitizer twice, UBSan once) and no workflow ran them. Measured
+      # under WSL with clang-18 18.1.3 in about two minutes; not yet seen on a
+      # runner when this step was added.
+      - name: Introduction detector, negative and positive controls (clang-18)
+        env:
+          INTRO_LAB_DIR: ${{ runner.temp }}/introduction
+        run: |
+          set -eu
+          node compiler/eval/negative-controls/run-negative-controls.mjs --no-write --quiet
+
       - name: Build the property observer (pass-instrumentation/observer)
         run: |
           set -u
@@ -781,6 +840,8 @@ jobs:
                    "$RUNNER_TEMP/build/pass-observer/libPropertyObserver.so" \
                    "$RUNNER_TEMP/build/llvm-repair/libWipePin.so" \
                    "$RUNNER_TEMP/build/gcc-repair/libWipePinGcc.so" \
+                   "$RUNNER_TEMP/build/llvm-repair/libWipeKnockout.so" \
+                   "$RUNNER_TEMP/build/gcc-repair/libWipeKnockoutGcc.so" \
                    "$RUNNER_TEMP/build/gcc-repair/canon-vectors" \
                    "$RUNNER_TEMP/build/wipe-witness/libWipeWitness.so" \
                    "$RUNNER_TEMP/build/wipe-witness-gcc/libWipeWitnessGcc.so" \
@@ -817,6 +878,15 @@ jobs:
           bash compiler/gcc-repair/scripts/run-gcc-fixture-loop.sh --lab "$lab" \
                --plugin "$RUNNER_TEMP/build/gcc-repair/libWipePinGcc.so"
           python3 compiler/gcc-repair/scripts/check-gcc-fixture-loop.py --lab "$lab"
+
+      # vgpin-confirm and VG_PIN_CONFIRM=1 on generated sources, with the plugins and
+      # the knockout builds made above (0 every expectation held, 2 one did not, 3 a
+      # plugin or a tool is missing).
+      - name: vgpin-confirm native cells (clang-18 and gcc-13)
+        run: |
+          set -u
+          bash compiler/pin-wrapper/scripts/run-confirm-cells.sh --lab "$RUNNER_TEMP/lab/pin-confirm" \
+               --clang-plugins "$RUNNER_TEMP/build/llvm-repair" --gcc-plugins "$RUNNER_TEMP/build/gcc-repair"
 
       # Exit 0 only when every cell's witness_check.py exit code is the one
       # written in the script before the cell first ran, every compile exits 0,
@@ -970,6 +1040,22 @@ jobs:
           set -eu
           files=$(ls compiler/pass-instrumentation/observer/test-object/*.test.mjs 2>/dev/null || true)
           [ -n "$files" ] || { echo "::error::observer/test-object: no test files"; exit 1; }
+          [ -s "$OBS_PLUGIN" ] || { echo "::error::libPropertyObserver.so is missing or empty"; exit 1; }
+          node --test $files
+
+      # The object half of compiler/eval/oss (2026-12-23): our own dead wipes,
+      # compiled with each of the eleven recorded compile lines, must read LOST,
+      # and the kept one beside each must read PRESENT. No project source is
+      # needed. Without OBS_PLUGIN or clang-18 every case FAILS. Measured under
+      # WSL with clang-18 18.1.3: 13 cases, 13 pass; not yet seen on a runner
+      # when this step was added.
+      - name: compiler/eval/oss/test-object (our dead wipes under the eleven recorded command lines)
+        env:
+          OBS_PLUGIN: ${{ runner.temp }}/build/pass-observer/libPropertyObserver.so
+        run: |
+          set -eu
+          files=$(ls compiler/eval/oss/test-object/*.test.mjs 2>/dev/null || true)
+          [ -n "$files" ] || { echo "::error::eval/oss/test-object: no test files"; exit 1; }
           [ -s "$OBS_PLUGIN" ] || { echo "::error::libPropertyObserver.so is missing or empty"; exit 1; }
           node --test $files
 
