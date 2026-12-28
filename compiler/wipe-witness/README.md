@@ -238,7 +238,7 @@ non-zero.
 and end counts are equal for every function in every compile where WipePin ran
 first or did not run (16 functions per version and arm, clang 15 to 20).
 
-**The current WipePin builds.** Over the 70 compiles per version and arm, the
+**The WipePin builds of 2026-11-10, later.** Over the 70 compiles per version and arm, the
 checker gave exit 0 or 4 everywhere with the switches on (0: 60, 4: 10 in each
 version), and SILENT only for the dead-code source with the switches off
 (below).
@@ -259,16 +259,16 @@ ran, `endReached` `true`, checker exit 0.
 |---|---|---|---|---|---|
 | loop wipe before `musttail`, `-O1` `-O2` `-O3` `-Os` | of the 2026-11-09 fixes (`8f2bd520…`), anchor `lifetime-end` | 1 | 0 | **2 (SILENT)** | identical, at all four levels |
 | the same, `-O0` | of the 2026-11-09 fixes | 1 | 1 | 0 | differs |
-| the same, every level | current (`7c9d11f2…`), anchor `ret` | 1 | 1 | 0 | differs: two 16-byte zero stores before the tail jump at `-O2` |
+| the same, every level | 2026-11-10, later (`7c9d11f2…`), anchor `ret` | 1 | 1 | 0 | differs: two 16-byte zero stores before the tail jump at `-O2` |
 | wipe only before `exit()`, `-O1` to `-Os` | 2026-11-10 afternoon (`239e8230…`) | 1 | 1 | 0 (not reported) | differs: the barrier reads the buffer on the return path |
-| the same | current | 0 | 0 | 4 | identical |
+| the same | 2026-11-10, later (`7c9d11f2…`) | 0 | 0 | 4 | identical |
 
 In that `exit()` source the key is passed to two external functions, and the
 stock compile kept the wipe before `exit()` at `-O2` (read in the assembly);
 nothing was lost there, but the witness could not have said so either way.
 
 **Past placement shapes** (clang 18, `-O2`, `WPIN_BUFFER_BARRIER=1` with the
-other two switches on, current build). Zero stores read by hand in the
+other two switches on, the same build). Zero stores read by hand in the
 function's assembly.
 
 | source | record (placed) | end: barriers | checker | zero stores of the buffer (stock → with WipePin) |

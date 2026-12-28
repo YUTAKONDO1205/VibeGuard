@@ -21,7 +21,11 @@ identical to the one built without the plugin. The switch group's stock, off
 and dry listings are compared the same way; its zero-copy cells are read twice,
 by the oracle and by zcopy_reading below, because the repair keeps the copy and
 a copy from a zero constant is a load and a store, not a zero store (the
-oracle can read 0 there while the copy is in the listing). The previous group,
+oracle can read 0 there while the copy is in the listing). The zerocopy group is
+the table zero_copy_matrix.py wrote, whose readings are of the objects; this
+script holds it to the shapes that script has. The strict group is graded from
+what a build gets of compiler/pin-wrapper/vgpin-cc: its exit code, the shapes it
+names, and the listing, when it kept one. The previous group,
 when the runner was given a previous plugin, compares the -S listings of this
 plugin and of the previous one byte for byte.
 
@@ -56,6 +60,7 @@ sys.path.insert(0, HERE)
 import wpin_gcc_record as wpr  # noqa: E402
 import objdump_fill  # noqa: E402
 from objdump_fill import objdump_zero_stores  # noqa: E402
+import zero_copy_matrix as zcm  # noqa: E402
 
 LEVELS = ["-O0", "-O1", "-O2", "-O3", "-Os"]
 
@@ -122,6 +127,29 @@ def not_barriered_line(n):
     return (f"WipePinGcc: buffer barrier: {n} buffer(s) not barriered: every zero fill is followed by a "
             f"later use (read as an initialiser; a wipe that later code still touches, even code the "
             f"optimiser removes, is counted here too)")
+
+
+def no_place_line(n):
+    return (f"WipePinGcc: buffer barrier: {n} buffer(s) not barriered: they belong to the body of an OpenMP "
+            f"construct, which becomes a function of its own later, or to a function that the unit's own memset "
+            f"or memcpy calls, which a kept fill or copy could call again")
+
+
+def variable_line(n, barriers, left, dry=False):
+    """The memsets whose fill is not a constant (compiler/schema/wipe-pin.md
+    section 14.4)."""
+    return (f"WipePinGcc: variable fill: {n} memset(s) in scope have a fill that is not a constant, so each "
+            f"may be a zero fill: {barriers} {'would get a barrier (dry run)' if dry else 'got a barrier'}, "
+            f"{left} left alone and counted in unhandled")
+
+
+def zero_assign_line(n, barriers, left, may, dry=False):
+    """The assignments of zeros written in place (section 14.5)."""
+    return (f"WipePinGcc: zero assignment: {n} assignment(s) in scope of zeros written in place "
+            f"(x = (struct T){{0}}, x = {{}}): {barriers} "
+            f"{'would get a barrier (dry run)' if dry else 'got a barrier'}, {left} left alone though nothing "
+            f"uses the object afterwards (a wipe the optimiser may delete), {may} left alone that may be "
+            f"initialisers")
 
 
 def refusal_line(reason):
@@ -253,8 +281,9 @@ SHAPES = {
                   "unhandled": {"libcallMemset": 1},
                   "lines": [nothing_line("nobuiltin.c", NO_UNHANDLED.replace("libcallMemset=0", "libcallMemset=1"))]},
     "nonzero": {"module": "nonzero.c", "target": "handle", "sites": [False], "pinShRc": 0,
-                "unhandled": {"nonZeroFill": 2},
-                "lines": [partial_line(1, 0, "nonzero.c", NO_UNHANDLED.replace("nonZeroFill=0", "nonZeroFill=2"))]},
+                "unhandled": {"nonZeroFill": 2}, "variable": {"inSites": 0, "leftAlone": 1},
+                "lines": [partial_line(1, 0, "nonzero.c", NO_UNHANDLED.replace("nonZeroFill=0", "nonZeroFill=2")),
+                          variable_line(1, 0, 1)]},
     "chk": {"module": "chk.c", "target": "handle", "sites": [], "pinShRc": 4,
             "unhandled": {"memsetChk": 1},
             "lines": [nothing_line("chk.c", NO_UNHANDLED.replace("memsetChk=0", "memsetChk=1"))]},
@@ -421,7 +450,78 @@ SWITCH = {
                  "site": {"function": "handle", "form": "builtin", "callee": "memcpy", "source": "vg_zeros",
                           "destKind": "alloca", "lengthBytes": 32, "line": 9}},
 }
-SWITCH_ORDER = ["bzero", "chkvar", "zcopyagg", "zcopyhdr"]
+# The copies that are no copies any more at `cfg`, or that the census there does
+# not take for one (README.md, "Copies the compiler folds first"). A literal has
+# no name, so its site's source is ""; what the literal and the assignment leave
+# in the listing is read under the symbol gcc gives the constant, or as a zero
+# store.
+SWITCH.update({
+    "zcopy8": {"module": "zcopy8.c", "switch": "zeroCopy", "counter": "zeroGlobalCopy", "stock": "ABSENT",
+               "zeroSymbol": "vg_zeros",
+               "site": {"function": "handle", "form": "builtin", "callee": "memcpy", "source": "vg_zeros",
+                        "destKind": "alloca", "lengthBytes": 8, "line": 9}},
+    "zliteral": {"module": "zliteral.c", "switch": "zeroCopy", "counter": "zeroGlobalCopy", "stock": "ABSENT",
+                 "zeroSymbol": ".LC0",
+                 "site": {"function": "handle", "form": "builtin", "callee": "memcpy", "source": "",
+                          "destKind": "alloca", "lengthBytes": 16, "line": 8}},
+    "zmovehdr": {"module": "zmove.c", "switch": "zeroCopy", "counter": "zeroGlobalCopy", "stock": "ABSENT",
+                 "zeroSymbol": "vg_zeros",
+                 "site": {"function": "handle", "form": "builtin", "callee": "memmove", "source": "vg_zeros",
+                          "destKind": "alloca", "lengthBytes": 32, "line": 9}},
+    "zbcopy": {"module": "zbcopy.c", "switch": "zeroCopy", "counter": "zeroGlobalCopy", "stock": "ABSENT",
+               "zeroSymbol": "vg_zeros",
+               "site": {"function": "handle", "form": "builtin", "callee": "bcopy", "source": "vg_zeros",
+                        "destKind": "alloca", "lengthBytes": 8, "line": 7}},
+    "zassign": {"module": "zassign.c", "switch": "zeroCopy", "counter": "zeroGlobalCopy", "stock": "ABSENT",
+                "zeroSymbol": "vg_zero_ctx",
+                "site": {"function": "handle", "form": "aggregate", "callee": None, "source": "vg_zero_ctx",
+                         "destKind": "alloca", "lengthBytes": 36, "line": 9}},
+})
+# Added with the two shapes the record counts beside `unhandled`, written before
+# the first run of these cells:
+#
+# vfill, vfillchk  a memset whose fill is a variable. It holds 0, so the stock
+#                  wipe is ABSENT like any other, but no reader of the record can
+#                  know that it is a wipe: `nested` is variableFill. Off, it is
+#                  in `counter` and in leftAlone; on, it gets its barrier (the
+#                  wipe PRESENT), and pin-gcc.sh still exits 4, repairCount 0,
+#                  because the barrier is not counted as a repair.
+# zlit, zlitpart,  an assignment of zeros written in place: `nested` is
+# zlitinit,        zeroAssign, no counter of `unhandled` moves, and the site
+# zbrace           names no source. Off, the first two and zbrace are leftAlone
+#                  (nothing uses c afterwards) and zlitinit, an initialiser that
+#                  is written as an assignment, is mayInitialise: that one is no
+#                  wipe, and its zeros are PRESENT without the plugin too. On,
+#                  each gets a barrier, which counts as a repair like the pin of
+#                  an initialiser's memset. zlitpart's value is zero but for n:
+#                  the barrier goes after the store that clears c.
+# zchain           d = c = vg_zero_ctx: two sites, and a count of 2.
+_ASSIGNED = {"function": "handle", "form": "aggregate", "callee": None, "destKind": "alloca", "lengthBytes": 36}
+SWITCH.update({
+    "zchain": {"module": "zchain.c", "switch": "zeroCopy", "counter": "zeroGlobalCopy", "stock": "ABSENT",
+               "zeroSymbol": "vg_zero_ctx",
+               "sites": [dict(_ASSIGNED, source="vg_zero_ctx", line=11)] * 2},
+    "vfill": {"module": "vfill.c", "switch": "barrierCalls", "counter": "nonZeroFill", "stock": "ABSENT",
+              "nested": {"inSites": 0, "leftAlone": 1},
+              "site": {"function": "handle", "callee": "memset", "lengthBytes": 32, "line": 9}},
+    "vfillchk": {"module": "vfillchk.c", "switch": "barrierCalls", "counter": "memsetChk", "stock": "ABSENT",
+                 "nested": {"inSites": 0, "leftAlone": 1},
+                 "site": {"function": "handle", "callee": "__builtin___memset_chk", "lengthBytes": None, "line": 8}},
+    "zlit": {"module": "zlit.c", "switch": "zeroCopy", "counter": None, "stock": "ABSENT",
+             "nested": {"inSites": 0, "leftAlone": 1, "mayInitialise": 0},
+             "site": dict(_ASSIGNED, source="", line=8)},
+    "zlitpart": {"module": "zlitpart.c", "switch": "zeroCopy", "counter": None, "stock": "ABSENT",
+                 "nested": {"inSites": 0, "leftAlone": 1, "mayInitialise": 0},
+                 "site": dict(_ASSIGNED, source="", line=8)},
+    "zlitinit": {"module": "zlitinit.c", "switch": "zeroCopy", "counter": None, "stock": "PRESENT",
+                 "nested": {"inSites": 0, "leftAlone": 0, "mayInitialise": 1},
+                 "site": dict(_ASSIGNED, source="", line=6)},
+    "zbrace": {"module": "zbrace.cpp", "switch": "zeroCopy", "counter": None, "stock": "ABSENT",
+               "nested": {"inSites": 0, "leftAlone": 1, "mayInitialise": 0},
+               "site": dict(_ASSIGNED, source="", line=9)},
+})
+SWITCH_ORDER = ["bzero", "chkvar", "zcopyagg", "zcopyhdr", "zcopy8", "zliteral", "zmovehdr", "zbcopy", "zassign",
+                "zchain", "vfill", "vfillchk", "zlit", "zlitpart", "zlitinit", "zbrace"]
 SWITCH_MODES = ("off", "on", "dry")
 
 
@@ -433,18 +533,157 @@ def switch_cell_expectation(shape, mode):
     on = mode != "off"
     dry = mode == "dry"
     done, would = wpr.BLOCK_COUNTS[blk]
-    block = {"enabled": on, "sites": [exp["site"]] if on else [], done: 0 if (dry or not on) else 1,
-             would: 1 if on else 0}
-    counts = {} if on else {exp["counter"]: 1}
+    sites = exp["sites"] if "sites" in exp else [exp["site"]]
+    n = len(sites)
+    block = {"enabled": on, "sites": sites if on else [], done: 0 if (dry or not on) else n,
+             would: n if on else 0}
+    counts = {} if on or exp["counter"] is None else {exp["counter"]: n}
     expect = dict(SWITCHES_OFF, **{blk: on})
+    repaired = n if mode == "on" else 0
+    lines = [nothing_line(exp["module"], unhandled_text(**counts))] if not on else [SWITCH_LINE[blk](n)] if dry else []
+    if "nested" in exp:
+        key, fields = wpr.NESTED_KEYS[blk]
+        nested = dict(dict.fromkeys(fields, 0), inSites=n) if on else exp["nested"]
+        block[key] = nested
+        line = variable_line if blk == "barrierCalls" else zero_assign_line
+        lines = ([] if on else lines) + [line(n, *nested.values(), dry=dry)]
+        if blk == "barrierCalls":
+            repaired = 0
     return {
         "expect": expect, "dryRun": dry, "block": blk, "blockValue": block,
         "unhandled": dict({k: 0 for k in UNHANDLED_ORDER}, **counts),
-        "lines": ([nothing_line(exp["module"], unhandled_text(**counts))] if not on
-                  else [SWITCH_LINE[blk](1)] if dry else []),
-        "pinShRc": 0 if mode == "on" else 4, "repairCount": 1 if mode == "on" else 0,
+        "lines": lines, "pinShRc": 0 if repaired else 4, "repairCount": repaired,
         "sameAsStock": mode != "on", "wipe": "PRESENT" if mode == "on" else exp["stock"],
     }
+
+
+# The strict group: a build through vgpin-cc in its default mode, -O2, module
+# scope, no switch and all three. Written before the first run of these cells.
+#
+#   rc, stops   the wrapper's exit code, and what it names as left alone when
+#               that is 3 (the listing is then withheld, and `wipe` is None)
+#   wipe        the reading of `handle` in the listing it kept
+#   variable,   barrierCalls.variableFill and zeroCopy.zeroAssign of the record,
+#   assign      None where the record must not have the key
+#
+# vhelper   the wipe is a static helper's memset(p, c, n), called with 0. Off, a
+#           build used to pass without the wipe; now it stops.
+# fill256   memset(key, 256, n): a zero fill, pinned like any other, no switch.
+# vkeep     the negative: memset(pad, 0xAA, n) through the fortifying header.
+#           Neither it nor the header's own wrapper stops the build or gets a
+#           barrier: both listings are the stock listing.
+# vrecur    the unit's own recursive memset gets no barrier, and is said so.
+# zlit      two assignments of zeros that nothing follows.
+# zptr      the same through a pointer in a helper. Off, the record and the
+#           stderr line are all there is: the assignment may be an initialiser
+#           as far as the helper goes, and the build passes without the wipe.
+# zlitinit  another negative: an initialiser written as an assignment.
+# zheld     a third: two objects cleared while another object and a global hold
+#           their address, which a call reads afterwards. Nothing in the function
+#           names them again; the build must pass all the same.
+# zchain    two copies from a named constant in one statement.
+#
+# Added 2026-12-24, with what each is for in run-gcc-fixture-loop.sh:
+#
+# zrecur, brecur, crecur
+#           the same recursion for a zero memset, bzero and __memset_chk. The
+#           first two are named and stop; the last is counted and does not, as
+#           memsetChk by itself never does.
+# zblock, zpage, ztail
+#           programs, and `run` is what they must exit with: a barrier or a kept
+#           copy in the unit's own memset and bzero must not call them again, and
+#           a loop written as a tail call must not lose that. ztail is the stock
+#           listing under every switch, its assignment counted.
+# zown, zowncpy, zownloop
+#           a large local wiped inside the unit's own memset or memcpy: the kept
+#           wipe would be a call of the function it is in. No barrier goes in there,
+#           and the first two stop the build with every switch on; `handle` gets its
+#           own. In the third the wipe is a loop, which no count of a strict build
+#           names: it passes, as without the switch, and says so on stderr.
+# zstep     what that must not take in: a wipe in such a loop, and a recursion that
+#           is no loop.
+# vlen0, vpinned, zpinrecur, vnzname, zvol
+#           nothing to repair, so nothing is said and nothing changes. In zpinrecur the
+#           source has pinned a fill that zrecur is stopped for.
+# vname     vhelper's memset by name: no switch covers it.
+# vstd      std::fill_n of zeros, which a build with no switch is stopped for in a
+#           header's template.
+# zreg      two register variables, given zeros in place and from a constant, the
+#           last of them read by nothing. There is no memory to wipe: counted, never
+#           a stop, and no barrier of either kind.
+# zlast     no wipe, and a store the compiler makes into an array of its own.
+# zloop, zparam, zpad
+#           wipes by assignment: stopped for, or kept.
+#
+# "stock": None is a cell in which `handle` has no wipe to read, or has a call that
+# no compiler removes; what counts there is the exit code and the listing.
+def _strict(rc, wipe=None, stops=None, variable=None, assign=None, run="-"):
+    return {"rc": rc, "stops": stops, "wipe": wipe, "variable": variable, "assign": assign, "run": run}
+
+
+STRICT = {
+    "vhelper": {"stock": "ABSENT",
+                "off": {"rc": 3, "stops": "variableFill=1", "wipe": None, "variable": (0, 1), "assign": None},
+                "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": (1, 0), "assign": None}},
+    "fill256": {"stock": "ABSENT",
+                "off": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": None},
+                "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": None}},
+    "vkeep": {"stock": "ABSENT", "sameAsStock": True,
+              "off": {"rc": 0, "stops": None, "wipe": "ABSENT", "variable": None, "assign": None},
+              "on": {"rc": 0, "stops": None, "wipe": "ABSENT", "variable": None, "assign": None}},
+    "vrecur": {"stock": "ABSENT",
+               "off": {"rc": 3, "stops": "variableFill=1", "wipe": None, "variable": (0, 1), "assign": None},
+               "on": {"rc": 3, "stops": "variableFill=1", "wipe": None, "variable": (0, 1), "assign": None}},
+    "zlit": {"stock": "ABSENT",
+             "off": {"rc": 3, "stops": "zeroAssign=2", "wipe": None, "variable": None, "assign": (0, 2, 0)},
+             "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": (2, 0, 0)}},
+    "zptr": {"stock": "ABSENT",
+             "off": {"rc": 0, "stops": None, "wipe": "ABSENT", "variable": None, "assign": (0, 0, 1)},
+             "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": (1, 0, 0)}},
+    "zlitinit": {"stock": "PRESENT",
+                 "off": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": (0, 0, 1)},
+                 "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": (1, 0, 0)}},
+    "zheld": {"stock": "PRESENT",
+              "off": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": (0, 0, 2)},
+              "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": (2, 0, 0)}},
+    "zchain": {"stock": "ABSENT", "zeroSymbol": "vg_zero_ctx",
+               "off": {"rc": 3, "stops": "zeroGlobalCopy=2", "wipe": None, "variable": None, "assign": None},
+               "on": {"rc": 0, "stops": None, "wipe": "PRESENT", "variable": None, "assign": None}},
+    "zrecur": {"stock": None, "off": _strict(3, stops="libcallMemset=1"), "on": _strict(3, stops="libcallMemset=1")},
+    "zpinrecur": {"stock": None, "sameAsStock": True, "off": _strict(0), "on": _strict(0)},
+    "brecur": {"stock": None, "off": _strict(3, stops="bzeroCall=1"), "on": _strict(3, stops="bzeroCall=1")},
+    "crecur": {"stock": None, "sameAsStock": True, "off": _strict(0), "on": _strict(0)},
+    "zblock": {"stock": None, "run": "0", "off": _strict(3, stops="bzeroCall=2"), "on": _strict(0, run="0")},
+    "zpage": {"stock": None, "run": "0", "off": _strict(3, stops="zeroGlobalCopy=1"), "on": _strict(0, run="0")},
+    "zown": {"stock": "ABSENT", "run": "0", "off": _strict(3, stops="zeroAssign=2", assign=(0, 2, 0)),
+             "on": _strict(3, stops="zeroAssign=1", assign=(1, 1, 0))},
+    "zowncpy": {"stock": "ABSENT", "run": "0", "off": _strict(3, stops="zeroAssign=1, zeroGlobalCopy=3", assign=(0, 1, 0)),
+                "on": _strict(3, stops="zeroAssign=1, zeroGlobalCopy=2", assign=(1, 1, 0))},
+    "zownloop": {"stock": "ABSENT", "run": "0", "off": _strict(3, stops="zeroAssign=1", assign=(0, 1, 0)),
+                 "on": _strict(0, "PRESENT", assign=(1, 0, 0), run="0")},
+    "ztail": {"stock": None, "run": "0", "sameAsStock": True,
+              "off": _strict(0, assign=(0, 0, 1), run="0"), "on": _strict(0, assign=(0, 0, 1), run="0")},
+    "zstep": {"stock": "ABSENT", "off": _strict(3, stops="zeroAssign=1", assign=(0, 1, 1)),
+              "on": _strict(0, "PRESENT", assign=(2, 0, 0))},
+    "vlen0": {"stock": None, "sameAsStock": True, "off": _strict(0), "on": _strict(0)},
+    "vpinned": {"stock": None, "sameAsStock": True, "off": _strict(0), "on": _strict(0)},
+    "vnzname": {"stock": None, "sameAsStock": True, "off": _strict(0), "on": _strict(0)},
+    "vname": {"stock": None, "off": _strict(3, stops="libcallMemset=1, variableFill=1", variable=(0, 1)),
+              "on": _strict(3, stops="libcallMemset=1, variableFill=1", variable=(0, 1))},
+    "vstd": {"stock": "ABSENT", "off": _strict(3, stops="variableFill=1", variable=(0, 1)),
+             "on": _strict(0, "PRESENT", variable=(1, 0))},
+    "zvol": {"stock": "PRESENT", "sameAsStock": True, "off": _strict(0, "PRESENT"), "on": _strict(0, "PRESENT")},
+    "zreg": {"stock": None, "sameAsStock": True,
+             "off": _strict(0, assign=(0, 0, 3)), "on": _strict(0, assign=(0, 0, 3))},
+    "zlast": {"stock": "ABSENT", "off": _strict(0, "ABSENT", assign=(0, 0, 1)), "on": _strict(0, "PRESENT", assign=(1, 0, 0))},
+    "zloop": {"stock": "ABSENT", "off": _strict(3, stops="zeroAssign=1", assign=(0, 1, 0)),
+              "on": _strict(0, "PRESENT", assign=(1, 0, 0))},
+    "zparam": {"stock": "ABSENT", "off": _strict(3, stops="zeroAssign=1", assign=(0, 1, 0)),
+               "on": _strict(0, "PRESENT", assign=(1, 0, 0))},
+    "zpad": {"stock": "ABSENT", "off": _strict(3, stops="zeroAssign=1", assign=(0, 1, 0)),
+             "on": _strict(0, "PRESENT", assign=(1, 0, 0))},
+}
+STRICT_ORDER = list(STRICT)
 
 
 # The buffer group (compiler/schema/wipe-pin.md section 14.6): -O2, no -g,
@@ -500,7 +739,30 @@ BUFFER = {
     "initzero": {"module": "initzero.c", "modes": ("on",), "stock": None, "control": None, "site": None,
                  "notBarriered": 1},
 }
-BUFFER_ORDER = ["loopbar", "initbar", "inloop", "initzero"]
+# zcopybar-on    8 bytes copied from a zero constant, the buffer's last use, which
+#                is a plain store of zero by `cfg` (README.md, "Copies the
+#                compiler folds first"): a zero fill like any other for this
+#                barrier, so one barrier, reason zero-copy. The copy is still
+#                counted, because WPIN_ZERO_COPY is off, and the partial line
+#                says so.
+BUFFER["zcopybar"] = {"module": "zbar.c", "modes": ("on",), "stock": "ABSENT", "control": None,
+                      "site": dict(BUFFER_SITE, bytes=8, reason="zero-copy"), "notBarriered": 0,
+                      "unhandled": {"zeroGlobalCopy": 1}}
+# fill256-on     a memset of 256 by a name no switch covers: counted, and a zero
+#                fill for this barrier.
+# omppriv-on     a wiped private copy in a parallel region, whose end is in another
+#                function later: no barrier, and stderr says so. gcc-13 stopped
+#                with an internal error when there was one.
+# zdecl-on       a copy from a constant nothing defines is counted and is no zero
+#                fill here either: a barrier would keep the copy, and the program
+#                would no longer link.
+BUFFER["fill256"] = {"module": "bfill256.c", "modes": ("on",), "stock": None, "control": None,
+                     "site": dict(BUFFER_SITE, reason="memset"), "notBarriered": 0, "unhandled": {"memsetChk": 1}}
+BUFFER["omppriv"] = {"module": "omppriv.c", "modes": ("on",), "stock": None, "control": None, "site": None,
+                     "notBarriered": 0, "noPlace": 1}
+BUFFER["zdecl"] = {"module": "zdecl.cpp", "modes": ("on",), "stock": "ABSENT", "control": None, "site": None,
+                   "notBarriered": 0, "unhandled": {"zeroGlobalCopy": 1}}
+BUFFER_ORDER = list(BUFFER)
 
 
 def buffer_cell_expectation(shape, mode):
@@ -514,13 +776,17 @@ def buffer_cell_expectation(shape, mode):
     if not on:
         lines = [nothing_line(exp["module"])]
     elif not sites:
-        lines = [nothing_line(exp["module"])]
+        lines = [nothing_line(exp["module"], unhandled_text(**exp.get("unhandled", {})))]
     elif dry:
         lines = [dry_buffer_line(len(sites))]
+    elif exp.get("unhandled"):
+        lines = [partial_line(len(sites), 0, exp["module"], unhandled_text(**exp["unhandled"]))]
     else:
         lines = []
     if on and exp["notBarriered"]:
         lines = [not_barriered_line(exp["notBarriered"])] + lines
+    if on and exp.get("noPlace"):
+        lines = [no_place_line(exp["noPlace"])] + lines
     return {
         "expect": dict(SWITCHES_OFF, bufferBarriers=on), "dryRun": dry,
         "blockValue": {"enabled": on, "count": placed, "sites": sites},
@@ -839,6 +1105,8 @@ def grade_shapes(lab, listings):
                                         (rec.get("optLevel") or {}).get("size")), OPT_LEVELS[exp["opt"]]))
         for k, v in exp.get("unhandled", {}).items():
             checks.append((f"unhandled.{k}", (rec.get("unhandled") or {}).get(k), v))
+        checks.append(("barrierCalls.variableFill", (rec.get("barrierCalls") or {}).get("variableFill"),
+                       exp.get("variable")))
         if "store" in exp:
             checks.append(("zero store in the listing with the plugin", store[0], exp["store"][0]))
             checks.append(("zero store in the stock listing", store[1], exp["store"][1]))
@@ -1307,6 +1575,119 @@ def grade_switch(lab, listings):
     return rows, problems, incomplete
 
 
+def grade_strict(lab, listings):
+    """The strict group: `listings` is the oracle's reading of
+    <lab>/strict/*.s for `handle`; a withheld listing is not among them."""
+    rows, problems, incomplete = [], [], []
+    d = os.path.join(lab, "strict")
+    for shape in STRICT_ORDER:
+        exp = STRICT[shape]
+        for mode in ("stock", "off", "on"):
+            cid = f"{shape}-{mode}"
+            want = {"wipe": exp["stock"], "run": exp.get("run", "-")} if mode == "stock" else exp[mode]
+            path = os.path.join(d, cid + ".s")
+            try:
+                kv = load_kv(os.path.join(d, cid + ".kv"))
+                stderr = load_lines(os.path.join(d, cid + ".stderr.txt"))
+                rec = None if mode == "stock" else load_json(os.path.join(d, cid + ".json"))
+            except Incomplete as e:
+                incomplete.append(f"strict {cid}: {e}")
+                continue
+            bad, wipe, via, stops = [], None, "-", None
+            if os.path.isfile(path):
+                if cid not in listings:
+                    incomplete.append(f"strict {cid}: the listing was not read")
+                    continue
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    wipe, via, _ = wipe_reading(listings[cid], f.read(), exp.get("zeroSymbol"))
+            checks = [("wipe", wipe, want["wipe"])] if exp["stock"] else []
+            checks += [("the program's exit", kv.get("runRc"), want.get("run", "-"))]
+            if mode == "stock":
+                checks.append(("compile rc", kv.get("rc"), "0"))
+            else:
+                m = [re.search(r"counted and left alone: (.*)$", l) for l in stderr]
+                stops = next((x.group(1) for x in m if x), None)
+                bad = [f"record: {p}" for p in wpr.validate(rec, dict.fromkeys(SWITCHES_OFF, mode == "on"))]
+                checks += [("vgpin-cc rc", kv.get("wrapperRc"), str(want["rc"])),
+                           ("listing", kv.get("listing"), "kept" if want["rc"] == 0 else "withheld"),
+                           ("left alone", stops, want["stops"])]
+                for name, (key, fields) in wpr.NESTED_KEYS.items():
+                    w = want["variable" if key == "variableFill" else "assign"]
+                    checks.append((f"{name}.{key}", (rec.get(name) or {}).get(key),
+                                   None if w is None else dict(zip(fields, w))))
+                if exp.get("sameAsStock"):
+                    checks.append(("asm=stock", (listings.get(cid) or {}).get("sha256"),
+                                   (listings.get(f"{shape}-stock") or {}).get("sha256")))
+            bad += [f"{name} = {got!r}, expected {w!r}" for name, got, w in checks if got != w]
+            rows.append((cid, kv.get("wrapperRc", "-"), kv.get("listing", "kept"), stops or "-",
+                         f"{wipe or '-'} ({via})", "ok" if not bad else "DISAGREES"))
+            problems += [f"strict {cid}: {b}" for b in bad]
+    return rows, problems, incomplete
+
+
+def zerocopy_stock(shape, opt, fortify):
+    """The stock reading of one zerocopy cell: at -O1 and above gcc-13 removes
+    the copy, except one whose bytes something else can still read (the caller's
+    buffer), one that is an ordinary call (-fno-builtin without the header's
+    wrapper) and one that may throw. None for a shape that is no wipe or cannot
+    be repaired: what it leaves is not graded, only that the switch does not
+    change it."""
+    if shape not in zcm.SHAPES:
+        return None
+    if not zcm.unusual(shape, "read", True):
+        return "UNREAD"
+    kept = opt == "O0" or shape == "noinit/to argument" or shape.endswith("may throw") or \
+        (shape.endswith("-fno-builtin") and fortify == "off")
+    return "KEPT" if kept else "GONE"
+
+
+ZERO_STATES = ("repaired", "counted", "clean", "unseen")
+
+
+def grade_zerocopy(lab):
+    """The zerocopy group: every row of zero_copy_matrix.py's table, and that
+    the table has exactly the rows it should. One printed row per spelling."""
+    d = os.path.join(lab, "zerocopy")
+    try:
+        given = load_kv(os.path.join(d, "given.kv"))
+        lines = [l.split("\t") for l in load_lines(os.path.join(d, "cells.tsv")) if l]
+    except Incomplete as e:
+        return [], [], [f"zerocopy: {e}"]
+    if given.get("rc") not in ("0", "2") or not lines or tuple(lines[0]) != zcm.COLUMNS:
+        return [], [], [f"zerocopy: no usable table (rc {given.get('rc')})"]
+    cells = [dict(zip(zcm.COLUMNS, l)) for l in lines[1:]]
+    problems, groups = [], {}
+    want = [(shape, lang, opt, fort[0], str(n)) for shape, lang, opt, fort in zcm.units() for n in zcm.SIZES]
+    got = [tuple(c[k] for k in ("shape", "lang", "opt", "fortify", "bytes")) for c in cells]
+    if sorted(got) != sorted(want):
+        problems.append(f"zerocopy: {len(got)} cells, expected {len(want)} (missing {sorted(set(want) - set(got))[:5]}, "
+                        f"extra {sorted(set(got) - set(want))[:5]})")
+    for c in cells:
+        wipe = c["shape"] in zcm.SHAPES
+        left = ("counted", "1") if c["shape"] in zcm.ONLY_COUNTED else \
+            ("unseen", "0") if c["shape"] in zcm.NOT_COUNTED else ("clean", "0")
+        copies = zcm.unusual(c["shape"], "copies", 1) if c["shape"] in zcm.ALL else 1
+        read = c["shape"] not in zcm.ALL or zcm.unusual(c["shape"], "read", True)
+        wants = [("state", "repaired"), ("offCount", str(copies)), ("offObject", "same"), ("on", "KEPT" if read else "UNREAD"),
+                 ("stock", zerocopy_stock(c["shape"], c["opt"], c["fortify"]))] if wipe else \
+                [("state", left[0]), ("offCount", left[1]), ("offObject", "same"), ("on", c.get("stock")), ("form", "-")]
+        bad = [f"{k} = {c.get(k)!r}, expected {w!r}" for k, w in wants if c.get(k) != w]
+        forms = [f.split(":") for f in (c.get("form") or "").split(",")]
+        if wipe and (len(forms) != copies or
+                     any(len(f) != 3 or f[0] not in wpr.GCC_ZERO_FORMS or f[2] != c["bytes"] for f in forms)):
+            bad.append(f"form = {c.get('form')!r}, expected {copies} site(s) of {c['bytes']} bytes")
+        g = groups.setdefault((c["shape"], c["lang"], c["fortify"]), {"n": 0, "gone": 0, "bad": 0, **dict.fromkeys(ZERO_STATES, 0)})
+        g["n"] += 1
+        g["gone"] += c.get("stock") == "GONE"
+        for state in ZERO_STATES:
+            g[state] += c.get("state") == state
+        g["bad"] += bool(bad)
+        problems += [f"zerocopy {c['shape']} {c['lang']} {c['opt']} fortify {c['fortify']} {c['bytes']} bytes: {b}"
+                     for b in bad]
+    return ([(shape, lang, fort, g["n"], g["gone"], *(g[s] for s in ZERO_STATES), "ok" if not g["bad"] else "DISAGREES")
+             for (shape, lang, fort), g in groups.items()], problems, [])
+
+
 def grade_buffer(lab, listings):
     """The buffer group: `listings` is the oracle's reading of
     <lab>/buffer/*.s for `handle` (subject) and `wipe_kept` (control)."""
@@ -1363,7 +1744,7 @@ def grade_buffer(lab, listings):
                     ("optLevel", (rec["optLevel"]["speedup"], rec["optLevel"]["size"]), OPT_LEVELS["-O2"]),
                     ("pinned", rec["pinned"], []),
                     ("pinnedCount/wouldPinCount", (rec["pinnedCount"], rec["wouldPinCount"]), (0, 0)),
-                    ("unhandled", rec["unhandled"], {k: 0 for k in UNHANDLED_ORDER}),
+                    ("unhandled", rec["unhandled"], dict({k: 0 for k in UNHANDLED_ORDER}, **exp.get("unhandled", {}))),
                     ("bufferBarriers", rec["bufferBarriers"], want["blockValue"]),
                     ("barrierCalls.enabled", rec["barrierCalls"]["enabled"], False),
                     ("zeroCopy.enabled", rec["zeroCopy"]["enabled"], False),
@@ -1478,6 +1859,7 @@ def main():
         shape_listings = read_listings(lab, subject="handle", control=None, subdir="shapes")
         switch_listings = read_listings(lab, subject="handle", control=None, subdir="switch")
         buffer_listings = read_listings(lab, subject="handle", control="wipe_kept", subdir="buffer")
+        strict_listings = read_listings(lab, subject="handle", control=None, subdir="strict")
     except Incomplete as e:
         print(f"INCOMPLETE -- {e}")
         return 3
@@ -1490,9 +1872,11 @@ def main():
     xrow, xprob, xinc = grade_xtu(lab)
     wrow, wprob, winc = grade_switch(lab, switch_listings)
     brow, bprob, binc = grade_buffer(lab, buffer_listings)
+    zrow, zprob, zinc = grade_zerocopy(lab)
+    krow, kprob, kinc = grade_strict(lab, strict_listings)
     prow, pprob, pinc, prev_given = grade_previous(lab)
-    problems += aprob + sprob + tprob + lprob + xprob + wprob + bprob + pprob
-    incomplete += ainc + sinc + tinc + linc + xinc + winc + binc + pinc
+    problems += aprob + sprob + tprob + lprob + xprob + wprob + bprob + zprob + kprob + pprob
+    incomplete += ainc + sinc + tinc + linc + xinc + winc + binc + zinc + kinc + pinc
 
     table(("cell", "opt", "kind", "subject", "via", "control", "obj=base", "asm=base",
            "pinned/would/mode/res", "followedByUse", "pin-gcc.sh", ""), rows)
@@ -1518,12 +1902,19 @@ def main():
     table(("switch (-O2)", "pin-gcc.sh", "switch", "done/would", "unhandled", "site", "wipe in handle",
            "asm=stock", ""), wrow)
     print("wipe: the oracle on switch/<cell>.s, subject handle; for the zero-copy cells also zcopy_reading "
-          "(loads of vg_zeros / their stores / memcpy calls), and PRESENT if either reads it")
+          "(loads of the constant / their stores / memcpy calls), and PRESENT if either reads it")
     print()
     table(("buffer (-O2)", "pin-gcc.sh", "switch", "count/sites", "reason/anchor/buffer", "wipe in handle",
            "control", "asm=stock", ""), brow)
     print("buffer: the oracle on buffer/<cell>.s, subject handle, control wipe_kept; same = wipe_kept's body "
           "equals the stock listing's after .L labels are renumbered in order")
+    print()
+    table(("zerocopy", "lang", "fortify", "cells", "stock gone", *ZERO_STATES, ""), zrow)
+    print("zerocopy: zero_copy_matrix.py on the objects, 12 lengths, -O0 (fortify off only), -O1, -O2, -O3 and -Os; "
+          "unseen = a wipe README.md lists under \"Not counted\", -O2 only")
+    print()
+    table(("strict (-O2)", "vgpin-cc", "listing", "left alone", "wipe in handle", ""), krow)
+    print("strict: compiler/pin-wrapper/vgpin-cc, module scope, no switch (off) and all three (on)")
     print()
     if prev_given:
         table(("previous plugin (-S)", "rc this", "rc prev", "same bytes", ""), prow)
@@ -1551,7 +1942,8 @@ def main():
             print("  " + p)
         return 2
     groups = [("loop", rows), ("alone", arow), ("shapes", srow), ("stale", trow), ("lto", lrow), ("xtu", xrow),
-              ("switch", wrow), ("buffer", brow), ("previous", prow)]
+              ("switch", wrow), ("buffer", brow), ("zerocopy", zrow), ("strict", krow),
+              ("previous", prow)]
     n = sum(len(r) for _, r in groups)
     print(f"\nall {n} cells as expected")
     print("by group: " + ", ".join(f"{g} {len(r)}" for g, r in groups) +

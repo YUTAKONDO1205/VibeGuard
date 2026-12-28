@@ -45,14 +45,19 @@ where it must not go or must not cover (initialisers, a variable-length array
 in a branch, a musttail call after the wipe, a lifetime end and a musttail call
 on two paths, a wipe loop bounded by a pointer comparison, a buffer declared in
 a loop body)
-and the inline zero copy, each read from its record, its stderr, its -S output
-and the IR verifier's exit status on its -S -emit-llvm output; pin.sh refusing
+and the inline zero copy, the memsets that are no wipe, the header's own memset
+wrapper in module scope, and the calls no barrier may follow, each read from its
+record, its stderr, its -S output
+and the IR verifier's exit status on its -S -emit-llvm output; the compiler
+wrapper vgpin-cc in strict mode with this plugin pinned, read from its exit
+status, its lines, its record and the object it kept or withheld; pin.sh refusing
 switch values other than 0 and 1; and the version handshake on the trailing
 shape's front-end IR read back with -x ir.
 
 The expectations below were written from what each cell is for, before the
-cells were first run, with one exception that says so where it is defined:
-XTU_HELPER_DEFINED, which is measured. A cell that disagrees is printed as a
+cells were first run, with two exceptions that say so where they are defined:
+XTU_HELPER_DEFINED, which is measured, and the cells of 2026-12-22, written after
+the same shapes had been compiled by hand with a build of the change. A cell that disagrees is printed as a
 disagreement and the run fails; the tables are never edited into agreement.
 
 Exit codes (compiler/schema/interfaces.md section 7):
@@ -521,24 +526,30 @@ def _site_problems(block, site, keys, typed):
 
 def _barrier_site_types(s):
     callee = s["callee"]
-    family = is_name(callee) and (callee in ("memset", "__memset_chk", "bzero")
+    family = is_name(callee) and (callee in ("memset", "__memset_chk", "bzero", "llvm.memset")
                                   or callee.startswith("memset.") or callee.startswith("bzero."))
     return [("function", is_name(s["function"]), "not a non-empty string"),
-            ("callee", family, "not memset, __memset_chk, bzero, memset.* or bzero.* (C7)"),
+            ("callee", family, "not memset, __memset_chk, bzero, llvm.memset, memset.* or bzero.* (C7)"),
             ("lengthBytes", is_count_or_null(s["lengthBytes"]), "not an integer >= 0 or null"),
             ("line", is_count_or_null(s["line"]), "not an integer >= 0 or null")]
 
 
+COPY_NAMES = ("memcpy", "memmove", "mempcpy")
+
+
+def is_copy_callee(callee):
+    """The names a copy goes by as a call (section 14.5)."""
+    return is_name(callee) and (callee == "bcopy" or callee.startswith("bcopy.") or any(
+        callee in (n, f"__{n}_chk") or callee.startswith(n + ".") for n in COPY_NAMES))
+
+
 def _zero_copy_site_types(s):
     form, callee = s["form"], s["callee"]
-    if form == "intrinsic":
-        paired = callee == "llvm.memcpy"
-    else:
-        paired = is_name(callee) and (callee in ("memcpy", "__memcpy_chk") or callee.startswith("memcpy."))
+    paired = callee in ("llvm.memcpy", "llvm.memmove") if form == "intrinsic" else is_copy_callee(callee)
     return [("function", is_name(s["function"]), "not a non-empty string"),
             ("form", form in ("intrinsic", "call"), "not intrinsic or call (C7)"),
-            ("callee", paired, "not llvm.memcpy exactly for form intrinsic, else memcpy, __memcpy_chk or "
-                               "memcpy.* (C7)"),
+            ("callee", paired, "not llvm.memcpy or llvm.memmove exactly for form intrinsic, else memcpy, memmove, "
+                               "mempcpy, their __*_chk, bcopy, or one of the four and a suffix (C7)"),
             ("source", isinstance(s["source"], str), "not a string"),
             ("destKind", s["destKind"] in DEST_KINDS, f"not one of {DEST_KINDS}"),
             ("lengthBytes", is_count_or_null(s["lengthBytes"]), "not an integer >= 0 or null"),
@@ -549,11 +560,11 @@ BARRIER_SITE_KEYS = ["function", "callee", "lengthBytes", "line"]
 ZERO_COPY_SITE_KEYS = ["function", "form", "callee", "source", "destKind", "lengthBytes", "line"]
 
 
-def block_problems(pin, name, done, would, site_keys, site_types):
+def block_problems(pin, name, done, would, site_keys, site_types, optional=()):
     """Section 14.9 S3/S4, then C1, C2/C3 and C5, for barrierCalls or zeroCopy."""
     b = pin.get(name)
     keys = sorted(["enabled", "sites", done, would])
-    if not isinstance(b, dict) or sorted(b) != keys:
+    if not isinstance(b, dict) or sorted(k for k in b if k not in optional) != keys:
         return [f"{name} keys are not {keys}: {b!r}"]
     bad = []
     if not isinstance(b["enabled"], bool):
@@ -580,6 +591,46 @@ def block_problems(pin, name, done, would, site_keys, site_types):
         req = pin.get("requested") or []
         bad += [f"{name} site in {s['function']!r}, which is not requested (C5)"
                 for s in b["sites"] if s["function"] not in req]
+    return bad
+
+
+def variable_fill_problems(pin):
+    """Section 14.9 C8: barrierCalls.variableFill, which is there exactly when a
+    memset in scope has a fill that is not a constant. Run on a record whose
+    barrierCalls and unhandled already passed."""
+    calls, un = pin["barrierCalls"], pin["unhandled"]
+    v = calls.get("variableFill", {"inSites": 0, "leftAlone": 0})
+    if not isinstance(v, dict) or sorted(v) != ["inSites", "leftAlone"] or not all(is_count(n) for n in v.values()):
+        return [f"barrierCalls.variableFill is {v!r}, not two counts, inSites and leftAlone (C8)"]
+    bad = []
+    if "variableFill" in calls and not any(v.values()):
+        bad.append("barrierCalls.variableFill is written with nothing in it (C8)")
+    intrinsics = sum(1 for s in calls["sites"] if s["callee"] == "llvm.memset")
+    if not intrinsics <= v["inSites"] <= len(calls["sites"]):
+        bad.append(f"barrierCalls.variableFill.inSites {v['inSites']} with {len(calls['sites'])} site(s), "
+                   f"{intrinsics} of them after llvm.memset (C8)")
+    counted = sum(un[k] for k in ("libcallMemset", "memsetChk", "inlineWrapperMemset", "nonZeroFill"))
+    if v["leftAlone"] > counted:
+        bad.append(f"barrierCalls.variableFill.leftAlone {v['leftAlone']}, but unhandled counts {counted} memset(s) "
+                   f"such a fill can be in (C8)")
+    return bad
+
+
+def zero_assign_problems(pin):
+    """Section 14.9 C9: zeroCopy.zeroAssign, which is there exactly when a copy
+    in scope reads zeros that no constant names; a site of such a copy has the
+    source "". Run on a record whose zeroCopy already passed."""
+    copies = pin["zeroCopy"]
+    v = copies.get("zeroAssign", {"inSites": 0, "leftAlone": 0, "mayInitialise": 0})
+    if (not isinstance(v, dict) or sorted(v) != ["inSites", "leftAlone", "mayInitialise"]
+            or not all(is_count(n) for n in v.values())):
+        return [f"zeroCopy.zeroAssign is {v!r}, not three counts, inSites, leftAlone and mayInitialise (C9)"]
+    bad = []
+    if "zeroAssign" in copies and not any(v.values()):
+        bad.append("zeroCopy.zeroAssign is written with nothing in it (C9)")
+    unnamed = sum(1 for s in copies["sites"] if s["source"] == "")
+    if v["inSites"] > unnamed:
+        bad.append(f"zeroCopy.zeroAssign.inSites {v['inSites']} with {unnamed} site(s) without a source (C9)")
     return bad
 
 
@@ -707,10 +758,16 @@ def record_problems(pin):
         bad.append(f"unhandled keys are not the nine of section 14.3: {un!r} (S2)")
     else:
         bad += [f"unhandled.{k} {un[k]!r} is not an integer >= 0 (S2)" for k in UNHANDLED_KEYS if not is_count(un[k])]
+    n = len(bad)
     bad += block_problems(pin, "barrierCalls", "barrierCount", "wouldBarrierCount", BARRIER_SITE_KEYS,
-                          _barrier_site_types)
+                          _barrier_site_types, optional=("variableFill",))
+    if n == len(bad) and not any("(S2)" in p for p in bad):
+        bad += variable_fill_problems(pin)
+    n = len(bad)
     bad += block_problems(pin, "zeroCopy", "repairedCount", "wouldRepairCount", ZERO_COPY_SITE_KEYS,
-                          _zero_copy_site_types)
+                          _zero_copy_site_types, optional=("zeroAssign",))
+    if n == len(bad):
+        bad += zero_assign_problems(pin)
     bad += buffer_block_problems(pin)
     bad += host_problems(pin)
     if pin.get("evidenceDigest") != digest_of(pin):
@@ -765,6 +822,12 @@ def subject_ir(snapshot_path, fn):
 
 def volatile_memsets(body):
     return sum(1 for l in body if "call void @llvm.memset" in l and "i1 true)" in l)
+
+
+def volatile_writes(body):
+    """The same, and the volatile stores of zeros a short one becomes."""
+    return volatile_memsets(body) + sum(1 for l in body if re.search(r"\bstore volatile \S+(?: x \S+)? (?:0|"
+                                                                     r"zeroinitializer|null),", l))
 
 
 def sha_file(path):
@@ -1430,18 +1493,40 @@ V3_ZERO_COPY_DRY = "WipePin: dry run: 1 copy(ies) from an all-zero constant woul
 V3_RESOLUTION = [{"name": "handle", "resolution": "resolved", "exact": True, "linkage": "external"}]
 
 
-def _v3_barrier(source, cflags, callee, counter, stock="ABSENT"):
+def variable_fill_line(barriered, left, dry=False):
+    return (f"WipePin: variable fill: {barriered + left} memset(s) in scope have a fill that is not a constant, "
+            f"so each may be a zero fill: {barriered} {'would get a barrier (dry run)' if dry else 'got a barrier'}, "
+            f"{left} left alone and counted in unhandled")
+
+
+def _v3_barrier(source, cflags, callee, counter, stock="ABSENT", variable=False):
+    # `offLines`, `extLines`: what the arm says besides the counter's line. The
+    # dry-run line for a zero fill would call a fill nobody knows a zero fill,
+    # so a variable one has its own line instead, in every arm.
     return {"source": source, "cflags": cflags, "switch": "WPIN_BARRIER_CALLS", "block": "barrierCalls",
             "done": "barrierCount", "would": "wouldBarrierCount", "counter": counter, "stock": stock,
             "site": {"function": "handle", "callee": callee, "lengthBytes": V3_FILL_BYTES, "line": None},
-            "dryLine": V3_BARRIER_DRY}
+            # `variable`: what barrierCalls.variableFill is per arm. A barrier
+            # after such a memset is no evidence of a repair, so pin.sh exits 4.
+            "variable": {"off": {"inSites": 0, "leftAlone": 1}, "ext": {"inSites": 1, "leftAlone": 0},
+                         "dry": {"inSites": 1, "leftAlone": 0}} if variable else None,
+            "dryLine": variable_fill_line(1, 0, dry=True) if variable else V3_BARRIER_DRY,
+            "offLines": [variable_fill_line(0, 1)] if variable else [],
+            "extLines": [variable_fill_line(1, 0)] if variable else []}
 
 
-def _v3_zero_copy(cflags, form, callee, counter):
-    return {"source": "zcopy.c", "cflags": cflags, "switch": "WPIN_ZERO_COPY", "block": "zeroCopy",
+def zero_assign_line(barriered, left, may, dry=False):
+    return (f"WipePin: zero assignment: {barriered + left + may} copy(ies) in scope of zeros that no constant names "
+            f"(x = (struct T){{0}}, y = x = zeros): {barriered} "
+            f"{'would be repaired (dry run)' if dry else 'repaired'}, {left} left alone though nothing uses the "
+            f"object afterwards (a wipe the optimiser may delete), {may} left alone that may be initialisers")
+
+
+def _v3_zero_copy(cflags, form, callee, counter, source="zcopy.c", dest="alloca"):
+    return {"source": source, "cflags": cflags, "switch": "WPIN_ZERO_COPY", "block": "zeroCopy",
             "done": "repairedCount", "would": "wouldRepairCount", "counter": counter, "stock": "ABSENT",
             "site": {"function": "handle", "form": form, "callee": callee, "source": "vg_zeros",
-                     "destKind": "alloca", "lengthBytes": V3_FILL_BYTES, "line": None},
+                     "destKind": dest, "lengthBytes": V3_FILL_BYTES, "line": None},
             "dryLine": V3_ZERO_COPY_DRY}
 
 
@@ -1484,12 +1569,46 @@ V3 = {
     "v3-libcall": _v3_barrier("memset.c", "-fno-builtin", "memset", "libcallMemset", stock="PRESENT"),
     "v3-zcopy": _v3_zero_copy("", "intrinsic", "llvm.memcpy", "zeroGlobalCopy"),
     "v3-zcopy-fort2": _v3_zero_copy("-D_FORTIFY_SOURCE=2", "call", "memcpy.inline", "zeroGlobalCopyCall"),
+    # The other forms of the same copy (2026-12-23), written before the cells
+    # were first run, from the front end's IR of each: memmove and bcopy are
+    # llvm.memmove, mempcpy is llvm.memcpy; under =2 each is a call of the header's
+    # wrapper, and a checking builtin through a pointer (whose destination this
+    # reads as "other") a call of its own name. Before, only what memcpy becomes
+    # was looked at, and the others were lost without a word.
+    "v3-zcopy-var": _v3_zero_copy("-DVARIABLE", "intrinsic", "llvm.memcpy", "zeroGlobalCopy", "zforms.c"),
+    "v3-zmove": _v3_zero_copy("-DCOPY=memmove", "intrinsic", "llvm.memmove", "zeroGlobalCopy", "zforms.c"),
+    "v3-zmove-fort2": _v3_zero_copy("-DCOPY=memmove -D_FORTIFY_SOURCE=2", "call", "memmove.inline",
+                                    "zeroGlobalCopyCall", "zforms.c"),
+    "v3-zmove-chk": _v3_zero_copy("-DCHK=__builtin___memmove_chk", "call", "__memmove_chk", "zeroGlobalCopyCall",
+                                  "zforms.c", dest="other"),
+    "v3-zpcpy": _v3_zero_copy("-DCOPY=mempcpy", "intrinsic", "llvm.memcpy", "zeroGlobalCopy", "zforms.c"),
+    "v3-zpcpy-fort2": _v3_zero_copy("-DCOPY=mempcpy -D_FORTIFY_SOURCE=2", "call", "mempcpy.inline",
+                                    "zeroGlobalCopyCall", "zforms.c"),
+    "v3-zpcpy-chk": _v3_zero_copy("-DCHK=__builtin___mempcpy_chk", "call", "__mempcpy_chk", "zeroGlobalCopyCall",
+                                  "zforms.c", dest="other"),
+    "v3-zbcopy": _v3_zero_copy("-DBCOPY", "intrinsic", "llvm.memmove", "zeroGlobalCopy", "zforms.c"),
+    "v3-zbcopy-fort2": _v3_zero_copy("-DBCOPY -D_FORTIFY_SOURCE=2", "call", "bcopy.inline", "zeroGlobalCopyCall",
+                                     "zforms.c"),
     "v3-loop": _v3_buffer("", None, True),
     "v3-loop-g": _v3_buffer("-g", "key", False),
     # The loop wipe through an advancing pointer (`*p++ = 0`). Written before
     # the cell was first run, from the lab measurement that the pointer's
     # stack slot is followed and the write-back is not a use of the buffer.
     "v3-loop-ptr": _v3_buffer("", None, True, source="ptr.c"),
+    # A fill of 256, and a fill that is not a constant at pipeline start
+    # (2026-12-22, written after a probe of the same shapes with a build of the
+    # change). Both are the wipe of memset.c: stock deletes it, so filing either under "not zero" would let a
+    # build that lost it pass. Without FORTIFY the variable fill is the
+    # intrinsic, which the off arm counts in nonZeroFill -- the one counter for a
+    # memset the pin does not take -- and the ext arm repairs as llvm.memset.
+    # (A fill of 256 without FORTIFY is folded to an i8 0 by the front end and
+    # pinned like any other, so there is no such cell.)
+    "v3-wide-fort2": _v3_barrier("wide.c", "-D_FORTIFY_SOURCE=2", "memset.inline", "inlineWrapperMemset"),
+    "v3-varfill": _v3_barrier("varfill.c", "", "llvm.memset", "nonZeroFill", variable=True),
+    "v3-varfill-fort2": _v3_barrier("varfill.c", "-D_FORTIFY_SOURCE=2", "memset.inline", "inlineWrapperMemset",
+                                    variable=True),
+    "v3-varfill-libcall": _v3_barrier("varfill.c", "-fno-builtin", "memset", "libcallMemset", stock="PRESENT",
+                                      variable=True),
 }
 V3_ORDER = list(V3)
 
@@ -1507,6 +1626,9 @@ V3_INIT_BLOCK = {"enabled": True, "count": 0, "sites": []}
 V3_INITIALISER_LINE = ("WipePin: buffer barrier: 1 buffer(s) not barriered: every zero fill is followed by a "
                        "later use (read as an initialiser; a wipe that later code still touches, even code the "
                        "optimiser removes, is counted here too)")
+V3_NOT_STACK_LINE = ("WipePin: buffer barrier: 1 zero fill(s) in scope write memory that is not a stack buffer of the "
+                     "function (an argument, a global, the heap, or a pointer this pass does not follow); no "
+                     "barrier covers them")
 V3_NO_PLACE_LINE = ("WipePin: buffer barrier: 1 buffer(s) not barriered: the buffer does not dominate a return "
                     "its wipe reaches, or there is no place (an alloca or variable-length array inside a branch "
                     "or loop, or a function that does not return)")
@@ -1515,25 +1637,78 @@ V3_INIT_LINES = [V3_INITIALISER_LINE]
 V3_BARRIER_ASM = 'call void asm sideeffect "", "r,~{memory}"'
 
 
-def _single(source, setting, cflags, pinsh, block, lines, apps, same_stock, zero_site=None,
-            ir_barriers=None, musttail=False, no_memset=False):
-    """A v3single cell (pin.sh alone, -S and -S -emit-llvm, target handle).
-    `block` the expected bufferBarriers; `apps` the #APP count in handle's -S
-    (None: at least one); `ir_barriers` the barrier calls in handle's .ll
+def _single(source, setting, cflags, pinsh, block, lines, apps, same_stock, zero_sites=(),
+            ir_barriers=None, musttail=False, no_memset=False, barrier_sites=(), unhandled=None, variable=None,
+            spills=False, assign=None, pinned=0, volatiles=None):
+    """A v3single cell (pin.sh alone, -S and -S -emit-llvm, target handle, or
+    module scope where the setting says WPIN_SCOPE=module).
+    `block` the expected bufferBarriers; `apps` the #APP count in handle's -S:
+    the barriers, and the empty asm behind a volatile memset that is not of a
+    buffer of its function (keepCallsWith in WipePin.cpp; inlined, it comes
+    along), None: at least one; `ir_barriers` the barrier calls in handle's .ll
     (checked at -O0 only, where the IR is the plugin's own output unoptimised);
-    `musttail` that the .ll's musttail call is directly followed by its ret."""
+    `musttail` that the .ll's musttail call is directly followed by its ret;
+    `barrier_sites` the barrierCalls sites; `unhandled` the counters not 0;
+    `variable` barrierCalls.variableFill as (inSites, leftAlone), None where the
+    record has none; `spills` that handle's -S stores registers to the stack and
+    stock's does not; `zero_sites` the zeroCopy sites, `assign` its zeroAssign as
+    (inSites, leftAlone, mayInitialise) or None; `pinned` the pinnedCount;
+    `volatiles` the volatile zero writes left in handle's optimised .ll."""
     return {"source": source, "setting": setting, "cflags": cflags, "pinsh": pinsh, "block": block,
-            "lines": lines, "apps": apps, "sameStock": same_stock, "zeroSite": zero_site,
-            "irBarriers": ir_barriers, "musttail": musttail, "noMemset": no_memset}
+            "lines": lines, "apps": apps, "sameStock": same_stock, "zeroSites": list(zero_sites),
+            "assign": assign, "pinned": pinned, "volatiles": volatiles,
+            "irBarriers": ir_barriers, "musttail": musttail, "noMemset": no_memset,
+            "barrierSites": list(barrier_sites), "unhandled": dict(unhandled or {}), "variable": variable,
+            "spills": spills}
+
+
+def single_blocks(exp):
+    """What the setting of a v3single cell makes of the record: the keyword
+    arguments of compile_problems, the scope, and the barrierCalls and zeroCopy
+    blocks."""
+    on = exp["setting"].split()
+    barrier = "WPIN_BARRIER_CALLS=1" in on
+    n = len(exp["barrierSites"])
+    calls = {"enabled": barrier, "sites": exp["barrierSites"], "barrierCount": n, "wouldBarrierCount": n}
+    if exp["variable"]:
+        calls["variableFill"] = dict(zip(("inSites", "leftAlone"), exp["variable"]))
+    zero = "WPIN_ZERO_COPY=1" in on
+    n = len(exp["zeroSites"])
+    copies = {"enabled": zero, "sites": exp["zeroSites"], "repairedCount": n, "wouldRepairCount": n}
+    if exp["assign"]:
+        copies["zeroAssign"] = dict(zip(("inSites", "leftAlone", "mayInitialise"), exp["assign"]))
+    return ({"barrier": barrier, "zero": zero, "buffer": "WPIN_BUFFER_BARRIER=1" in on},
+            "module" if "WPIN_SCOPE=module" in on else "functions", calls, copies)
+
+
+def single_repairs(exp):
+    """What pin.sh's repairCount is: the pins, and each buffer and call barrier
+    placed, less the ones after a fill that is not a constant (section 14.8),
+    plus the zero copies."""
+    return (exp["pinned"] + exp["block"]["count"] + len(exp["barrierSites"]) - (exp["variable"] or (0, 0))[0]
+            + len(exp["zeroSites"]))
 
 
 _BB = "WPIN_BUFFER_BARRIER=1"
+_BC = "WPIN_BARRIER_CALLS=1"
+_ZC = "WPIN_ZERO_COPY=1"
+_MODULE = "WPIN_TARGET_FNS= WPIN_SCOPE=module"
+_NO_BUFFER = {"enabled": False, "count": 0, "sites": []}
 _NONE_BLOCK = {"enabled": True, "count": 0, "sites": []}
 
 
 def _one_site(source_bytes, anchor):
     return {"enabled": True, "count": 1, "sites": [{"function": "handle", "buffer": None, "bytes": source_bytes,
                                                    "reason": "loop-store", "anchor": anchor}]}
+
+
+def _call_site(function, callee, length):
+    return {"function": function, "callee": callee, "lengthBytes": length, "line": None}
+
+
+def _zero_site(callee, source, length, function="handle", dest="alloca"):
+    return {"function": function, "form": "intrinsic" if callee.startswith("llvm.") else "call", "callee": callee,
+            "source": source, "destKind": dest, "lengthBytes": length, "line": None}
 
 
 def _sites(source_bytes, anchors):
@@ -1583,6 +1758,110 @@ def _sites(source_bytes, anchors):
 #   v3-zcopy-inline   __builtin_memcpy_inline from a zero constant, built
 #                     -ffreestanding: repaired with a volatile memset.inline, so
 #                     no call of memset appears in the -S.
+# Added 2026-12-22, after probes of the same shapes with a build of the change.
+# Under -D_FORTIFY_SOURCE
+# a memset whose fill is a constant that is not zero was counted with the calls
+# that may be a wipe, and a strict build stopped on a file with nothing to repair:
+#   v3-nonzero-fort2  two such calls, module scope, the switch on: nonZeroFill 2,
+#                     no barrier, the -S stock's. memsetChk 1 is the __memset_chk
+#                     in the body of the header's own wrapper, which is in scope
+#                     here; it is counted and gets no barrier, or every memset of
+#                     the unit would have one after inlining.
+#   v3-nonzero-fort2-off  the same with the switch off: the same counts.
+#   v3-nonzero-libcall  the same source under -fno-builtin.
+#   v3-varfill-helper  a wipe through `mem_fill(p, c, n)` called with 0, module
+#                     scope: one site, in mem_fill, none in the wrapper (memsetChk
+#                     1 again); handle has the barrier after inlining. pin.sh 4:
+#                     nothing at pipeline start says that it is a wipe. (The name
+#                     is the helper's on purpose: "memset." with less of it
+#                     matched would take it for the wrapper.)
+# Added the same day, after two reviewers took the first build of the change
+# apart; each was first run by hand against that build and is red with it:
+#   v3-varfill-musttail, v3-zero-musttail  a musttail memset, its fill a variable
+#                     and 0: no barrier may stand between the call and its ret,
+#                     and dropping the marker to make room for one gives up the
+#                     tail call the source demanded. Left alone and counted; the
+#                     -S is stock's. v3-zcopy-musttail is the same for the call
+#                     form of a zero copy, whose barrier is the same one.
+#   v3-varfill-recursive  a unit that defines memset as a recursion, directly and
+#                     through handle: a barrier turns the jump back into a call
+#                     with a frame per byte (that build ran out of stack on 64
+#                     MiB, stock does not). All three calls left alone, the fill
+#                     of 0 too; the -S is stock's.
+#   v3-varfill-own    the same with memset written as a loop: the barrier goes in.
+#   v3-varfill-part   the cost of a barrier, pinned so that the README's sentence
+#                     about it stays true: a memset of one struct field, the
+#                     others a secret that stock keeps in registers. The barrier
+#                     reads the whole object, so they are stored to the stack.
+#   v3-zero-length    `memset(key, sizeof key, 0)` with a key of 256 bytes: the
+#                     fill is a zero fill and nothing is written. No barrier of
+#                     either kind, or pin.sh would report a repair.
+#   v3-wide-buffer    a fill of 256 is a zero fill for the buffer barrier too.
+#   v3-varfill-buffer  a fill that is not a constant is not one: the buffer gets
+#                     no barrier, and pin.sh says so (4).
+# Added 2026-12-23, written before they were first run, for the wipes that are a
+# copy of zeros no constant names (section 14.5, zeroAssign), lost until then with
+# every switch on and nothing said, or for luck kept (the 32-byte lit-cpp). The
+# first run disagreed with two rows. v3-lit-kept-off found a defect: an address
+# kept in the first field of a struct was not seen. The plugin was corrected, and
+# the second key was added. In v3-lit-buffer the row was wrong, about the line
+# for the temporary. v3-zlocal-fill, the spare object of v3-lit-init-off and the
+# last three copies of v3-notzero were added then, again before they were run:
+#   v3-lit            `key = (T){{0}}`, 16 bytes: the copy becomes a volatile
+#                     memset, and one volatile write is left after the optimiser.
+#   v3-lit-off        the switch off: nothing uses the key afterwards, so it is
+#                     counted as a wipe left alone; the -S is stock's.
+#   v3-lit-union      of a union `{0}` writes the first member, and a copy keeps no
+#                     more than that: the memset clears the rest too.
+#   v3-lit-init-off   the same assignment before the first use of the object, and to
+#                     one nothing else uses; and
+#   v3-lit-kept-off   to two whose address is kept in a field of a struct: counted
+#                     as what may be initialisers, and no reason to stop a build.
+#   v3-lit-helper     through a helper, module scope: the site is in the helper,
+#                     the volatile write in handle after inlining.
+#   v3-lit-cpp        `key = T()` in C++, 32 bytes: the temporary's memset is
+#                     pinned as before, and now the key's copy is repaired too.
+#   v3-lit-buffer     the buffer barrier alone: the copy is a zero fill of the
+#                     key, so the key gets its barrier; the temporary, filled in a
+#                     loop through a pointer the pass does not follow, does not.
+#   v3-chain          `copy = key = zeros`: the key's copy is one from a constant;
+#                     the other's is of the key just written, and gets the barrier.
+#   v3-chain-off      the same with the switch off: one counted in each place.
+#   v3-chain-memset   memset(&key), then a copy of the key, both calls under =2.
+#   v3-zlocal-fort2   memcpy from a local array of zeros filled at the top of the
+#                     function; under =2 a call, so a barrier.
+#   v3-zlocal-fill    the array filled by a call (memset.inline) and copied by the
+#                     intrinsic: a barrier, not a volatile memset, since the zeros
+#                     are the call's word.
+#   v3-len0(-fort2)   a length of 0 in every name, and an empty struct: nothing
+#                     counted, listed or changed with every switch on.
+#   v3-notzero        seven copies whose source is one step away from zeros: only
+#                     the copy from the constant is repaired. (The three memsets are
+#                     pinned, as before.)
+#   v3-zmove-musttail  a musttail memmove, as v3-zcopy-musttail.
+# Added 2026-12-24, after two reviewers looked at that build; written before they
+# were run:
+#   v3-notzero2       eight more copies one step away from zeros, among them one that
+#                     begins before what was filled and two that end after it: none
+#                     is repaired. (Five memsets are pinned; the one of 0xff is not.)
+#   v3-zlocal-copied  the local's zeros come from a constant: two volatile writes.
+#   v3-zlocal-twice   v3-zlocal-fill, and a second copy from the same local: a
+#                     barrier after each.
+#   v3-lit-integer-off  the object's address is kept in an integer, and used after
+#                     the assignment; and an object is set to zeros twice and never
+#                     used: no reason to stop a build.
+#   v3-lit-loop-off   a wipe in a loop's body, whose next turn uses the same stack
+#                     slot for another key: a wipe left alone. An object that this
+#                     turn sets to zeros and only another turn uses is none.
+#   v3-lit-volatile-off  an assignment to a volatile object is kept, and not counted.
+#   v3-zmove-recursive  the unit's own memmove calls handle, so no barrier may
+#                     follow the move of zeros just written; the memset is pinned.
+#   v3-keep-once      a wipe, then a copy onto the same buffer: one barrier, though
+#                     the pass that puts it there runs more than once.
+#   v3-keep-others    the copy before the wipe, and a memset that is volatile in the
+#                     source and not the plugin's: no barrier. LLVM cuts that one to
+#                     the bytes the copy leaves, as it does without the plugin, and
+#                     the memset it writes for them is not volatile.
 V3_SINGLE = {
     "v3-vla-branch-O0": _single("vla.c", _BB, "-O0", "4", _NONE_BLOCK,
                                 [V3_NO_PLACE_LINE, "nothing:vla.c"], 0, True, ir_barriers=0),
@@ -1608,10 +1887,125 @@ V3_SINGLE = {
                                 False),
     "v3-zcopy-inline": _single("zinline.c", "WPIN_ZERO_COPY=1", "-O2 -ffreestanding", "0",
                                {"enabled": False, "count": 0, "sites": []}, [], 0, False,
-                               zero_site={"function": "handle", "form": "intrinsic", "callee": "llvm.memcpy",
-                                          "source": "vg_zeros", "destKind": "alloca",
-                                          "lengthBytes": V3_FILL_BYTES, "line": None},
+                               zero_sites=[_zero_site("llvm.memcpy", "vg_zeros", V3_FILL_BYTES)],
                                no_memset=True),
+    "v3-nonzero-fort2": _single("nonzero.c", f"{_MODULE} {_BC}", "-O2 -D_FORTIFY_SOURCE=2", "4", _NO_BUFFER,
+                                ["nothing:nonzero.c"], 0, True, ir_barriers=0,
+                                unhandled={"nonZeroFill": 2, "memsetChk": 1}),
+    "v3-nonzero-fort2-off": _single("nonzero.c", _MODULE, "-O2 -D_FORTIFY_SOURCE=2", "4", _NO_BUFFER,
+                                    ["nothing:nonzero.c"], 0, True, ir_barriers=0,
+                                    unhandled={"nonZeroFill": 2, "memsetChk": 1}),
+    "v3-nonzero-libcall": _single("nonzero.c", _BC, "-O2 -fno-builtin", "4", _NO_BUFFER, ["nothing:nonzero.c"], 0,
+                                  True, ir_barriers=0, unhandled={"nonZeroFill": 2}),
+    "v3-varfill-helper": _single("helper.c", f"{_MODULE} {_BC}", "-O2 -D_FORTIFY_SOURCE=2", "4", _NO_BUFFER,
+                                 [variable_fill_line(1, 0),
+                                  partial_line(0, 0, "helper.c", unhandled_text({"memsetChk": 1}))], None, False,
+                                 ir_barriers=1, unhandled={"memsetChk": 1}, variable=(1, 0),
+                                 barrier_sites=[_call_site("mem_fill", "memset.inline", None)]),
+    "v3-varfill-musttail": _single("mtset.c", _BC, "-O2 -fno-builtin", "4", _NO_BUFFER,
+                                   [variable_fill_line(0, 1), "nothing:mtset.c"], 0, True, ir_barriers=0,
+                                   musttail=True, unhandled={"libcallMemset": 1}, variable=(0, 1)),
+    "v3-zero-musttail": _single("mtset.c", _BC, "-O2 -fno-builtin -DFILL=0", "4", _NO_BUFFER, ["nothing:mtset.c"], 0,
+                                True, ir_barriers=0, musttail=True, unhandled={"libcallMemset": 1}),
+    "v3-zcopy-musttail": _single("mtcopy.c", "WPIN_ZERO_COPY=1", "-O2 -fno-builtin", "4", _NO_BUFFER,
+                                 ["nothing:mtcopy.c"], 0, True, ir_barriers=0, musttail=True,
+                                 unhandled={"zeroGlobalCopyCall": 1}),
+    "v3-varfill-recursive": _single("recurse.c", f"{_MODULE} {_BC}", "-O2 -ffreestanding", "4", _NO_BUFFER,
+                                    [variable_fill_line(0, 2), "nothing:recurse.c"], 0, True, ir_barriers=0,
+                                    unhandled={"libcallMemset": 3}, variable=(0, 2)),
+    "v3-varfill-own": _single("own.c", _BC, "-O2 -ffreestanding", "4", _NO_BUFFER, [variable_fill_line(1, 0)], None,
+                              False, ir_barriers=1, variable=(1, 0),
+                              barrier_sites=[_call_site("handle", "memset", V3_FILL_BYTES)]),
+    "v3-varfill-part": _single("part.c", _BC, "-O2 -D_FORTIFY_SOURCE=2", "4", _NO_BUFFER, [variable_fill_line(1, 0)],
+                               None, False, ir_barriers=1, variable=(1, 0), spills=True,
+                               barrier_sites=[_call_site("handle", "memset.inline", V3_FILL_BYTES)]),
+    "v3-zero-length": _single("transposed.c", f"{_BC} {_BB}", "-O2 -D_FORTIFY_SOURCE=2", "4", _NONE_BLOCK,
+                              ["nothing:transposed.c"], 0, True, ir_barriers=0, unhandled={"nonZeroFill": 1}),
+    "v3-wide-buffer": _single("wide.c", _BB, "-O2 -D_FORTIFY_SOURCE=2", "0",
+                              {"enabled": True, "count": 1,
+                               "sites": [dict(_one_site(V3_FILL_BYTES, "lifetime-end")["sites"][0], reason="memset")]},
+                              [partial_line(0, 0, "wide.c", unhandled_text({"inlineWrapperMemset": 1}))], None, False,
+                              ir_barriers=1, unhandled={"inlineWrapperMemset": 1}),
+    "v3-varfill-buffer": _single("varfill.c", _BB, "-O2 -D_FORTIFY_SOURCE=2", "4", _NONE_BLOCK,
+                                 [variable_fill_line(0, 1), "nothing:varfill.c"], 0, True, ir_barriers=0,
+                                 unhandled={"inlineWrapperMemset": 1}, variable=(0, 1)),
+    "v3-zmove-musttail": _single("mtcopy.c", _ZC, "-O2 -fno-builtin -DCOPY=memmove", "4", _NO_BUFFER,
+                                 ["nothing:mtcopy.c"], 0, True, ir_barriers=0, musttail=True,
+                                 unhandled={"zeroGlobalCopyCall": 1}),
+    "v3-lit": _single("lit.c", _ZC, "-O2", "0", _NO_BUFFER, [zero_assign_line(1, 0, 0)], 0, False,
+                      zero_sites=[_zero_site("llvm.memcpy", "", 16)], assign=(1, 0, 0), volatiles=1),
+    "v3-lit-off": _single("lit.c", "", "-O2", "4", _NO_BUFFER, [zero_assign_line(0, 1, 0), "nothing:lit.c"], 0, True,
+                          assign=(0, 1, 0), volatiles=0),
+    "v3-lit-union": _single("lit.c", _ZC, "-O2 -DUNION", "0", _NO_BUFFER, [zero_assign_line(1, 0, 0)], 0, False,
+                            zero_sites=[_zero_site("llvm.memcpy", "", 16)], assign=(1, 0, 0), volatiles=1),
+    "v3-lit-init-off": _single("lit.c", "", "-O2 -DINIT", "4", _NO_BUFFER,
+                               [zero_assign_line(0, 0, 2), "nothing:lit.c"], 0, True, assign=(0, 0, 2), volatiles=0),
+    "v3-lit-kept-off": _single("kept.c", "", "-O2", "4", _NO_BUFFER, [zero_assign_line(0, 0, 2), "nothing:kept.c"], 0,
+                               True, assign=(0, 0, 2), volatiles=0),
+    "v3-lit-helper": _single("lithelper.c", f"{_MODULE} {_ZC}", "-O2", "0", _NO_BUFFER, [zero_assign_line(1, 0, 0)],
+                             1, False, zero_sites=[_zero_site("llvm.memcpy", "", 16, "wipe", "argument")],
+                             assign=(1, 0, 0), volatiles=1),
+    "v3-lit-cpp": _single("lit.cpp", _ZC, "-O2", "0", _NO_BUFFER,
+                          [zero_assign_line(1, 0, 0), partial_line(1, 1, "lit.cpp")], 0, False,
+                          zero_sites=[_zero_site("llvm.memcpy", "", V3_FILL_BYTES)], assign=(1, 0, 0), pinned=1,
+                          volatiles=2),
+    "v3-lit-buffer": _single("lit.c", _BB, "-O2", "0",
+                             {"enabled": True, "count": 1,
+                              "sites": [dict(_one_site(16, "lifetime-end")["sites"][0], reason="zero-copy")]},
+                             [zero_assign_line(0, 1, 0), V3_NOT_STACK_LINE], None, False, ir_barriers=1,
+                             assign=(0, 1, 0)),
+    "v3-chain": _single("chain.c", _ZC, "-O2", "0", _NO_BUFFER, [zero_assign_line(1, 0, 0)], None, False,
+                        ir_barriers=1, volatiles=1, assign=(1, 0, 0),
+                        zero_sites=[_zero_site("llvm.memcpy", "zeros", V3_FILL_BYTES),
+                                    _zero_site("llvm.memcpy", "", V3_FILL_BYTES)]),
+    "v3-chain-off": _single("chain.c", "", "-O2", "4", _NO_BUFFER, [zero_assign_line(0, 1, 0), "nothing:chain.c"], 0,
+                            True, assign=(0, 1, 0), unhandled={"zeroGlobalCopy": 1}, volatiles=0),
+    "v3-chain-memset": _single("chain.c", f"{_BC} {_ZC}", "-O2 -DMEMSET -D_FORTIFY_SOURCE=2", "0", _NO_BUFFER,
+                               [zero_assign_line(1, 0, 0)], None, False, ir_barriers=2, assign=(1, 0, 0),
+                               barrier_sites=[_call_site("handle", "memset.inline", V3_FILL_BYTES)],
+                               zero_sites=[_zero_site("memcpy.inline", "", V3_FILL_BYTES)]),
+    "v3-zlocal-fort2": _single("zlocal.c", _ZC, "-O2 -D_FORTIFY_SOURCE=2", "0", _NO_BUFFER,
+                               [zero_assign_line(1, 0, 0), partial_line(1, 1, "zlocal.c")], None, False,
+                               ir_barriers=1, assign=(1, 0, 0), pinned=1,
+                               zero_sites=[_zero_site("memcpy.inline", "", V3_FILL_BYTES)]),
+    "v3-zlocal-fill": _single("zlocal.c", _ZC, "-O2 -D_FORTIFY_SOURCE=2 -DFILL", "0", _NO_BUFFER,
+                              [zero_assign_line(1, 0, 0),
+                               partial_line(0, 0, "zlocal.c", unhandled_text({"inlineWrapperMemset": 1}))], None,
+                              False, ir_barriers=1, assign=(1, 0, 0), volatiles=0,
+                              unhandled={"inlineWrapperMemset": 1},
+                              zero_sites=[_zero_site("llvm.memcpy", "", V3_FILL_BYTES)]),
+    "v3-len0": _single("len0.c", f"{_BC} {_ZC} {_BB}", "-O2", "4", _NONE_BLOCK, ["nothing:len0.c"], 0, True,
+                       ir_barriers=0),
+    "v3-len0-fort2": _single("len0.c", f"{_BC} {_ZC} {_BB}", "-O2 -D_FORTIFY_SOURCE=2", "4", _NONE_BLOCK,
+                             ["nothing:len0.c"], 0, True, ir_barriers=0),
+    "v3-notzero": _single("notzero.c", _ZC, "-O2", "0", _NO_BUFFER, [partial_line(3, 2, "notzero.c")], 0, False,
+                          zero_sites=[_zero_site("llvm.memcpy", "zeros", 16)], pinned=3, volatiles=4),
+    "v3-notzero2": _single("notzero2.c", _ZC, "-O2", "0", _NO_BUFFER,
+                           [partial_line(5, 3, "notzero2.c", unhandled_text({"nonZeroFill": 1}))], 2, False,
+                           pinned=5, volatiles=5, unhandled={"nonZeroFill": 1}),
+    "v3-zlocal-copied": _single("zlocal.c", _ZC, "-O2 -DCOPIED", "0", _NO_BUFFER, [zero_assign_line(1, 0, 0)], 0,
+                                False, assign=(1, 0, 0), volatiles=2,
+                                zero_sites=[_zero_site("llvm.memcpy", "handle.vg_zeros", V3_FILL_BYTES),
+                                            _zero_site("llvm.memcpy", "", V3_FILL_BYTES)]),
+    "v3-zlocal-twice": _single("zlocal.c", _ZC, "-O2 -D_FORTIFY_SOURCE=2 -DFILL -DTWICE", "0", _NO_BUFFER,
+                               [zero_assign_line(2, 0, 0),
+                                partial_line(0, 0, "zlocal.c", unhandled_text({"inlineWrapperMemset": 1}))], None,
+                               False, ir_barriers=2, assign=(2, 0, 0), volatiles=0,
+                               unhandled={"inlineWrapperMemset": 1},
+                               zero_sites=[_zero_site("llvm.memcpy", "", V3_FILL_BYTES)] * 2),
+    "v3-lit-integer-off": _single("lit.c", "", "-O2 -DINTEGER", "4", _NO_BUFFER,
+                                  [zero_assign_line(0, 0, 3), "nothing:lit.c"], 0, True, assign=(0, 0, 3),
+                                  volatiles=0),
+    "v3-lit-loop-off": _single("lit.c", "", "-O2 -DLOOP", "4", _NO_BUFFER,
+                               [zero_assign_line(0, 1, 1), "nothing:lit.c"], 0, True, assign=(0, 1, 1), volatiles=0),
+    "v3-lit-volatile-off": _single("lit.c", "", "-O2 -DVOLATILE", "4", _NO_BUFFER, ["nothing:lit.c"], 0, True),
+    "v3-zmove-recursive": _single("ownmove.c", f"{_MODULE} {_ZC}", "-O2 -ffreestanding", "0", _NO_BUFFER,
+                                  [zero_assign_line(0, 0, 1)], 1, False, pinned=1, assign=(0, 0, 1), ir_barriers=0,
+                                  volatiles=1),
+    "v3-keep-once": _single("keep.c", "", "-O2 -DCOPY", "0", _NO_BUFFER, [partial_line(1, 1, "keep.c")], 1, False,
+                            pinned=1, volatiles=1, ir_barriers=1),
+    "v3-keep-others": _single("keep.c", "", "-O2", "0", _NO_BUFFER, [partial_line(1, 1, "keep.c")], 0, False,
+                              pinned=1, volatiles=1, ir_barriers=0),
 }
 V3_SINGLE_ORDER = list(V3_SINGLE)
 
@@ -1658,6 +2052,219 @@ def clang_asm_function(text, fn):
             return body
     return None
 
+
+def stack_stores(body):
+    """How many lines of a clang -S function body store a register to the stack
+    (`movq %rax, -40(%rsp)`)."""
+    return sum(1 for l in body if re.match(r"^\s+mov\w*\s+%\w+, -?\d*\(%rsp\)", l))
+
+
+# vgpin-cc in strict mode with this plugin pinned (../../pin-wrapper/README.md),
+# WPIN_BARRIER_CALLS off and on, 2026-12-22. `stop` is what the wrapper must say
+# it stopped on, None where it must exit 0 without a line; `barriers`, `unhandled`
+# and `variable` are the record's, because an exit status of 0 is also what a
+# plugin that saw nothing gives. The nonzero cells are the ones that used to stop
+# with nothing to repair; the others are the positive controls: a wipe, a fill of
+# 256 and a fill nobody knows stop the build until the switch puts a barrier
+# after them. The sources of the first six have two such calls, handle's and
+# wipe_kept's, and one __memset_chk in the header's wrapper.
+#
+# The cells from builtin-off on came after a review, each first run by hand on
+# the build before it:
+#   builtin-off/-on   `__builtin_memset(p, c, n)` with its fill in a parameter is
+#                     the intrinsic even under =2, and was counted only in
+#                     nonZeroFill, which strict ignores: the wipe was gone and
+#                     the exit status 0. variableFill stops it now.
+#   label-on          the same in a function an asm label names memset.handle: it
+#                     is not a wrapper, and gets the barrier.
+#   invoke-*          a memset in a cleanup scope is an invoke, which no barrier
+#                     follows: a zero fill stops, a fill that is not zero does
+#                     not, and __memset_chk with a fill that is not a constant
+#                     stops although strict ignores memsetChk.
+#   undef             an undef fill in a call and a poison one in the intrinsic
+#                     get no barrier, which could not keep them, and stop; the
+#                     volatile memset beside them is no reason to stop, and is not
+#                     in variableFill.
+#
+# From zmove-off on, 2026-12-23, written before they were run: the wipes the
+# wrapper passed with every switch on (`all`), and what it said with them off.
+#   zmove-*           a memmove from an all-zero constant, a call under =2.
+#   lit-*, chain-*    zeros no constant names: zeroAssign is one more counter,
+#                     and only its leftAlone stops. lit-init-off is the
+#                     initialiser, which must not.
+#   len0-off          copies of length 0 used to stop with nothing to repair.
+#
+# From the nobuiltin cells on, 2026-12-24, written before they were run:
+#   nobuiltin*        -fno-builtin-memset and, in nobuiltins*, -fno-builtin, each
+#                     under =2 and =3: the header's wrapper is then named plainly
+#                     `memset`, and its own call was taken for a fill nobody knows,
+#                     so a file with nothing to repair stopped.
+#   ownchk-off        a unit's own memset that looks like that wrapper, but is a
+#                     definition other units may call: it is one to look at.
+#   cleanse-*         wipe helpers whose own barrier keeps the wipe: nothing to stop
+#                     on, but for the one whose barrier takes another address.
+#   names-*           functions of the program that share only their names with the
+#                     library's: nothing counted, and no barrier (one of them after
+#                     a call whose first argument is a number is no valid IR).
+V3_STRICT_CFLAGS = "-O2 -D_FORTIFY_SOURCE=2"
+
+
+def _strict(source, switch, stop, barriers, unhandled, variable=None, cflags=V3_STRICT_CFLAGS, copies=0, assign=None):
+    return {"source": source, "switch": switch, "rc": "3" if stop else "0", "stop": stop, "barriers": barriers,
+            "unhandled": unhandled, "variable": variable, "cflags": cflags, "copies": copies, "assign": assign}
+
+
+_INVOKE = "-O2 -fno-builtin"
+V3_STRICT = {
+    "v3-strict-wipe-off": _strict("memset.c", "0", "inlineWrapperMemset=2", 0,
+                                  {"inlineWrapperMemset": 2, "memsetChk": 1}),
+    "v3-strict-wipe-on": _strict("memset.c", "1", None, 2, {"memsetChk": 1}),
+    "v3-strict-wide-off": _strict("wide.c", "0", "inlineWrapperMemset=2", 0,
+                                  {"inlineWrapperMemset": 2, "memsetChk": 1}),
+    "v3-strict-wide-on": _strict("wide.c", "1", None, 2, {"memsetChk": 1}),
+    "v3-strict-varfill-off": _strict("varfill.c", "0", "inlineWrapperMemset=2, variableFill=2", 0,
+                                     {"inlineWrapperMemset": 2, "memsetChk": 1}, (0, 2)),
+    "v3-strict-varfill-on": _strict("varfill.c", "1", None, 2, {"memsetChk": 1}, (2, 0)),
+    "v3-strict-nonzero-off": _strict("nonzero.c", "0", None, 0, {"nonZeroFill": 2, "memsetChk": 1}),
+    "v3-strict-nonzero-on": _strict("nonzero.c", "1", None, 0, {"nonZeroFill": 2, "memsetChk": 1}),
+    "v3-strict-builtin-off": _strict("builtin.c", "0", "variableFill=1", 0, {"nonZeroFill": 1}, (0, 1)),
+    "v3-strict-builtin-on": _strict("builtin.c", "1", None, 1, {}, (1, 0)),
+    "v3-strict-label-on": _strict("label.c", "1", None, 1, {}, (1, 0)),
+    "v3-strict-invoke-zero": _strict("invoke.cpp", "1", "libcallMemset=1", 0, {"libcallMemset": 1},
+                                     cflags=_INVOKE + " -DFILL=0"),
+    "v3-strict-invoke-nonzero": _strict("invoke.cpp", "1", None, 0, {"nonZeroFill": 1},
+                                        cflags=_INVOKE + " -DFILL=0x5a"),
+    "v3-strict-invoke-chk": _strict("invoke.cpp", "1", "variableFill=1", 0, {"memsetChk": 1}, (0, 1),
+                                    cflags=_INVOKE + " -DFILL=c -DCHK"),
+    "v3-strict-undef": _strict("undef.ll", "1", "libcallMemset=1, variableFill=2", 0,
+                               {"libcallMemset": 1, "nonZeroFill": 2}, (0, 2), cflags="-O2"),
+    "v3-strict-zmove-off": _strict("zforms.c", "0", "zeroGlobalCopyCall=2", 0, {"zeroGlobalCopyCall": 2},
+                                   cflags=V3_STRICT_CFLAGS + " -DCOPY=memmove"),
+    "v3-strict-zmove-on": _strict("zforms.c", "all", None, 0, {}, cflags=V3_STRICT_CFLAGS + " -DCOPY=memmove",
+                                  copies=2),
+    "v3-strict-lit-off": _strict("lit.c", "0", "zeroAssign=1", 0, {}, cflags="-O2", assign=(0, 1, 0)),
+    "v3-strict-lit-on": _strict("lit.c", "all", None, 0, {}, cflags="-O2", copies=1, assign=(1, 0, 0)),
+    "v3-strict-lit-init-off": _strict("lit.c", "0", None, 0, {}, cflags="-O2 -DINIT", assign=(0, 0, 2)),
+    "v3-strict-chain-off": _strict("chain.c", "0", "zeroAssign=1, zeroGlobalCopy=1", 0, {"zeroGlobalCopy": 1},
+                                   cflags="-O2", assign=(0, 1, 0)),
+    "v3-strict-chain-on": _strict("chain.c", "all", None, 0, {}, cflags="-O2", copies=2, assign=(1, 0, 0)),
+    "v3-strict-len0-off": _strict("len0.c", "0", None, 0, {}),
+}
+for _flag, _name in (("-fno-builtin-memset", "nobuiltin"), ("-fno-builtin", "nobuiltins")):
+    for _level in "23":
+        _flags = f"-O2 {_flag} -D_FORTIFY_SOURCE={_level}"
+        _cell = f"v3-strict-{_name}{_level}"
+        V3_STRICT.update({
+            f"{_cell}-zero-off": _strict("memset.c", "0", "libcallMemset=2", 0, {"libcallMemset": 2, "memsetChk": 1},
+                                         cflags=_flags),
+            f"{_cell}-zero-on": _strict("memset.c", "1", None, 2, {"memsetChk": 1}, cflags=_flags),
+            f"{_cell}-nonzero-off": _strict("nonzero.c", "0", None, 0, {"nonZeroFill": 2, "memsetChk": 1},
+                                            cflags=_flags),
+            f"{_cell}-nonzero-on": _strict("nonzero.c", "1", None, 0, {"nonZeroFill": 2, "memsetChk": 1},
+                                           cflags=_flags),
+        })
+V3_STRICT.update({
+    "v3-strict-ownchk-off": _strict("ownchk.c", "0", "variableFill=1", 0, {"memsetChk": 1}, (0, 1), cflags=_INVOKE),
+    "v3-strict-cleanse-off": _strict("cleanse.c", "0", None, 0, {"memsetChk": 2}),
+    "v3-strict-cleanse-other-off": _strict("cleanse.c", "0", "inlineWrapperMemset=1", 0,
+                                           {"inlineWrapperMemset": 1, "memsetChk": 2},
+                                           cflags="-O2 -D_FORTIFY_SOURCE=2 -DOTHER"),
+    "v3-strict-names-off": _strict("names.c", "0", None, 0, {}, cflags="-O2 -w -fno-builtin"),
+    "v3-strict-names-on": _strict("names.c", "all", None, 0, {}, cflags="-O2 -w -fno-builtin"),
+})
+V3_STRICT_ORDER = list(V3_STRICT)
+
+# Added 2026-12-24. What the program does: each cell's source compiled by clang
+# alone and by vgpin-cc in strict mode with the switches off and with the three
+# on, each object linked and run. `stock`, `off` and `on` are the program's exit
+# status and what it printed; for a source linked with runmain.c that is how many
+# bytes of a dead object still hold the secret, of how many. `stop` is what the
+# wrapper says it stops on with the switches off, None where it does not stop; with
+# them on it stops nowhere but in the one cell that says so (`stop_on`).
+#
+# The bytes are read off a real stack, where other writes may cover some, so a number
+# that is neither 0 nor all is what clang 18 leaves there: measured with stock and with
+# the build before, for this table. Every 0 for the build itself was written before it
+# was run:
+#   keep-*         a wipe, then a copy onto the first 24 bytes of the same buffer.
+#                  MemCpyOpt shortens the memset to the bytes the copy does not
+#                  write, volatile or not, and DSE deletes what is left of it.
+#                  keep-helper: the wipe in a helper, which is inlined after
+#                  pipeline start. keep-copy: a copy of zeros, which the switch
+#                  makes a memset. keep-loop: the second write is a loop.
+#   call-*         the wipe in a function that stays a call, as a large one does. LLVM
+#                  infers that it only writes through its argument and DSE deletes the
+#                  call, volatile or not. call-volatile: the source's own volatile,
+#                  which no switch is about.
+#   member, prefix, fan, two   zeros copied on from one object to others of the same
+#                  or another length and offset.
+#   own-zero, own-wipe   a unit's own memset and the bzero it calls: a memset, or a
+#                  barrier that keeps a copy, in there is a call that never returns.
+#                  own-wipe has one wipe the plugin must leave alone, and says so.
+#   first, last    a function that calls itself three million times: a first value
+#                  must not cost it its loop. A wipe at the end does (README.md,
+#                  "What it does"): that arm runs out of stack.
+#   error, source  nothing to stop on, source-other one step from it.
+#   kept           nothing is lost, and the wrapper stops: a called function may
+#                  have kept the address, and the pass cannot tell (README.md, "What
+#                  it does not handle").
+#   unread-*       the silences README.md "Not counted" lists, each with the exit
+#                  status 0 and all of the secret left: a row that stops saying so
+#                  is an entry to take out there. unread-rows: the first of the four
+#                  rows is a memset and pinned.
+V3_STACK_OUT = "139 "
+
+
+def _run(source, cflags, stock, off, on, stop=None, stop_on=None):
+    return {"source": source, "cflags": cflags, "stock": stock, "off": off, "on": on, "stop": stop, "stopOn": stop_on}
+
+
+def _unread(source, cflags, left="32/32"):
+    return _run(source, cflags, "0 " + left, "0 " + left, "0 " + left)
+
+
+_OWN = "-w -ffreestanding -fno-builtin"
+V3_RUN = {
+    "v3-run-keep-O1": _run("left.c", "-O1 -DKEEP", "0 8/64", "0 0/64", "0 0/64"),
+    "v3-run-keep-O2": _run("left.c", "-O2 -DKEEP", "0 48/64", "0 0/64", "0 0/64"),
+    "v3-run-keep-helper-O1": _run("left.c", "-O1 -DKEEP_HELPER", "0 8/64", "0 0/64", "0 0/64"),
+    "v3-run-keep-helper-O2": _run("left.c", "-O2 -DKEEP_HELPER", "0 48/64", "0 0/64", "0 0/64"),
+    "v3-run-keep-copy-O2": _run("left.c", "-O2 -DKEEP_COPY", "0 48/64", "0 48/64", "0 0/64", "zeroGlobalCopy=1"),
+    "v3-run-keep-loop-O1": _run("left.c", "-O1 -DKEEP_LOOP", "0 8/64", "0 0/64", "0 0/64"),
+    "v3-run-keep-loop-O2": _run("left.c", "-O2 -DKEEP_LOOP", "0 48/64", "0 0/64", "0 0/64"),
+    "v3-run-call-O2": _run("left.c", "-O2 -DCLEAR", "0 32/32", "0 0/32", "0 0/32"),
+    "v3-run-call-static-Os": _run("left.c", "-Os -DCLEAR_STATIC", "0 32/32", "0 0/32", "0 0/32"),
+    "v3-run-call-copy-O3": _run("left.c", "-O3 -DCLEAR_COPY", "0 32/32", "0 32/32", "0 0/32", "zeroGlobalCopy=1"),
+    "v3-run-call-volatile": _run("left.c", "-O2 -DCLEAR_VOLATILE", "0 32/32", "0 0/32", "0 0/32"),
+    "v3-run-member": _run("left.c", "-O2 -DMEMBER", "0 64/64", "0 64/64", "0 0/64", "zeroAssign=1, zeroGlobalCopy=1"),
+    "v3-run-prefix": _run("left.c", "-O2 -DPREFIX", "0 48/48", "0 16/48", "0 0/48", "zeroAssign=1"),
+    "v3-run-fan": _run("left.c", "-O2 -DFAN", "0 96/96", "0 64/96", "0 0/96", "zeroAssign=2"),
+    "v3-run-two": _run("left.c", "-O2 -DTWO", "0 64/64", "0 64/64", "0 0/64"),
+    "v3-run-own-zero-O0": _run("prog.c", f"-O0 {_OWN} -DOWN_ZERO", "0 0", "0 0", "0 0", "bzeroCall=2"),
+    "v3-run-own-zero-O2": _run("prog.c", f"-O2 {_OWN} -DOWN_ZERO", "0 0", "0 0", "0 0", "bzeroCall=2"),
+    "v3-run-own-wipe-O2": _run("prog.c", f"-O2 {_OWN} -DOWN_WIPE", "0 0", "0 0", "0 0",
+                               "bzeroCall=2, libcallMemset=1", "libcallMemset=1"),
+    "v3-run-first": _run("prog.c", "-O2 -DFIRST", "0 789843426", "0 789843426", "0 789843426"),
+    "v3-run-last": _run("prog.c", "-O2 -DLAST", "0 789843426", "0 789843426", V3_STACK_OUT, "zeroAssign=1"),
+    "v3-run-error": _run("prog.c", "-O2 -DERROR", "0 -1 5", "0 -1 5", "0 -1 5"),
+    "v3-run-kept": _run("prog.c", "-O2 -DKEPT", "0 0", "0 0", "0 0", "zeroAssign=1"),
+    "v3-run-source": _run("prog.c", "-O2 -DSOURCE", "0 xxxxxxx", "0 xxxxxxx", "0 xxxxxxx"),
+    "v3-run-source-other": _run("prog.c", "-O2 -DSOURCE -DOTHER", "0 xxxxxxx", "0 xxxxxxx", "0 xxxxxxx",
+                                "variableFill=1"),
+    "v3-run-unread-rows": _run("left.c", "-O2 -DROWS", "0 64/64", "0 48/64", "0 48/64"),
+    "v3-run-unread-returned": _unread("left.c", "-O2 -DRETURNED"),
+    "v3-run-unread-accessor": _unread("left.c", "-O2 -DACCESSOR"),
+    "v3-run-unread-choice": _unread("left.c", "-O2 -DCHOICE"),
+    "v3-run-unread-pointer": _unread("left.c", "-O2 -DPOINTER"),
+    "v3-run-unread-field": _unread("left.c", "-O2 -DFIELD"),
+    "v3-run-unread-parameter": _unread("left.c", "-O2 -DPARAMETER"),
+    "v3-run-unread-passed": _unread("left.c", "-O2 -DPASSED"),
+    "v3-run-unread-partly": _unread("partly.c", "-O2"),
+    "v3-run-unread-range": _unread("left.cpp", "-O2 -DRANGE_FOR"),
+    "v3-run-unread-members": _unread("left.cpp", "-O2"),
+}
+V3_RUN_ORDER = list(V3_RUN)
+
 # pin.sh with a switch value the plugin must refuse: exit 3, no record, clang
 # rc 0, and exactly the refusal line of section 14.2.
 V3_REFUSE = {
@@ -1691,8 +2298,8 @@ V3_IDENT_ORDER = list(V3_IDENT)
 # The intrinsic table the plugin compares (src/WipePin.cpp, IntrinsicTable),
 # copied so that intrinsicsCompared can be re-counted from the input IR.
 INTRINSIC_BASES = ("memset", "memset.inline", "memset.element.unordered.atomic", "memcpy", "memcpy.inline",
-                   "memcpy.element.unordered.atomic", "lifetime.start", "lifetime.end", "dbg.declare",
-                   "dbg.value", "dbg.label")
+                   "memcpy.element.unordered.atomic", "memmove", "memmove.element.unordered.atomic",
+                   "lifetime.start", "lifetime.end", "dbg.declare", "dbg.value", "dbg.label")
 _DECLARE = re.compile(r"^declare\b.*?@(llvm\.[A-Za-z0-9_.]+)\(")
 
 
@@ -1764,7 +2371,8 @@ def grade_v3(lab, require_baseline=False):
         failed = [f"{k}={kv.get(k)}" for k in steps if kv.get(k) != "0"]
         if failed:
             bad.append(f"a step failed: {' '.join(failed)}")
-        want_rc = {"off": "4", "ext": "0", "dry": "4"}
+        variable = exp.get("variable")
+        want_rc = {"off": "4", "ext": "4" if variable else "0", "dry": "4"}
         for a in V3_ARMS:
             if kv.get(f"{a}PinShRc") != want_rc[a]:
                 bad.append(f"{a}: pin.sh exited {kv.get(a + 'PinShRc')}, expected {want_rc[a]}")
@@ -1788,6 +2396,9 @@ def grade_v3(lab, require_baseline=False):
                 ("seen.zeroFillMemsetInScope", (rec.get("seen") or {}).get("zeroFillMemsetInScope"), 0),
                 ("unhandled", rec.get("unhandled"), {k: counts.get(k, 0) for k in UNHANDLED_KEYS}),
             ]
+            if exp["block"] == "barrierCalls":
+                checks.append(("barrierCalls.variableFill", (rec.get("barrierCalls") or {}).get("variableFill"),
+                               variable and variable[a]))
             if on:
                 blk = rec.get(exp["block"]) if isinstance(rec.get(exp["block"]), dict) else {}
                 checks += [
@@ -1799,11 +2410,11 @@ def grade_v3(lab, require_baseline=False):
             for name, got, want in checks:
                 if got != want:
                     bad.append(f"{a} record {name} = {got!r}, expected {want!r}")
-            want_lines = {"off": [nothing_to_pin_line(exp["source"], counts)], "ext": [],
-                          "dry": [exp["dryLine"]]}[a]
+            want_lines = {"off": exp.get("offLines", []) + [nothing_to_pin_line(exp["source"], counts)],
+                          "ext": exp.get("extLines", []), "dry": [exp["dryLine"]]}[a]
             if errs[a] != want_lines:
                 bad.append(f"{a}: WipePin lines {errs[a]}, expected {want_lines}")
-            mchecks = [("rc", "0"), ("status", want_rc[a]), ("repairCount", "1" if a == "ext" else "0"),
+            mchecks = [("rc", "0"), ("status", want_rc[a]), ("repairCount", "1" if a == "ext" and not variable else "0"),
                        ("pinnedCount", "0"), ("hostChecked", "true"), ("recordError", "")]
             for k, want in mchecks:
                 if man.get(k) != want:
@@ -1942,29 +2553,25 @@ def grade_v3(lab, require_baseline=False):
                 bad.append(f"{k}={kv.get(k)}, expected {exp['pinsh']}")
         if kv.get("verifyRc") != "0":
             bad.append(f"the IR verifier ({kv.get('opt')}) exited {kv.get('verifyRc')} on the .ll the plugin left")
-        buffer_on = exp["setting"] == _BB
-        zero_on = exp["setting"] == "WPIN_ZERO_COPY=1"
-        nothing = [nothing_to_pin_line(l.split(":", 1)[1], {}) if l.startswith("nothing:") else l
+        switches, scope, barrier_block, copy_block = single_blocks(exp)
+        nothing = [nothing_to_pin_line(l.split(":", 1)[1], exp["unhandled"]) if l.startswith("nothing:") else l
                    for l in exp["lines"]]
         for k in ("s", "ll"):
             rec, man = recs[k], mans[k]
-            bad += [f"{k} record: {p}" for p in v3_problems(rec, zero=zero_on, buffer=buffer_on)]
-            checks = [("module", rec.get("module"), exp["source"]), ("requested", rec.get("requested"), ["handle"]),
-                      ("pinnedCount", rec.get("pinnedCount"), 0), ("unhandled", rec.get("unhandled"),
-                                                                     {u: 0 for u in UNHANDLED_KEYS}),
+            bad += [f"{k} record: {p}" for p in v3_problems(rec, **switches)]
+            checks = [("module", rec.get("module"), exp["source"]), ("scope", rec.get("scope"), scope),
+                      ("requested", rec.get("requested"), ["handle"] if scope == "functions" else []),
+                      ("pinnedCount", rec.get("pinnedCount"), exp["pinned"]),
+                      ("unhandled", rec.get("unhandled"), {u: exp["unhandled"].get(u, 0) for u in UNHANDLED_KEYS}),
+                      ("barrierCalls", rec.get("barrierCalls"), barrier_block),
+                      ("zeroCopy", rec.get("zeroCopy"), copy_block),
                       ("bufferBarriers", rec.get("bufferBarriers"), exp["block"])]
-            if exp["zeroSite"]:
-                checks.append(("zeroCopy", rec.get("zeroCopy"),
-                               {"enabled": True, "sites": [exp["zeroSite"]], "repairedCount": 1,
-                                "wouldRepairCount": 1}))
             for name, got, want in checks:
                 if got != want:
                     bad.append(f"{k} record {name} = {got!r}, expected {want!r}")
             if errs[k] != nothing:
                 bad.append(f"{k}: WipePin lines {errs[k]}, expected {nothing}")
-            # pin.sh's repairCount is every repair the record counts: here the
-            # buffer barriers placed, plus the one zero copy where there is one.
-            repairs = str(exp["block"]["count"] + (1 if exp["zeroSite"] else 0))
+            repairs = str(single_repairs(exp))
             for mk, want in (("rc", "0"), ("status", exp["pinsh"]), ("repairCount", repairs), ("recordError", "")):
                 if man.get(mk) != want:
                     bad.append(f"{k}: pin.sh manifest {mk}={man.get(mk)!r}, expected {want!r}")
@@ -1978,6 +2585,11 @@ def grade_v3(lab, require_baseline=False):
             if (exp["apps"] is None and apps < 1) or (exp["apps"] is not None and apps != exp["apps"]):
                 bad.append(f"handle's -S has {apps} barrier(s) (#APP), expected "
                            f"{'at least 1' if exp['apps'] is None else exp['apps']}")
+            if exp["spills"]:
+                stock_stores = stack_stores(clang_asm_function(stock_text, "handle") or [])
+                if stock_stores or not stack_stores(body):
+                    bad.append(f"handle's -S has {stack_stores(body)} register store(s) to the stack and stock's "
+                               f"{stock_stores}, expected some and none")
         same = s_text == stock_text
         if same != exp["sameStock"]:
             bad.append("the -S output " + ("is byte-identical to" if same else "differs from") + " stock's, expected "
@@ -1990,6 +2602,9 @@ def grade_v3(lab, require_baseline=False):
                 n = sum(1 for l in ir if V3_BARRIER_ASM in l)
                 if n != exp["irBarriers"]:
                     bad.append(f"handle's .ll has {n} barrier call(s), expected {exp['irBarriers']}")
+            if exp["volatiles"] is not None and volatile_writes(ir) != exp["volatiles"]:
+                bad.append(f"handle's .ll has {volatile_writes(ir)} volatile write(s) of zeros, expected "
+                           f"{exp['volatiles']}")
             if exp["musttail"] and not musttail_followed_by_ret(ir):
                 bad.append("handle's musttail call is not directly followed by its ret")
         if exp["noMemset"]:
@@ -1997,11 +2612,95 @@ def grade_v3(lab, require_baseline=False):
                 if re.search(r"\bmemset\b", text):
                     bad.append(f"{what} -S calls memset, in a -ffreestanding build of __builtin_memcpy_inline")
         blk = recs["s"].get("bufferBarriers") if isinstance(recs["s"].get("bufferBarriers"), dict) else {}
-        summary = (f"count={blk.get('count')} " + ",".join(s.get("anchor", "?") for s in blk.get("sites") or [])
-                   if buffer_on else "zeroCopy " + str((recs["s"].get("zeroCopy") or {}).get("repairedCount")))
+        if switches["buffer"]:
+            summary = f"count={blk.get('count')} " + ",".join(s.get("anchor", "?") for s in blk.get("sites") or [])
+        elif switches["zero"]:
+            summary = "zeroCopy " + str((recs["s"].get("zeroCopy") or {}).get("repairedCount"))
+        else:
+            summary = "barrierCalls " + str((recs["s"].get("barrierCalls") or {}).get("barrierCount"))
         rows.append((cell, exp["cflags"], exp["setting"], summary.strip(), kv.get("pinShRc"),
                      f"IR verify rc {kv.get('verifyRc')}", "-", "-S=stock" if same else "-S!=stock", "-",
                      "ok" if not bad else "DISAGREES"))
+        problems += [f"{cell}: {b}" for b in bad]
+
+    for cell in V3_STRICT_ORDER:
+        exp = V3_STRICT[cell]
+        source, switch, want_rc, counter = exp["source"], exp["switch"], exp["rc"], exp["stop"]
+        try:
+            kv = load_kv(os.path.join(d, cell + ".kv"))
+            said = [l for l in load_lines(os.path.join(d, cell + ".stderr.txt")) if l.startswith("vgpin:")]
+            rec = load_json(os.path.join(d, cell + ".rec", cell + ".o.wipe-pin.json"))
+        except Incomplete as e:
+            incomplete.append(f"{cell}: {str(e).replace(lab, '<lab>')}")
+            continue
+        bad = []
+        if (kv.get("source"), kv.get("switches"), kv.get("cflags")) != (source, switch, exp["cflags"]):
+            bad.append(f"runner ran source={kv.get('source')} switches={kv.get('switches')} "
+                       f"cflags={kv.get('cflags')!r}")
+        if kv.get("wrapperRc") != want_rc:
+            bad.append(f"vgpin-cc exited {kv.get('wrapperRc')}, expected {want_rc}")
+        want_object = "withheld" if want_rc == "3" else "kept"
+        if kv.get("object") != want_object:
+            bad.append(f"the object is {kv.get('object')}, expected {want_object}")
+        if counter is None:
+            if said:
+                bad.append(f"vgpin-cc said {said}, expected nothing")
+        elif not any(l.endswith("left alone: " + counter) for l in said):
+            bad.append(f"vgpin-cc did not stop on {counter}: {said}")
+        # undef.ll is written by hand and names no producer
+        every = switch == "all"
+        bad += [f"record: {p}" for p in v3_problems(rec, barrier=switch == "1" or every, zero=every, buffer=every,
+                                                    checked=not source.endswith(".ll"))]
+        if rec.get("module") != source or rec.get("scope") != "module":
+            bad.append(f"the record is of {rec.get('module')!r} in scope {rec.get('scope')!r}")
+        calls = rec.get("barrierCalls") if isinstance(rec.get("barrierCalls"), dict) else {}
+        copies = rec.get("zeroCopy") if isinstance(rec.get("zeroCopy"), dict) else {}
+        want_variable = dict(zip(("inSites", "leftAlone"), exp["variable"])) if exp["variable"] else None
+        want_assign = dict(zip(("inSites", "leftAlone", "mayInitialise"), exp["assign"])) if exp["assign"] else None
+        for name, got, want in (("barrierCalls.barrierCount", calls.get("barrierCount"), exp["barriers"]),
+                                ("barrierCalls.variableFill", calls.get("variableFill"), want_variable),
+                                ("zeroCopy.repairedCount", copies.get("repairedCount"), exp["copies"]),
+                                ("zeroCopy.zeroAssign", copies.get("zeroAssign"), want_assign),
+                                ("unhandled", rec.get("unhandled"),
+                                 {k: exp["unhandled"].get(k, 0) for k in UNHANDLED_KEYS})):
+            if got != want:
+                bad.append(f"record {name} = {got!r}, expected {want!r}")
+        rows.append((cell, exp["cflags"],
+                     "vgpin-cc strict, " + ("every switch on" if every else _BC[:-1] + switch),
+                     f"object {kv.get('object')}", kv.get("wrapperRc"), "-", "-", "-", "-",
+                     "ok" if not bad else "DISAGREES"))
+        problems += [f"{cell}: {b}" for b in bad]
+
+    for cell in V3_RUN_ORDER:
+        exp = V3_RUN[cell]
+        try:
+            kv = load_kv(os.path.join(d, cell + ".kv"))
+            said = {a: [l for l in load_lines(os.path.join(d, f"{cell}-{a}.stderr.txt")) if l.startswith("vgpin:")]
+                    for a in ("off", "on")}
+        except Incomplete as e:
+            incomplete.append(f"{cell}: {str(e).replace(lab, '<lab>')}")
+            continue
+        bad = []
+        if (kv.get("source"), kv.get("cflags")) != (exp["source"], exp["cflags"]):
+            bad.append(f"runner ran source={kv.get('source')} cflags={kv.get('cflags')!r}")
+        for k in ("runmainRc", "stockRc"):
+            if kv.get(k) != "0":
+                bad.append(f"{k}={kv.get(k)}")
+        for arm in ("stock", "off", "on"):
+            if kv.get(arm + "Run") != exp[arm]:
+                bad.append(f"the {arm} program's exit status and output are {kv.get(arm + 'Run')!r}, expected "
+                           f"{exp[arm]!r}")
+        for arm, counter in (("off", exp["stop"]), ("on", exp["stopOn"])):
+            want = "0" if counter is None else "3"
+            if kv.get(arm + "Rc") != want:
+                bad.append(f"vgpin-cc with the switches {arm} exited {kv.get(arm + 'Rc')}, expected {want}")
+            if counter is None and said[arm]:
+                bad.append(f"vgpin-cc with the switches {arm} said {said[arm]}, expected nothing")
+            elif counter is not None and not any(l.endswith("left alone: " + counter) for l in said[arm]):
+                bad.append(f"vgpin-cc with the switches {arm} did not stop on {counter}: {said[arm]}")
+        rows.append((cell, exp["cflags"], "vgpin-cc strict, switches off / on",
+                     " / ".join(str(kv.get(a + "Run")) for a in ("stock", "off", "on")),
+                     f"{kv.get('offRc')} / {kv.get('onRc')}", "-", "-", "-", "-", "ok" if not bad else "DISAGREES"))
         problems += [f"{cell}: {b}" for b in bad]
 
     for cell in V3_REFUSE_ORDER:
@@ -2204,7 +2903,7 @@ def main():
           f"{bcanalyzer_version(args.bcanalyzer)}); linker = the executable's .comment; secure_wipe = "
           "whether the executable still defines it")
     print()
-    table(("v3 (-O2, target handle)", "cflags", "switch / setting", "ext callee / host", "pin.sh off/ext/dry",
+    table(("v3 (-O2, target handle)", "cflags", "switch / setting", "ext callee / host / runs", "pin.sh off/ext/dry",
            "subject stock/off/ext/dry", "dry==stock", "off==stock", "off==v2", ""), vrow)
     print("v3: subject = handle's 32-byte wipe, read from each linked executable as the xtu cells are; "
           "dry==stock, off==stock, off==v2 compare the -S output byte for byte (v2 = the runner's --baseline build)")

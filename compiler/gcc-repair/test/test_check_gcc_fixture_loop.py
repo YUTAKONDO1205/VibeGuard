@@ -6,7 +6,8 @@ linked code that this checker and ../../llvm-repair/scripts/check-fixture-loop.p
 both import, with the two checkers' xtu tables held to the same design. The
 LLVM checker's reading of how its xtu cells were built (the LTO form from each
 object's summary block; the linker, and which link it was, from the
-executable) is tested here too, because this is the file CI runs.
+executable) is tested here too, because this is the file CI runs, and so is the
+object reader of scripts/zero_copy_matrix.py.
 
     python3 compiler/gcc-repair/test/test_check_gcc_fixture_loop.py
 
@@ -14,14 +15,18 @@ The checker's behaviour on a real lab, and on deliberately corrupted copies of
 one, is measured in README.md ("The checker was shown to fail").
 """
 
+import contextlib
 import copy
 import importlib.util
+import json
+import io
 import os
 import shutil
 import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "scripts")
@@ -37,6 +42,7 @@ llvm_chk = importlib.util.module_from_spec(_lspec)
 _lspec.loader.exec_module(llvm_chk)
 
 import objdump_fill as of  # noqa: E402
+import zero_copy_matrix as zcm  # noqa: E402
 from test_wpin_gcc_record import good_record, reseal  # noqa: E402
 
 
@@ -100,36 +106,50 @@ class SwitchTables(unittest.TestCase):
         self.assertEqual(sorted(chk.SWITCH_ORDER), sorted(chk.SWITCH))
         for shape, exp in chk.SWITCH.items():
             self.assertIn(exp["switch"], ("barrierCalls", "zeroCopy"), shape)
-            self.assertIn(exp["counter"], chk.UNHANDLED_ORDER, shape)
-            self.assertEqual(exp["stock"], "ABSENT", shape)  # each cell can show a repair
-            self.assertEqual(exp["site"]["function"], "handle", shape)
-            self.assertEqual("zeroSymbol" in exp, exp["switch"] == "zeroCopy", shape)
+            # Zeros written in place are in no counter of `unhandled`, and name
+            # no constant to look for in the listing.
+            in_place = exp["switch"] == "zeroCopy" and "nested" in exp
+            self.assertIn(exp["counter"], [None] if in_place else chk.UNHANDLED_ORDER, shape)
+            # Each cell can show a repair, but for the one that is no wipe.
+            self.assertEqual(exp["stock"], "PRESENT" if shape == "zlitinit" else "ABSENT", shape)
+            for site in exp.get("sites") or [exp["site"]]:
+                self.assertEqual(site["function"], "handle", shape)
+                self.assertEqual(site.get("source") == "", in_place or shape == "zliteral", shape)
+            self.assertEqual("zeroSymbol" in exp, exp["switch"] == "zeroCopy" and not in_place, shape)
 
     def test_the_off_cell_counts_and_changes_nothing(self):
         for shape in chk.SWITCH_ORDER:
             w = chk.switch_cell_expectation(shape, "off")
             self.assertEqual(w["expect"], chk.SWITCHES_OFF)
             self.assertEqual(w["blockValue"]["sites"], [], shape)
-            self.assertEqual(w["unhandled"][chk.SWITCH[shape]["counter"]], 1, shape)
-            self.assertEqual((w["pinShRc"], w["repairCount"], w["sameAsStock"], w["wipe"]), (4, 0, True, "ABSENT"))
-            self.assertEqual(len(w["lines"]), 1)
+            exp = chk.SWITCH[shape]
+            n = len(exp.get("sites", [0]))
+            self.assertEqual(w["unhandled"], {k: n * (k == exp["counter"]) for k in chk.UNHANDLED_ORDER}, shape)
+            self.assertEqual((w["pinShRc"], w["repairCount"], w["sameAsStock"], w["wipe"]),
+                             (4, 0, True, exp["stock"]), shape)
+            self.assertEqual(len(w["lines"]), 1 + ("nested" in exp), shape)
             self.assertTrue(w["lines"][0].startswith("WipePinGcc: nothing to pin"), shape)
 
-    def test_the_on_cell_repairs_once_and_the_dry_cell_does_not(self):
+    def test_the_on_cell_repairs_each_site_and_the_dry_cell_does_not(self):
         for shape in chk.SWITCH_ORDER:
             blk = chk.SWITCH[shape]["switch"]
             done, would = chk.wpr.BLOCK_COUNTS[blk]
             on = chk.switch_cell_expectation(shape, "on")
             dry = chk.switch_cell_expectation(shape, "dry")
+            exp = chk.SWITCH[shape]
+            n = len(exp.get("sites", [0]))
             self.assertIs(on["expect"][blk], True)
-            self.assertEqual((on["blockValue"][done], on["blockValue"][would]), (1, 1), shape)
-            self.assertEqual((dry["blockValue"][done], dry["blockValue"][would]), (0, 1), shape)
+            self.assertEqual((on["blockValue"][done], on["blockValue"][would]), (n, n), shape)
+            self.assertEqual((dry["blockValue"][done], dry["blockValue"][would]), (0, n), shape)
             self.assertEqual(sum(on["unhandled"].values()), 0, shape)
-            self.assertEqual((on["pinShRc"], on["repairCount"], on["sameAsStock"], on["wipe"], on["lines"]),
-                             (0, 1, False, "PRESENT", []))
+            # A barrier after a fill that is no constant keeps the store and is
+            # not a repair: nobody can say what it keeps is a wipe.
+            repairs = 0 if exp["switch"] == "barrierCalls" and "nested" in exp else n
+            self.assertEqual((on["pinShRc"], on["repairCount"], on["sameAsStock"], on["wipe"]),
+                             (0 if repairs else 4, repairs, False, "PRESENT"), shape)
             self.assertEqual((dry["pinShRc"], dry["repairCount"], dry["sameAsStock"], dry["wipe"], dry["dryRun"]),
-                             (4, 0, True, "ABSENT", True))
-            self.assertEqual(len(dry["lines"]), 1)
+                             (4, 0, True, exp["stock"], True), shape)
+            self.assertEqual((len(on["lines"]), len(dry["lines"])), (int("nested" in exp), 1), shape)
 
     def test_the_expected_records_are_ones_the_reader_accepts(self):
         # Build each cell's record from its expectation and hold the reader to it.
@@ -155,6 +175,117 @@ class SwitchTables(unittest.TestCase):
                 self.assertIn(k + o, ids)
         self.assertNotIn("base-O2", ids)
         self.assertTrue(all(not i.endswith(("-on", "-dry")) for i in ids if i.startswith("switch-")))
+
+
+class StrictTables(unittest.TestCase):
+    """The strict group's table, and grade_strict on a synthetic lab: records and
+    exit codes made here, nothing is compiled."""
+
+    KEPT, GONE = {"subject": {"verdict": "PRESENT", "via": "oracle"}}, {"subject": {"verdict": "ABSENT", "via": "oracle"}}
+
+    def test_a_build_that_passes_without_its_wipe_is_named(self):
+        self.assertEqual(sorted(chk.STRICT_ORDER), sorted(chk.STRICT))
+        gone = []
+        for shape, exp in chk.STRICT.items():
+            for mode in ("off", "on"):
+                w = exp[mode]
+                cid = f"{shape}-{mode}"
+                self.assertEqual(w["rc"] == 3, w["stops"] is not None, cid)
+                self.assertEqual(w["rc"] == 3 or exp["stock"] is None, w["wipe"] is None, cid)
+                # Where the wipe is not read, something else must be able to fail.
+                if exp["stock"] is None and w["rc"] == 0:
+                    self.assertTrue(exp.get("sameAsStock") or w["run"] == "0", cid)
+                self.assertEqual(w.get("run", "-"), exp.get("run", "-") if w["rc"] == 0 else "-", cid)
+                if w["wipe"] == "ABSENT":
+                    gone.append(cid)
+        # vkeep's memset is no zero fill, and zlast has no wipe; zptr without the
+        # switch is the limit README.md states, and its record has the count.
+        self.assertEqual(sorted(gone), ["vkeep-off", "vkeep-on", "zlast-off", "zptr-off"])
+        self.assertEqual(chk.STRICT["zptr"]["off"]["assign"], (0, 0, 1))
+
+    def lab(self, change=None):
+        """A lab where every cell is what the table says; change(cid, cell) edits
+        one before it is written."""
+        root = tempfile.mkdtemp(prefix="gcc-strict-")
+        self.addCleanup(shutil.rmtree, root, True)
+        d = os.path.join(root, "strict")
+        os.makedirs(d)
+        listings = {}
+        for shape, exp in chk.STRICT.items():
+            for mode in ("stock", "off", "on"):
+                cid = f"{shape}-{mode}"
+                w = {"rc": 0, "stops": None, "wipe": exp["stock"], "variable": None, "assign": None, "run": exp.get("run", "-")}
+                w = dict(w if mode == "stock" else exp[mode], cid=cid)
+                if change:
+                    change(cid, w)
+                kept = w["rc"] == 0
+                with open(os.path.join(d, cid + ".kv"), "w", encoding="utf-8") as f:
+                    f.write("rc=0\n" if mode == "stock" else
+                            f"wrapperRc={w['rc']}\nlisting={'kept' if kept else 'withheld'}\n")
+                    f.write(f"runRc={w.get('run', '-')}\n")
+                with open(os.path.join(d, cid + ".stderr.txt"), "w", encoding="utf-8") as f:
+                    if w["stops"]:
+                        f.write(f"vgpin-cc: x.c: zero-fill shape(s) the plugin counted and left alone: {w['stops']}\n")
+                if kept:
+                    with open(os.path.join(d, cid + ".s"), "w", encoding="utf-8") as f:
+                        f.write("handle:\n\tret\n\t.size\thandle, .-handle\n")
+                    listings[cid] = dict(self.KEPT if w["wipe"] == "PRESENT" else self.GONE,
+                                         sha256="s" if exp.get("sameAsStock") else cid)
+                if mode != "stock":
+                    with open(os.path.join(d, cid + ".json"), "w", encoding="utf-8") as f:
+                        json.dump(self.record(mode, w), f)
+        return root, listings
+
+    def record(self, mode, w):
+        on = mode == "on"
+        n, left = w["variable"] or (0, 0)
+        m = (w["assign"] or (0, 0, 0))[0]
+        barriers = {"enabled": on, "barrierCount": n, "wouldBarrierCount": n,
+                    "sites": [{"function": "handle_request", "callee": "memset", "lengthBytes": None, "line": 1}] * n}
+        copies = {"enabled": on, "repairedCount": m, "wouldRepairCount": m,
+                  "sites": [{"function": "handle_request", "form": "aggregate", "callee": None, "source": "",
+                             "destKind": "alloca", "lengthBytes": 36, "line": 1}] * m}
+        if w["variable"]:
+            barriers["variableFill"] = {"inSites": n, "leftAlone": left}
+        if w["assign"]:
+            copies["zeroAssign"] = dict(zip(("inSites", "leftAlone", "mayInitialise"), w["assign"]))
+        rec = good_record(barrierCalls=barriers, zeroCopy=copies, bufferBarriers={"enabled": on, "count": 0, "sites": []})
+        rec["unhandled"]["nonZeroFill"] = left
+        return reseal(rec)
+
+    def test_a_lab_that_is_what_the_table_says_passes(self):
+        rows, problems, incomplete = chk.grade_strict(*self.lab())
+        self.assertEqual((problems, incomplete), ([], []))
+        self.assertEqual(len(rows), 3 * len(chk.STRICT_ORDER))
+
+    def test_each_reading_can_turn_a_cell_red(self):
+        def one(cell, **over):
+            return lambda cid, w: w.update(over) if cid == cell else None
+        for change, needle in (
+                (one("vhelper-on", wipe="ABSENT"), "vhelper-on: wipe = 'ABSENT', expected 'PRESENT'"),
+                (one("vhelper-off", rc=0, stops=None, wipe="ABSENT"), "vhelper-off: vgpin-cc rc = '0', expected '3'"),
+                (one("vhelper-off", stops="nonZeroFill=1"), "vhelper-off: left alone = 'nonZeroFill=1'"),
+                (one("vhelper-on", variable=None), "vhelper-on: barrierCalls.variableFill = None"),
+                (one("zpage-on", run="139"), "zpage-on: the program's exit = '139', expected '0'"),
+                (one("ztail-stock", run="link"), "ztail-stock: the program's exit = 'link', expected '0'"),
+                (one("zptr-off", assign=None), "zptr-off: zeroCopy.zeroAssign = None"),
+                (one("zlitinit-off", assign=(0, 1, 0), rc=3, stops="zeroAssign=1", wipe=None),
+                 "zlitinit-off: listing = 'withheld', expected 'kept'")):
+            _, problems, _ = chk.grade_strict(*self.lab(change))
+            self.assertTrue(any(needle in p for p in problems), f"{needle!r} not in {problems}")
+
+    def test_a_listing_that_must_be_the_stock_one_and_is_not(self):
+        root, listings = self.lab()
+        listings["vkeep-on"]["sha256"] = "other"
+        _, problems, _ = chk.grade_strict(root, listings)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("strict vkeep-on: asm=stock", problems[0])
+
+    def test_a_cell_that_was_not_run_is_incomplete(self):
+        root, listings = self.lab()
+        os.remove(os.path.join(root, "strict", "zlit-on.kv"))
+        _, problems, incomplete = chk.grade_strict(root, listings)
+        self.assertEqual((problems, len(incomplete)), ([], 1))
 
 
 class PreviousGroup(unittest.TestCase):
@@ -255,6 +386,24 @@ class BufferTables(unittest.TestCase):
                 for line in chk.buffer_cell_expectation(shape, mode)["lines"]:
                     self.assertNotIn("barrier site(s) are on buffers", line, f"{shape}-{mode}")
 
+    def test_a_copy_folded_to_a_store_gets_its_barrier_and_is_still_counted(self):
+        w = chk.buffer_cell_expectation("zcopybar", "on")
+        self.assertEqual(w["blockValue"]["count"], 1)
+        self.assertEqual([(s["reason"], s["bytes"]) for s in w["blockValue"]["sites"]], [("zero-copy", 8)])
+        self.assertEqual((w["wipe"], w["pinShRc"]), ("PRESENT", 0))
+        self.assertEqual(w["lines"], [chk.partial_line(1, 0, "zbar.c", chk.unhandled_text(zeroGlobalCopy=1))])
+
+    def test_a_buffer_of_an_openmp_body_gets_no_barrier_and_a_line_of_its_own(self):
+        w = chk.buffer_cell_expectation("omppriv", "on")
+        self.assertEqual(w["blockValue"], {"enabled": True, "count": 0, "sites": []})
+        self.assertEqual((w["pinShRc"], w["sameAsStock"]), (4, True))
+        self.assertEqual(w["lines"], [chk.no_place_line(1), chk.nothing_line("omppriv.c")])
+
+    def test_a_copy_that_must_go_gets_no_barrier_and_is_counted(self):
+        w = chk.buffer_cell_expectation("zdecl", "on")
+        self.assertEqual((w["blockValue"]["count"], w["wipe"], w["sameAsStock"]), (0, "ABSENT", True))
+        self.assertEqual(w["lines"], [chk.nothing_line("zdecl.cpp", chk.unhandled_text(zeroGlobalCopy=1))])
+
     def test_the_expected_records_are_ones_the_reader_accepts(self):
         for shape in chk.BUFFER_ORDER:
             for mode in chk.BUFFER[shape]["modes"]:
@@ -342,6 +491,215 @@ class ZcopyReading(unittest.TestCase):
         self.assertEqual(chk.wipe_reading(present, ZCOPY_STOCK, "vg_zeros")[:2], ("PRESENT", "oracle"))
         # A barrier-call cell is the oracle's reading alone.
         self.assertEqual(chk.wipe_reading(absent, ZCOPY_ON, None), ("ABSENT", "oracle", None))
+
+
+class ZeroCopyReading(unittest.TestCase):
+    """zero_copy_matrix.reading on functions of its own units (gcc-13)."""
+
+    def read(self, body, n):
+        return zcm.reading(zcm.functions("0000000000000000 <f>:\n" + body)["f"], n)
+
+    def test_a_store_of_zero_over_the_whole_buffer_is_kept_and_none_is_gone(self):
+        self.assertEqual(self.read(ZC_HEAD + "  94:\tmovq   $0x0,(%rsp)\n" + ZC_END, 8), "KEPT")
+        self.assertEqual(self.read(ZC_HEAD + ZC_END, 8), "GONE")
+
+    def test_a_store_of_something_else_or_of_half_of_it_is_not_the_copy(self):
+        self.assertEqual(self.read(ZC_HEAD + "  94:\tmovq   $0xffffffffffffffff,(%rsp)\n" + ZC_END, 8), "GONE")
+        self.assertEqual(self.read(ZC_HEAD + "  94:\tmovq   %rbx,(%rsp)\n" + ZC_END, 8), "GONE")
+        self.assertEqual(self.read(ZC_HEAD + "  94:\tmovl   $0x0,(%rsp)\n" + ZC_END, 8), "PARTIAL")
+
+    def test_a_wider_store_that_also_writes_something_else_is_read_byte_by_byte(self):
+        # gcc-10: `o.live = 2; o.t = z;`, 4 bytes each, become one store.
+        both = "  8c:\tlea    0x4(%rsp),%rdi\n" + ZC_HEAD.split("\n", 1)[1] + "  94:\tmovq   $0x2,(%rsp)\n" + ZC_END
+        self.assertEqual(self.read(both, 4), "KEPT")
+        self.assertEqual(self.read(ZC_HEAD + "  94:\tmovl   $0x200,(%rsp)\n" + ZC_END, 4), "PARTIAL")
+
+    def test_a_zero_written_before_the_buffer_is_used_is_not_the_copy(self):
+        self.assertEqual(self.read("   0:\tmovq   $0x0,(%rsp)\n" + ZC_HEAD + ZC_END, 8), "GONE")
+
+    def test_a_zero_overwritten_before_the_return_is_not_kept(self):
+        self.assertEqual(self.read(ZC_HEAD + "  94:\tmovq   $0x0,(%rsp)\n  9c:\tmov    %rbx,(%rsp)\n" + ZC_END, 8),
+                         "GONE")
+
+    def test_loads_of_the_constant_through_partial_registers(self):
+        # -Os, 3 bytes: a load into %al leaves the rest of %rax what it was.
+        self.assertEqual(self.read(ZC_HEAD + ZC_LOAD3 + ZC_END, 3), "KEPT")
+        # The same with the last store as wide as %eax, of which only %al is known.
+        self.assertEqual(self.read(ZC_HEAD + ZC_LOAD3.replace("mov    0x0(%rip),%eax", "mov    %ebx,%eax") + ZC_END, 3),
+                         "PARTIAL")
+
+    def test_a_narrow_load_says_nothing_about_the_rest_of_the_register(self):
+        load = ZC_LOAD3.split("\n")
+        body = "  90:\tmov    %rbx,%rax\n" + "\n".join(load[3:5]) + "\n  c5:\tmov    %rax,(%rsp)\n"
+        self.assertIn("%al", body)
+        self.assertEqual(self.read(ZC_HEAD + body + ZC_END, 8), "GONE")
+
+    def test_a_load_of_anything_but_the_constant_is_not_zero(self):
+        self.assertEqual(self.read(ZC_HEAD + ZC_LOAD3.replace(".rodata", "other") + ZC_END, 3), "GONE")
+
+    def test_a_conditional_move_is_known_only_when_both_values_are(self):
+        def body(first):
+            return (first + "  97:\tlea    0x0(%rip),%rax        # 9e <f+0x9e>\n\t\t\t9a: R_X86_64_PC32\t.rodata+0x9c\n"
+                    "  9e:\tcmovne %rdx,%rax\n  a2:\tmov    (%rax),%rdx\n  a5:\tmov    %rdx,(%rsp)\n")
+        constant = "  90:\tlea    0x0(%rip),%rdx        # 97 <f+0x97>\n\t\t\t93: R_X86_64_PC32\t.rodata+0xac\n"
+        self.assertEqual(self.read(ZC_HEAD + body(constant) + ZC_END, 8), "KEPT")
+        self.assertEqual(self.read(ZC_HEAD + body("  90:\tmov    %rbx,%rdx\n") + ZC_END, 8), "GONE")
+        # The same, with the second value read by the move itself.
+        load = ("  90:\tmov    0x0(%rip),%rax        # 97 <f+0x97>\n\t\t\t93: R_X86_64_PC32\t.rodata+0x1c\n"
+                "  97:\tcmovne 0x0(%rip),%rax        # 9f <f+0x9f>\n\t\t\t9b: R_X86_64_PC32\t.rodata+0x3c\n"
+                "  9f:\tmov    %rax,(%rsp)\n")
+        self.assertEqual(self.read(ZC_HEAD + load + ZC_END, 8), "KEPT")
+        self.assertEqual(self.read(ZC_HEAD + load.replace(".rodata+0x3c", "other+0x3c") + ZC_END, 8), "GONE")
+
+    def test_a_copy_left_as_a_call_and_as_a_tail_call(self):
+        call = ("  94:\tmov    $0x8,%edx\n  99:\tlea    0x0(%rip),%rsi        # a0 <f+0xa0>\n"
+                "\t\t\t9c: R_X86_64_PC32\t.rodata-0x4\n  a0:\tmov    %rsp,%rdi\n  a3:\tcall   a8 <f+0xa8>\n"
+                "\t\t\ta4: R_X86_64_PLT32\tmemcpy-0x4\n")
+        self.assertEqual(self.read(ZC_HEAD + call + ZC_END, 8), "KEPT")
+        self.assertEqual(self.read(ZC_HEAD + call.replace("$0x8", "$0x4") + ZC_END, 8), "PARTIAL")
+        self.assertEqual(self.read(ZC_HEAD + call.replace("memcpy", "unrelated") + ZC_END, 8), "GONE")
+        self.assertEqual(self.read(ZC_HEAD + call.replace("call ", "jmp  "), 8), "KEPT")
+
+    def test_what_cannot_be_followed_is_not_read_as_anything(self):
+        self.assertEqual(zcm.reading(None, 8), "NOT_READ: not in the object")
+        self.assertTrue(self.read("   0:\tret\n", 8).startswith("NOT_READ"))
+        self.assertTrue(self.read(ZC_HEAD, 8).startswith("NOT_READ"))
+        self.assertTrue(self.read(ZC_HEAD.replace("%rsp,%rdi", "%rbx,%rdi") + ZC_END, 8).startswith("NOT_READ"))
+
+
+# The end of a unit's function: the canary's reload does not touch the buffer.
+ZC_HEAD = ("  80:\tmov    %rsp,%rdi\n  8f:\tcall   94 <f+0x94>\n\t\t\t90: R_X86_64_PLT32\tuse-0x4\n")
+ZC_END = ("  e0:\tmov    0x8(%rsp),%rax\n  e5:\tsub    %fs:0x28,%rax\n  ee:\tje     f5 <f+0xf5>\n"
+          "  f0:\tcall   f5 <f+0xf5>\n\t\t\tf1: R_X86_64_PLT32\t__stack_chk_fail-0x4\n  f5:\tret\n")
+ZC_LOAD3 = ("  b4:\tmov    0x0(%rip),%eax        # ba <f+0xba>\n\t\t\tb6: R_X86_64_PC32\t.rodata-0x4\n"
+            "  ba:\tmov    %ax,(%rsp)\n"
+            "  bf:\tmov    0x0(%rip),%al        # c5 <f+0xc5>\n\t\t\tc1: R_X86_64_PC32\t.rodata-0x2\n"
+            "  c5:\tmov    %al,0x2(%rsp)\n")
+
+
+class ZeroCopyUsage(unittest.TestCase):
+    def test_bad_usage_is_3_and_not_the_2_of_a_wrong_cell(self):
+        inside = os.path.join(SCRIPTS, "..", "not-made")
+        for argv in ([], ["--plugin", "x"], ["--plugin", "x", "--out", inside],
+                     ["--plugin", os.path.join(tempfile.gettempdir(), "none.so"), "--out", tempfile.gettempdir()]):
+            with mock.patch.object(sys, "argv", ["zero_copy_matrix.py"] + argv), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                zcm.main()
+            self.assertEqual(stop.exception.code, 3, argv)
+        self.assertFalse(os.path.exists(inside))
+
+
+class ZeroCopyTable(unittest.TestCase):
+    """The checker's grading of the zerocopy group, on tables written here."""
+
+    @staticmethod
+    def rows():
+        out = []
+        for shape, lang, opt, fort in zcm.units():
+            for n in zcm.SIZES:
+                out.append([shape, lang, opt, fort[0], str(n)] + (
+                    ["GONE", "GONE", "clean", "-", "0", "same"] if shape in zcm.NOT_WIPES else
+                    ["GONE", "GONE", "unseen", "-", "0", "same"] if shape in zcm.NOT_COUNTED else
+                    ["GONE", "GONE", "counted", "-", "1", "same"] if shape in zcm.ONLY_COUNTED else
+                    [chk.zerocopy_stock(shape, opt, fort[0]),
+                     "KEPT" if zcm.unusual(shape, "read", True) else "UNREAD", "repaired",
+                     ",".join([f"builtin:memcpy:{n}"] * zcm.unusual(shape, "copies", 1)),
+                     str(zcm.unusual(shape, "copies", 1)), "same"]))
+        return out
+
+    def grade(self, rows, rc="0", header=zcm.COLUMNS):
+        lab = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, lab)
+        os.mkdir(os.path.join(lab, "zerocopy"))
+        with open(os.path.join(lab, "zerocopy", "given.kv"), "w", encoding="utf-8") as f:
+            f.write(f"rc={rc}\n")
+        with open(os.path.join(lab, "zerocopy", "cells.tsv"), "w", encoding="utf-8") as f:
+            f.writelines("\t".join(r) + "\n" for r in [list(header)] + rows)
+        return chk.grade_zerocopy(lab)
+
+    def test_a_table_with_every_copy_repaired_passes(self):
+        rows, problems, incomplete = self.grade(self.rows())
+        self.assertEqual((problems, incomplete), ([], []))
+        self.assertEqual({r[-1] for r in rows}, {"ok"})
+        self.assertEqual(sum(r[3] for r in rows), len(self.rows()))
+
+    def test_each_way_a_cell_can_be_wrong_is_a_problem(self):
+        for column, value in (("state", "SILENT"), ("state", "LOST"), ("state", "counted"), ("on", "PARTIAL"),
+                              ("offCount", "2"), ("offCount", "0"), ("offObject", "DIFFERS"), ("stock", "PARTIAL"),
+                              ("form", "-"), ("form", "builtin:memcpy:1,builtin:memcpy:1"), ("form", "other:memcpy:1")):
+            rows = self.rows()
+            rows[0][zcm.COLUMNS.index(column)] = value
+            printed, problems, _ = self.grade(rows, rc="2")
+            self.assertEqual(len(problems), 1, (column, value, problems))
+            self.assertEqual(printed[0][-1], "DISAGREES")
+
+    def test_a_copy_that_is_no_wipe_must_be_neither_counted_nor_changed(self):
+        first = [r[0] for r in self.rows()].index("not zero/memcpy")
+        for column, value in (("state", "FALSE"), ("offCount", "1"), ("on", "KEPT"), ("form", "builtin:memcpy:1"),
+                              ("offObject", "DIFFERS")):
+            rows = self.rows()
+            rows[first][zcm.COLUMNS.index(column)] = value
+            self.assertEqual(len(self.grade(rows, rc="2")[1]), 1, column)
+
+    def test_a_wipe_the_readme_says_is_not_read_must_stay_unread(self):
+        # A repair or a count there means that README.md, "Not counted", is out of date.
+        for shape in zcm.NOT_COUNTED:
+            self.assertTrue(shape.startswith("not counted/"), shape)
+            self.assertEqual({o for s, _, o, _ in zcm.units() if s == shape}, {"O2"}, shape)
+        first = [r[0] for r in self.rows()].index("not counted/a reference")
+        for column, value in (("state", "FALSE"), ("offCount", "1"), ("on", "KEPT"), ("form", "aggregate:-:1"),
+                              ("offObject", "DIFFERS")):
+            rows = self.rows()
+            rows[first][zcm.COLUMNS.index(column)] = value
+            self.assertEqual(len(self.grade(rows, rc="2")[1]), 1, column)
+
+    def test_a_copy_that_is_gone_must_be_counted_and_no_barrier_placed_for_it(self):
+        first = [r[0] for r in self.rows()].index("to itself/__builtin_memcpy")
+        for column, value in (("state", "SILENT"), ("state", "LOST"), ("state", "clean"), ("offCount", "0"),
+                              ("form", "builtin:memcpy:1")):
+            rows = self.rows()
+            rows[first][zcm.COLUMNS.index(column)] = value
+            self.assertEqual(len(self.grade(rows, rc="2")[1]), 1, (column, value))
+
+    def test_a_function_with_two_copies_must_have_two_sites_and_a_count_of_two(self):
+        first = [r[0] for r in self.rows()].index("init/two assigned in one place")
+        self.assertEqual(self.rows()[first][zcm.COLUMNS.index("offCount")], "2")
+        for column, value in (("offCount", "1"), ("form", "aggregate:-:1")):
+            rows = self.rows()
+            rows[first][zcm.COLUMNS.index(column)] = value
+            self.assertEqual(len(self.grade(rows, rc="2")[1]), 1, column)
+
+    def test_only_these_shapes_may_go_unread(self):
+        unread = [s for s in zcm.ALL if not zcm.unusual(s, "read", True)]
+        self.assertEqual(unread, ["init/assigned in a coroutine", "in place/assigned by one arm",
+                                  "in place/assigned by the second arm", "in place/assigned in a simd loop", "in place/assigned to a lastprivate variable",
+                                  "in place/assigned under -fsanitize=alignment"])
+        names = [r[0] for r in self.rows()]
+        for shape, column, value in ((names[0], "on", "UNREAD"), (names[0], "stock", "UNREAD"),
+                                     (unread[0], "on", "GONE"), (unread[0], "state", "SILENT")):
+            rows = self.rows()
+            rows[names.index(shape)][zcm.COLUMNS.index(column)] = value
+            self.assertEqual(len(self.grade(rows, rc="2")[1]), 1, (shape, column))
+
+    def test_a_missing_or_repeated_cell_is_a_problem(self):
+        self.assertEqual(len(self.grade(self.rows()[1:])[1]), 1)
+        self.assertEqual(len(self.grade(self.rows() + self.rows()[:1])[1]), 1)
+
+    def test_a_run_that_concluded_nothing_or_no_table_is_incomplete(self):
+        self.assertTrue(self.grade(self.rows(), rc="3")[2])
+        self.assertTrue(self.grade([], header=("other",))[2])
+        lab = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, lab)
+        self.assertTrue(chk.grade_zerocopy(lab)[2])
+
+    def test_every_shape_has_its_own_name_and_a_stock_reading_that_is_gone_somewhere(self):
+        self.assertEqual(len(zcm.ALL), sum(map(len, (zcm.SHAPES, zcm.ONLY_COUNTED, zcm.NOT_WIPES, zcm.NOT_COUNTED))))
+        never = {"noinit/to argument", "init/assigned, may throw"} | {
+            s for s in zcm.SHAPES if not zcm.unusual(s, "read", True)}
+        self.assertLessEqual(never, set(zcm.SHAPES))
+        for shape in zcm.SHAPES:
+            stock = {chk.zerocopy_stock(s, o, f[0]) for s, _, o, f in zcm.units() if s == shape}
+            self.assertEqual("GONE" in stock, shape not in never, shape)
 
 
 class Lines(unittest.TestCase):

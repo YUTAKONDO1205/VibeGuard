@@ -926,7 +926,7 @@ write `wipe-pin-v3` (`../../schema/wipe-pin.md` §14), whose `unhandled` block h
 nine counters where v2 had five, so until the rows were re-recorded the four
 new ones — `bzeroCall`, `inlineWrapperBzero`, `zeroGlobalCopy`,
 `zeroGlobalCopyCall` — were not measured by them. Both vendors were run again
-with `--write-data`, with plugins built from this tree and every v3 switch off
+with `--write-data`, with plugins built from this tree as it stood on 2026-11-10 and every v3 switch off
 (the runner sets none of `WPIN_BARRIER_CALLS`, `WPIN_ZERO_COPY` and
 `WPIN_BUFFER_BARRIER`, and tells the reader so, §14.9 W1):
 
@@ -944,7 +944,8 @@ node run-repair-loop.mjs --plugin <libWipePinGcc.so> --cc gcc-13   --out <lab> -
 node ../ai-generated/lib/compare-rows.mjs <the replaced rows> <lab>/r2-repair-rows.json
 ```
 
-These are the builds of the plugin sources as they stand in this tree. The
+These are the builds of the plugin sources as they stood on 2026-11-10; both
+sources have changed since (2026-12-22 and 2026-12-23, the plugin READMEs). The
 rows were recorded four times, each in the same four runs: on 2026-11-09 with
 builds of an earlier state of the same sources (`b509c308…` for clang-18,
 `ce1f515a…` for gcc-13), before the buffer barrier's placement rules and the
@@ -1011,6 +1012,34 @@ plugins do with every switch off and nothing else; the plan-driven run, the
 two red controls and the LTO probes, which write no tracked rows and whose
 numbers in this README are still the `wipe-pin-v2` plugins'; any other
 compiler or version.
+
+### Run again with the plugins of 2026-12-24, not recorded
+
+Both plugin sources changed between 2026-12-22 and 2026-12-24 (*Measured* in the two
+plugin READMEs), and the clang one now also changes what it emits with every switch
+off: a function that calls a wipe is given an empty `asm`, so that the call to it is
+not deleted (`../../llvm-repair/README.md`, *a helper that stays a call*). So the
+loop was run again on both vendors, into the lab only, with `libWipePin.so`
+`bede179d…` (clang-18 18.1.3) and `libWipePinGcc.so` `64363a3a…` (gcc-13 13.3.0), and
+the rows were compared with the tracked ones key by key:
+
+- **clang-18**: 1,881 rows, 28 of them different, and in those only the digest of the
+  listing with the wipe and the pin (`listings.wOn`). All 28 are `ALREADY_SURVIVED`
+  in both runs (1 at `-O0`, 12 at `-O1`, 5 at each of `-O2`, `-O3` and `-Os`). In the
+  results text the plugin digest differs, and the count of surviving cells in which the
+  pin changed a listing: 38, 28, 27 and 28 at `-O1`, `-O2`, `-O3` and `-Os`, where the
+  tracked text has 32, 26, 25 and 26.
+- **gcc-13**: 1,883 rows, and no difference but the listing digests. Those differ in
+  all 1,800 rows that carry them, without the pin as much as with it: the distribution's gcc
+  package went from `13.3.0-6ubuntu2~24.04.1` to `~24.04.2` in between, and gcc
+  writes that name into every listing. With the old name put back into each listing
+  before it is hashed, the run writes the tracked rows byte for byte (`ce053004…`).
+  The results text differs in the two lines that name the compiler and the plugin.
+
+No outcome, span verdict or record summary changed on either, so the sections below
+hold for these plugins too, apart from the four counts just named. The tracked rows
+are left as they are: they are what the 2026-11-10 builds wrote, and
+`data/r2-v3-rerecord.json` says so.
 
 ### The two LTO probes, closed differently — 2026-09-13
 
@@ -1109,7 +1138,7 @@ the listings are the same (the rows hold 6810 listing slots: 6790 digests, all
 equal between v1 and v2 because v2 emits the same code, and 20 `null` slots, the
 `wo/off` and `wo/on` compiles of the 2 files whose ablation does not compile, at
 each of the five levels), and the span verdicts are the same. On 2026-11-09 they were re-recorded
-with a `wipe-pin-v3` build, and on 2026-11-10 with the build `7c9d11f2…` of the sources in this tree, every switch off: every row is
+with a `wipe-pin-v3` build, and on 2026-11-10 with the build `7c9d11f2…` of the sources of that day, every switch off: every row is
 the one it replaced apart from the four counters v3 adds to each record
 summary, all 0, so every number in this section stands (*Re-measured with the
 `wipe-pin-v3` plugins*). What moved between v1 and v2 is `recordW.followedByUseCount` in 12 rows —
@@ -1227,7 +1256,7 @@ controls are not tracked; their numbers below are from runs made with the same
 plugin bytes on the same tree, and were run again on 2026-09-12 with those
 bytes, giving the same numbers. The subset numbers quoted in the sections above
 come from a 16-file development run and are not this section. On 2026-11-09 the
-rows were re-recorded with a `wipe-pin-v3` build, and on 2026-11-10 with the build `ea3e8c7e…` of the sources in this tree, every switch off,
+rows were re-recorded with a `wipe-pin-v3` build, and on 2026-11-10 with the build `ea3e8c7e…` of the sources of that day, every switch off,
 with the same result as on clang-18: the four counters v3 adds, all 0, and
 nothing else changed (*Re-measured with the `wipe-pin-v3` plugins*).
 
@@ -1334,8 +1363,8 @@ compile (`NOT_SCORED`).
   table would be 69 rather than 62, and 408 rather than 401 cells over
   `-O1`..`-Os`; the seven are among the 25 `-O1` cells without a hidden
   elimination in which the pin changed a listing (*Results*). Their w/on
-  listings were read on 2026-11-10 (lab notes; the build of the current
-  source, `pin.sh` with the target named, switches off): in all seven the pin
+  listings were read on 2026-11-10 (lab notes; the build `7c9d11f2…`,
+  `pin.sh` with the target named, switches off): in all seven the pin
   puts the 7-byte wipe back after `stored_pin_equals` (`movl $0, 8(%rsp)`,
   `movw $0, 12(%rsp)`, `movb $0, 14(%rsp)`), `pin.sh` exits 0 for w and 4 for
   wo — so each is a cell stock deleted and the repair kept, misread as one

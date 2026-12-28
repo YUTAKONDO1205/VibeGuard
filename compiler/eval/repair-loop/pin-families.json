@@ -505,7 +505,7 @@
     {
       "property": "survive.secure-wipe",
       "shape": "non-zero-fill",
-      "shapeSeenAs": "a memset whose fill is not a zero constant",
+      "shapeSeenAs": "a memset whose fill is a constant that is not zero; one whose fill is not a constant and that was left alone is counted here as well (by WipePin when it is an llvm.memset)",
       "candidate": "wipe-pin/volatile-memset",
       "status": "unmeasured",
       "evidence": {
@@ -523,7 +523,7 @@
       "routesTo": {
         "rule": "VG-MEM-006",
         "appliesToThisShape": "no",
-        "appliesWhy": "the rule deliberately does not treat a non-zero fill as a wipe (`does not treat a non-zero fill as a wipe, cast or not`), and neither does this property: overwriting a secret with 0xAA is a different act from clearing it, and this row exists to say that the shape is out of scope on BOTH sides rather than to route it anywhere",
+        "appliesWhy": "the rule deliberately does not treat a non-zero fill as a wipe (`does not treat a non-zero fill as a wipe, cast or not`), and neither does this property: overwriting a secret with 0xAA is a different act from clearing it, and this row exists to say that the shape is out of scope on BOTH sides rather than to route it anywhere. A fill that is not a constant may be a wipe and is not this shape: WipePin (since 2026-12-22) and WipePinGcc (since 2026-12-23) count it apart in barrierCalls.variableFill and put a barrier after it with WPIN_BARRIER_CALLS=1",
         "recall": { "num": 91, "den": 174 },
         "recallVerified": true,
         "recallQuote": "of 174 generated files that wiped a secret with a removable `memset`, the rule reported 91",

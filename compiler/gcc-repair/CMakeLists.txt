@@ -4,7 +4,7 @@
 #
 #   cmake -S compiler/gcc-repair -B ~/vg-build/gcc-repair -G Ninja \
 #         -DCMAKE_CXX_COMPILER=g++-13
-#   ninja -C ~/vg-build/gcc-repair          # -> libWipePinGcc.so, canon-vectors
+#   ninja -C ~/vg-build/gcc-repair          # -> libWipePinGcc.so, libWipeKnockoutGcc.so, canon-vectors
 #   ~/vg-build/gcc-repair/canon-vectors compiler/evidence/testdata/digest-vectors.json
 #
 # Nothing is built under compiler/.
@@ -41,16 +41,23 @@ add_library(wpgcore STATIC src/Canon.cpp src/Config.cpp)
 set_target_properties(wpgcore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(wpgcore PUBLIC src)
 
-add_library(WipePinGcc MODULE src/WipePinGcc.cpp)
-target_link_libraries(WipePinGcc PRIVATE wpgcore)
-# GCC's headers as SYSTEM, so that -Wall -Wextra speaks about this component's
-# code and not about the host compiler's internals.
-target_include_directories(WipePinGcc SYSTEM PRIVATE ${GCC_PLUGIN_DIR}/include)
+# WipePinGcc repairs. WipeKnockoutGcc is the same source built to take one
+# repaired wipe out again, for vgpin-confirm to compare with (src/Knockout.h);
+# it is a library of its own so that the repair plugin holds no code that deletes
+# one.
+foreach(t WipePinGcc WipeKnockoutGcc)
+  add_library(${t} MODULE src/WipePinGcc.cpp)
+  target_link_libraries(${t} PRIVATE wpgcore)
+  # GCC's headers as SYSTEM, so that -Wall -Wextra speaks about this component's
+  # code and not about the host compiler's internals.
+  target_include_directories(${t} SYSTEM PRIVATE ${GCC_PLUGIN_DIR}/include)
+endforeach()
+target_compile_definitions(WipeKnockoutGcc PRIVATE WPIN_KNOCKOUT_BUILD)
 
 add_executable(canon-vectors test/canon-vectors.cpp)
 target_link_libraries(canon-vectors PRIVATE wpgcore)
 
-foreach(t wpgcore WipePinGcc canon-vectors)
+foreach(t wpgcore WipePinGcc WipeKnockoutGcc canon-vectors)
   set_target_properties(${t} PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
@@ -63,4 +70,4 @@ foreach(t wpgcore WipePinGcc canon-vectors)
     -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=compiler/gcc-repair)
 endforeach()
 
-set_target_properties(WipePinGcc PROPERTIES PREFIX "lib")
+set_target_properties(WipePinGcc WipeKnockoutGcc PROPERTIES PREFIX "lib")

@@ -219,8 +219,14 @@ export const SWITCHES = Object.freeze({
   bufferBarriers: 'WPIN_BUFFER_BARRIER',
 });
 const BARRIER_KEYS = Object.freeze(['enabled', 'sites', 'barrierCount', 'wouldBarrierCount']);
+/** §14.4: barrierCalls.variableFill, on a record that has a memset whose fill is not a constant and on no other. */
+const VARIABLE_FILL_KEYS = Object.freeze(['inSites', 'leftAlone']);
 const BARRIER_SITE_KEYS = Object.freeze(['function', 'callee', 'lengthBytes', 'line']);
 const ZERO_KEYS = Object.freeze(['enabled', 'sites', 'repairedCount', 'wouldRepairCount']);
+/** §14.5: zeroCopy.zeroAssign, on a record that has an assignment of zeros no constant names and on no other. */
+const ZERO_ASSIGN_KEYS = Object.freeze(['inSites', 'leftAlone', 'mayInitialise']);
+/** §14.9 C7: the names a copy goes by on a WipePin record, as a call. */
+const isCopyCallee = (c) => /^(?:memcpy|memmove|mempcpy|bcopy)(?:\.|$)|^__(?:memcpy|memmove|mempcpy)_chk$/.test(c);
 const ZERO_SITE_KEYS = Object.freeze(['function', 'form', 'callee', 'source', 'destKind', 'lengthBytes', 'line']);
 const BUFFER_KEYS = Object.freeze(['enabled', 'count', 'sites']);
 const BUFFER_SITE_KEYS = Object.freeze(['function', 'buffer', 'bytes', 'reason', 'anchor']);
@@ -346,14 +352,17 @@ function majorOf(version) {
 
 /**
  * Did this compile change anything (wipe-pin.md §14.8)? The sum of the four
- * done-counts, which is what pin.sh and pin-gcc.sh test for their exit 4. Like
+ * done-counts, which is what pin.sh and pin-gcc.sh test for their exit 4, less
+ * the barriers after a memset whose fill is not a constant: nobody can say those
+ * are after a wipe. Like
  * pinnedCount, it says what the plugin did to the IR, never whether a wipe
  * reached the object file. The repair loop never sets a switch, so on its
  * records this is pinnedCount.
  */
 export function repairCount(rec) {
   if (!isObj(rec)) return 0;
-  return (rec.pinnedCount ?? 0) + (rec.barrierCalls?.barrierCount ?? 0)
+  const barriers = rec.barrierCalls?.barrierCount ?? 0;
+  return (rec.pinnedCount ?? 0) + barriers - Math.min(barriers, rec.barrierCalls?.variableFill?.inSites ?? 0)
     + (rec.zeroCopy?.repairedCount ?? 0) + (rec.bufferBarriers?.count ?? 0);
 }
 
@@ -377,13 +386,25 @@ function checkBlockShape(blk, name, keys, counts, siteKeys, checkSite, problems)
 
 /** §14.9 S3-S6. Structure only; nothing here compares one field with another. */
 function checkV3Shapes(rec, problems) {
-  checkBlockShape(rec.barrierCalls, 'barrierCalls', BARRIER_KEYS, ['barrierCount', 'wouldBarrierCount'], BARRIER_SITE_KEYS, (s, at) => {
+  const VF = isObj(rec.barrierCalls) && 'variableFill' in rec.barrierCalls;
+  if (VF && !isObj(rec.barrierCalls.variableFill)) problems.push('bad-type: barrierCalls.variableFill must be an object');
+  else if (VF) {
+    exactKeys(rec.barrierCalls.variableFill, VARIABLE_FILL_KEYS, 'barrierCalls.variableFill.', problems);
+    for (const [k, v] of Object.entries(rec.barrierCalls.variableFill)) if (!isCount(v)) problems.push(`not-a-count: barrierCalls.variableFill.${k}`);
+  }
+  checkBlockShape(rec.barrierCalls, 'barrierCalls', VF ? [...BARRIER_KEYS, 'variableFill'] : BARRIER_KEYS, ['barrierCount', 'wouldBarrierCount'], BARRIER_SITE_KEYS, (s, at) => {
     if (!isName(s.function)) problems.push(`bad-type: ${at}function must be a non-empty string`);
     if (!isName(s.callee)) problems.push(`bad-type: ${at}callee must be a non-empty string`);
     if (!countOrNull(s.lengthBytes)) problems.push(`not-a-count: ${at}lengthBytes (an integer >= 0, or null)`);
     if (!countOrNull(s.line)) problems.push(`not-a-count: ${at}line (an integer >= 0, or null)`);
   }, problems);
-  checkBlockShape(rec.zeroCopy, 'zeroCopy', ZERO_KEYS, ['repairedCount', 'wouldRepairCount'], ZERO_SITE_KEYS, (s, at) => {
+  const ZA = isObj(rec.zeroCopy) && 'zeroAssign' in rec.zeroCopy;
+  if (ZA && !isObj(rec.zeroCopy.zeroAssign)) problems.push('bad-type: zeroCopy.zeroAssign must be an object');
+  else if (ZA) {
+    exactKeys(rec.zeroCopy.zeroAssign, ZERO_ASSIGN_KEYS, 'zeroCopy.zeroAssign.', problems);
+    for (const [k, v] of Object.entries(rec.zeroCopy.zeroAssign)) if (!isCount(v)) problems.push(`not-a-count: zeroCopy.zeroAssign.${k}`);
+  }
+  checkBlockShape(rec.zeroCopy, 'zeroCopy', ZA ? [...ZERO_KEYS, 'zeroAssign'] : ZERO_KEYS, ['repairedCount', 'wouldRepairCount'], ZERO_SITE_KEYS, (s, at) => {
     if (!isName(s.function)) problems.push(`bad-type: ${at}function must be a non-empty string`);
     if (typeof s.form !== 'string') problems.push(`bad-type: ${at}form must be a string`);
     if (!(s.callee === null || isName(s.callee))) problems.push(`bad-type: ${at}callee must be a non-empty string or null`);
@@ -411,7 +432,37 @@ function checkV3Shapes(rec, problems) {
   if ('intrinsicsCompared' in H && !countOrNull(H.intrinsicsCompared)) problems.push('bad-type: host.intrinsicsCompared must be an integer >= 0 or null');
 }
 
-/** §14.9 C1-C7, on a record whose structure has already passed. */
+/**
+ * §14.9 C8: the memsets whose fill is not a constant. A site whose callee is the
+ * form a zero fill is pinned in (llvm.memset; GCC's unchecked builtin) is always
+ * one, and one left alone is also in the counter of its form. Absent means none.
+ */
+const PINNED_MEMSET = Object.freeze({ WipePin: ['llvm.memset'], WipePinGcc: ['memset', '__builtin_memset'] });
+function checkVariableFill(rec, problems) {
+  const { sites, variableFill } = rec.barrierCalls;
+  const { inSites = 0, leftAlone = 0 } = variableFill ?? {};
+  if (variableFill && inSites + leftAlone === 0) problems.push('inconsistent: barrierCalls.variableFill is written with nothing in it');
+  const pinned = PINNED_MEMSET[rec.component];
+  const least = sites.filter((s) => pinned.includes(s.callee)).length;
+  if (inSites < least || inSites > sites.length) {
+    problems.push(`inconsistent: barrierCalls.variableFill.inSites ${inSites} with ${sites.length} site(s), ${least} of them after ${pinned.join(' or ')}`);
+  }
+  const u = rec.unhandled;
+  const counted = u.libcallMemset + u.memsetChk + u.inlineWrapperMemset + u.nonZeroFill;
+  if (leftAlone > counted) problems.push(`inconsistent: barrierCalls.variableFill.leftAlone ${leftAlone}, but unhandled counts ${counted} memset(s) such a fill can be in`);
+}
+
+/** §14.9 C9: the assignments of zeros that no constant names. A repaired one is a site without a source. */
+function checkZeroAssign(rec, problems) {
+  const { sites, zeroAssign } = rec.zeroCopy;
+  if (!zeroAssign) return;
+  const { inSites, leftAlone, mayInitialise } = zeroAssign;
+  if (inSites + leftAlone + mayInitialise === 0) problems.push('inconsistent: zeroCopy.zeroAssign is written with nothing in it');
+  const unnamed = sites.filter((s) => s.source === '').length;
+  if (inSites > unnamed) problems.push(`inconsistent: zeroCopy.zeroAssign.inSites ${inSites} with ${unnamed} site(s) without a source`);
+}
+
+/** §14.9 C1-C9, on a record whose structure has already passed. */
 function checkV3Consistency(rec, problems) {
   const blocks = [
     ['barrierCalls', rec.barrierCalls, 'barrierCount', 'wouldBarrierCount'],
@@ -469,20 +520,22 @@ function checkV3Consistency(rec, problems) {
       return;
     }
     if (rec.component === 'WipePin') {
-      if ((s.form === 'intrinsic') !== (s.callee === 'llvm.memcpy')) {
-        problems.push(`inconsistent: zeroCopy.sites[${i}] has form ${s.form} and callee ${JSON.stringify(s.callee)} (callee "llvm.memcpy" exactly for form intrinsic)`);
-      } else if (s.form === 'call' && !(s.callee === 'memcpy' || s.callee === '__memcpy_chk' || (typeof s.callee === 'string' && s.callee.startsWith('memcpy.')))) {
-        problems.push(`bad-callee: zeroCopy.sites[${i}].callee ${JSON.stringify(s.callee)} (memcpy, __memcpy_chk or memcpy.<suffix>)`);
+      if ((s.form === 'intrinsic') !== (s.callee === 'llvm.memcpy' || s.callee === 'llvm.memmove')) {
+        problems.push(`inconsistent: zeroCopy.sites[${i}] has form ${s.form} and callee ${JSON.stringify(s.callee)} (callee "llvm.memcpy" or "llvm.memmove" exactly for form intrinsic)`);
+      } else if (s.form === 'call' && !isCopyCallee(s.callee ?? '')) {
+        problems.push(`bad-callee: zeroCopy.sites[${i}].callee ${JSON.stringify(s.callee)} (memcpy, memmove, mempcpy, __<one of them>_chk, bcopy, or one of the four and .<suffix>)`);
       }
     } else if ((s.form === 'aggregate') !== (s.callee === null)) {
       problems.push(`inconsistent: zeroCopy.sites[${i}] has form ${s.form} and callee ${JSON.stringify(s.callee)} (callee null exactly for form aggregate)`);
     }
   });
+  checkVariableFill(rec, problems);
+  checkZeroAssign(rec, problems);
   if (rec.component === 'WipePin') {
     rec.barrierCalls.sites.forEach((s, i) => {
       const c = s.callee;
-      if (!(c === 'memset' || c === '__memset_chk' || c === 'bzero' || c.startsWith('memset.') || c.startsWith('bzero.'))) {
-        problems.push(`bad-callee: barrierCalls.sites[${i}].callee ${JSON.stringify(c)} (memset, __memset_chk, bzero, memset.<suffix> or bzero.<suffix>)`);
+      if (!(c === 'memset' || c === '__memset_chk' || c === 'bzero' || c === 'llvm.memset' || c.startsWith('memset.') || c.startsWith('bzero.'))) {
+        problems.push(`bad-callee: barrierCalls.sites[${i}].callee ${JSON.stringify(c)} (memset, __memset_chk, bzero, llvm.memset, memset.<suffix> or bzero.<suffix>)`);
       }
     });
   } else {

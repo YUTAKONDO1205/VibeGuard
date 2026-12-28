@@ -23,7 +23,8 @@
 # Exit codes follow compiler/schema/interfaces.md section 7, plus 4:
 #   0  clang succeeded, a wipe-pin-v3 record was written, it made at least one
 #      repair -- pinnedCount + barrierCalls.barrierCount + zeroCopy.repairedCount
-#      + bufferBarriers.count > 0 (compiler/schema/wipe-pin.md section 14.8) --
+#      + bufferBarriers.count, less the barriers after a memset whose fill is
+#      not a constant, > 0 (compiler/schema/wipe-pin.md section 14.8) --
 #      and every requested name resolved. This is NOT "the wipe survived" --
 #      only the stock observation, re-run with the plugin, can say that -- and
 #      not even "the wipe was repaired": a pinned `= {0}` initialiser counts too.
@@ -39,8 +40,10 @@
 #      indistinguishable, by rc alone, from one that was repaired.
 #   4  clang succeeded and a record was written, but nothing was repaired: the
 #      sum above is 0 (a dry run, a misspelt name, nothing eligible in scope, a
-#      call-shaped wipe with WPIN_BARRIER_CALLS off) or a requested name did not
-#      resolve. A record alone is not a repair.
+#      call-shaped wipe with WPIN_BARRIER_CALLS off, or nothing but memsets
+#      whose fill is not a constant: they got a barrier and may be wipes, which
+#      nothing here can say) or a requested name did not resolve. A record alone
+#      is not a repair.
 #
 # Requires python3 to read the record (no jq).
 set -u
@@ -127,8 +130,19 @@ def count(key, block=None):
 
 pinned_count = count("pinnedCount")
 would_pin = count("wouldPinCount")
-# wipe-pin.md section 14.8: what counts as a repair is the sum of four counts.
+# wipe-pin.md section 14.8: what counts as a repair is the sum of four counts,
+# less the barriers after a memset whose fill is not a constant. Those may stand
+# after no wipe at all, and a caller that asks "was the wipe repaired" must not
+# be answered with one. The key is there only when the unit has such a memset.
 barrier_count = count("barrierCount", "barrierCalls")
+variable = rec["barrierCalls"].get("variableFill", {"inSites": 0, "leftAlone": 0})
+if not isinstance(variable, dict):
+    fail("barrierCalls.variableFill is not an object")
+for k in ("inSites", "leftAlone"):
+    v = variable.get(k)
+    if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+        fail("barrierCalls.variableFill.%s is not a non-negative integer" % k)
+variable_count = min(variable["inSites"], barrier_count)
 repaired_count = count("repairedCount", "zeroCopy")
 buffer_count = count("count", "bufferBarriers")
 host = rec.get("host")
@@ -155,9 +169,11 @@ for r in res:
 print("pinnedCount=%d" % pinned_count)
 print("wouldPinCount=%d" % would_pin)
 print("barrierCount=%d" % barrier_count)
+print("variableFillBarrierCount=%d" % variable_count)
+print("variableFillLeftAlone=%d" % variable["leftAlone"])
 print("zeroCopyRepairedCount=%d" % repaired_count)
 print("bufferBarrierCount=%d" % buffer_count)
-print("repairCount=%d" % (pinned_count + barrier_count + repaired_count + buffer_count))
+print("repairCount=%d" % (pinned_count + barrier_count - variable_count + repaired_count + buffer_count))
 print("hostChecked=" + ("true" if host["checked"] else "false"))
 print("followedByUseCount=%d" % followed)
 print("unresolved=" + ",".join(unresolved))
@@ -197,6 +213,8 @@ field() { printf '%s\n' "$REC_KV" | sed -n "s/^$1=//p"; }
 PINNED=$(field pinnedCount)
 WOULD=$(field wouldPinCount)
 BARRIERED=$(field barrierCount)
+VARIABLE=$(field variableFillBarrierCount)
+VARIABLE_LEFT=$(field variableFillLeftAlone)
 ZCOPIED=$(field zeroCopyRepairedCount)
 BUFFERED=$(field bufferBarrierCount)
 REPAIRS=$(field repairCount)
@@ -222,6 +240,8 @@ fi
   echo "pinnedCount=$PINNED"
   echo "wouldPinCount=$WOULD"
   echo "barrierCount=$BARRIERED"
+  echo "variableFillBarrierCount=$VARIABLE"
+  echo "variableFillLeftAlone=$VARIABLE_LEFT"
   echo "zeroCopyRepairedCount=$ZCOPIED"
   echo "bufferBarrierCount=$BUFFERED"
   echo "repairCount=$REPAIRS"
@@ -249,11 +269,14 @@ case $status in
     fi ;;
   4)
     why=
-    [ "$REPAIRS" = 0 ] && why="pinnedCount 0 (wouldPinCount $WOULD), barrierCalls.barrierCount 0, zeroCopy.repairedCount 0 and bufferBarriers.count 0"
+    [ "$REPAIRS" = 0 ] && why="pinnedCount 0 (wouldPinCount $WOULD), barrierCalls.barrierCount $BARRIERED, zeroCopy.repairedCount 0 and bufferBarriers.count 0"
+    [ "$REPAIRS" = 0 ] && [ "$VARIABLE" != 0 ] && why="$why; $VARIABLE barrier(s) after a memset whose fill is not a constant, which may or may not be a wipe"
     if [ -n "$UNRESOLVED" ]; then
       [ -n "$why" ] && why="$why; "
       why="${why}not resolved: $UNRESOLVED"
     fi
-    echo "pin.sh: a WipePin record was written and nothing was repaired: $why" >&2 ;;
+    what="nothing was repaired"
+    [ "$REPAIRS" = 0 ] && [ "$VARIABLE" != 0 ] && what="no repair of a known wipe"
+    echo "pin.sh: a WipePin record was written and $what: $why" >&2 ;;
 esac
 exit $status

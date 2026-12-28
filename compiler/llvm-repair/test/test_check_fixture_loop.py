@@ -89,6 +89,29 @@ def buffer_site(anchor="lifetime-end", bytes_=32, reason="loop-store", buffer=No
     return {"function": function, "buffer": buffer, "bytes": bytes_, "reason": reason, "anchor": anchor}
 
 
+def single_record(exp):
+    """The record of a v3single cell, as its row of V3_SINGLE says it is."""
+    blocks = {"module": exp["source"], "bufferBarriers": exp["block"],
+              "unhandled": {k: exp["unhandled"].get(k, 0) for k in chk.UNHANDLED_KEYS}}
+    n = len(exp["zeroSites"])
+    blocks["zeroCopy"] = {"enabled": "WPIN_ZERO_COPY=1" in exp["setting"].split(), "sites": exp["zeroSites"],
+                          "repairedCount": n, "wouldRepairCount": n}
+    if exp["assign"]:
+        blocks["zeroCopy"]["zeroAssign"] = {"inSites": exp["assign"][0], "leftAlone": exp["assign"][1],
+                                            "mayInitialise": exp["assign"][2]}
+    blocks["pinnedCount"] = blocks["wouldPinCount"] = exp["pinned"]
+    on = "WPIN_BARRIER_CALLS=1" in exp["setting"].split()
+    if on or exp["variable"]:
+        n = len(exp["barrierSites"])
+        blocks["barrierCalls"] = {"enabled": on, "sites": exp["barrierSites"], "barrierCount": n,
+                                  "wouldBarrierCount": n}
+    if exp["variable"]:
+        blocks["barrierCalls"]["variableFill"] = {"inSites": exp["variable"][0], "leftAlone": exp["variable"][1]}
+    if "WPIN_SCOPE=module" in exp["setting"].split():
+        blocks.update(scope="module", requested=[], resolution=[])
+    return good_record(**blocks)
+
+
 def edited(rec, fn, reseal=True):
     out = copy.deepcopy(rec)
     fn(out)
@@ -200,8 +223,37 @@ class CallAndCopyBlocks(unittest.TestCase):
         rec = good_record(dryRun=True, barrierCalls=self.barrier(barrierCount=0))
         self.assertEqual(chk.record_problems(rec), [])
 
+    def test_the_fills_nobody_knows(self):
+        # section 14.9 C8
+        site = self.barrier()["sites"][0]
+
+        def rec(n_sites, variable, counted=0, callee="memset.inline"):
+            calls = {"enabled": n_sites > 0, "sites": [dict(site, callee=callee)] * n_sites, "barrierCount": n_sites,
+                     "wouldBarrierCount": n_sites}
+            if variable is not None:
+                calls["variableFill"] = variable
+            return good_record(barrierCalls=calls,
+                               unhandled=dict({k: 0 for k in chk.UNHANDLED_KEYS}, nonZeroFill=counted))
+
+        for ok in (rec(1, None), rec(1, {"inSites": 1, "leftAlone": 0}), rec(0, {"inSites": 0, "leftAlone": 2}, 2),
+                   rec(2, {"inSites": 1, "leftAlone": 1}, 1), rec(1, {"inSites": 1, "leftAlone": 0}, 0, "llvm.memset")):
+            self.assertEqual(chk.record_problems(ok), [])
+        for bad in (rec(1, {"inSites": 0, "leftAlone": 0}), rec(1, {"inSites": 2, "leftAlone": 0}),
+                    rec(1, {"inSites": 1}), rec(1, [1, 0]), rec(1, {"inSites": True, "leftAlone": 0}),
+                    rec(1, {"inSites": -1, "leftAlone": 2}, 2), rec(0, {"inSites": 0, "leftAlone": 2}, 1),
+                    rec(1, None, 0, "llvm.memset"), rec(1, {"inSites": 0, "leftAlone": 1}, 1, "llvm.memset")):
+            self.assertTrue(any("C8" in p for p in chk.record_problems(bad)), bad["barrierCalls"])
+
     def test_the_callee_value_set(self):
-        for callee in ("memcpy", "explicit_bzero", ""):
+        # llvm.memset is the intrinsic whose fill is not a constant; no other
+        # intrinsic's name is one
+        for callee in ("memset", "__memset_chk", "bzero", "bzero.inline", "llvm.memset"):
+            b = self.barrier()
+            b["sites"][0]["callee"] = callee
+            if callee == "llvm.memset":
+                b["variableFill"] = {"inSites": 1, "leftAlone": 0}
+            self.assertEqual(chk.record_problems(good_record(barrierCalls=b)), [], callee)
+        for callee in ("memcpy", "explicit_bzero", "", "llvm.memset.inline", "llvm.memcpy"):
             b = self.barrier()
             b["sites"][0]["callee"] = callee
             self.assertTrue(any("C7" in p for p in chk.record_problems(good_record(barrierCalls=b))), callee)
@@ -216,8 +268,13 @@ class CallAndCopyBlocks(unittest.TestCase):
                 "destKind": "alloca", "lengthBytes": 32, "line": None}
         z = {"enabled": True, "sites": [site], "repairedCount": 1, "wouldRepairCount": 1}
         self.assertEqual(chk.record_problems(good_record(zeroCopy=z)), [])
+        for form, callee in (("intrinsic", "llvm.memmove"), ("call", "memmove"), ("call", "__mempcpy_chk"),
+                             ("call", "bcopy"), ("call", "mempcpy.inline")):
+            z["sites"][0].update(form=form, callee=callee)
+            self.assertEqual(chk.record_problems(good_record(zeroCopy=z)), [], (form, callee))
         for form, callee in (("intrinsic", "memcpy"), ("intrinsic", "llvm.memcpy.inline"), ("call", "llvm.memcpy"),
-                             ("inline", "llvm.memcpy")):
+                             ("inline", "llvm.memcpy"), ("call", "llvm.memmove"), ("call", "strncpy"),
+                             ("call", "memcpyx"), ("call", "__bcopy_chk"), ("intrinsic", "llvm.memset")):
             bad = copy.deepcopy(z)
             bad["sites"][0].update(form=form, callee=callee)
             self.assertTrue(chk.record_problems(good_record(zeroCopy=bad)), (form, callee))
@@ -227,6 +284,21 @@ class CallAndCopyBlocks(unittest.TestCase):
                 "destKind": "alloca", "lengthBytes": 32, "line": None}
         site.update(kw)
         return {"enabled": True, "sites": [site], "repairedCount": 1, "wouldRepairCount": 1}
+
+    def test_zero_assign_agrees_with_the_sites(self):
+        def rec(assign, *sources):
+            z = self.zero()
+            z["sites"] = [dict(z["sites"][0], source=s) for s in sources]
+            z["enabled"], z["repairedCount"], z["wouldRepairCount"] = bool(sources), len(sources), len(sources)
+            return good_record(zeroCopy=dict(z, zeroAssign=assign))
+
+        def three(i, l, m):
+            return {"inSites": i, "leftAlone": l, "mayInitialise": m}
+        for good in (rec(three(0, 1, 0)), rec(three(0, 0, 3)), rec(three(1, 0, 0), ""), rec(three(1, 1, 1), "", "z")):
+            self.assertEqual(chk.record_problems(good), [], good["zeroCopy"])
+        for bad in (rec(three(0, 0, 0)), rec(three(1, 0, 0)), rec(three(1, 0, 0), "z"), rec([1]), rec(None),
+                    rec({"inSites": 0, "leftAlone": 1}), rec(three(0, True, 0)), rec(three(0, -1, 2))):
+            self.assertTrue(any("C9" in p for p in chk.record_problems(bad)), bad["zeroCopy"])
 
     def test_a_barrier_sites_length_is_a_count_or_null(self):
         for n in (-1, "32", 32.0, True):
@@ -423,7 +495,7 @@ class TextHelpers(unittest.TestCase):
               "declare void @llvm.lifetime.start.p0(i64, ptr)",
               "declare i64 @llvm.objectsize.i64.p0(ptr, i1, i1, i1)",
               "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1)"]
-        self.assertEqual(chk.table_declarations(ll), 3)
+        self.assertEqual(chk.table_declarations(ll), 4)
 
     def test_module_ident(self):
         ll = ["!llvm.ident = !{!3}", '!3 = !{!"Ubuntu clang version 18.1.3 (1ubuntu1)"}']
@@ -448,6 +520,8 @@ class V3Tables(unittest.TestCase):
         text = self.runner_text()
         self.assertEqual(re.findall(r"^v3case (\S+)", text, re.M), chk.V3_ORDER)
         self.assertEqual(re.findall(r"^v3single (\S+)", text, re.M), chk.V3_SINGLE_ORDER)
+        self.assertEqual(re.findall(r"^v3strict (\S+)", text, re.M), chk.V3_STRICT_ORDER)
+        self.assertEqual(re.findall(r"^v3run (\S+)", text, re.M), chk.V3_RUN_ORDER)
         self.assertEqual(re.findall(r"^v3refuse (\S+)", text, re.M), chk.V3_REFUSE_ORDER)
         self.assertEqual(re.findall(r"^v3ident (\S+)", text, re.M), chk.V3_IDENT_ORDER)
 
@@ -458,10 +532,12 @@ class V3Tables(unittest.TestCase):
 
     def test_single_cells_are_coherent(self):
         for cell, exp in chk.V3_SINGLE.items():
-            placed = exp["block"]["count"] + (1 if exp["zeroSite"] else 0)
-            # pin.sh 4 exactly when nothing is repaired, and then stderr says why
-            self.assertEqual(exp["pinsh"] == "4", placed == 0, cell)
-            if exp["pinsh"] == "4":
+            placed = exp["block"]["count"] + len(exp["barrierSites"]) + len(exp["zeroSites"]) + exp["pinned"]
+            # pin.sh 4 exactly when no repair of a known wipe is recorded; stderr
+            # says there was nothing to pin when there was no site of any kind
+            self.assertEqual(exp["pinsh"] == "4", chk.single_repairs(exp) == 0, cell)
+            self.assertEqual(chk.single_repairs(exp), placed - (exp["variable"] or (0, 0))[0], cell)
+            if exp["pinsh"] == "4" and placed == 0:
                 self.assertTrue(any(l.startswith("nothing:") for l in exp["lines"]), cell)
                 self.assertTrue(exp["sameStock"], cell)
             self.assertEqual(exp["block"]["count"], len(exp["block"]["sites"]), cell)
@@ -483,13 +559,79 @@ class V3Tables(unittest.TestCase):
 
     def test_the_expected_records_are_ones_the_checks_accept(self):
         for cell, exp in chk.V3_SINGLE.items():
-            buffer_on = exp["setting"] == "WPIN_BUFFER_BARRIER=1"
-            blocks = {"module": exp["source"], "bufferBarriers": exp["block"]}
-            if exp["zeroSite"]:
-                blocks["zeroCopy"] = {"enabled": True, "sites": [exp["zeroSite"]], "repairedCount": 1,
-                                      "wouldRepairCount": 1}
-            rec = good_record(**blocks)
-            self.assertEqual(chk.v3_problems(rec, zero=bool(exp["zeroSite"]), buffer=buffer_on), [], cell)
+            rec = single_record(exp)
+            on = {"barrier": "WPIN_BARRIER_CALLS=1", "zero": "WPIN_ZERO_COPY=1", "buffer": "WPIN_BUFFER_BARRIER=1"}
+            self.assertEqual(chk.v3_problems(rec, **{k: v in exp["setting"].split() for k, v in on.items()}), [], cell)
+
+    def test_a_fill_that_is_not_zero_is_never_repaired_and_never_counted_as_a_call(self):
+        # what the nonzero cells are for, from the protocol above V3_SINGLE
+        cells = [c for c in chk.V3_SINGLE if c.startswith("v3-nonzero")]
+        self.assertEqual(len(cells), 3)
+        for cell in cells:
+            exp = chk.V3_SINGLE[cell]
+            self.assertEqual((exp["barrierSites"], exp["pinsh"], exp["sameStock"]), ([], "4", True), cell)
+            wrapper = {"memsetChk": 1} if "fort2" in cell else {}
+            self.assertEqual(exp["unhandled"], dict({"nonZeroFill": 2}, **wrapper), cell)
+
+    def test_a_fill_that_may_be_zero_stops_strict_until_the_switch_repairs_it(self):
+        want = {c: (e["rc"], e["stop"], e["barriers"]) for c, e in chk.V3_STRICT.items()}
+        for shape, said in (("wipe", ""), ("wide", ""), ("varfill", ", variableFill=2")):
+            self.assertEqual(want[f"v3-strict-{shape}-off"], ("3", "inlineWrapperMemset=2" + said, 0))
+            self.assertEqual(want[f"v3-strict-{shape}-on"], ("0", None, 2))
+        self.assertEqual(want["v3-strict-builtin-off"], ("3", "variableFill=1", 0))
+        self.assertEqual(want["v3-strict-builtin-on"], ("0", None, 1))
+        self.assertEqual(want["v3-strict-label-on"], ("0", None, 1))
+        for switch in ("off", "on"):
+            self.assertEqual(want[f"v3-strict-nonzero-{switch}"], ("0", None, 0))
+
+    def test_what_no_barrier_can_follow_stops_strict_unless_it_is_no_wipe(self):
+        want = {c: (e["rc"], e["barriers"]) for c, e in chk.V3_STRICT.items()}
+        self.assertEqual({c: v for c, v in want.items() if "invoke" in c or "undef" in c},
+                         {"v3-strict-invoke-zero": ("3", 0), "v3-strict-invoke-nonzero": ("0", 0),
+                          "v3-strict-invoke-chk": ("3", 0), "v3-strict-undef": ("3", 0)})
+
+    def test_the_headers_wrapper_is_known_by_what_it_is_and_not_by_its_name(self):
+        want = {c: (e["stop"], e["barriers"]) for c, e in chk.V3_STRICT.items() if "nobuiltin" in c}
+        self.assertEqual(len(want), 16)
+        for cell, got in want.items():
+            if "nonzero" in cell:
+                self.assertEqual(got, (None, 0), cell)
+            else:
+                self.assertEqual(got, ("libcallMemset=2", 0) if cell.endswith("off") else (None, 2), cell)
+        self.assertEqual(chk.V3_STRICT["v3-strict-ownchk-off"]["stop"], "variableFill=1")
+
+    def test_what_a_run_cell_may_expect(self):
+        for cell, exp in chk.V3_RUN.items():
+            if "-unread-" in cell:
+                # exit 0 in both configurations, and the secret still there
+                self.assertEqual((exp["stop"], exp["stopOn"], exp["off"]), (None, None, exp["on"]), cell)
+                left, total = exp["on"].split()[1].split("/")
+                self.assertEqual(exp["on"].split()[0], "0", cell)
+                self.assertGreater(int(left), 0, cell)
+            elif exp["source"] == "left.c":
+                # with the switches on nothing is left, and stock leaves some
+                left, total = exp["on"].split()[1].split("/")
+                self.assertEqual((left, exp["stopOn"]), ("0", None), cell)
+                self.assertNotEqual(exp["stock"], exp["on"], cell)
+            elif cell != "v3-run-last":
+                # the program does what stock's does
+                self.assertEqual((exp["off"], exp["on"]), (exp["stock"], exp["stock"]), cell)
+        for cell in ("v3-run-keep-O1", "v3-run-keep-O2", "v3-run-keep-helper-O1", "v3-run-keep-helper-O2",
+                     "v3-run-keep-loop-O2"):
+            exp = chk.V3_RUN[cell]
+            self.assertEqual((exp["stop"], exp["off"]), (None, "0 0/64"), cell)
+        for cell in ("v3-run-call-O2", "v3-run-call-static-Os", "v3-run-call-volatile"):
+            exp = chk.V3_RUN[cell]
+            self.assertEqual((exp["stop"], exp["stock"], exp["off"]), (None, "0 32/32", "0 0/32"), cell)
+
+    def test_a_call_that_must_stay_last_gets_no_barrier(self):
+        for cell in ("v3-varfill-musttail", "v3-zero-musttail", "v3-zcopy-musttail", "v3-zmove-musttail",
+                     "v3-varfill-recursive"):
+            exp = chk.V3_SINGLE[cell]
+            self.assertEqual((exp["barrierSites"], exp["zeroSites"], exp["irBarriers"], exp["sameStock"]),
+                             ([], [], 0, True), cell)
+            self.assertTrue(exp["unhandled"].get("libcallMemset") or exp["unhandled"].get("zeroGlobalCopyCall"), cell)
+        self.assertEqual(chk.V3_SINGLE["v3-varfill-own"]["irBarriers"], 1)
 
     def test_the_runner_runs_each_cell_as_its_table_defines_it(self):
         text = self.runner_text()
@@ -509,6 +651,13 @@ class V3Tables(unittest.TestCase):
             exp = chk.V3_SINGLE[cell]
             self.assertEqual((src, " ".join(setting.split()), " ".join(cflags.split())),
                              (exp["source"], exp["setting"], exp["cflags"]), cell)
+        strict = lines(r"^v3strict (\S+)[ \t]+(\S+)[ \t]+(0|1|all)[ \t]*(.*)$")
+        self.assertIn("|| set -- " + chk.V3_STRICT_CFLAGS + "\n", text)
+        self.assertEqual({c: (src, sw, fl.strip() or chk.V3_STRICT_CFLAGS) for c, (src, sw, fl) in strict.items()},
+                         {c: (e["source"], e["switch"], e["cflags"]) for c, e in chk.V3_STRICT.items()})
+        runs = lines(r"^v3run (\S+)[ \t]+(\S+)[ \t]+(main|own)[ \t]+(.*)$")
+        self.assertEqual(runs, {c: (e["source"], "own" if e["source"] == "prog.c" else "main", e["cflags"])
+                                for c, e in chk.V3_RUN.items()})
         refused = lines(r"^v3refuse (\S+)[ \t]+(\S+)[ \t]*$")
         self.assertEqual({c: v[0] for c, v in refused.items()}, {c: v[0] for c, v in chk.V3_REFUSE.items()})
         idents = lines(r"^v3ident (\S+)[ \t]+(\S+)[ \t]*$")
@@ -522,12 +671,24 @@ class V3Tables(unittest.TestCase):
                 "v3-musttail-O2": [("ret", 32)], "v3-musttail-Os": [("ret", 32)],
                 "v3-musttail-exits-O2": [("ret", 32), ("lifetime-end", 32)],
                 "v3-loop-ptrcmp-O2": [("lifetime-end", 32)], "v3-exit-O2": [],
-                "v3-buffer-initloop": [], "v3-buffer-inloop": [("lifetime-end", 32)], "v3-zcopy-inline": []}
+                "v3-buffer-initloop": [], "v3-buffer-inloop": [("lifetime-end", 32)], "v3-zcopy-inline": [],
+                "v3-nonzero-fort2": [], "v3-nonzero-fort2-off": [], "v3-nonzero-libcall": [],
+                "v3-varfill-helper": [], "v3-varfill-musttail": [], "v3-zero-musttail": [], "v3-zcopy-musttail": [],
+                "v3-varfill-recursive": [], "v3-varfill-own": [], "v3-varfill-part": [], "v3-zero-length": [],
+                "v3-wide-buffer": [("lifetime-end", 32)], "v3-varfill-buffer": [],
+                "v3-zmove-musttail": [], "v3-lit": [], "v3-lit-off": [], "v3-lit-union": [], "v3-lit-init-off": [],
+                "v3-lit-kept-off": [], "v3-lit-helper": [], "v3-lit-cpp": [], "v3-lit-buffer": [("lifetime-end", 16)],
+                "v3-chain": [], "v3-chain-off": [], "v3-chain-memset": [], "v3-zlocal-fort2": [], "v3-len0": [],
+                "v3-len0-fort2": [], "v3-notzero": [], "v3-zlocal-fill": [], "v3-notzero2": [],
+                "v3-zlocal-copied": [], "v3-lit-integer-off": [], "v3-lit-loop-off": [], "v3-lit-volatile-off": [],
+                "v3-zmove-recursive": [], "v3-zlocal-twice": [], "v3-keep-once": [], "v3-keep-others": []}
+        reasons = {"v3-wide-buffer": "memset", "v3-lit-buffer": "zero-copy"}
         got = {c: [(s["anchor"], s["bytes"]) for s in e["block"]["sites"]] for c, e in chk.V3_SINGLE.items()}
         self.assertEqual(got, want)
         for cell, exp in chk.V3_SINGLE.items():
             for s in exp["block"]["sites"]:
-                self.assertEqual((s["function"], s["buffer"], s["reason"]), ("handle", None, "loop-store"), cell)
+                self.assertEqual((s["function"], s["buffer"], s["reason"]),
+                                 ("handle", None, reasons.get(cell, "loop-store")), cell)
 
 
 class V3Lab(unittest.TestCase):
@@ -622,33 +783,36 @@ class V3SingleGrading(V3Lab):
         """Any v3single cell, written as its row of V3_SINGLE says it is
         measured; each argument replaces one part (`man` and `kv` key by key)."""
         exp = chk.V3_SINGLE[cell]
-        blocks = {"module": exp["source"], "bufferBarriers": exp["block"]}
-        if exp["zeroSite"]:
-            blocks["zeroCopy"] = {"enabled": True, "sites": [exp["zeroSite"]], "repairedCount": 1,
-                                  "wouldRepairCount": 1}
-        good = good_record(**blocks)
+        good = single_record(exp)
+        placed = exp["block"]["count"] + len(exp["barrierSites"])
         kvs = {"cellId": cell, "source": exp["source"], "setting": exp["setting"], "cflags": exp["cflags"],
                "stockRc": "0", "pinShRc": exp["pinsh"], "llPinShRc": exp["pinsh"], "verifyRc": "0", "opt": "opt-18"}
         kvs.update(kv or {})
         self.write_kv(cell + ".kv", kvs)
-        # pin.sh counts every repair: each barrier placed and the zero copy
+        # pin.sh counts every repair: the pins, each barrier placed, the zero copies
         mans = {"rc": "0", "status": exp["pinsh"],
-                "repairCount": str(exp["block"]["count"] + (1 if exp["zeroSite"] else 0)), "recordError": ""}
+                "repairCount": str(exp["pinned"] + placed + len(exp["zeroSites"]) - (exp["variable"] or (0,))[0]),
+                "recordError": ""}
         mans.update(man or {})
-        measured_lines = [chk.nothing_to_pin_line(l.split(":", 1)[1], {}) if l.startswith("nothing:") else l
-                          for l in exp["lines"]]
+        measured_lines = [chk.nothing_to_pin_line(l.split(":", 1)[1], exp["unhandled"])
+                          if l.startswith("nothing:") else l for l in exp["lines"]]
         for sfx, r in (("", rec or good), ("-ll", ll_rec or rec or good)):
             self.write(f"{cell}{sfx}.json", chk.canonical(r) + "\n")
             self.write_kv(f"{cell}{sfx}.manifest.kv", mans)
             self.write(f"{cell}{sfx}.stderr.txt",
                        "".join(l + "\n" for l in (measured_lines if lines is None else lines)))
-        apps = exp["block"]["count"] if exp["apps"] is None else exp["apps"]
-        measured = self.listing(apps, "" if exp["sameStock"] else self.STORE_S)
+        apps = (exp["irBarriers"] or placed) if exp["apps"] is None else exp["apps"]
+        measured = self.listing(apps, "" if exp["sameStock"] else
+                                self.STORE_S + ("\tmovq\t%rax, -40(%rsp)\n" if exp["spills"] else ""))
         self.write(cell + ".s", measured if s is None else s)
         self.write(cell + "-stock.s", (measured if exp["sameStock"] else self.listing(0)) if stock is None else stock)
-        n = exp["block"]["count"] if exp["irBarriers"] is None else exp["irBarriers"]
-        self.write(cell + ".ll", "\n".join(self.handle_ll(n, exp["musttail"]) if ll is None else ll) + "\n")
+        n = placed if exp["irBarriers"] is None else exp["irBarriers"]
+        ir = self.handle_ll(n, exp["musttail"])
+        ir[-2:-2] = [self.VOLATILE_LL] * (exp["volatiles"] or 0)
+        self.write(cell + ".ll", "\n".join(ir if ll is None else ll) + "\n")
         return cell
+
+    VOLATILE_LL = "  call void @llvm.memset.p0.i64(ptr align 1 %2, i8 0, i64 32, i1 true)"
 
     def test_the_cell_as_measured_passes(self):
         self.assertEqual(self.problems_of(self.musttail_cell()), [])
@@ -803,11 +967,53 @@ class V3SingleGrading(V3Lab):
 
     def test_the_zero_copy_cell_records_its_one_copy(self):
         exp = chk.V3_SINGLE["v3-zcopy-inline"]
-        for site in (dict(exp["zeroSite"], lengthBytes=16), dict(exp["zeroSite"], destKind="argument")):
+        for site in (dict(exp["zeroSites"][0], lengthBytes=16), dict(exp["zeroSites"][0], destKind="argument")):
             self.reset()
             rec = good_record(module=exp["source"], bufferBarriers=exp["block"],
                               zeroCopy={"enabled": True, "sites": [site], "repairedCount": 1, "wouldRepairCount": 1})
             self.assertProblem(self.problems_of(self.single_cell("v3-zcopy-inline", rec=rec)), "record zeroCopy")
+
+    def test_every_cell_of_a_copy_as_measured_passes(self):
+        cells = [c for c in chk.V3_SINGLE if c.startswith(("v3-lit", "v3-chain", "v3-zlocal", "v3-len0", "v3-notzero",
+                                                            "v3-zmove"))]
+        self.assertEqual(len(cells), 24)
+        for cell in cells:
+            self.reset()
+            self.assertEqual(self.problems_of(self.single_cell(cell)), [], cell)
+
+    def test_an_assignment_of_zeros_nobody_counted_is_a_problem(self):
+        # what the build before said of these: no site, no count, exit status 4
+        # or 0 by what else the unit had, and the key left in memory
+        for cell in ("v3-lit", "v3-lit-off", "v3-lit-union", "v3-lit-helper", "v3-lit-cpp", "v3-chain", "v3-chain-off",
+                     "v3-chain-memset", "v3-zlocal-fort2", "v3-zlocal-fill"):
+            self.reset()
+            exp = chk.V3_SINGLE[cell]
+            rec = single_record(dict(exp, assign=None, zeroSites=[s for s in exp["zeroSites"] if s["source"]]))
+            self.assertProblem(self.problems_of(self.single_cell(cell, rec=rec)), "s record zeroCopy")
+
+    def test_an_initialiser_counted_as_a_wipe_is_a_problem(self):
+        for cell in ("v3-lit-init-off", "v3-lit-kept-off"):
+            self.reset()
+            rec = single_record(dict(chk.V3_SINGLE[cell], assign=(0, 1, 0)))
+            self.assertProblem(self.problems_of(self.single_cell(cell, rec=rec)), "s record zeroCopy")
+
+    def test_a_copy_that_writes_nothing_counted_is_a_problem(self):
+        rec = edited(single_record(chk.V3_SINGLE["v3-len0"]), lambda r: r["unhandled"].update(zeroGlobalCopy=1))
+        self.assertProblem(self.problems_of(self.single_cell("v3-len0", rec=rec)), "s record unhandled")
+
+    def test_a_repair_the_optimiser_deleted(self):
+        # the record is as expected, and nothing volatile is left in the IR
+        for cell in ("v3-lit", "v3-lit-union", "v3-lit-helper", "v3-chain"):
+            self.reset()
+            ll = self.handle_ll(chk.V3_SINGLE[cell]["irBarriers"] or 0, False)
+            self.assertProblem(self.problems_of(self.single_cell(cell, ll=ll)), "0 volatile write(s) of zeros, expected 1")
+
+    def test_volatile_writes_counts_zeros_only(self):
+        body = [self.VOLATILE_LL, "  store volatile i64 0, ptr %2, align 8", "  store volatile ptr null, ptr %2",
+                "  store volatile <16 x i8> zeroinitializer, ptr %2, align 1",
+                "  store volatile i64 7, ptr %2, align 8", "  store i64 0, ptr %2, align 8",
+                "  call void @llvm.memset.p0.i64(ptr align 1 %2, i8 0, i64 32, i1 false)"]
+        self.assertEqual(chk.volatile_writes(body), 4)
 
     def test_the_pin_sh_manifest_of_each_compile(self):
         for man in ({"rc": "1"}, {"status": "4"}, {"repairCount": "0"}, {"recordError": "unreadable"}):
@@ -824,6 +1030,85 @@ class V3SingleGrading(V3Lab):
         self.reset()
         self.assertProblem(self.problems_of(self.single_cell("v3-musttail-exits-O2", man={"repairCount": "1"})),
                            "repairCount='1', expected '2'")
+
+    # -- a memset whose fill is not zero, or not a constant
+
+    def test_a_fill_that_is_not_zero_counted_as_a_call_is_a_problem(self):
+        # the records of the build before 2026-12-22: a strict build stopped on
+        # these counters in a file with nothing to repair
+        for cell, counter in (("v3-nonzero-fort2", "inlineWrapperMemset"), ("v3-nonzero-libcall", "libcallMemset")):
+            self.reset()
+            rec = edited(single_record(chk.V3_SINGLE[cell]),
+                         lambda r: r["unhandled"].update({counter: 2, "nonZeroFill": 0}))
+            self.assertProblem(self.problems_of(self.single_cell(cell, rec=rec)), "s record unhandled")
+
+    def test_a_barrier_after_a_fill_that_is_not_zero_is_a_problem(self):
+        site = {"function": "handle", "callee": "memset.inline", "lengthBytes": 32, "line": None}
+        rec = edited(single_record(chk.V3_SINGLE["v3-nonzero-fort2"]), lambda r: r["barrierCalls"].update(
+            sites=[site, dict(site)], barrierCount=2, wouldBarrierCount=2))
+        self.assertProblem(self.problems_of(self.single_cell("v3-nonzero-fort2", rec=rec)), "s record barrierCalls")
+
+    def test_a_barrier_in_the_headers_own_wrapper_is_a_problem(self):
+        # one in memset.inline's body would follow every memset of the unit
+        extra = {"function": "memset.inline", "callee": "__memset_chk", "lengthBytes": None, "line": None}
+        rec = edited(single_record(chk.V3_SINGLE["v3-varfill-helper"]), lambda r: (
+            r["barrierCalls"]["sites"].append(extra), r["barrierCalls"].update(barrierCount=2, wouldBarrierCount=2),
+            r["unhandled"].update(memsetChk=0)))
+        probs = self.problems_of(self.single_cell("v3-varfill-helper", rec=rec))
+        self.assertProblem(probs, "s record barrierCalls")
+        self.assertProblem(probs, "s record unhandled")
+
+    def test_a_fill_that_is_not_a_constant_said_on_stderr(self):
+        probs = self.problems_of(self.single_cell("v3-varfill-musttail", lines=[]))
+        self.assertProblem(probs, "WipePin lines")
+
+    def test_the_verifier_refusing_a_barrier_after_a_musttail_call(self):
+        self.assertProblem(self.problems_of(self.single_cell("v3-varfill-musttail", kv={"verifyRc": "1"})),
+                           "the IR verifier (opt-18) exited 1")
+
+    def test_a_barrier_after_a_call_that_must_stay_last_is_a_problem(self):
+        # the records of the build that dropped the musttail marker and turned a
+        # recursive memset into one that needs a frame per byte
+        for cell in ("v3-varfill-musttail", "v3-varfill-recursive"):
+            self.reset()
+            n = chk.V3_SINGLE[cell]["variable"][1]
+            sites = [{"function": "handle", "callee": "memset", "lengthBytes": None, "line": None}] * n
+            rec = edited(single_record(chk.V3_SINGLE[cell]), lambda r: (
+                r["barrierCalls"].update(sites=sites, barrierCount=n, wouldBarrierCount=n,
+                                         variableFill={"inSites": n, "leftAlone": 0}),
+                r["unhandled"].update(libcallMemset=0)))
+            probs = self.problems_of(self.single_cell(cell, rec=rec, s=self.listing(1, self.STORE_S),
+                                                      stock=self.listing(0)))
+            self.assertProblem(probs, "s record barrierCalls")
+            self.assertProblem(probs, "expected the same")
+
+    def test_a_barrier_after_a_fill_nobody_knows_counted_as_a_repair_is_a_problem(self):
+        probs = self.problems_of(self.single_cell("v3-varfill-helper", man={"status": "0", "repairCount": "1"},
+                                                  kv={"pinShRc": "0"}))
+        self.assertProblem(probs, "pinShRc=0, expected 4")
+        self.assertProblem(probs, "repairCount='1', expected '0'")
+
+    def test_a_write_of_nothing_counted_as_a_repair_is_a_problem(self):
+        site = {"function": "handle", "callee": "memset.inline", "lengthBytes": 0, "line": None}
+        rec = edited(single_record(chk.V3_SINGLE["v3-zero-length"]), lambda r: (
+            r["barrierCalls"].update(sites=[site], barrierCount=1, wouldBarrierCount=1),
+            r["unhandled"].update(nonZeroFill=0)))
+        self.assertProblem(self.problems_of(self.single_cell("v3-zero-length", rec=rec)), "s record barrierCalls")
+
+    def test_the_cost_cell_reads_stores_to_the_stack(self):
+        spill, load = "\tmovq\t%rax, -40(%rsp)\n", "\tmovq\t-40(%rsp), %rax\n"
+        self.assertEqual(chk.stack_stores([spill[:-1], load[:-1], "\tmovq\t%rax, (%rdi)", "\tmovaps\t%xmm0, (%rsp)",
+                                           "\tmovq\t$0, 8(%rsp)"]), 2)
+        for s, stock in ((self.listing(1, load), self.listing(0)), (self.listing(1, spill), self.listing(0, spill))):
+            self.reset()
+            self.assertProblem(self.problems_of(self.single_cell("v3-varfill-part", s=s, stock=stock)),
+                               "register store(s) to the stack")
+
+    def test_the_scope_of_a_module_cell(self):
+        rec = edited(single_record(chk.V3_SINGLE["v3-nonzero-fort2-off"]), lambda r: r.update(
+            scope="functions", requested=["handle"],
+            resolution=[{"name": "handle", "resolution": "resolved", "exact": True, "linkage": "external"}]))
+        self.assertProblem(self.problems_of(self.single_cell("v3-nonzero-fort2-off", rec=rec)), "s record scope")
 
     def test_a_memset_call_in_the_freestanding_build(self):
         call = "\tcallq\tmemset@PLT\n"
@@ -973,6 +1258,9 @@ class V3FourArmGrading(V3Lab):
                 blk[exp["would"]] = 1
             blocks[exp["block"]] = blk
             blocks["dryRun"] = arm == "dry"
+        if exp.get("variable"):
+            blocks.setdefault("barrierCalls", {"enabled": False, "sites": [], "barrierCount": 0, "wouldBarrierCount": 0})
+            blocks["barrierCalls"]["variableFill"] = exp["variable"][arm]
         return good_record(**blocks)
 
     def four_arm_cell(self, cell, kv=None, recs=None, lines=None, mans=None, s=None, progs=None, baseline=True):
@@ -980,7 +1268,9 @@ class V3FourArmGrading(V3Lab):
         record, WipePin lines or manifest keys; `s` and `progs` an arm's -S
         listing or disassembly (stock and orig too; None removes the file)."""
         exp = chk.V3[cell]
-        want_rc = {"off": "4", "ext": "0", "dry": "4"}
+        # a barrier after a fill nobody knows is no repair for pin.sh
+        ext_ok = exp["source"] != "varfill.c"
+        want_rc = {"off": "4", "ext": "0" if ext_ok else "4", "dry": "4"}
         kvs = {"cellId": cell, "source": exp["source"], "switch": exp["switch"], "cflags": exp["cflags"],
                "baseline": "present" if baseline else "", "ioRc": "0", "mainRc": "0", "stockRc": "0",
                "origRc": "0" if baseline else "not-run"}
@@ -992,10 +1282,17 @@ class V3FourArmGrading(V3Lab):
         self.write_kv(cell + ".kv", kvs)
         counts = {exp["counter"]: 1} if exp["counter"] else {}
         want_lines = {"off": [chk.nothing_to_pin_line(exp["source"], counts)], "ext": [], "dry": [exp["dryLine"]]}
+        if exp["source"] == "varfill.c":
+            # written out, not built with the checker's own function
+            said = "WipePin: variable fill: 1 memset(s) in scope have a fill that is not a constant, so each may be a " \
+                   "zero fill: "
+            want_lines["off"].insert(0, said + "0 got a barrier, 1 left alone and counted in unhandled")
+            want_lines["ext"] = [said + "1 got a barrier, 0 left alone and counted in unhandled"]
+            want_lines["dry"] = [said + "1 would get a barrier (dry run), 0 left alone and counted in unhandled"]
         for a in chk.V3_ARMS:
             rec = (recs or {}).get(a) or self.arm_record(cell, a)
             self.write(f"{cell}-{a}.json", chk.canonical(rec) + "\n")
-            man = {"rc": "0", "status": want_rc[a], "repairCount": "1" if a == "ext" else "0", "pinnedCount": "0",
+            man = {"rc": "0", "status": want_rc[a], "repairCount": "1" if a == "ext" and ext_ok else "0", "pinnedCount": "0",
                    "hostChecked": "true", "recordError": ""}
             man.update((mans or {}).get(a) or {})
             self.write_kv(f"{cell}-{a}.manifest.kv", man)
@@ -1067,7 +1364,11 @@ class V3FourArmGrading(V3Lab):
                                    "ext: WipePin lines"),
                                   ("v3-fort2", {"off": []}, "off: WipePin lines"),
                                   ("v3-fort2", {"off": [chk.nothing_to_pin_line("memset.c", {})]}, "off: WipePin lines"),
-                                  ("v3-zcopy", {"dry": [chk.V3_BARRIER_DRY]}, "dry: WipePin lines")):
+                                  ("v3-zcopy", {"dry": [chk.V3_BARRIER_DRY]}, "dry: WipePin lines"),
+                                  # a fill nobody knows is not to be called a zero fill
+                                  ("v3-varfill-fort2", {"dry": [chk.V3_BARRIER_DRY]}, "dry: WipePin lines"),
+                                  ("v3-varfill", {"off": [chk.nothing_to_pin_line("varfill.c", {"nonZeroFill": 1})]},
+                                   "off: WipePin lines")):
             self.reset()
             self.assertProblem(self.problems_of(self.four_arm_cell(cell, lines=lines)), part)
 
@@ -1105,6 +1406,16 @@ class V3FourArmGrading(V3Lab):
             ("v3-fort2", "ext", lambda r: r["barrierCalls"]["sites"][0].update(callee="memcpy"),
              "ext record: barrierCalls site callee"),
             ("v3-fort2", "ext", lambda r: r.update(optLevel={"speedup": 0, "size": 0}), "ext record optLevel"),
+            # a fill that may be zero filed as one that is not: a build that
+            # lost the wipe would pass strict
+            ("v3-wide-fort2", "off", lambda r: r["unhandled"].update(inlineWrapperMemset=0, nonZeroFill=1),
+             "off record unhandled"),
+            ("v3-varfill-fort2", "ext", lambda r: (r["unhandled"].update(nonZeroFill=1),
+                                                   r["barrierCalls"].update(sites=[], barrierCount=0,
+                                                                            wouldBarrierCount=0)),
+             "ext record unhandled"),
+            ("v3-varfill", "ext", lambda r: r["barrierCalls"]["sites"][0].update(callee="memset"),
+             "ext record barrierCalls.sites"),
             ("v3-zcopy", "ext", lambda r: r["zeroCopy"]["sites"][0].update(callee="memcpy"),
              "ext record: zeroCopy site callee"),
             ("v3-loop", "ext", lambda r: r["bufferBarriers"]["sites"][0].update(anchor="clobber"),
@@ -1145,6 +1456,177 @@ class V3FourArmGrading(V3Lab):
             self.four_arm_cell(cell)
             os.remove(os.path.join(self.lab, "v3", name))
             self.assertTrue(self.incomplete_of(cell), name)
+
+
+class V3StrictGrading(V3Lab):
+    """vgpin-cc in strict mode: the exit status, the object, the wrapper's line
+    and the record it filed."""
+
+    def strict_record(self, exp):
+        n = exp["barriers"]
+        every = exp["switch"] == "all"
+        site = {"function": "handle", "callee": "memset.inline", "lengthBytes": 32, "line": None}
+        calls = {"enabled": exp["switch"] == "1" or every, "sites": [site] * n, "barrierCount": n,
+                 "wouldBarrierCount": n}
+        if exp["variable"]:
+            calls["variableFill"] = {"inSites": exp["variable"][0], "leftAlone": exp["variable"][1]}
+        m = exp["copies"]
+        copy_ = {"function": "handle", "form": "intrinsic", "callee": "llvm.memcpy", "source": "",
+                 "destKind": "alloca", "lengthBytes": 32, "line": None}
+        blocks = {"zeroCopy": {"enabled": every, "sites": [copy_] * m, "repairedCount": m, "wouldRepairCount": m}}
+        if exp["assign"]:
+            blocks["zeroCopy"]["zeroAssign"] = dict(zip(("inSites", "leftAlone", "mayInitialise"), exp["assign"]))
+        if every:
+            blocks["bufferBarriers"] = {"enabled": True, "count": 0, "sites": []}
+        if exp["source"].endswith(".ll"):
+            blocks["host"] = {"ident": None, "identMajor": None, "builtMajor": 18, "checked": False,
+                              "intrinsicsCompared": 1}
+        return good_record(module=exp["source"], scope="module", requested=[], resolution=[], barrierCalls=calls,
+                           unhandled={k: exp["unhandled"].get(k, 0) for k in chk.UNHANDLED_KEYS}, **blocks)
+
+    def strict_cell(self, cell, kv=None, said=None, rec=None):
+        exp = chk.V3_STRICT[cell]
+        source, rc = exp["source"], exp["rc"]
+        kvs = {"cellId": cell, "source": source, "switches": exp["switch"], "cflags": exp["cflags"],
+               "wrapperRc": rc, "object": "withheld" if rc == "3" else "kept"}
+        kvs.update(kv or {})
+        self.write_kv(cell + ".kv", kvs)
+        lines = [] if exp["stop"] is None else [
+            f"vgpin: {source}: zero-fill shape(s) the plugin counted and left alone: {exp['stop']}"]
+        self.write(cell + ".stderr.txt", "".join(l + "\n" for l in (lines if said is None else said)))
+        rec = rec or self.strict_record(exp)
+        os.makedirs(os.path.join(self.lab, "v3", cell + ".rec"), exist_ok=True)
+        self.write(os.path.join(cell + ".rec", cell + ".o.wipe-pin.json"), chk.canonical(rec) + "\n")
+        return cell
+
+    def test_each_strict_cell_as_measured_passes(self):
+        for cell in chk.V3_STRICT_ORDER:
+            self.assertEqual(self.problems_of(self.strict_cell(cell)), [], cell)
+
+    def test_a_stop_with_nothing_to_repair(self):
+        # what the build before 2026-12-22 did, with the switch on and off
+        for cell in ("v3-strict-nonzero-off", "v3-strict-nonzero-on"):
+            self.reset()
+            probs = self.problems_of(self.strict_cell(cell, kv={"wrapperRc": "3", "object": "withheld"}, said=[
+                "vgpin: nonzero.c: zero-fill shape(s) the plugin counted and left alone: inlineWrapperMemset=2"]))
+            self.assertProblem(probs, "vgpin-cc exited 3, expected 0")
+            self.assertProblem(probs, "the object is withheld, expected kept")
+            self.assertProblem(probs, "expected nothing")
+
+    def test_a_wipe_that_does_not_stop(self):
+        for cell in ("v3-strict-wipe-off", "v3-strict-wide-off", "v3-strict-varfill-off"):
+            self.reset()
+            probs = self.problems_of(self.strict_cell(cell, kv={"wrapperRc": "0", "object": "kept"}, said=[]))
+            self.assertProblem(probs, "vgpin-cc exited 0, expected 3")
+            self.assertProblem(probs, "did not stop on inlineWrapperMemset=2")
+
+    def test_a_wipe_nobody_saw_passes_the_exit_status_and_not_the_record(self):
+        # a plugin that drops zero fills in module scope, or files a fill nobody
+        # knows under "not zero": the wrapper exits 0 on both
+        for cell, unhandled in (("v3-strict-wipe-on", {"memsetChk": 1}), ("v3-strict-wide-on", {"nonZeroFill": 2}),
+                                ("v3-strict-varfill-on", {"nonZeroFill": 2}), ("v3-strict-builtin-on", {})):
+            self.reset()
+            rec = self.strict_record(dict(chk.V3_STRICT[cell], barriers=0, variable=None, unhandled=unhandled))
+            self.assertProblem(self.problems_of(self.strict_cell(cell, rec=rec)),
+                               "record barrierCalls.barrierCount = 0, expected")
+        for cell in ("v3-strict-varfill-on", "v3-strict-builtin-off", "v3-strict-invoke-chk"):
+            self.reset()
+            rec = self.strict_record(dict(chk.V3_STRICT[cell], variable=None))
+            self.assertProblem(self.problems_of(self.strict_cell(cell, rec=rec)), "record barrierCalls.variableFill")
+        self.reset()
+        rec = self.strict_record(dict(chk.V3_STRICT["v3-strict-invoke-nonzero"], unhandled={}))
+        self.assertProblem(self.problems_of(self.strict_cell("v3-strict-invoke-nonzero", rec=rec)), "record unhandled")
+
+    def test_a_copy_nobody_saw_passes_the_exit_status_and_not_the_record(self):
+        # the build before 2026-12-23 with every switch on: exit 0 on all three
+        for cell in ("v3-strict-zmove-on", "v3-strict-lit-on", "v3-strict-chain-on"):
+            self.reset()
+            rec = self.strict_record(dict(chk.V3_STRICT[cell], copies=0, assign=None))
+            self.assertProblem(self.problems_of(self.strict_cell(cell, rec=rec)), "record zeroCopy.repairedCount = 0")
+        self.reset()
+        rec = self.strict_record(dict(chk.V3_STRICT["v3-strict-lit-off"], assign=None))
+        self.assertProblem(self.problems_of(self.strict_cell("v3-strict-lit-off", rec=rec)), "record zeroCopy.zeroAssign")
+
+    def test_the_counter_named_and_the_configuration_run(self):
+        for other in ("memcpyChk=1", "inlineWrapperMemset=2, variableFill=2", "inlineWrapperMemset=20"):
+            self.reset()
+            said = ["vgpin: memset.c: zero-fill shape(s) the plugin counted and left alone: " + other]
+            self.assertProblem(self.problems_of(self.strict_cell("v3-strict-wipe-off", said=said)), "did not stop on")
+        self.reset()
+        self.assertProblem(self.problems_of(self.strict_cell("v3-strict-invoke-zero", kv={"cflags": "-O2"})),
+                           "runner ran")
+        self.reset()
+        self.assertProblem(self.problems_of(self.strict_cell("v3-strict-wipe-on", kv={"switches": "0"})),
+                           "runner ran")
+        self.reset()
+        self.assertProblem(self.problems_of(self.strict_cell("v3-strict-wipe-on", rec=good_record(
+            scope="module", requested=[], resolution=[]))), "barrierCalls.enabled")
+        self.reset()
+        self.strict_cell("v3-strict-wipe-on")
+        shutil.rmtree(os.path.join(self.lab, "v3", "v3-strict-wipe-on.rec"))
+        self.assertTrue(self.incomplete_of("v3-strict-wipe-on"))
+
+
+class V3RunGrading(V3Lab):
+    """The programs: what each arm's executable did, and the wrapper's status."""
+
+    def run_cell(self, cell, kv=None, said=None):
+        exp = chk.V3_RUN[cell]
+        kvs = {"cellId": cell, "source": exp["source"], "cflags": exp["cflags"], "runmainRc": "0", "stockRc": "0",
+               "stockRun": exp["stock"], "offRc": "3" if exp["stop"] else "0", "offRun": exp["off"],
+               "onRc": "3" if exp["stopOn"] else "0", "onRun": exp["on"]}
+        kvs.update(kv or {})
+        self.write_kv(cell + ".kv", kvs)
+        for arm, counter in (("off", exp["stop"]), ("on", exp["stopOn"])):
+            line = f"vgpin: {exp['source']}: zero-fill shape(s) the plugin counted and left alone: {counter}\n"
+            self.write(f"{cell}-{arm}.stderr.txt", (said or {}).get(arm, line if counter else ""))
+        return cell
+
+    def test_each_run_cell_as_measured_passes(self):
+        for cell in chk.V3_RUN_ORDER:
+            self.assertEqual(self.problems_of(self.run_cell(cell)), [], cell)
+
+    def test_a_secret_left_at_exit_0(self):
+        # the build before 2026-12-24
+        for cell, left in (("v3-run-keep-O1", "0 8/64"), ("v3-run-keep-helper-O2", "0 48/64"),
+                           ("v3-run-member", "0 32/64")):
+            self.reset()
+            self.assertProblem(self.problems_of(self.run_cell(cell, kv={"onRun": left})),
+                               "the on program's exit status and output are", left)
+
+    def test_a_program_the_repair_broke(self):
+        for cell in ("v3-run-own-zero-O2", "v3-run-first"):
+            self.reset()
+            self.assertProblem(self.problems_of(self.run_cell(cell, kv={"onRun": "139 "})), "the on program's", "139")
+        self.reset()
+        self.assertProblem(self.problems_of(self.run_cell("v3-run-first", kv={"onRun": "not-linked"})), "not-linked")
+
+    def test_a_stop_with_nothing_to_repair(self):
+        said = "vgpin: prog.c: zero-fill shape(s) the plugin counted and left alone: zeroAssign=1\n"
+        probs = self.problems_of(self.run_cell("v3-run-error", kv={"offRc": "3"}, said={"off": said}))
+        self.assertProblem(probs, "with the switches off exited 3, expected 0")
+        self.assertProblem(probs, "with the switches off said")
+
+    def test_a_silence_that_ended_is_a_disagreement(self):
+        # so that the README's list of what is not counted is corrected with it
+        for kv in ({"onRun": "0 0/32"}, {"offRc": "3"}):
+            self.reset()
+            self.assertProblem(self.problems_of(self.run_cell("v3-run-unread-choice", kv=kv)), "expected")
+
+    def test_the_counter_named_and_the_configuration_run(self):
+        said = "vgpin: prog.c: zero-fill shape(s) the plugin counted and left alone: zeroAssign=2\n"
+        self.assertProblem(self.problems_of(self.run_cell("v3-run-kept", said={"off": said})),
+                           "did not stop on zeroAssign=1")
+        for kv in ({"cflags": "-O2"}, {"source": "prog.c"}):
+            self.reset()
+            self.assertProblem(self.problems_of(self.run_cell("v3-run-keep-O1", kv=kv)), "runner ran")
+        for k in ("stockRc", "runmainRc"):
+            self.reset()
+            self.assertProblem(self.problems_of(self.run_cell("v3-run-keep-O1", kv={k: "1"})), k + "=1")
+        self.reset()
+        self.run_cell("v3-run-keep-O1")
+        os.remove(os.path.join(self.lab, "v3", "v3-run-keep-O1-on.stderr.txt"))
+        self.assertTrue(self.incomplete_of("v3-run-keep-O1"))
 
 
 class V3RefuseGrading(V3Lab):
