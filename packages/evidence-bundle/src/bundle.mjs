@@ -5,7 +5,7 @@
 //
 //   <bundle>/
 //     artifact/<name>     the bytes that were produced
-//     evidence.json       the sealed evidence-v0 record
+//     evidence.json       the sealed evidence-v0 or evidence-v1 record
 //     manifest.json       what is in this bundle, and its digest
 //
 // ── WHAT BINDS WHAT ─────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@
 // finding rather than a silent success.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
 import {
@@ -62,11 +62,17 @@ import {
   evidenceDigest,
   sha256Hex,
 } from './canon.mjs';
-import { assertNoAbsolutePaths } from './paths.mjs';
+import { assertNoAbsolutePaths, bundlePathProblem } from './paths.mjs';
 import { assertStatesAreSane } from './states.mjs';
 
 export const BUNDLE_SCHEMA_VERSION = 'evidence-bundle-v0';
-export const RECORD_SCHEMA_VERSION = 'evidence-v0';
+/** The record that carries a ledger, and the only one a declaration applies to. */
+export const LEDGER_SCHEMA_VERSION = 'evidence-v1';
+/**
+ * The record versions that can be sealed. Sealing one the verifier does not know
+ * hands somebody a bundle that nobody can check, with an exit code of 0.
+ */
+export const RECORD_SCHEMA_VERSIONS = Object.freeze(['evidence-v0', LEDGER_SCHEMA_VERSION]);
 export const EVIDENCE_FILE = 'evidence.json';
 export const MANIFEST_FILE = 'manifest.json';
 export const ARTIFACT_DIR = 'artifact';
@@ -79,6 +85,72 @@ export class BundleError extends Error {
     super(message);
     this.name = 'BundleError';
   }
+}
+
+/** Refuse a path that does not name a file inside the bundle. */
+function assertInsideBundle(rel, what) {
+  const problem = bundlePathProblem(rel);
+  if (problem !== null) throw new BundleError(`${what} ${JSON.stringify(rel)} ${problem}`);
+}
+
+/** Refuse a record this package does not know how to seal. */
+function assertSealable(record) {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    throw new BundleError('a record must be a JSON object');
+  }
+  if (record.recordVersion !== undefined) {
+    // Not re-sealable as something else: sealing sets `context` and
+    // `artifact`, which changes the digest the record is named and signed by.
+    throw new BundleError(
+      `the record declares recordVersion ${JSON.stringify(record.recordVersion)}. That is another ` +
+        'kind of record, sealed by whatever wrote it, and a bundle cannot carry it unchanged.',
+    );
+  }
+  if (!RECORD_SCHEMA_VERSIONS.includes(record.schemaVersion)) {
+    throw new BundleError(
+      `the record declares schemaVersion ${JSON.stringify(record.schemaVersion)}, not one of ` +
+        `${RECORD_SCHEMA_VERSIONS.join(', ')}. A bundle around it could not be verified.`,
+    );
+  }
+  if ((record.artifact?.path ?? null) !== null) assertInsideBundle(record.artifact.path, 'artifact.path');
+}
+
+/**
+ * Refuse a declaration that could not be held against the record it is sealed
+ * with. The shape is checked by the reader, which is the side that has to.
+ */
+function assertDeclares(declares, record) {
+  if (record?.schemaVersion !== LEDGER_SCHEMA_VERSION) {
+    throw new BundleError(
+      `a declaration was given for a record that declares ${JSON.stringify(record?.schemaVersion)}; only ` +
+        `${LEDGER_SCHEMA_VERSION} has a ledger to hold it against`,
+    );
+  }
+  for (const list of [declares?.plannedCheckpoints, declares?.properties]) {
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new BundleError(
+        'a declaration lists plannedCheckpoints and properties, and neither may be empty: with no ' +
+          'accounts opened, every ledger balances',
+      );
+    }
+  }
+}
+
+/**
+ * Write one file of the bundle, refusing to do it through a link. A bundle
+ * directory that already exists can hold one, and the bytes would land wherever
+ * it points.
+ */
+function writeInside(dir, rel, bytes) {
+  let abs = dir;
+  for (const part of rel.split('/')) {
+    abs = join(abs, part);
+    if (lstatSync(abs, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new BundleError(`${rel} would be written through a link; the bundle holds its own files`);
+    }
+  }
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, bytes);
 }
 
 /**
@@ -111,8 +183,8 @@ export function runContext(extra = {}) {
 }
 
 /**
- * Seal a record: attach `context`, refuse absolute paths and insane state
- * histories, then set `evidenceDigest`.
+ * Seal a record: refuse an unknown version, attach `context`, refuse absolute
+ * paths and insane state histories, then set `evidenceDigest`.
  *
  * The order matters. The path gate and the state gate both run BEFORE the
  * digest, so a record that should not exist is never digested and never
@@ -123,9 +195,7 @@ export function runContext(extra = {}) {
  * @returns {Record<string, unknown>} a new record; the input is not mutated.
  */
 export function sealRecord(record, opts = {}) {
-  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
-    throw new BundleError('a record must be a JSON object');
-  }
+  assertSealable(record);
   const context = opts.context ?? record.context ?? runContext(opts.contextExtra ?? {});
   const sealed = { ...record, context };
   delete sealed.evidenceDigest;
@@ -136,15 +206,7 @@ export function sealRecord(record, opts = {}) {
   const digest = evidenceDigest(sealed);
 
   // Key order on disk is the authored order; only the canonical text is sorted.
-  const out = {};
-  for (const k of Object.keys(record)) {
-    if (k === 'evidenceDigest') out.evidenceDigest = digest;
-    else if (k === 'context') out.context = context;
-    else out[k] = record[k];
-  }
-  if (!('context' in out)) out.context = context;
-  if (!('evidenceDigest' in out)) out.evidenceDigest = digest;
-  return out;
+  return { ...record, context, evidenceDigest: digest };
 }
 
 /** Repo-style POSIX relative path, so a manifest reads the same on both platforms. */
@@ -171,8 +233,10 @@ export function listBundleFiles(dir, opts = {}) {
         stack.push(abs);
         continue;
       }
-      if (!entry.isFile()) continue;
       const rel = posixRelative(dir, abs);
+      // Skipping it would seal a bundle with something in it that the manifest
+      // says nothing about.
+      if (!entry.isFile()) throw new BundleError(`${rel} is not a regular file, so no digest can cover it`);
       if (exclude.has(rel)) continue;
       out.push(rel);
     }
@@ -234,10 +298,11 @@ export function contextDigestOf(context) {
  *   evidenceDigest: string,
  *   artifact: {path: string, sha256: string}|null,
  *   context: Record<string, unknown>,
+ *   declares?: Record<string, unknown>,
  * }} args
  * @returns {Record<string, unknown>}
  */
-export function buildManifest(dir, { evidenceDigest: recordDigest, artifact, context }) {
+export function buildManifest(dir, { evidenceDigest: recordDigest, artifact, context, declares }) {
   const files = fileEntries(dir, listBundleFiles(dir, { exclude: [MANIFEST_FILE] }));
   const draft = {
     schemaVersion: BUNDLE_SCHEMA_VERSION,
@@ -266,6 +331,10 @@ export function buildManifest(dir, { evidenceDigest: recordDigest, artifact, con
       evidenceDigest: recordDigest,
       artifact,
     },
+    // The second book: which properties were in scope, written by whoever seals
+    // the bundle and not by whoever wrote the record. Inside `bundleDigest`.
+    // Absent when nobody gave one, so a bundle without it keeps its digest.
+    ...(declares === undefined ? {} : { declares }),
     files,
     context,
   };
@@ -275,9 +344,8 @@ export function buildManifest(dir, { evidenceDigest: recordDigest, artifact, con
   return { ...draft, bundleDigest: digestExcludingSelf(draft, BUNDLE_SELF_DIGEST_KEY) };
 }
 
-function writeJson(file, value) {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+function writeJson(dir, rel, value) {
+  writeInside(dir, rel, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 /**
@@ -289,26 +357,43 @@ function writeJson(file, value) {
  *   artifact?: {name: string, bytes: Buffer|Uint8Array, kind?: string}|null,
  *   extraFiles?: Array<{path: string, bytes: Buffer|Uint8Array}>,
  *   context?: Record<string, unknown>,
- * }} args
+ *   declares?: Record<string, unknown>,
+ * }} args `declares` is the evidence-declaration-v1 document the ledger of an
+ *   evidence-v1 record is to be held against.
  * @returns {{dir: string, record: object, manifest: object, evidenceDigest: string, bundleDigest: string}}
  */
-export function writeBundle(dir, { record, artifact = null, extraFiles = [], context }) {
-  mkdirSync(dir, { recursive: true });
-
-  const ctx = context ?? record?.context ?? runContext();
-  let recordToSeal = record;
-
+export function writeBundle(dir, { record, artifact = null, extraFiles = [], context, declares }) {
+  // A path or a version that is refused is refused before any file is written.
+  assertSealable(record);
+  if (declares !== undefined) assertDeclares(declares, record);
+  const artifactRel = artifact ? `${ARTIFACT_DIR}/${artifact.name}` : null;
   if (artifact) {
-    const artifactRel = `${ARTIFACT_DIR}/${artifact.name}`;
     if (artifact.name.includes('/') || artifact.name.includes('\\')) {
       throw new BundleError(
         `artefact name ${JSON.stringify(artifact.name)} contains a path separator; the bundle ` +
           `layout puts artefacts directly under ${ARTIFACT_DIR}/`,
       );
     }
+    assertInsideBundle(artifactRel, 'the artefact');
+  }
+  // Compared without case: `Evidence.json` is the record itself on some disks.
+  const taken = new Set([EVIDENCE_FILE, MANIFEST_FILE]);
+  if (artifact) taken.add(artifactRel.toLowerCase());
+  for (const extra of extraFiles) {
+    assertInsideBundle(extra.path, 'the extra file');
+    if (taken.has(extra.path.toLowerCase())) {
+      throw new BundleError(`the extra file ${JSON.stringify(extra.path)} would replace another file of the bundle`);
+    }
+    taken.add(extra.path.toLowerCase());
+  }
+  mkdirSync(dir, { recursive: true });
+
+  const ctx = context ?? record?.context ?? runContext();
+  let recordToSeal = record;
+
+  if (artifact) {
     const bytes = Buffer.from(artifact.bytes);
-    mkdirSync(join(dir, ARTIFACT_DIR), { recursive: true });
-    writeFileSync(join(dir, artifactRel), bytes);
+    writeInside(dir, artifactRel, bytes);
     recordToSeal = {
       ...record,
       artifact: {
@@ -319,14 +404,10 @@ export function writeBundle(dir, { record, artifact = null, extraFiles = [], con
     };
   }
 
-  for (const extra of extraFiles) {
-    const abs = join(dir, extra.path);
-    mkdirSync(dirname(abs), { recursive: true });
-    writeFileSync(abs, Buffer.from(extra.bytes));
-  }
+  for (const extra of extraFiles) writeInside(dir, extra.path, Buffer.from(extra.bytes));
 
   const sealed = sealRecord(recordToSeal, { context: ctx });
-  writeJson(join(dir, EVIDENCE_FILE), sealed);
+  writeJson(dir, EVIDENCE_FILE, sealed);
 
   const manifest = buildManifest(dir, {
     evidenceDigest: sealed.evidenceDigest,
@@ -334,8 +415,9 @@ export function writeBundle(dir, { record, artifact = null, extraFiles = [], con
       ? { path: sealed.artifact.path, sha256: sealed.artifact.sha256 }
       : null,
     context: ctx,
+    declares,
   });
-  writeJson(join(dir, MANIFEST_FILE), manifest);
+  writeJson(dir, MANIFEST_FILE, manifest);
 
   return {
     dir,

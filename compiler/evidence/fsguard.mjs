@@ -43,8 +43,8 @@
 //   platform; the code path is one and the same `isSymbolicLink()` test over
 //   one and the same list of components.
 
-import { lstatSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export class SymlinkRefused extends Error {
   /**
@@ -72,7 +72,8 @@ export function isWithin(parent, child) {
   const c = resolve(child);
   if (p === c) return true;
   const rel = relative(p, c);
-  return rel !== '' && !rel.startsWith('..') && !rel.startsWith(`${sep}`) && !/^[A-Za-z]:/.test(rel);
+  // The first component, not the first two characters: `..build` is a directory.
+  return rel !== '' && rel.split(sep)[0] !== '..' && !rel.startsWith(`${sep}`) && !/^[A-Za-z]:/.test(rel);
 }
 
 /**
@@ -123,4 +124,84 @@ export function assertNoSymlink(target, opts = {}) {
   const links = findSymlinks(target, opts);
   if (links.length > 0) throw new SymlinkRefused(target, links, opts.role ?? 'the input');
   return resolve(target);
+}
+
+/**
+ * Why `rel` is not a plain relative path, or null when it is one.
+ *
+ * Lexical, and the same answer on every platform: a record is written on one
+ * machine and verified on another, so `C:\x` and `a\..\b` are refused on Linux
+ * and `/x` is refused on Windows. It runs on the string as the document spells
+ * it, before any `join`, because `join` normalises the `..` away.
+ */
+export function plainRelativeProblem(rel) {
+  if (typeof rel !== 'string') return `it is ${rel === null ? 'null' : typeof rel}, not a string`;
+  if (rel === '') return 'it is empty';
+  if (rel.includes('\0')) return 'it contains a NUL byte';
+  if (rel.includes('\\')) return 'it contains a backslash';
+  if (rel.startsWith('/')) return 'it is absolute';
+  // On Linux `a:b.o` is an ordinary name. On Windows it is a file on drive A.
+  if (/^[A-Za-z]:/.test(rel)) return 'it starts with a letter and a colon, which is a drive on Windows';
+  if (rel === '~' || rel.startsWith('~/')) return 'it starts at a home directory';
+  for (const seg of rel.split('/')) {
+    if (seg === '') return 'it has an empty segment';
+    // `.` and `..`, and the spellings Windows reads as them: it drops trailing
+    // dots and spaces from a path component.
+    if (/^[. ]+$/.test(seg)) return `it has a ${JSON.stringify(seg)} segment`;
+  }
+  return null;
+}
+
+/**
+ * Resolve a path a DOCUMENT names under a directory the CALLER named, or say
+ * why not. The document may be hostile: without this, a record that names
+ * `../outside` with the right digest of that file verifies.
+ *
+ * `kind` is `'escape'` for a path that is not a plain relative one or that
+ * resolves outside `root`, and `'link'` for one that passes through a symbolic
+ * link. Nothing is read. A path that does not exist resolves: the caller says
+ * "missing", which is a different complaint.
+ *
+ * `from` is the directory `rel` is relative to, when that is not `root`. It has
+ * to come from the caller too: a `..` is followed only because somebody other
+ * than the document said where the climb starts, and `root` still says where it
+ * has to end. Only at the front of the path: `a/../b` passes through `a` without
+ * saying so, and no writer of relative paths produces it.
+ *
+ * NOT closed: the file can be swapped between this check and the read, and a
+ * hard link to an outside file is not a link `lstat` can see.
+ *
+ * @param {string} root
+ * @param {unknown} rel
+ * @param {{from?: string|null}} [opts]
+ * @returns {{path: string, kind: null, reason: null} | {path: null, kind: 'escape'|'link', reason: string}}
+ */
+export function resolveInside(root, rel, { from = null } = {}) {
+  const segments = from !== null && typeof rel === 'string' ? rel.split('/') : [];
+  let climb = 0;
+  while (segments[climb] === '..') climb += 1;
+  const onlyClimbs = climb > 0 && climb === segments.length;
+  const problem = onlyClimbs ? null : plainRelativeProblem(climb > 0 ? segments.slice(climb).join('/') : rel);
+  if (problem !== null) return { path: null, kind: 'escape', reason: problem };
+  // Asked here and not above: elsewhere a colon is an ordinary character. On
+  // Windows it opens another stream of the file, which no directory listing shows.
+  if (process.platform === 'win32' && rel.includes(':')) {
+    return { path: null, kind: 'escape', reason: 'it names an alternate data stream' };
+  }
+  const base = resolve(root);
+  const start = resolve(from ?? root);
+  const path = join(start, ...rel.split('/'));
+  if (!isWithin(base, path)) return { path: null, kind: 'escape', reason: 'it leads outside the root' };
+  // From `start` as well: the parent of a link and the parent of what it leads to
+  // are two directories, and `join` took the first.
+  const links = [...new Set([path, start].flatMap((p) => findSymlinks(p, { boundary: base })))];
+  if (links.length > 0) {
+    return { path: null, kind: 'link', reason: `${links.map((l) => relative(base, l) || '.').join(', ')} is a symbolic link` };
+  }
+  // No test reaches this. Everything a `..` or a link could do was refused above;
+  // it stays for a redirection `lstat` does not call a link.
+  if (existsSync(path) && !isWithin(realpathSync(base), realpathSync(path))) {
+    return { path: null, kind: 'escape', reason: 'it resolves outside the directory it is read from' };
+  }
+  return { path, kind: null, reason: null };
 }

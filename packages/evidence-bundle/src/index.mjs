@@ -25,8 +25,9 @@ export {
   BUNDLE_SELF_DIGEST_KEY,
   BundleError,
   EVIDENCE_FILE,
+  LEDGER_SCHEMA_VERSION,
   MANIFEST_FILE,
-  RECORD_SCHEMA_VERSION,
+  RECORD_SCHEMA_VERSIONS,
   buildManifest,
   contextDigestOf,
   fileDigest,
@@ -48,7 +49,7 @@ export {
   stateHistory,
 } from './states.mjs';
 
-export { AbsolutePathError, assertNoAbsolutePaths, findAbsolutePaths } from './paths.mjs';
+export { AbsolutePathError, assertNoAbsolutePaths, bundlePathProblem, findAbsolutePaths } from './paths.mjs';
 
 export { EXIT, countingLine, emptyScanVerdict, reportCounts } from './counting.mjs';
 

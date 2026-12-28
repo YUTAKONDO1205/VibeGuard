@@ -37,7 +37,7 @@
 //   "compare the fields that are there" reports agreement over the empty set.
 
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -49,7 +49,7 @@ import {
   readDeclaration,
   unresolvedCovers,
 } from '../ledger.mjs';
-import { EVIDENCE_DIR, run, VERIFY } from './helpers.mjs';
+import { cleanup, EVIDENCE_DIR, makeScratch, run, VERIFY } from './helpers.mjs';
 
 const TD = join(EVIDENCE_DIR, 'testdata');
 const RECORDS = join(TD, 'records');
@@ -66,14 +66,38 @@ function record(name, extra = []) {
 
 const ids = (report) => report.findings.map((f) => f.id);
 
+/**
+ * The cells these fixtures say were not observed, as the verifier names them.
+ * Until 2026-12-23 such a record was exit 0: the ledger balanced, and "we did not
+ * look" was one of the numbers it balanced with. The ledger still balances.
+ */
+const NOT_OBSERVED = /: not observed$|^unresolved: |^coverage: /;
+const alsoUnchecked = (report) => report.unchecked.filter((u) => !NOT_OBSERVED.test(u));
+
 // ── The CLI, end to end ─────────────────────────────────────────────────────
 
-test('a balanced v1 record exits 0', () => {
+test('a balanced v1 record with every planned cell read exits 0', () => {
+  const vectors = load(join(EVIDENCE_DIR, 'test', 'data', 'ledger-vectors.json'));
+  const dir = makeScratch('ledger-clean');
+  try {
+    const file = join(dir, 'evidence.json');
+    writeFileSync(file, JSON.stringify(vectors.cases.find((c) => c.name === 'balanced').record), 'utf8');
+    const r = run(VERIFY, ['--record', file, '--json']);
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+    assert.deepEqual(JSON.parse(r.stdout).unchecked, []);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a balanced v1 record with a cell nobody observed balances, and exits 3', () => {
   const r = run(VERIFY, ['--record', join(BUNDLES, 'v1-balanced', 'evidence.json'), '--json']);
-  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
   const report = JSON.parse(r.stdout);
   assert.deepEqual(report.findings, []);
-  assert.deepEqual(report.unchecked, []);
+  assert.ok(report.unchecked.some((u) => u.startsWith('unresolved: ')), report.unchecked.join('; '));
+  assert.ok(report.unchecked.some((u) => u.endsWith(': not observed')), report.unchecked.join('; '));
+  assert.deepEqual(alsoUnchecked(report), []);
   assert.ok(report.checked.includes('ledger'), `checked: ${report.checked.join(', ')}`);
   assert.ok(report.checked.includes('ledger.entries'));
   assert.equal(report.ledger.source, 'record');
@@ -87,11 +111,13 @@ test('a balanced v1 record exits 0', () => {
   }
 });
 
-test('a balanced v1 bundle verifies clean', () => {
+test('a balanced v1 bundle answers as its record does', () => {
   const r = run(VERIFY, ['--bundle', join(BUNDLES, 'v1-balanced'), '--json']);
-  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
   const [b] = JSON.parse(r.stdout);
-  assert.equal(b.verdict, 'VERIFIED_CLEAN');
+  assert.equal(b.verdict, 'VERIFICATION_INCOMPLETE');
+  assert.deepEqual(b.findings, []);
+  assert.deepEqual(alsoUnchecked(b), []);
   assert.ok(b.checked.includes('artifact.sha256'));
   assert.ok(b.checked.includes('ledger'));
 });
@@ -117,7 +143,7 @@ test('a v1 record with no ledger block exits 3, not 0', () => {
   const r = record('v1-no-ledger.json');
   assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
   assert.deepEqual(r.report.findings, []);
-  assert.deepEqual(r.report.unchecked, ['ledger']);
+  assert.deepEqual(alsoUnchecked(r.report), ['ledger']);
   assert.equal(r.report.ledger.checkable, false);
   assert.match(r.report.ledger.why, /carries no usable ledger block/);
 });
@@ -191,9 +217,10 @@ test('an outside declaration catches the record that shrank both books', () => {
 
 test('a manifest that declares the accounts is the declaration in force', () => {
   const r = run(VERIFY, ['--bundle', join(BUNDLES, 'v1-manifest-declared'), '--json']);
-  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
   const [b] = JSON.parse(r.stdout);
-  assert.equal(b.verdict, 'VERIFIED_CLEAN');
+  assert.deepEqual(b.findings, []);
+  assert.deepEqual(alsoUnchecked(b), []);
   assert.equal(b.ledger.source, 'manifest');
   assert.ok(b.checked.includes('ledger.declaration'), `checked: ${b.checked.join(', ')}`);
 });
@@ -208,7 +235,7 @@ test('an outside declaration checks the balance of a record with no ledger block
   assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
   assert.deepEqual(r.report.findings, []);
   assert.ok(r.report.checked.includes('ledger'));
-  assert.deepEqual(r.report.unchecked, ['ledger.entries', 'ledger.declaration']);
+  assert.deepEqual(alsoUnchecked(r.report), ['ledger.entries', 'ledger.declaration']);
   assert.equal(r.report.ledger.source, 'external');
   assert.equal(r.report.ledger.imbalances.length, 0);
 });
@@ -364,7 +391,7 @@ test('a ledger of checkpoint names with no counts is UNCHECKED, not CHECKED', ()
   const r = record('v1-count-free-ledger.json');
   assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
   assert.deepEqual(r.report.findings, []);
-  assert.deepEqual(r.report.unchecked, ['ledger.entries']);
+  assert.deepEqual(alsoUnchecked(r.report), ['ledger.entries']);
   // The balance itself is still checked and still holds: this fixture is
   // `v1-balanced` with the counts taken out of its own tally, nothing else.
   assert.ok(r.report.checked.includes('ledger'), `checked: ${r.report.checked.join(', ')}`);
@@ -497,9 +524,11 @@ test('--fail-on is a gate on the exit code, not on the check, and the run says s
   // so `--fail-on critical` suppresses all of them and an unbalanced record
   // exits 0. That is what the flag means — the caller chose the threshold — but
   // a 0 that a threshold produced must not read as "nothing was found", so the
-  // run prints what it suppressed. The default is `low`, where nothing is.
+  // run prints what it suppressed. The default is `low`, where nothing is. This
+  // record exits 3 and not 0 because it also has cells nobody read, and the
+  // threshold is about findings only.
   const suppressed = run(VERIFY, ['--record', join(RECORDS, 'v1-unbalanced.json'), '--fail-on', 'critical']);
-  assert.equal(suppressed.status, 0, `${suppressed.stdout}${suppressed.stderr}`);
+  assert.equal(suppressed.status, 3, `${suppressed.stdout}${suppressed.stderr}`);
   assert.match(suppressed.stdout, /VG-ART-064/);
   assert.match(
     suppressed.stdout,

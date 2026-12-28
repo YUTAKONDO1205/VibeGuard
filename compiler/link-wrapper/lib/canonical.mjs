@@ -15,7 +15,9 @@ import { createHash } from 'node:crypto';
 function sortDeep(v) {
   if (Array.isArray(v)) return v.map(sortDeep);
   if (v && typeof v === 'object') {
-    const out = {};
+    // No prototype: on an ordinary object `out['__proto__'] = x` sets the prototype,
+    // and the member is gone from the text without an error.
+    const out = Object.create(null);
     for (const k of Object.keys(v).sort()) out[k] = sortDeep(v[k]);
     return out;
   }

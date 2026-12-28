@@ -8,10 +8,12 @@
   "exports": {
     ".": "./src/index.mjs",
     "./rederive": "./src/rederive.mjs",
-    "./verify-bundle": "./src/verify-bundle.mjs"
+    "./verify-bundle": "./src/verify-bundle.mjs",
+    "./verify-driver-record": "./src/driver-record.mjs"
   },
   "bin": {
     "evidence-verify-bundle": "./bin/verify-bundle.mjs",
+    "evidence-verify-driver-record": "./bin/verify-driver-record.mjs",
     "evidence-check-contract-copies": "./bin/check-contract-copies.mjs",
     "evidence-check-fence": "./bin/check-fence.mjs"
   },

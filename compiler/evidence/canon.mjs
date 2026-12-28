@@ -169,7 +169,10 @@ function canonicalise(v, where, seen) {
         where,
       );
     }
-    const out = {};
+    // No prototype: `{}['__proto__'] = x` sets one instead of adding a member, so
+    // a `__proto__` key anywhere in a record was dropped from the canonical text,
+    // and could be added to a sealed or signed record without moving its digest.
+    const out = Object.create(null);
     for (const k of Object.keys(v).sort()) {
       if (isArrayIndexKey(k)) {
         throw new CanonicalisationError(

@@ -1,14 +1,20 @@
 #!/usr/bin/env node
-// Every copy of the digest-vector contract in this repository must say the
-// same thing.
+// Every copy of a shared contract in this repository must say the same thing:
+// the digest vectors, and the ledger, driver record and bundle vectors.
 //
 //   node bin/check-contract-copies.mjs [--root <dir>] [--allow-empty] [--json]
 //
-// Exit 0 when two or more copies were found and all of them agree, 2 when they
-// disagree, 3 when fewer than two were found (nothing was compared) or git
-// could not be asked.
+// Exit 0 when, for EVERY contract, two or more copies were found and all of them
+// agree; 2 when the copies of one disagree; 3 when fewer than two of one were
+// found (nothing was compared), a copy could not be read, or git could not be
+// asked.
 
-import { COPY_FLOOR, ContractScanError, compareContractCopies } from '../src/contract-copies.mjs';
+import {
+  CONTRACT_BASENAMES,
+  COPY_FLOOR,
+  ContractScanError,
+  compareContractCopies,
+} from '../src/contract-copies.mjs';
 import { EXIT, emptyScanVerdict, reportCounts } from '../src/counting.mjs';
 
 function main(argv) {
@@ -25,9 +31,19 @@ function main(argv) {
     return EXIT.OK;
   }
 
+  const codes = CONTRACT_BASENAMES.map((basename) => compareOne(basename, { write, err, flag, val }));
+  // A disagreement outranks a comparison that did not happen, and both outrank
+  // agreement: one contract that agrees says nothing about the other.
+  for (const code of [EXIT.TOOL_FAILED, EXIT.FINDINGS, EXIT.INCOMPLETE]) if (codes.includes(code)) return code;
+  return EXIT.OK;
+}
+
+/** Compare the copies of one contract and say what was compared. */
+function compareOne(basename, { write, err, flag, val }) {
+  write(`contract: ${basename}\n`);
   let result;
   try {
-    result = compareContractCopies({ repoRoot: val('--root') ?? undefined });
+    result = compareContractCopies({ repoRoot: val('--root') ?? undefined, basename });
   } catch (e) {
     reportCounts(write, { inputs: 0, checked: 0, skipped: 0 });
     err(`${e.message}\n`);
@@ -39,7 +55,7 @@ function main(argv) {
   const empty = emptyScanVerdict({
     inputs: result.inputs,
     allowEmpty: flag('--allow-empty'),
-    subject: 'copies of the digest-vector contract',
+    subject: `copies of ${basename}`,
     write: err,
   });
   if (empty !== null) return empty;
@@ -63,12 +79,17 @@ function main(argv) {
   }
   if (!result.agree) {
     err(
-      `${result.groups.length} different versions of the contract are in this repository. Every ` +
-        'canonicaliser calibrated against one of them is calibrated against a different oracle, ' +
-        'and their digests will disagree on the day it matters. Reconcile them, and raise the ' +
-        'pinned fingerprint in every package that carries one, in the same commit.\n',
+      `${result.groups.length} different versions of ${basename} are in this repository. Every ` +
+        'reader calibrated against one of them is calibrated against a different oracle, and their ' +
+        'answers will disagree on the day it matters. Reconcile them, and raise the pinned ' +
+        'fingerprint in every package that carries one, in the same commit.\n',
     );
     return EXIT.FINDINGS;
+  }
+
+  if (result.skipped > 0) {
+    err(`${result.skipped} copy/copies of ${basename} could not be read, so the rest agreeing says nothing about them.\n`);
+    return EXIT.INCOMPLETE;
   }
 
   write(`all ${result.checked} copies agree on ${result.groups[0].fingerprint}\n`);

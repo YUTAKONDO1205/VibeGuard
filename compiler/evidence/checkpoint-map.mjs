@@ -4,22 +4,13 @@
 //
 //   Two reasons, and the second is the one that lasts.
 //
-//   The first is procedural, and the sentence that used to be here got its
-//   attribution wrong, so read this one carefully. `../schema/interfaces.md`
-//   does NOT ask for this table. Grep it: the file is 313 lines and contains
-//   "mapping" zero times, "evidence-v1" zero times and "argv" zero times. The
-//   sentence "A canonical mapping table belongs in this section" is real, but it
-//   is at `README.md` in THIS directory, under a heading that says exactly what
-//   it is — "Suggested text, to be appended to §5". It is a request this lane
-//   wrote and §5 has never carried.
-//
-//   That distinction is the whole point of the rule it was invoking. Quoting the
-//   governing document for a requirement the governing document does not make is
-//   how a lane's own preference becomes, two readers later, a constraint nobody
-//   can find the origin of. What is true is narrower and enough: §5's rule is
-//   that nobody edits it while implementing against it, so a table needed NOW
-//   cannot go there now. When §5 is next opened for editing, the rows below are
-//   the proposal — and it is a proposal, not a deferred obligation.
+//   The first is that §5.1, since 2026-12-23, says the mapping is this file. It
+//   does not repeat the rows, and it does not ask a producer to record which of
+//   them it used: that is this directory's own rule, and the record says so (see
+//   `mappingRecord`). Until that day §5 said nothing about either, and an earlier
+//   version of this comment cited it for a sentence that was only in `README.md`
+//   here. Quoting the governing document for a requirement it does not make is how
+//   a preference becomes a constraint nobody can find the origin of.
 //
 //   The second is that a mapping written in prose is a mapping nobody executes.
 //   `produce.mjs` imports this file, so a row that is wrong is a failing test
@@ -381,11 +372,9 @@ const SEP = String.fromCharCode(0);
 /**
  * The mapping a producer used, in the shape it writes into a record.
  *
- * Recording which mapping was used is this lane's own rule, proposed for §5 in
- * `README.md` and not yet part of it (see the header: `interfaces.md` says
- * nothing about mappings). It is not decoration: every `near` row above loses a
- * distinction, and a
- * reader who needs it back has to know which row was applied. Only the rows that
+ * Recording which mapping was used is this lane's own rule and not part of §5
+ * (see the header). It is not decoration: every `near` row above loses a
+ * distinction, and a reader who needs it back has to know which row was applied. Only the rows that
  * were actually used are written — a record carrying the whole table would say
  * nothing about that record.
  *
@@ -408,12 +397,11 @@ export function mappingRecord(lane, used) {
     lane,
     table: 'compiler/evidence/checkpoint-map.mjs',
     // Not `interfaces.md section 5`, which this field said until 2026-09-12.
-    // Section 5 fixes the canonicalisation rules and the `toolchain` block and
-    // says nothing about checkpoint vocabularies or mappings between them (grep
-    // it for "mapping": zero). Naming it here put a citation to an unratified
-    // proposal inside every record this producer writes, where it would have
-    // outlived the comment that made the same claim. The rule this record obeys
-    // is this directory's own, and the field says so.
+    // Section 5.1 names this table and does not ask a producer to record what it
+    // used, so naming it here would put a citation to something it does not say
+    // inside every record this producer writes. The rule this record obeys is this
+    // directory's own, and the field says so. Its bytes are digested: they stay as
+    // they are.
     contract: 'compiler/evidence/checkpoint-map.mjs (this lane\'s rule; proposed for interfaces.md section 5 in compiler/evidence/README.md, not part of it)',
     rows,
   };

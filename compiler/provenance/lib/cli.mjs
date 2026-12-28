@@ -28,7 +28,10 @@
 //   prerequisite is a failure, because "we could not look" reported as "we
 //   looked and it was fine" is the exact failure this toolchain exists to stop.
 
+import { basename, join } from 'node:path';
+
 import { EXIT_INCOMPLETE, EXIT_OK } from '../../driver/lib/exit.mjs';
+import { listRecords } from '../../evidence/record-files.mjs';
 
 /** The environment variable that authorises skipping a case whose tool is absent. */
 export const SKIP_ENV = 'PROVENANCE_ALLOW_MISSING_TOOLS';
@@ -167,3 +170,52 @@ export function parseArgv(argv) {
     names: () => [...flags.keys()],
   };
 }
+
+/**
+ * Why this command line cannot be run as written, or null when it can.
+ *
+ * `parseArgv` gives an option the one word after it and keeps the rest as
+ * positionals. A shell makes several names of `--record dir/*.json`, and the first
+ * of them used to be signed, or checked, alone, with exit 0. `--strict b.json`
+ * lost b.json the same way, and a misspelled --strict was a run without it.
+ *
+ * @param {ReturnType<typeof parseArgv>} args
+ * @param {{values: string[], repeatable?: string[], flags: string[]}} known
+ *   `repeatable` are the ones of `values` that may be given more than once.
+ */
+export function argumentProblem(args, { values, repeatable = [], flags }) {
+  const dashed = (names) => names.map((n) => `--${n}`).join(', ');
+  const unknown = args.names().filter((n) => ![...values, ...flags].includes(n));
+  if (unknown.length > 0) return `unknown option: ${dashed(unknown)}`;
+  const unread = [...args.positional, ...flags.flatMap((n) => args.all(n)).filter((v) => v !== true)];
+  if (unread.length > 0) return `unexpected argument: ${unread.join(', ')}. Name each record with its own --record, or use --dir.`;
+  const valueless = values.filter((n) => args.all(n).some((v) => v === true || v === ''));
+  if (valueless.length > 0) return `no value for ${dashed(valueless)}`;
+  const twice = values.filter((n) => !repeatable.includes(n) && args.all(n).length > 1);
+  return twice.length > 0 ? `given twice: ${dashed(twice)}` : null;
+}
+
+/**
+ * Every record named with `--record`, and every one under `--dir`, told from the
+ * signatures beside them by content and not by name.
+ *
+ * @returns {{records: string[], orphans: string[], others: string[], error: string|null}}
+ *   `orphans` are paths of signatures whose record is not there. `others` are the
+ *   names in those directories that nobody reads.
+ */
+export function collectRecords(args) {
+  const out = { records: args.all('record'), orphans: [], others: [], error: null };
+  for (const dir of args.all('dir')) {
+    try {
+      const listed = listRecords(dir);
+      out.records.push(...listed.records.map((n) => join(dir, n)));
+      out.orphans.push(...listed.orphans.map((n) => join(dir, n)));
+      out.others.push(...listed.others);
+    } catch (err) {
+      out.error ??= `cannot read directory ${basename(dir)}: ${err.code ?? 'failed'}`;
+    }
+  }
+  return out;
+}
+
+export const ORPHANED_SIGNATURE = 'a detached signature with no record beside it: the record it signs is gone, or has another name';

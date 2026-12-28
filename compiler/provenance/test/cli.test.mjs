@@ -10,10 +10,11 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
-import { EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY, EXIT_OK } from '../../driver/lib/exit.mjs';
+import { EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY, EXIT_OK, EXIT_TOOL_FAILED } from '../../driver/lib/exit.mjs';
+import { ART } from '../lib/verify-core.mjs';
 import { TOOLS, fakeCommit, makeTemp, removeTemp, writeFakePin } from './helpers.mjs';
 
 const COMMIT = fakeCommit('a');
@@ -262,9 +263,232 @@ test('sign-evidence --skip-signed names every skip instead of counting it silent
       '--key', s.privateKey, '--dir', join(s.dir, 'records'), '--skip-signed',
     ]);
     assert.deepEqual(counts(r.out), { checked: 0, inputs: 1, skipped: 1 });
-    assert.match(r.out, /skipped: provenance\.json \(already signed/);
+    // Until 2026-12-23 the line said "already signed", which nobody had looked at.
+    assert.match(r.out, /skipped: provenance\.json \(provenance\.sig\.json says it is over this record; it was not verified\)/);
+    assert.match(r.out, /No signature was verified/);
     assert.equal(r.status, EXIT_OK, r.out);
   } finally { removeTemp(s.dir); }
+});
+
+test('sign-evidence --skip-signed: a signature that is not over the record as it is now is no reason to skip', () => {
+  const s = stage('skip-stale');
+  try {
+    const dir = join(s.dir, 'records');
+    const [was, signature] = [s.record, s.signature].map((p) => readFileSync(p, 'utf8'));
+    const skip = () => node(TOOLS.signEvidence, ['--key', s.privateKey, '--dir', dir, '--skip-signed']);
+    const refused = (why) => {
+      const r = skip();
+      assert.equal(r.status, EXIT_TOOL_FAILED, `${why}: ${r.out}`);
+      assert.match(r.out, /provenance\.json: not skipped: provenance\.sig\.json is not a signature over this record as it is now/, why);
+      assert.deepEqual(counts(r.out), { checked: 1, inputs: 1, skipped: 0 });
+    };
+    writeFileSync(s.record, JSON.stringify({ ...JSON.parse(was), component: 'edited' }));
+    refused('the record was edited');
+    assert.equal(readFileSync(s.signature, 'utf8'), signature, 'and it is not signed again without being asked');
+    writeFileSync(s.record, was);
+    writeFileSync(s.signature, '{"sigVersion":"detached-sig-v0"}');
+    refused('the signature is empty');
+    writeFileSync(s.signature, signature);
+    assert.equal(skip().status, EXIT_OK, 'the control');
+    // A record that says two things was skipped before anybody read it.
+    writeFileSync(s.record, was.replace('{', '{"component":"other",'));
+    assert.equal(skip().status, EXIT_INTEGRITY);
+  } finally { removeTemp(s.dir); }
+});
+
+test('sign-evidence --dir: a file that cannot be signed is refused by name, and the ones after it are signed', () => {
+  const s = stage('sign-rest');
+  try {
+    const dir = join(s.dir, 'some');
+    mkdirSync(dir);
+    const at = (n) => join(dir, n);
+    for (const n of ['a.json', 'c.json']) copyFileSync(s.record, at(n));
+    const nested = `${'['.repeat(60000)}${']'.repeat(60000)}`;
+    // The first three have no canonical form (interfaces.md section 5), or no room
+    // for one on the stack. The others are JSON and no record: they used to be
+    // signed, and verify-signature then did not know what they were.
+    for (const text of ['{"n":1.5}', '{"0":1}', `{"n":${nested}}`, 'null', '5', '[1]', '"x"']) {
+      writeFileSync(at('b.json'), text);
+      for (const n of ['a.sig.json', 'b.sig.json', 'c.sig.json']) rmSync(at(n), { force: true });
+      const r = node(TOOLS.signEvidence, ['--key', s.privateKey, '--dir', dir]);
+      const what = text.slice(0, 20);
+      assert.equal(r.status, EXIT_TOOL_FAILED, `${what}: ${r.out}`);
+      assert.match(r.out, /^b\.json: not signed: it (has no canonical form|does not hold a JSON object)/m, what);
+      assert.deepEqual(counts(r.out), { checked: 3, inputs: 3, skipped: 0 }, what);
+      assert.deepEqual(['a', 'b', 'c'].map((n) => existsSync(at(`${n}.sig.json`))), [true, false, true], what);
+    }
+  } finally { removeTemp(s.dir); }
+});
+
+test('sign-evidence does not sign or write through a link', () => {
+  const s = stage('sign-link');
+  try {
+    const far = join(s.dir, 'far');
+    mkdirSync(far);
+    copyFileSync(s.record, join(far, 'r.json'));
+    const linked = join(s.dir, 'linked');
+    symlinkSync(far, linked, process.platform === 'win32' ? 'junction' : 'dir');
+    const sign = (...argv) => node(TOOLS.signEvidence, ['--key', s.privateKey, ...argv]);
+    const refused = sign('--record', join(linked, 'r.json'));
+    assert.equal(refused.status, EXIT_TOOL_FAILED, refused.out);
+    assert.match(refused.out, /r\.json: not signed: linked, on the path to it or to its signature, is a symbolic link/);
+    assert.equal(existsSync(join(far, 'r.sig.json')), false);
+    // The caller can say which link is expected, as with verify-signature.
+    mkdirSync(join(far, 'sub'));
+    copyFileSync(s.record, join(far, 'sub', 'r.json'));
+    assert.equal(sign('--record', join(linked, 'sub', 'r.json'), '--link-boundary', join(linked, 'sub')).status, EXIT_OK);
+    if (process.platform === 'win32') return; // a file link needs a privilege there
+    // A signature that is a link to a file that does not exist yet. The envelope
+    // used to be written at the far end of it.
+    const target = join(s.dir, 'elsewhere.json');
+    copyFileSync(s.record, join(far, 'dangling.json'));
+    symlinkSync(target, join(far, 'dangling.sig.json'));
+    assert.equal(sign('--record', join(far, 'dangling.json')).status, EXIT_TOOL_FAILED);
+    assert.equal(existsSync(target), false);
+  } finally { removeTemp(s.dir); }
+});
+
+test('verify-provenance: a --fail-on that is no severity stops the run, and does not hide a finding', () => {
+  const s = stage('fail-on');
+  try {
+    writeFileSync(join(s.dir, 'out', 'app'), 'other bytes\n');
+    const verify = (...argv) => node(TOOLS.verifyProvenance, ['--public-key', s.publicKey, '--record', s.record, '--artifact-root', s.dir, ...argv]);
+    assert.equal(verify().status, EXIT_FINDINGS);
+    // Every one of these was "verdict=ok (0)" until 2026-12-23.
+    for (const word of ['hihg', 'High', 'toString', '__proto__', 'none']) {
+      const r = verify('--fail-on', word);
+      assert.equal(r.status, EXIT_INCOMPLETE, `${word}: ${r.out}`);
+      assert.match(r.out, /--fail-on ".*" is not one of low, medium, high, critical/);
+      assert.doesNotMatch(r.out, /verdict=/);
+    }
+    assert.equal(verify('--fail-on', 'high').status, EXIT_FINDINGS);
+    assert.equal(verify('--fail-on', 'critical').status, EXIT_OK, 'the control: a threshold still is one');
+  } finally { removeTemp(s.dir); }
+});
+
+test('sign-evidence: an argument nobody would read stops the run, and nothing is signed', () => {
+  // `--record dir/*.json` reaches this as several names. The first was signed, the
+  // rest were dropped, and the exit code was 0.
+  const s = stage('sign-args');
+  try {
+    const [a, b] = ['a', 'b'].map((n) => join(s.dir, `${n}.json`));
+    for (const p of [a, b]) copyFileSync(s.record, p);
+    const sign = (...argv) => node(TOOLS.signEvidence, ['--key', s.privateKey, ...argv]);
+    for (const argv of [['--record', a, b], ['--record', a, '--skip-signed', b], ['--record', a, '--skip-singed'], ['--record', a, '--record'],
+      ['--record', a, '--dir', ''], ['--record', a, '--key', s.privateKey], ['--record', a, '--skip-signed=no']]) {
+      const r = sign(...argv);
+      assert.equal(r.status, EXIT_INCOMPLETE, `${argv.slice(2).join(' ')}: ${r.out}`);
+      assert.equal(existsSync(join(s.dir, 'a.sig.json')), false, argv.slice(2).join(' '));
+    }
+    // Named one by one, both are signed.
+    const both = sign('--record', a, '--record', b);
+    assert.equal(both.status, EXIT_OK, both.out);
+    assert.deepEqual(counts(both.out), { checked: 2, inputs: 2, skipped: 0 });
+    for (const n of ['a.sig.json', 'b.sig.json']) assert.ok(existsSync(join(s.dir, n)), n);
+  } finally { removeTemp(s.dir); }
+});
+
+test('verify-provenance: the same, and both records are read when both are named', () => {
+  const s = stage('verify-args');
+  try {
+    const bad = join(s.dir, 'records', 'bad.json');
+    copyFileSync(s.signature, join(s.dir, 'records', 'bad.sig.json'));
+    const record = JSON.parse(readFileSync(s.record, 'utf8'));
+    writeFileSync(bad, JSON.stringify({ ...record, component: 'edited' }));
+    const verify = (...argv) => node(TOOLS.verifyProvenance, ['--public-key', s.publicKey, '--record', s.record, ...argv]);
+    assert.equal(verify().status, EXIT_OK);
+    for (const argv of [[bad], ['--strict', bad], ['--strcit'], ['--pin'], ['--expect-commit', COMMIT, '--expect-commit', COMMIT]]) {
+      const r = verify(...argv);
+      assert.equal(r.status, EXIT_INCOMPLETE, `${argv[0]}: ${r.out}`);
+      assert.equal(counts(r.out), null, argv[0]);
+    }
+    const both = verify('--record', bad);
+    assert.equal(both.status, EXIT_INTEGRITY, both.out);
+    assert.deepEqual(counts(both.out), { checked: 2, inputs: 2, skipped: 0 });
+  } finally { removeTemp(s.dir); }
+});
+
+test('--dir: a record under a signature\'s name is signed and checked, and a signature with no record is said', () => {
+  // Every `*.sig.json` used to be passed over by its name, without a word.
+  const s = stage('sig-names');
+  try {
+    const dir = join(s.dir, 'set');
+    mkdirSync(join(dir, 'nested'), { recursive: true });
+    copyFileSync(s.record, join(dir, 'r.sig.json'));
+    const sign = () => node(TOOLS.signEvidence, ['--key', s.privateKey, '--dir', dir]);
+    const verify = () => node(TOOLS.verifyProvenance, ['--public-key', s.publicKey, '--dir', dir]);
+    const signed = sign();
+    assert.equal(signed.status, EXIT_OK, signed.out);
+    assert.match(signed.out, /signed r\.sig\.json -> r\.sig\.sig\.json/);
+    assert.match(signed.out, /not signed, in the same directory: nested/);
+    assert.equal(verify().status, EXIT_OK, verify().out);
+
+    copyFileSync(s.signature, join(dir, 'gone.sig.json'));
+    const orphan = verify();
+    assert.equal(orphan.status, EXIT_INCOMPLETE, orphan.out);
+    assert.match(orphan.out, /gone\.sig\.json\n.*no record beside it/);
+    assert.deepEqual(counts(orphan.out), { checked: 2, inputs: 2, skipped: 0 });
+    assert.match(sign().out, /not signed, in the same directory: gone\.sig\.json \(a signature with no record beside it\), nested/);
+  } finally { removeTemp(s.dir); }
+});
+
+test('sign-evidence does not write a signature over a file that is not one', () => {
+  // The signature of `r.json` goes to `r.sig.json`. A record with that name was
+  // replaced by it.
+  const s = stage('no-overwrite');
+  try {
+    const [r, taken] = [join(s.dir, 'r.json'), join(s.dir, 'r.sig.json')];
+    copyFileSync(s.record, r);
+    copyFileSync(s.record, taken);
+    const before = readFileSync(taken, 'utf8');
+    for (const extra of [[], ['--skip-signed']]) {
+      const run = node(TOOLS.signEvidence, ['--key', s.privateKey, '--record', r, ...extra]);
+      assert.equal(run.status, EXIT_TOOL_FAILED, run.out);
+      assert.match(run.out, /r\.sig\.json is there and is not a detached signature/);
+      assert.equal(readFileSync(taken, 'utf8'), before);
+    }
+    // A signature is what it may replace.
+    copyFileSync(s.signature, taken);
+    assert.equal(node(TOOLS.signEvidence, ['--key', s.privateKey, '--record', r]).status, EXIT_OK);
+  } finally { removeTemp(s.dir); }
+});
+
+test('a name given twice in one object: not signed, and exit 4 in the record or its signature', () => {
+  const s = stage('twice');
+  try {
+    const verify = () => node(TOOLS.verifyProvenance, ['--public-key', s.publicKey, '--record', s.record, '--json']);
+    const ids = (r) => JSON.parse(r.stdout.slice(0, r.stdout.lastIndexOf('}') + 1)).results[0].findings.map((f) => f.id);
+    for (const [path, id] of [[s.record, ART.SIGNED_OTHER_BYTES], [s.signature, ART.SIGNATURE_MALFORMED]]) {
+      const text = readFileSync(path, 'utf8');
+      const key = Object.keys(JSON.parse(text))[0];
+      writeFileSync(path, text.replace('{', `{ ${JSON.stringify(key)}: "read by a person",`));
+      const r = verify();
+      assert.equal(r.status, EXIT_INTEGRITY, r.out);
+      assert.ok(ids(r).includes(id), `${id}: ${ids(r)}`);
+      if (path === s.record) {
+        const sign = node(TOOLS.signEvidence, ['--key', s.privateKey, '--record', path]);
+        assert.equal(sign.status, EXIT_INTEGRITY, sign.out);
+        assert.match(sign.out, /not signed/);
+      }
+      writeFileSync(path, text);
+      assert.equal(verify().status, EXIT_OK, 'put back');
+    }
+  } finally { removeTemp(s.dir); }
+});
+
+test('every tool acts when it is started through a linked directory', () => {
+  const dir = makeTemp('linked');
+  try {
+    const link = join(dir, 'tools');
+    symlinkSync(dirname(TOOLS.keygen), link, process.platform === 'win32' ? 'junction' : 'dir');
+    // With no arguments every one of them refuses. An exit 0 would mean it never ran.
+    for (const tool of Object.values(TOOLS)) {
+      const direct = node(tool, ['--record']);
+      const linked = node(join(link, basename(tool)), ['--record']);
+      assert.notEqual(direct.status, EXIT_OK, basename(tool));
+      assert.equal(linked.status, direct.status, basename(tool));
+    }
+  } finally { removeTemp(dir); }
 });
 
 test('rebuild-compare fails rather than skips when the compiler is absent', () => {

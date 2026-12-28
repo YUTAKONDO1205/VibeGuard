@@ -56,6 +56,7 @@ import { fileURLToPath } from 'node:url';
 import { findAbsolutePaths } from './paths.mjs';
 import { findMachineIdentity, runShapeChecker } from './machine.mjs';
 import { assertNoSymlink, findSymlinks, isWithin } from './fsguard.mjs';
+import { parseDocument, RepeatedMemberError } from './record-files.mjs';
 import { MalformedRecordError, rederiveCanonicalText, rederiveDigest } from './verify.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -556,8 +557,14 @@ export function validateStore(root, opts = {}) {
     const rel = relative(abs, f).split(sep).join('/');
     let parsed;
     try {
-      parsed = JSON.parse(readFileSync(f, 'utf8'));
+      parsed = parseDocument(readFileSync(f));
     } catch (e) {
+      if (e instanceof RepeatedMemberError) {
+        malformed += 1;
+        skipped += 1;
+        findings.push(finding('VG-ART-072', 'critical', 'A record gives one name twice', `${rel}: ${e.message}`, { path: rel }));
+        continue;
+      }
       findings.push(finding('VG-ART-072', 'high', 'A record does not parse', `${rel}: ${e.message}`, { path: rel }));
       skipped += 1;
       continue;
@@ -640,7 +647,7 @@ export function validateStore(root, opts = {}) {
 /** Read one record file, refusing a link on the way to it. */
 export function readRecordFile(file, opts = {}) {
   assertNoSymlink(file, { boundary: opts.boundary ?? null, role: 'the record' });
-  return JSON.parse(readFileSync(file, 'utf8'));
+  return parseDocument(readFileSync(file));
 }
 
 /** sha256 of bytes, lowercase hex. Local so the store has no generator import. */

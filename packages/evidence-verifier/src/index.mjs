@@ -21,16 +21,35 @@ export {
   EVIDENCE_FILE,
   LIMITS,
   MANIFEST_FILE,
-  RECORD_SCHEMA_VERSION,
+  RECORD_SCHEMA_VERSIONS,
   SEVERITY_ORDER,
   VERDICT,
   findBundleDirs,
+  scanForBundles,
   verifyBundle,
   worstSeverity,
 } from './verify-bundle.mjs';
 
+export { PATH_ESCAPES, PATH_THROUGH_LINK, plainPathProblem, resolveFrom, resolveInside } from './inside.mjs';
+
+export { RepeatedNameError, parseJsonText } from './json-text.mjs';
+
+export { DECLARATION_SCHEMA_VERSION, LEDGER_SCHEMA_VERSION, auditLedger } from './ledger-audit.mjs';
+
+export {
+  CATALOGUE_NOTE,
+  DRIVER_LIMITS,
+  DRIVER_RECORD_VERSIONS,
+  unsupportedDriverRecord,
+  verifyDriverRecord,
+  verifyDriverRecordText,
+} from './driver-record.mjs';
+
+export { readPropertyObservation } from './property-observation.mjs';
+
 export {
   CONTRACT_BASENAME,
+  CONTRACT_BASENAMES,
   COPY_FLOOR,
   ContractScanError,
   committablePaths,

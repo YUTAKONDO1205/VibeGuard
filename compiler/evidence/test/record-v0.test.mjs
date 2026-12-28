@@ -30,10 +30,11 @@
 //   claim in the README is now a table of six shapes rather than a sentence.
 
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { evidenceDigest } from '../canon.mjs';
 import { cleanup, countingOf, EVIDENCE_DIR, makeScratch, run, VERIFY } from './helpers.mjs';
 
 const TD = join(EVIDENCE_DIR, 'testdata');
@@ -231,14 +232,12 @@ test('a manifest.json that is not a JSON object is UNCHECKED, never silently cle
   }
 });
 
-test('a manifest that names no evidenceDigest is unchecked for it; an absent manifest is not', () => {
-  // Two different things, answering differently on purpose. A manifest that is
-  // THERE and carries no `evidenceDigest` is a field of a document the bundle
-  // has: nobody compared it, so it is UNCHECKED. Leaving it silent would let a
-  // producer buy the clean verdict that a wrong digest costs by deleting one
-  // line. A bundle with NO manifest.json has no such document — the same
-  // distinction the ledger draws between a v1 record with no `ledger` block and
-  // a v0 record, which has no such field at all.
+test('a manifest that names no evidenceDigest is unchecked for it, and an absent manifest is unchecked', () => {
+  // A manifest that is THERE and carries no `evidenceDigest` is a field of a
+  // document the bundle has: nobody compared it, so it is UNCHECKED. Leaving it
+  // silent would let a producer buy the clean verdict that a wrong digest costs
+  // by deleting one line. Until 2026-12-23 this test also said that a bundle with
+  // NO manifest.json is clean, which sold the same verdict for one deleted file.
   const withEmpty = bundleWithManifest('v0-manifest-nodigest', '{"schemaVersion":"evidence-bundle-v0"}\n');
   try {
     const r = run(VERIFY, ['--bundle', withEmpty, '--json']);
@@ -253,11 +252,63 @@ test('a manifest that names no evidenceDigest is unchecked for it; an absent man
   const without = bundleWithManifest('v0-manifest-absent', null);
   try {
     const r = run(VERIFY, ['--bundle', without, '--json']);
-    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+    assert.equal(r.status, 3, `${r.stdout}${r.stderr}`);
     const [b] = JSON.parse(r.stdout);
-    assert.equal(b.verdict, 'VERIFIED_CLEAN');
-    assert.deepEqual(b.unchecked, []);
+    assert.equal(b.verdict, 'VERIFICATION_INCOMPLETE');
+    assert.deepEqual(b.unchecked, ['manifest.json']);
+    assert.deepEqual(b.findings, []);
+    // The record itself is as good as it was; --record is how to ask about it alone.
+    assert.equal(run(VERIFY, ['--record', join(without, 'evidence.json')]).status, 0);
   } finally {
     cleanup(without);
+  }
+});
+
+// ── the artefact path is the record's word, so it cannot choose the file ────
+
+test('a bundle whose artefact path leaves the bundle is VG-ART-093, not clean', () => {
+  // Until 2026-12-22 the path was joined on as it stood. This bundle, with the
+  // right digest of a file next to it, was VERIFIED_CLEAN / exit 0, and
+  // `artifact.sha256` was on the checked list.
+  const outer = makeScratch('bundle-escape');
+  try {
+    const dir = join(outer, 'bundle');
+    cpSync(BUNDLE, dir, { recursive: true });
+    const base = JSON.parse(readFileSync(join(dir, 'evidence.json'), 'utf8'));
+    writeFileSync(join(outer, 'outside'), readFileSync(join(dir, base.artifact.path)));
+    mkdirSync(join(dir, 'sub'));
+
+    const verify = (path) => {
+      const record = JSON.parse(JSON.stringify(base));
+      record.artifact.path = path;
+      record.evidenceDigest = evidenceDigest(record);
+      writeFileSync(join(dir, 'evidence.json'), JSON.stringify(record), 'utf8');
+      const manifest = JSON.parse(readFileSync(join(BUNDLE, 'manifest.json'), 'utf8'));
+      manifest.evidenceDigest = record.evidenceDigest;
+      writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest), 'utf8');
+      const r = run(VERIFY, ['--bundle', dir, '--json']);
+      return { status: r.status, report: JSON.parse(r.stdout)[0] };
+    };
+
+    // The harness first: the same steps with the bundle's own path are clean, and
+    // so is a directory in it whose name starts with two dots.
+    assert.equal(verify(base.artifact.path).status, 0);
+    mkdirSync(join(dir, '..build'));
+    renameSync(join(dir, base.artifact.path), join(dir, '..build', 'x'));
+    assert.equal(verify('..build/x').status, 0);
+    renameSync(join(dir, '..build', 'x'), join(dir, base.artifact.path));
+
+    for (const path of ['../outside', `sub/../${base.artifact.path}`, `./${base.artifact.path}`, 'sub\\..\\..\\outside', join(outer, 'outside')]) {
+      const { status, report } = verify(path);
+      assert.equal(status, 2, path);
+      assert.ok(report.findings.some((f) => f.id === 'VG-ART-093'), `${path}: ${JSON.stringify(report.findings)}`);
+      assert.ok(report.unchecked.includes('artifact.sha256'), path);
+      assert.equal(report.checked.includes('artifact.sha256'), false, path);
+    }
+    // A directory is not an artefact. Reading it used to throw. The real artefact
+    // is still in the bundle and now nothing names it, which is VG-ART-086.
+    assert.deepEqual(verify('sub').report.findings.map((f) => f.id), ['VG-ART-086', 'VG-ART-060']);
+  } finally {
+    cleanup(outer);
   }
 });

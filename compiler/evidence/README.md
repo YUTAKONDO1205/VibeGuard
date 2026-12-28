@@ -11,25 +11,35 @@ apart without anybody noticing.
 | `clock.mjs` | The only place in this component allowed to read a clock, plus the audit that proves it is still the only one. |
 | `paths.mjs` | The absolute-path gate. Runs **before** the digest, inside `sealRecord`. |
 | `counting.mjs` | The counting contract: `inputs=N checked=N skipped=S`, and a run that checked nothing does not exit 0. |
-| `fsguard.mjs` | Symlink refusal. A linked component anywhere on the path to an input is refused, not followed. |
+| `fsguard.mjs` | Symlink refusal. A linked component anywhere on the path to an input is refused, not followed. Also `resolveInside`: a path a document names has to be a plain relative one that stays under the directory it is read from. |
 | `machine.mjs` | Machine identity in a record, and the delegation to `scripts/check-disclosure-shape.mjs`. |
 | `store.mjs` | Where measurement records live, and what makes one valid. |
 | `validate-store.mjs` | The measurement-record validator. Written before the first record existed. |
 | `record-run.mjs` | The writer: provenance, measured toolchain, seal, out-of-tree. |
 | `verify.mjs` | Independent verifier. Re-derives the digest from the rules without importing `canon.mjs`. |
+| `driver-record.mjs` | The verifier for the compiler driver's own record, `driver-<16 hex>.json`. See [Driver records](#driver-records). |
+| `property-observation.mjs` | What the driver read about each requested property, `checks.propertyObservation`: does it report a loss, does it leave something unread, does it agree with itself. |
+| `cells.mjs` | One entry of `properties[].states[]`: is it a reading, and does it agree with itself. |
+| `entry.mjs` | Whether a file was started as the command or imported. Every command here and in `beyond/` asks it, so one that is started through a symbolic link runs. The tools in `../provenance` are never imported and always run. |
+| `record-files.mjs` | Which files in a directory are records and which are signatures, by content and not by name; whether a file is UTF-8, and whether its text gives one name twice. Shared by every command here, `../provenance` and `beyond/`. |
 | `ledger.mjs` | The double-entry ledger: at every planned checkpoint the four accounts must add up to what the declaration opened. `evidence-v1` only. |
 | `checkpoint-map.mjs` | The alias table. The record vocabulary, the observation vocabulary the policy and the schema use, and the conversion between them — including the two words that convert to nothing. Plus the per-lane table, for a lane that reads one checkpoint word in two pipelines. |
 | `produce.mjs` | The writer of `evidence-v1`: a lane result in, a record out, and a declaration built from the policy **before** it. Refuses to emit without one. |
 | `testdata/digest-vectors.json` | 22 input/output pairs and 8 inputs that must be refused. |
 | `testdata/bundles/`, `testdata/records/`, `testdata/declarations/` | Static record and bundle fixtures: three `evidence-v0`, eleven `evidence-v1` and one `evidence-v2` that exists only because this verifier must refuse it, plus three bundle manifests and two declaration documents — 23 files, which is what `find testdata -type f ! -name make-fixtures.mjs ! -name digest-vectors.json | wc -l` prints. Sealed through `canon.mjs` once and committed as bytes; `node testdata/make-fixtures.mjs` rebuilds the whole set byte-identically when a record body has to change, and `node verify.mjs --digest <file>` re-derives one digest on its own. The stand-in artefact is ASCII and is called `wipe-object.txt`, not `wipe.o`: `.gitignore` line 100 is `compiler/**/*.o`, so under the obvious name the file is never committed and every bundle test fails on a fresh clone with `VG-ART-060`; and `scripts/check-packaging-invariants.mjs` refuses a committable file under `compiler/` whose extension its egress tripwire cannot read, which ruled out inventing one. |
-| `test/*.test.mjs` | 143 cases. `node --test compiler/evidence/test/*.test.mjs` — glob it; passing the directory throws `MODULE_NOT_FOUND` on newer runtimes. |
+| `test/data/ledger-vectors.json` | 35 `evidence-v1` ledgers with the findings each must produce. `packages/evidence-verifier` holds a byte-identical copy: its verifier and this one are written apart, and this file is what keeps their answers the same. Edit it here and copy it there. |
+| `test/data/driver-record-vectors.json` | 153 synthetic driver records and 6 directories of them, each with the exit code and the finding ids it must give. Copied to `packages/evidence-verifier` the same way, for the same reason. |
+| `test/data/bundle-vectors.json` | 68 bundles, sealed or with one part gone, the same for `--bundle`. |
+| `test/*.test.mjs` | 512 cases. `node --test compiler/evidence/test/*.test.mjs` — glob it; passing the directory throws `MODULE_NOT_FOUND` on newer runtimes. |
 
 > That count read "71 cases" until the ledger was added, when the suite as it
 > then stood ran 72. The line was one out and nothing was checking it; it is
 > now the number `node --test` printed: 72 before the ledger, 102 with it, 112
 > once the ten cases below — nine of them regressions found by taking this
-> directory apart rather than by reading it — were added, and 143 with the
-> producer and the alias table.
+> directory apart rather than by reading it — were added, 143 with the
+> producer and the alias table, 241 on 2026-12-22 with the driver records,
+> the shared ledger vectors and the path gate, and 512 on 2026-12-23 with the
+> shared driver record and bundle vectors.
 
 The measurement record store — where records live, what one must carry, and what
 none of it can detect — is documented separately in [`STORE.md`](./STORE.md).
@@ -155,6 +165,9 @@ node verify.mjs --bundle <dir>         # one bundle directory
 node verify.mjs --bundles <dir>        # every bundle directory beneath <dir>
 node verify.mjs --record <evidence.json>
 node verify.mjs --record <evidence.json> --declared <declaration.json>
+node verify.mjs --driver-record <driver-….json> --root <dir>
+node verify.mjs --driver-records <dir> --root <dir>
+                                       # --record-root <dir> for an output outside the policy's directory
 node verify.mjs --digest <file.json>   # re-derived digest, nothing else
 node verify.mjs --clock-audit <dir>    # fail if anything but clock.mjs reads a clock
 node verify.mjs --paths <file.json>    # absolute paths, as the gate would see them
@@ -197,6 +210,69 @@ field nobody checked is not a field that passed. `--record` now answers the same
 way; it used to return `0` over the same unchecked list, so one record got two
 different verdicts depending on which flag was used to look at it.
 
+Since 2026-12-23 a property the record says nobody observed is one of those
+fields: a cell that is `UNOBSERVED`, and every `unresolved[]` entry, is named as
+unchecked and the answer is `3`. It was `0`, with the shortfall in the counts. An
+unchecked field stays `3` when the findings beside it are below `--fail-on`.
+
+A name given twice in one object is `4` in every mode that reads a record, a
+manifest or a declaration. `JSON.parse` keeps the last of the two, so a digest
+covers the last one, and the first is what a person reads. A file that is not
+UTF-8 is not checked, `3`: a decoder turns every such byte into the same
+character, so several files would have one digest.
+
+`--fail-on` takes `low`, `medium`, `high` or `critical`, and `--mode` takes
+`strict` or `machine-roots`. Any other word is `3` and nothing is checked.
+
+### What a `states[]` entry has to be
+
+Until 2026-12-23 only the word in `verdict` was read, so `PRESENT` over a
+measurement that broke, or beside a control that fell, was clean. An entry is a
+reading when all of this holds, and is not checked (`3`) otherwise:
+
+- `checkpoint` is a word, and the property has a `propertyId`;
+- `verdict` is `PRESENT` or `ABSENT`, and `state`, if it is there, goes with it:
+  `PRESENT` and `REINTRODUCED` with the first, `ABSENT` and `LOST` with the second;
+- `measurement` is `OK` or not there;
+- `effect` and `control` are counts. An `evidence-v1` record may say
+  `controlHeld: true` in place of both.
+
+A control of 0, or `controlHeld: false`, is `VG-ART-088`. A verdict its own count
+disagrees with is `VG-ART-089`, a state outside the vocabulary `VG-ART-090`, and
+`REINTRODUCED` with nothing gone before it `VG-ART-091`. An entry that says itself
+that nobody looked is `3` whatever its counts are.
+
+### What `--bundle` covers
+
+A manifest from `packages/evidence-bundle` has `files[]` and `bundleDigest`. Then
+the manifest has to match its own digest, every listed file has to be there with
+its length and digest, and a file that is not listed is `VG-ART-086`. With either
+of the two there, the other is asked for: a manifest whose `bundleDigest` was
+deleted is `VG-ART-080` and not one of the smaller kind below.
+
+`evidenceDigest` and `context` of the manifest are outside its digest, so what is
+compared with the record is the sealed copy: `binds.evidenceDigest`,
+`binds.artifact` and `contextDigest`. One that is missing is not checked. The list
+is held against the files even when `evidence.json` is gone or cannot be read; it
+is one of them. A manifest of an unknown `schemaVersion` is `3`.
+
+`--bundles` takes every directory with an `evidence.json` or a `manifest.json`, so
+a bundle that lost its record stays in the count. A linked one is `VG-ART-063`.
+Everything else beside them is named as not looked at.
+
+The bundles under `testdata/` are the older, smaller kind: a manifest with an
+`evidenceDigest` and no list. In one of those a file is known when it is
+`manifest.json`, `evidence.json` or the artefact the record names, and any other is
+`VG-ART-086`. What that cannot see is printed on every run, as `not covered`:
+
+- a file that was **taken away**, other than the record and its artefact;
+- a change to `manifest.json` itself, apart from the two fields that are held
+  against the record;
+- for both kinds, the `context` of each document (rule 1).
+
+A detached signature inside the bundle directory is an unlisted file. Keep it
+beside the bundle, as [`../provenance/README.md`](../provenance/README.md) does.
+
 ### The counting contract
 
 Every mode prints `inputs=N checked=N skipped=S`, and a run that **checked
@@ -237,6 +313,148 @@ expected values were produced by running the independent reference
 canonicaliser that lives in the prototype workspace, never by hand. The eleven
 vectors carried over from that workspace's own file were recomputed rather than
 copied, and matched what was recorded there.
+
+## Driver records
+
+The compiler driver writes one record per invocation, at
+`<evidence.out>/driver/driver-<first 16 hex of the digest>.json`
+(`../driver/README.md`). It is not an evidence record: it says
+`recordVersion: compiler-evidence-v0` and `component: driver`, and has no
+`schemaVersion`. `--record` still refuses it. `--driver-record` and
+`--driver-records` check it.
+
+`--root` is the directory no artefact may be outside of. Without it no file is
+compared and the answer is exit 3. The record's paths are relative to the directory
+of the policy the driver ran under, and the record does not name that directory.
+When it is `--root` itself, nothing else is needed. For an output outside it, give
+both:
+
+```sh
+# policy in src/, and `-o ../build/wipe.o`
+node verify.mjs --driver-records <dir> --root . --record-root src
+```
+
+A path is then followed from `--record-root`, through `..` at its front only, and
+has to end inside `--root`. Links are refused along the whole way, and so is a
+`--root` that is itself a link, with exit 2; `packages/evidence-verifier` follows
+that one, as the caller's own word. Without `--record-root` such a path is
+`VG-ART-093`, and the finding says what to give.
+
+**What clean means.** All four, and nothing else:
+
+1. The digest re-derives, and a file called `driver-<16 hex>.json` is named after
+   it. A record under any other name has only the first half checked.
+2. Every artefact the record lists is under `--root` with those bytes.
+3. The driver exited 0 for this invocation.
+4. Nothing in the record says that a check did not finish, that a must-survive
+   property is gone, or that one the driver had to read was not read.
+
+The fourth reads more than `complete: false`. Several unfinished checks are in the
+record only as a count: a response file the driver could not read, a plugin
+finding it dropped, a pinned version it could not observe, a token it could not
+pair. Under `failOnIncomplete: false` such a record says exit 0, "clean", and has
+no `complete: false` in it. Here it is exit 3. A field the answer rests on that is
+missing, or is of another type than the driver writes, is exit 3 too, and takes part
+in no contradiction.
+
+A policy with `failOn: critical` lets the driver exit 0 on a build in which it saw
+a property gone (`VG-CFG-020`, high). The policy may accept that. Here it is
+`VG-ART-097` and exit 2. So is a loss `checks.fallback` read, also when it is
+`restored`: that is said of a recompiled candidate, and the artefact in the record
+is the build as it was configured. A row or a verdict of that block that is
+neither a loss nor a reading that held is exit 3.
+
+**What the driver read about each property.** A policy that requests a property
+gives a record with `checks.propertyObservation`. Every run prints one line for
+each: its state, the reader, the reason. The state is the driver's reading, and
+nothing here repeats it on the artefact.
+
+The driver in this tree does not write that block yet (2026-12-24). So a record it
+makes under a policy that requests a property is not checked, exit 3, and only one
+whose policy requests none can be clean. The reader was written first, against
+records of a driver that has the block.
+
+| In the block | Answer |
+|---|---|
+| `LOST`, for the property or in a source, function or line of it | `VG-ART-097`, exit 2, also when the driver exited 0 |
+| `PRESENT`, with a control that held | clean |
+| `ABSENT` with no units and no control, `NOT_APPLICABLE` | nothing was read, because there was nothing of the kind to read. No finding and not unchecked; the line says that it says nothing about the property |
+| `NOT_OBSERVED`, `REINTRODUCED`, a state this does not know, `ABSENT` with anything behind it, `PRESENT` where `controlHeld` is not `true`, `attempted` or `complete` not exactly `true`, a requested id the block does not mention | not checked, exit 3 |
+| a source of the command line with no reading; `PRESENT` in a source whose units are all something else | not checked, exit 3 |
+| `counts` that disagree with the lists, `satisfied` that is not true exactly for `PRESENT`, a source that is not on the command line | `VG-ART-095`, exit 2 |
+| an entry in `deferred[]`: another component reads it, from an artefact, a link or a process | the answer does not change. The line names who reads it and says that this record says nothing about it. With `--json` it is in `properties.observation.deferred` |
+| no block, and the policy requests a property | not checked, exit 3. This is every such record of a driver that does not write the block. It holds for a policy that requests only `must-not-appear` properties too: a driver that writes the block does so whenever anything is requested |
+
+**What clean does not mean.**
+
+- **It does not mean a security property holds.** `checks.properties.verdict:
+  all-requested-reachable` says that every property the policy names is in the
+  catalogue and has an extractor. It does not say that one ran. Every run prints
+  this. A `PRESENT` in the block above is the driver's word. A deferred property was
+  not read at all, and its record can be clean. An observation of the artefact under
+  any other name is named, and not judged.
+- **It does not mean the driver found nothing.** Its other findings below the
+  policy's `failOn` do not change the answer: with `failOn: critical`, a forbidden
+  flag is a `high` finding in a clean record. Every run lists them.
+- **It does not judge the build's configuration.** The recorded command line,
+  flags, policy and toolchain are covered by the digest and not judged. A policy
+  with no toolchain pin gives a clean record. Every run says so, with the pin
+  status the record gives.
+- **It does not say who wrote the record.** Someone who can write the evidence
+  directory can write a record that agrees with itself and with the files. That
+  takes a signature: [`../provenance/README.md`](../provenance/README.md), which
+  has the build, sign and verify commands in one sequence.
+- **`context` was not checked.** It is outside the digest (rule 1).
+
+| Exit | Driver records |
+|---|---|
+| 0 | every record is clean, or has only findings below `--fail-on`. `VG-ART-095` to `-097` are `high`, so with `--fail-on critical` a run that failed exits 0. The plain output has a note naming them; with `--json`, read `verdict` |
+| 2 | a finding at or above `--fail-on`: a changed file, a path that leaves the root, a driver that did not exit 0, a record that contradicts itself, a property reported gone; or a symbolic link on the path to the record or the root |
+| 3 | something was not checked: no `--root`, an unfinished check, a missing field, another `recordVersion`, an output that went to the null device, a requested property nobody read, a file that cannot be read, a signature with no record beside it, an empty directory, or an argument nothing would read |
+| 4 | it is not the record that was sealed: `VG-ART-050`, `VG-ART-094`, a value with no canonical form, or a name given twice in one object. Nothing else is read from it |
+
+`VG-ART-050` is exit 4 here and exit 2 for an evidence record. An evidence
+record keeps the older answer. A driver record that fails its digest has nothing
+else that can be believed, and `packages/evidence-verifier` gives the same 4.
+
+The digest is of the value the text parses to, and `JSON.parse` keeps the last of
+two equal names. A second `"exitCode": 2` written above the sealed one would be what
+a person reads and not what was digested, so such a file is exit 4, here and in
+every other mode.
+
+`VG-ART-095` holds the exit code against the fields listed in `contradictions()`,
+and only those. It catches a careless edit. Someone who seals a record again can
+change the other fields to match, and only a signature notices that.
+
+Before using it in a build:
+
+- **A link-only record is clean only if the driver calls the step finished.** A
+  link has no pass pipeline to read. Where the driver writes that as
+  `checks.pluginIntegrity.complete: false`, the record says a check did not finish
+  and the answer is exit 3. Where it writes `complete: true` with
+  `pipelineNotApplicable`, it is not. A command that compiles and links in one step
+  is not affected.
+- **A step that writes no file is never clean** (`-fsyntax-only`, `-E` to standard
+  output, `-o /dev/null`). No artefact is tied to the record, so there is nothing to
+  compare. A configure script writes such records for each flag it tries.
+- **Two sources with one base name and no `-o` leave one object** (`-c a/x.c b/x.c`),
+  so the first source's output is gone and the answer is exit 3.
+- **An output outside the policy's directory needs `--record-root`** (above). The
+  driver records it as `../out/app`.
+- **A record describes one invocation, not the present.** Compile the same file
+  twice with different flags into the same `main.o` and both records stay in the
+  directory. The older one is then `VG-ART-061`. That is correct, and it means
+  `--driver-records` over a directory that is never emptied will report it.
+- **Everything in the directory is accounted for.** `--driver-records` reads every
+  `*.json` that is not a detached signature by its content, whatever it is called.
+  Signatures are named as not checked here. Subdirectories and other files are
+  named as not read, and do not change the exit code.
+- **One value per option, one mode per run.** `--driver-record dir/*.json` reaches
+  the program as several names. In every mode, a word nothing would read is exit 3
+  and nothing is checked. Use `--driver-records <dir>`.
+- **A new `recordVersion` is exit 3** until it is added to
+  `DRIVER_RECORD_VERSIONS` in `driver-record.mjs`. A new *field* is not: it is
+  listed as "in the record and not judged".
 
 ## The double-entry ledger (`evidence-v1`)
 
@@ -354,19 +572,21 @@ inside* the block, or the block as a whole becomes the empty-input-set bug that
   (`checkpoint`, or `checkpoints` for several). An entry naming a property alone
   would let one line settle every cell a run skipped, which is the suspense
   account swallowing the ledger instead of exposing it.
-- **A bundle with no `manifest.json` at all.** A manifest that is *there* and
-  unreadable, or there and silent about the digest, is UNCHECKED; a bundle that
-  carries no manifest is not reported at all, because the document is absent
-  rather than the field. That is the same distinction the ledger draws between a
-  v1 record with no `ledger` block (UNCHECKED) and a v0 record (nothing to look
-  at), and it means a bundler that emits no manifest is cross-checked against
-  nothing and still exits 0.
+- **A manifest of the smaller kind in place of a sealed one.** A bundle with no
+  `manifest.json` is UNCHECKED, exit 3 (until 2026-12-23 it was clean, and one
+  deleted file switched off the file list, the seal and `declares`). But whoever
+  can rewrite the manifest can leave out both `files` and `bundleDigest`, and
+  that is the smaller kind above: exit 0, with what is not covered printed. The
+  other verifier refuses it. Only a signature shows that a bundle was rewritten.
 - **A `--fail-on` above the finding's severity.** `--fail-on` gates the exit
   code, not the check. Every ledger finding is `high` except `VG-ART-066` and
   `VG-ART-068`, which are `medium`, so `--fail-on critical` suppresses all of
-  them and a record with unaccounted cells exits 0 with `VG-ART-064` printed. The
+  them, and a record whose only fault is one of `VG-ART-065` to `VG-ART-068` can
+  exit 0 with the finding printed. A cell in no account (`VG-ART-064`) is on the
+  unchecked list as well, so it is exit 3 at any threshold (exit 0 until
+  2026-12-24, which was better than the exit 3 for saying `UNOBSERVED`). The
   default is `low`, where nothing is suppressed; a run that suppresses anything
-  now says so on its last line (`note: N finding(s) are below --fail-on …`), and
+  says so on its last line (`note: N finding(s) are below --fail-on …`), and
   the test named `--fail-on is a gate on the exit code, not on the check`
   measures both ends rather than leaving it to be discovered.
 
@@ -376,8 +596,9 @@ Because `evidence-v0` has no ledger, and this README's own rule is that "a field
 nobody checked is not a field that passed". Adding a mandatory check to v0 would
 land every record ever written on `VERIFICATION_INCOMPLETE` and exit 3 — a true
 statement about nothing, since the field the report would be complaining about
-does not exist in that schema. So `evidence-v0` is verified exactly as it was,
-`evidence-v1` is verified with the ledger, and anything else is `UNSUPPORTED`
+does not exist in that schema. So `evidence-v0` was verified exactly as before when
+the ledger came (on 2026-12-23 the rules both versions share changed: a cell nobody
+read, an unlisted file, a missing manifest), `evidence-v1` is verified with the ledger, and anything else is `UNSUPPORTED`
 and exit 3 — on **both** entry points.
 
 That last clause is narrower than it sounds and was not true when it was first
@@ -552,17 +773,16 @@ The policy's `properties[].id` have to be the subject keys the producer derives
 carries that is stable across the two windows; `subjectKeyOf` is where that is
 written down and why the vendor is part of it.
 
-What is **not** implemented, and is still specification, is the two edits in
-files this lane does not own: the `evidence-v1` field spec in §5, and the
-`declares` block in the bundle manifest. Both are in
-**[Edits requested in files this lane does not own](#edits-requested-in-files-this-lane-does-not-own)**
-below rather than applied, because `../schema/interfaces.md` is the one file
-nobody edits while implementing against it. `checkpoint-map.mjs` is the table
-that section asks for, living in code for the same reason.
+The two edits this component once asked for in files it does not own have both
+landed: see [the last section](#edits-requested-in-files-this-lane-does-not-own).
 
 ## Finding IDs
 
-`verify.mjs` emits `VG-ART-05N`/`VG-ART-06N`. The namespace belongs to the
+`verify.mjs` emits `VG-ART-05N`/`VG-ART-06N` and, since 2026-12-22,
+`VG-ART-093`; `driver-record.mjs` adds `094` to `097`. Since 2026-12-23 `--bundle`
+also emits `080` to `092`, with the numbers and meanings
+`packages/evidence-verifier` gives them; `088` to `091` are about a `states[]`
+entry, so `--record` emits them too. The namespace belongs to the
 artefact verifier (`../schema/interfaces.md` §2); the 050–069 band is taken by
 this component so nothing else in the namespace collides with it. `063` was
 already emitted by the symlink refusal and was missing from this table; `068` is
@@ -581,7 +801,7 @@ unused.
 | `VG-ART-057` | `fragility` violates `0 <= lost <= evaluated` |
 | `VG-ART-058` | `coverage` disagrees with `states[]` |
 | `VG-ART-059` | A coverage shortfall is not accounted for in `unresolved[]` |
-| `VG-ART-060` | The referenced artefact is not in the bundle |
+| `VG-ART-060` | The referenced artefact is not in the bundle, or is not a file |
 | `VG-ART-061` | The artefact's bytes do not match `artifact.sha256` |
 | `VG-ART-062` | `manifest.json` names a different `evidenceDigest` |
 | `VG-ART-063` | A symbolic link on the path to the record or the artefact |
@@ -590,6 +810,24 @@ unused.
 | `VG-ART-066` | The record reports a property the declaration opened no account for |
 | `VG-ART-067` | The declaration in force and the record's own declaration disagree |
 | `VG-ART-068` | The record carries a state at a checkpoint the declaration does not plan for that property |
+| `VG-ART-080` | `bundleDigest` does not match the manifest it seals, or is not there |
+| `VG-ART-081` | The two copies of `evidenceDigest` in the manifest disagree |
+| `VG-ART-082` | A sealed manifest lists no files, or an entry with no path |
+| `VG-ART-083` | A file the manifest lists is missing from the bundle |
+| `VG-ART-084` | A listed file has a different length |
+| `VG-ART-085` | A listed file has different content |
+| `VG-ART-086` | The bundle holds a file that nothing lists |
+| `VG-ART-087` | The manifest binds another artefact than the record names |
+| `VG-ART-088` | A measurement whose control did not hold |
+| `VG-ART-089` | A verdict and its effect count disagree, or a count is negative |
+| `VG-ART-090` | A state outside the vocabulary |
+| `VG-ART-091` | `REINTRODUCED` with nothing gone before it |
+| `VG-ART-092` | `contextDigest` does not match the manifest's `context` |
+| `VG-ART-093` | An artefact path, or a path in `manifest.files`, is not a plain relative one, or leaves the bundle or the `--root`, or is listed twice. The file is not read |
+| `VG-ART-094` | A driver record is filed under another record's digest |
+| `VG-ART-095` | A driver record contradicts itself, for example `exitCode: 0` beside a finding at the policy's threshold |
+| `VG-ART-096` | The driver did not exit 0 for the invocation the record describes |
+| `VG-ART-097` | A driver record that reports a must-survive property as gone: in its findings, in the fallback, or in `checks.propertyObservation` |
 
 A digest mismatch is a **disagreement inside the evidence**, not tamper
 detection. Nothing binds a record to an authority, so a record regenerated
@@ -643,6 +881,70 @@ Every claim below was produced by running the code, not by reading it.
 | The clock audit is still clean over the enlarged directory, and the vectors still reproduce | `--clock-audit .` → 23 of 24 files, 0 reads, exit 0; `--self-test` → 22/22 + 8/8, `canon.mjs` agrees on 30, exit 0 |
 | The disclosure check reads all four new files rather than skipping any as binary — which is what a stray NUL byte in the source would cost, and is why `SEP` is built from a code point | `check-disclosure-shape.mjs --paths <the four>` → scanned 4, hits 0, skipped 0 |
 | The repository-wide packaging check passes over the new files, and the disclosure check is clean over this directory | `check-packaging-invariants.mjs` → exit 0; `check-disclosure-shape.mjs --paths <every file under compiler/evidence>` → 0 hits over 46 files. Run over the whole repository it reports **0 hits over 2,756 files, exit 0** (re-measured 2026-09-12). This row used to say `3 hits and exit 1` in `compiler/eval/lto-window/test/record.test.mjs`; those were the account-name strings §2.20(c)4 records as replaced with placeholders, so the sentence was stale on the day it was written into a table whose premise is that its rows had just been run |
+
+### Measured 2026-12-22: driver records, the path gate, and a key the digest lost
+
+"Before" is the tree at `db6fcbd`, run beside the changed one on the same inputs.
+WSL Ubuntu 24.04, node 18.19.1, clang 18.1.3. The rows in the table above were
+not run again, except the ones named here.
+
+| Claim | Before | Now |
+|---|---|---|
+| A copy of `v0-complete` whose `artifact.path` is `../outside`, with the right digest of that file | `VERIFIED_CLEAN`, exit 0, `artifact.sha256` on the checked list | `VG-ART-093`, exit 2, `artifact.sha256` unchecked |
+| A `__proto__` key written into a sealed and signed record | the digest did not move and the signature verified | the digest moves, the signature does not verify |
+| A real driver record through `verify.mjs` | `UNSUPPORTED`, exit 3, and no other command | `--driver-record` |
+| `vgcc -O2 -c wipe.c -o wipe.o` with the real driver, then `--driver-records … --root .` | — | `VERIFIED_CLEAN`, artefacts 1/1, exit 0 |
+| The same for `vgcc -O2 wipe.c main.c -o app` | — | `VERIFIED_CLEAN`, exit 0 |
+| `vgcc wipe.o main.o -o app` under `failOnIncomplete: false`, where the driver exits 0 | — | exit 3, `/checks/pluginIntegrity/complete is false` |
+| The three records in `../driver/test/recorded/two-object-build`, whose object files were not kept | — | the seal and the name hold for all three; exit 3 |
+| `-c wipe.c -o ..build/wipe.o`: two leading dots are part of a name, not a step up | — | `VERIFIED_CLEAN`, exit 0 |
+| `-fno-stack-protector` where the policy forbids it, under `failOn: critical`: the driver exits 0 | — | `VERIFIED_CLEAN`, and the run lists `VG-CFG-002` from the record |
+| `--record <clean> <unbalanced>`, and `--bundle <clean> <another>`: a second name on the line | the second was ignored, exit 0 | exit 3, nothing checked |
+| `--record <clean> --declared=x.json`: an option in a spelling this does not have | ignored, exit 0 | exit 3, nothing checked |
+| `--self-test` | 22/22, 8/8, 30 agree | the same |
+| The whole suite | 150 cases | 241 on Linux, 0 skipped. On Windows 240 and one named skip: that account cannot create a file link |
+
+The second row was a hole in both canonicalisers of this component. `out['__proto__'] = x` on an
+ordinary object sets its prototype and adds no member, so the key never reached
+the canonical text. No record seen here has such a key, and no digest of a record
+without one moved: the vectors and the committed bundles are the check.
+`../link-wrapper/lib/canonical.mjs` and `../elf-verifier/lib/canonical.mjs` have
+their own copy of the rules and dropped the key too, until 2026-12-23. Each has a
+test for it now.
+
+### Measured 2026-12-23: what a verdict used to pass over
+
+"Before" is the tree at `db6fcbd` again, on the same inputs. WSL Ubuntu 24.04,
+node 18.19.1, clang 18.1.3.
+
+| Input | Before | Now |
+|---|---|---|
+| `v0-complete` with a file added to the directory | `VERIFIED_CLEAN`, exit 0 | `VG-ART-086`, exit 2 |
+| A bundle sealed by `packages/evidence-bundle`, untouched | exit 0 | exit 0 |
+| The same with a file added; with one length changed in `manifest.files` | exit 0 both | `VG-ART-086`; `VG-ART-080` and `VG-ART-084`. Exit 2 both |
+| `testdata/bundles/v1-balanced`: two cells `UNOBSERVED`, one property in `unresolved[]` for two more | `VERIFIED_CLEAN`, exit 0 | exit 3, each named |
+| `v1-unbalanced.json --fail-on critical` | exit 0 | exit 3: the finding is below the threshold and the unread cells still are not read |
+| A name given twice in `evidence.json`, through `--bundle`, `--record`, `--digest`; and in `manifest.json` | exit 0, four times | exit 4, four times |
+| `verify.mjs --record testdata/records/v0-finding.json`, started through a linked directory | no output, exit 0 | `VG-ART-053`, exit 2, as without the link |
+| `vgcc -O2 -c wipe.c -o ../build/wipe.o` with the policy in `src/`: `--root .`, and `--root src` | — | `VG-ART-093`, exit 2 |
+| The same with `--root . --record-root src`; then with one byte added to the object | — | `VERIFIED_CLEAN`, exit 0; `VG-ART-061`, exit 2 |
+
+So these rows of the older tables no longer hold. A balanced v1 record is exit 0
+only when every cell was observed. `--fail-on critical` does not turn an unbalanced
+one into exit 0. `v1-manifest-declared` is exit 3 and not 0, because its record has
+cells nobody read; the declaration in force is still the manifest's. A bundle with
+no `manifest.json` is exit 3 and not 0. The other rows were not run again.
+
+Of the 67 bundles then in `test/data/bundle-vectors.json`, the code of earlier the same
+day answered 54 otherwise than now, and of the 153 driver records 39. Most were
+exit 0.
+
+124 different driver records from real builds with clang 18.1.3, read without
+`--root` and with that one gap left out of the count: 44 clean, 23 with a finding,
+57 not checked. 50 of them have `checks.propertyObservation`, written by a driver
+that is not in this tree yet; the driver in this tree does not write the block.
+Between the earlier code and this one, four answers moved, all four `-o /dev/null`:
+`VG-ART-093` before, not checked now.
 
 ## Compatibility: what the new schema version cost
 
@@ -706,76 +1008,17 @@ observed-only, no-ledger, ledger-disagrees, undeclared — exited **0** from
 
 ## Edits requested in files this lane does not own
 
-Neither of these is applied here. `../schema/interfaces.md` is the file whose
-own opening rule is that nobody edits it while implementing against it, and
-`compiler/driver/lib/record.mjs` belongs to the driver.
+Both are in place.
 
-### 1. `compiler/schema/interfaces.md` §5 — add the `evidence-v1` fields
+1. The `evidence-v1` fields are `../schema/interfaces.md` §5.1, since 2026-12-23.
+   It names `checkpoint-map.mjs` as the mapping between the two checkpoint
+   vocabularies. It does not ask a producer to record which rows it used; that is
+   this component's own rule.
+2. `packages/evidence-bundle` writes a `declares` block into the manifest
+   (`seal-bundle.mjs --declared`), inside what `bundleDigest` covers. `--bundle`
+   reads it and prefers it to the record's own copy.
 
-Suggested text, to be appended to §5 after the `toolchain` paragraph:
-
-> **`evidence-v1`** adds a declaration and a ledger. A record carrying
-> `"schemaVersion": "evidence-v1"` additionally carries, outside `context`:
->
-> ```json
-> "declaredProperties": [
->   { "propertyId": "demo.erasure" },
->   { "propertyId": "demo.authz", "plannedCheckpoints": ["ir-pre"] }
-> ],
-> "ledger": {
->   "declarationSource": "policy",
->   "plannedCheckpoints": ["ir-pre", "ir-post"],
->   "entries": [
->     { "checkpoint": "ir-pre",  "declared": 2, "present": 2, "absent": 0, "unobserved": 0, "unresolved": 0 },
->     { "checkpoint": "ir-post", "declared": 2, "present": 1, "absent": 1, "unobserved": 0, "unresolved": 0 }
->   ]
-> },
-> "unresolved": [
->   { "propertyId": "demo.stackprot", "checkpoints": ["ir-pre", "ir-post"], "reason": "the observer never registered" }
-> ]
-> ```
->
-> - `declaredProperties` is copied from the policy's `properties[]` — the
->   accounts, opened before the run. It is **not** derived from what was
->   measured; a producer that writes it from its own results has written one
->   book twice.
-> - `ledger.plannedCheckpoints` is likewise the plan, not the outcome. The
->   policy states its checkpoints in `observeAt`, whose vocabulary
->   (`invocation`, `ast`, `pre-opt-ir`, `after-pass`, `object`, `linked`,
->   `artifact`) is **not** the vocabulary a record's `states[].checkpoint` uses
->   (`preprocess`, `ast`, `ir-pre`, `ir-post`, `asm`, `artifact`). The producer
->   maps between them and records which mapping it used; the verifier compares
->   the names literally and cannot tell a mismatch from a missing measurement.
->   A canonical mapping table belongs in this section.
-> - A property may narrow `plannedCheckpoints` to a subset of the ledger's list.
->   It may not widen it.
-> - `unresolved[]` entries name a `propertyId` and either a `checkpoint` or a
->   `checkpoints` array, plus a `reason`. An entry that names no checkpoint
->   settles no cell.
-> - At every planned checkpoint,
->   `present + absent + unobserved + unresolved == declared`. The record's own
->   `entries` are for a reader; a verifier recomputes them and treats a
->   disagreement as its own finding.
-
-### 2. A `declares` block in the bundle manifest (`packages/evidence-bundle`)
-
-`buildManifest` should carry the same declaration one level away from the
-record:
-
-```json
-"declares": { "plannedCheckpoints": ["ir-pre", "ir-post"], "properties": [{ "propertyId": "demo.erasure" }] }
-```
-
-`verify.mjs` already reads it and prefers it over the record's own copy. Put it
-inside `binds` or leave it at the top level as a sibling of `files` — either
-works for this verifier — but it has to be inside whatever `bundleDigest`
-commits to, or it can be edited afterwards without moving a digest, which is
-exactly the hole `binds.evidenceDigest` was added to close.
-
-### 3. Neither is needed for this component to be useful today
-
-`--declared <file>` takes a standalone `evidence-declaration-v1` document, so an
-outside declaration can be supplied without either change landing. Two are in
+`--declared <file>` takes a standalone `evidence-declaration-v1` document. Two are in
 `testdata/declarations/`, and both are read by tests: `four-properties.json` is
 WIDER than the records it is pointed at, so it exercises "the record does not
 declare X"; `two-properties.json` is NARROWER, so it exercises the other branch,

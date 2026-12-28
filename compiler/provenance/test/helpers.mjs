@@ -19,6 +19,7 @@ export const TOOLS = {
   rebuildCompare: join(PROVENANCE_DIR, 'tools', 'rebuild-compare.mjs'),
   signEvidence: join(PROVENANCE_DIR, 'tools', 'sign-evidence.mjs'),
   verifyProvenance: join(PROVENANCE_DIR, 'tools', 'verify-provenance.mjs'),
+  verifySignature: join(PROVENANCE_DIR, 'tools', 'verify-signature.mjs'),
 };
 
 /** A temporary directory. The caller removes it; `removeTemp` is the pair. */

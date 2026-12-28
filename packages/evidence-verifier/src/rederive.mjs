@@ -200,12 +200,11 @@ export function rederiveCanonicalText(record, opts = {}) {
   if (record !== null && typeof record === 'object' && !Array.isArray(record)) {
     const proto = Object.getPrototypeOf(record);
     if (proto === Object.prototype || proto === null) {
-      subject = {};
-      for (const k of Object.keys(record)) {
-        if (EXCLUDED.includes(k)) continue;
-        if (opts.selfKey !== undefined && k === opts.selfKey) continue;
-        subject[k] = record[k];
-      }
+      // `fromEntries` and not assignment: `subject['__proto__'] = 1` adds no
+      // member, so such a key could be written into a sealed record and stay out
+      // of its digest.
+      const kept = (k) => !EXCLUDED.includes(k) && (opts.selfKey === undefined || k !== opts.selfKey);
+      subject = Object.fromEntries(Object.entries(record).filter(([k]) => kept(k)));
     }
   }
   const problems = canonicalisationProblems(subject);

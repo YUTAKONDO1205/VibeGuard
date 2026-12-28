@@ -82,6 +82,15 @@ test('rule 5 is sha256 of the canonical text', async () => {
 
 // ── Strictness beyond the rules: both directions ────────────────────────────
 
+test('a __proto__ member is in the canonical text, at the top and below it', () => {
+  // `{}['__proto__'] = x` adds no member. Dropped here, one could be written into
+  // a sealed record without moving its digest.
+  const text = (json) => canonicalText(JSON.parse(json));
+  assert.equal(text('{"b":1,"__proto__":1,"context":{}}'), '{"__proto__":1,"b":1}');
+  assert.equal(text('{"b":{"__proto__":{"c":1}},"__proto__":{"a":1}}'), '{"__proto__":{"a":1},"b":{"__proto__":{"c":1}}}');
+  assert.notEqual(digestExcludingSelf(JSON.parse('{"a":1,"__proto__":1}'), 'self'), digestExcludingSelf({ a: 1 }, 'self'));
+});
+
 test('a cycle is reported as a cycle, not as a hang', () => {
   const a = { name: 'a' };
   a.self = a;

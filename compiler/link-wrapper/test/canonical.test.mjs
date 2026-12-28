@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { evidenceDigest as verifierDigest } from '../../evidence/canon.mjs';
 import { canonicalBytes, evidenceDigest, seal, sha256Hex } from '../lib/canonical.mjs';
 import { HERE } from './helpers.mjs';
 import { findAbsolutePaths, scrubText, classifyAbsolutePath } from '../lib/hygiene.mjs';
@@ -39,6 +40,16 @@ test('keys sort at every level, including inside arrays; array order is kept', (
 
 test('a non-integer number is refused, never rounded', () => {
   assert.throws(() => canonicalBytes({ ratio: 0.75 }), /non-integer number/);
+});
+
+test('a __proto__ member is in the canonical text, at any depth', () => {
+  // `JSON.parse` makes it an own property. Copied onto an ordinary object it became
+  // the prototype, so a record with one and the same record without it had one digest.
+  const record = JSON.parse('{"b":1,"__proto__":{"a":1},"inner":[{"__proto__":2}]}');
+  assert.equal(canonicalBytes(record).toString(), '{"__proto__":{"a":1},"b":1,"inner":[{"__proto__":2}]}');
+  assert.notEqual(evidenceDigest(record), evidenceDigest({ b: 1, inner: [{}] }));
+  assert.equal(evidenceDigest(record), verifierDigest(record));
+  assert.throws(() => canonicalBytes(JSON.parse('{"__proto__":{"ratio":0.5}}')), /non-integer number/);
 });
 
 test('sealing is idempotent and ignores context', () => {

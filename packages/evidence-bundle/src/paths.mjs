@@ -64,6 +64,31 @@ export function findAbsolutePaths(value, opts = {}) {
   return found;
 }
 
+/**
+ * Why a string cannot name a file inside a bundle, or `null` when it can.
+ *
+ * Stricter than "not absolute": `../x` is relative and still names a file next
+ * to the bundle, and the writer would create it there. The same spellings are
+ * refused on every platform, so that a bundle written on one machine can be
+ * checked on another.
+ *
+ * @param {unknown} rel
+ * @returns {string|null}
+ */
+export function bundlePathProblem(rel) {
+  if (typeof rel !== 'string' || rel.length === 0) return 'is not a non-empty string';
+  if (/[\\\0]/.test(rel)) return 'contains a backslash or a NUL';
+  if (/^(\/|~\/|~$|[A-Za-z]:)/.test(rel)) return 'is not relative to the bundle';
+  for (const part of rel.split('/')) {
+    if (part === '..') return 'has a `..` segment, which leaves the bundle or pretends to';
+    if (part === '.' || part === '') return 'has an empty or `.` segment';
+    // One platform drops these from the end of a name, and is left with `.` or `..`.
+    if (/^[. ]+$/.test(part)) return 'has a segment of nothing but dots and spaces';
+  }
+  if (process.platform === 'win32' && rel.includes(':')) return 'names an alternate data stream';
+  return null;
+}
+
 export class AbsolutePathError extends Error {
   constructor(leaks, label) {
     super(

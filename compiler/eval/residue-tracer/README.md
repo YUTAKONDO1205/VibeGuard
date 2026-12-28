@@ -1142,7 +1142,8 @@ directory does not edit while implementing against it:
 
 ## 7. Evidence finding ids — reserved, not registered
 
-`VG-ART-064` and `VG-ART-065` are free. This lane **emits no evidence record
+`VG-ART-064` to `VG-ART-068` are the ledger findings of `../../evidence/README.md`
+(they were free when this section was written). This lane **emits no evidence record
 today** — an `observation-v0` record is not an `evidence-v1` record, and
 `compiler/evidence/checkpoint-map.mjs` maps `process` to `record: null,
 fidelity: refused`, so the observation records `--emit-observation` writes cannot

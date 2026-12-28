@@ -85,6 +85,54 @@ that came with it establishes that the document is self-consistent, which is a
 property every forgery has. Without `--public-key` the verifier exits 3 (could
 not complete), not 0.
 
+### Signatures on records that are not provenance
+
+`tools/sign-evidence.mjs` signs any JSON document. `tools/verify-provenance.mjs`
+reads only a provenance record, and refuses everything else, because its exit 0
+says a builder, a commit and a subject were checked. Until 2026-12-22 a signature
+on a build record could therefore be made and not checked.
+
+`tools/verify-signature.mjs` checks the signature on every kind of record the
+signer meets here, and says less: the holder of the key asserted exactly this
+record, apart from what is listed as not covered.
+
+| Kind | Recognised by | Outside the signature |
+|---|---|---|
+| driver record | `recordVersion: compiler-evidence-v0`, `component: driver` | `context` |
+| link record | `recordVersion: link-v0` | `context` |
+| evidence record | `schemaVersion: evidence-v0` or `-v1` | `context` |
+| measurement record | `schemaVersion: measurement-v0` | `context` |
+| wipe-pin record | `schemaVersion: wipe-pin-v2` or `-v3` | `context` |
+| bundle manifest | `schemaVersion: evidence-bundle-v0` | nothing, when it carries `contextDigest` and `binds.evidenceDigest` |
+| provenance record | `recordVersion: provenance-record-v0` | nothing. Use `verify-provenance.mjs`, which also reads what the record says |
+| anything else | | not known, so the run is exit 3. The signature is still checked, and a bad one is exit 4 |
+
+Bundle manifests and provenance records commit to their `context` with a
+`contextDigest`. The other kinds do not, and in them `context` (the time, the host, the durations) can
+be edited after signing and the signature still verifies. That is reported as
+`NOT_OBSERVED` for every such record, never as intact, and `--strict` makes it
+exit 3. A record with no `context` gets the same answer, because taking it out is
+one of those edits. Closing it takes a `contextDigest` in the record, which is the writer's
+change to make, not the verifier's.
+
+`evidenceDigest` is outside the signed bytes too, so it is re-derived. A record
+without one is exit 3, and one that is no digest is exit 4. In a bundle manifest the top-level `evidenceDigest` names the record inside the
+bundle; it is held against `binds.evidenceDigest`, which is signed.
+
+The signature is over the value the text parses to. A name given twice in one
+object has two values and the signature covers the last. Such a record, or such a
+signature file, is exit 4 in both verifiers, and `sign-evidence.mjs` does not sign it.
+A file that is not UTF-8 is exit 3, and is not signed either.
+
+What a signature file says beside the signature is not signed. `payload.bytes` and
+`subject.evidenceDigest` are held against the record, and a wrong one is
+`VG-ART-128`. A file name that is another one, and any field this format does not
+have, are named on the run as `NOT_OBSERVED`, since anybody can write them. Only
+`--strict` makes that exit 3.
+
+A signature does not say the record is true, and this tool does not open the
+files a record names. That is the next command in the sequence below.
+
 ---
 
 ## 2. Key management, and what a key holder can do
@@ -231,6 +279,27 @@ leaves it room.
 | 3 | could not complete: no trust anchor, an unreadable file, an empty input set, or `--strict` with a check the caller gave no way to make |
 | 4 | the trust chain failed — signature, key, digest, `context`, or the pin |
 
+`verify-signature.mjs` uses 0, 3 and 4 with the same meanings. It has no 2: it
+reads nothing outside the record and its signature. Its 3 also covers a record or
+signature reached through a symbolic link (`--link-boundary <dir>` says which link
+is expected).
+
+`sign-evidence.mjs` uses 0 for "every record was signed", 1 for one it could not
+sign, 3 when it did not start, and 4 for a record that gives one name twice. One
+file it cannot sign is named and does not stop the ones after it. It neither signs
+nor writes through a symbolic link, with the same `--link-boundary`.
+`--skip-signed` skips a record only when the signature there is over the record as
+it is now; any other is exit 1.
+
+In all three, 3 also covers a word on the command line that nothing would read:
+`--record dir/*.json` is several names, and only the first would be signed or
+checked. Repeat `--record`, or use `--dir`. `--dir` tells a record from a signature
+by content and not by name: a record called `x.sig.json` is signed and checked, and
+a signature whose record is gone is named, which makes both verifiers exit 3. The
+signature of `x.json` is written to `x.sig.json`, and `sign-evidence.mjs` refuses to
+replace a file there that is not a signature. `--fail-on` of `verify-provenance.mjs`
+takes one of the four severities, and any other word is 3.
+
 **Precedence, because it is a decision and not an accident: 4 > 3 > 2 > 0.**
 Integrity outranks everything because nothing else about the record means
 anything once it fails. Incomplete outranks findings because findings drawn from
@@ -291,6 +360,41 @@ filesystem, never under `compiler/`.
 | No compiler installed: exit 3 with "that is a failure, not a skip"; with the environment variable, a named skip | `rebuild-compare.mjs --cc clang-does-not-exist-18` |
 | The fixture is not vacuous: target memset call sites `-O0`=1 `-O2`=0, control `-O0`=1 `-O2`=1, declarations 1 at both — 2 call sites vs 1 across the module | `rebuild-compare.mjs`, every case |
 | 7 of 11 rebuild cases reproduce byte-for-byte; 4 differ, each for an identified reason | [`docs/rebuild-measurement.md`](docs/rebuild-measurement.md) |
+
+### Measured 2026-12-22: `verify-signature.mjs`
+
+"Before" is the tree at `db6fcbd`. WSL Ubuntu 24.04, node 18.19.1, clang 18.1.3.
+The rows above were not run again, except the test count.
+
+| Claim | How |
+|---|---|
+| The three recorded driver records, signed: `verify-provenance.mjs` refuses them, exit 4, before and now. `verify-signature.mjs` exits 0 and lists `context` as not covered three times; `--strict` exits 3 | `sign-evidence.mjs --dir`, then each verifier |
+| A real build, its record signed, the signature checked, the record checked against its object: exit 0 at each step | the sequence under *Running it*, and the last case in `test/verify-signature.test.mjs` |
+| The object changed afterwards: the signature still verifies, `--driver-records` is exit 2 | the same case |
+| The record rewritten to match the changed object, sealed again and filed under its new digest: `--driver-records` is exit 0, the signature is exit 4 | the same case |
+| A real link record, a real wipe-pin record, an `evidence-v1` record and a manifest from `packages/evidence-bundle`: each recognised, exit 0 | `sign-evidence.mjs`, then `verify-signature.mjs` |
+| `context` deleted from a signed build record: `--strict` is exit 3, as it is with `context` there | the same file through both |
+| A second `"exitCode"` written above the signed one: exit 4 | `sed` over a signed record |
+| A record replaced by a link to a copy of it, and a record deleted with its signature left: exit 3 each | `--dir` over a real record directory |
+| A `__proto__` key added to a signed record: before, the signature verified; now, `VG-ART-120` and `VG-ART-121` | `../evidence/README.md`, same date |
+| 87 tests: 0 fail, 0 skipped on Linux. On Windows 86 and one named skip, the build | `node --test compiler/provenance/test/*.test.mjs` |
+
+### Measured 2026-12-23: arguments, names and links
+
+"Before" is the tree at `db6fcbd` again. The input is the three recorded driver
+records.
+
+| Input | Before | Now |
+|---|---|---|
+| `sign-evidence.mjs --record a.json b.json c.json` | one signed, exit 0 | none signed, exit 3 |
+| `sign-evidence.mjs --dir`, where one of the three is called `r.sig.json` | two signed, exit 0, and nothing said about the third | three signed |
+| `r.json` signed beside a record called `r.sig.json` | that record was replaced by the signature, exit 0 | not signed, exit 1, the file untouched |
+
+`test/cli.test.mjs` also has a name given twice (not signed, and exit 4 in both
+verifiers), a signature whose record is gone, and every tool started through a
+linked directory. It also has `--skip-signed` over a changed record (skipped before,
+exit 1 now), and a `--fail-on` that is no severity (exit 0 over a finding
+before, exit 3 now). 99 tests on Linux, 0 skipped; on Windows 98 and one named skip.
 
 ### The oracle
 
@@ -393,8 +497,9 @@ node tools/verify-provenance.mjs \
      --pin <toolchain-pin.json> --expect-commit <sha> \
      --artifact-root <build output dir> --strict
 
-# sign an evidence record produced by some other component
+# sign a record produced by some other component, and check that signature
 node tools/sign-evidence.mjs --key <signing-key.pem> --dir <evidence dir>
+node tools/verify-signature.mjs --public-key <signing-key.pub.pem> --dir <evidence dir>
 
 # the reproducibility matrix. --list shows the cases
 node tools/rebuild-compare.mjs --work <scratch dir on the linux filesystem>
@@ -402,6 +507,44 @@ node tools/rebuild-compare.mjs --work <scratch dir on the linux filesystem>
 
 Builds and measurement output go to the Linux filesystem, never under
 `compiler/` (`../schema/interfaces.md` §1).
+
+### A build, its record, the signature, and the files
+
+From the directory that holds `.vgpolicy.json`, with `$C` naming this
+repository's `compiler/` directory and `$KEYS` a directory outside both. The
+policy names `toolchain.pin.json` and `"evidence": { "out": "../evidence" }`.
+
+```sh
+# once: the pin the policy names, and a key pair
+node $C/driver/tools/make-pin.mjs --cxx clang-18 --out toolchain.pin.json
+node $C/provenance/tools/keygen.mjs --dir $KEYS
+
+# 1. build. The driver writes ../evidence/driver/driver-<16 hex>.json
+node $C/driver/cli/vgcc.mjs -O2 -c wipe.c -o wipe.o
+
+# 2. sign every record it wrote
+node $C/provenance/tools/sign-evidence.mjs --key $KEYS/signing-key.pem --dir ../evidence/driver
+
+# 3. who asserted the records
+node $C/provenance/tools/verify-signature.mjs --public-key $KEYS/signing-key.pub.pem --dir ../evidence/driver
+
+# 4. whether the files are the ones the records name
+node $C/evidence/verify.mjs --driver-records ../evidence/driver --root .
+```
+
+Steps 3 and 4 answer different questions and both are needed. After step 4 alone,
+anyone who can write the evidence directory could have written the record. After
+step 3 alone, the object may have been replaced. Neither says that a security
+property holds in `wipe.o`; `../evidence/README.md`, *Driver records*, says what
+the record does claim.
+
+`--cxx clang-18` is there because the default pin also lists `clang++-18` with a
+package version, and the driver asks the package database for a package of that
+name. There is none, so the pin cannot be confirmed (`VG-CFG-014`).
+
+A bundle's `manifest.json` is signed the same way, but its signature cannot stay
+inside the bundle: `manifest.sig.json` would be a file the manifest does not list.
+Move it out and name it with `verify-signature.mjs --sig <file>`.
 
 ## Layout
 
@@ -412,10 +555,13 @@ lib/statement.mjs     the SLSA v0.2 statement, and what is required of one
 lib/record.mjs        the record that carries a statement, sealed by the canonicaliser
 lib/pin.mjs           the toolchain digest, declared and measured
 lib/verify-core.mjs   every check, with a state each, and the exit-code mapping
+lib/verify-signed.mjs the signature on any record, and what it leaves out
 lib/ir-oracle.mjs     memset call sites per IR unit
 lib/cli.mjs           the counting contract, in one place
-tools/                keygen, make-provenance, sign-evidence, verify-provenance, rebuild-compare
+tools/                keygen, make-provenance, sign-evidence, verify-provenance, verify-signature,
+                      rebuild-compare
 fixtures/             wipe.c (target + control) and main.c
-test/                 55 tests; no key material, no build required
+test/                 99 tests; no key material. One builds, with clang-18, and is skipped
+                      by name where there is none
 docs/                 the rebuild measurement
 ```

@@ -38,11 +38,12 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { writeRecordSync } from './canon.mjs';
 import { reportCounts } from './counting.mjs';
+import { isEntryPoint } from './entry.mjs';
 import { assertNoSymlink, SymlinkRefused } from './fsguard.mjs';
+import { parseDocument } from './record-files.mjs';
 import { REPO_ROOT, resolveStoreRoot, MEASUREMENT_SCHEMA, STORE_ENV } from './store.mjs';
 
 const EXIT_OK = 0;
@@ -168,7 +169,7 @@ export function main(argv, io = {}) {
   let spec;
   try {
     assertNoSymlink(obsPath, { role: 'the observations file', boundary: linkBoundary });
-    spec = JSON.parse(readFileSync(obsPath, 'utf8'));
+    spec = parseDocument(readFileSync(obsPath));
   } catch (e) {
     err.write(`${e.message}\n`);
     return e instanceof SymlinkRefused ? EXIT_FINDINGS : EXIT_INCOMPLETE;
@@ -243,6 +244,6 @@ export function main(argv, io = {}) {
   return EXIT_OK;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (isEntryPoint(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

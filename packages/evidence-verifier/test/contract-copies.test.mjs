@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   CONTRACT_BASENAME,
+  CONTRACT_BASENAMES,
   COPY_FLOOR,
   ContractScanError,
   compareContractCopies,
@@ -120,17 +122,18 @@ test('a copy that does not parse is SKIPPED BY NAME, never silently dropped', ()
       [`x/${CONTRACT_BASENAME}`]: CONTRACT_A,
       [`y/${CONTRACT_BASENAME}`]: CONTRACT_A,
       [`z/${CONTRACT_BASENAME}`]: '{ this is not json',
+      // Parsed, this one is the same value as the others. A reader is shown another digest first.
+      [`w/${CONTRACT_BASENAME}`]: CONTRACT_A.replace('"digest"', '"digest": "11", "digest"'),
     },
     'eca-badparse-',
   );
   try {
     const result = compareContractCopies({ repoRoot: repo.dir });
-    assert.equal(result.inputs, 3);
+    assert.equal(result.inputs, 4);
     assert.equal(result.checked, 2);
-    assert.equal(result.skipped, 1);
-    assert.equal(result.skippedNames.length, 1);
-    assert.match(result.skippedNames[0], /z\//);
-    assert.match(result.skippedNames[0], /does not parse/);
+    assert.equal(result.skipped, 2);
+    assert.equal(result.skippedNames.length, 2);
+    assert.match(result.skippedNames.join('\n'), /w\/.*does not parse to one value: it gives the member "digest" twice[^]*z\/.*does not parse/);
   } finally {
     repo.dispose();
   }
@@ -173,6 +176,12 @@ test('the vendored copy in this package is one of them', () => {
     result.copies.some((c) => c.path.includes('evidence-bundle')),
     result.copies.map((c) => c.path).join(', '),
   );
+});
+
+test('every contract this package vendors is one whose copies are compared', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const vendored = [join(here, 'data'), join(here, '..', 'testdata')].flatMap((dir) => readdirSync(dir)).filter((f) => f.endsWith('.json'));
+  assert.deepEqual(vendored.sort(), [...CONTRACT_BASENAMES].sort());
 });
 
 test('the repository root is the nearest ancestor holding .git, not a guess', () => {

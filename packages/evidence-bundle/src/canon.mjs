@@ -346,11 +346,10 @@ export function canonicalText(record) {
     !Array.isArray(record) &&
     isPlainObject(record)
   ) {
-    const subject = {};
-    for (const k of Object.keys(record)) {
-      if (!EXCLUDED_TOP_LEVEL_KEYS.includes(k)) subject[k] = record[k];
-    }
-    return canonicalTextRaw(subject);
+    // Not by assignment: `subject['__proto__'] = 1` adds no member, and the key
+    // would be in the record and not in its digest.
+    const kept = Object.entries(record).filter(([k]) => !EXCLUDED_TOP_LEVEL_KEYS.includes(k));
+    return canonicalTextRaw(Object.fromEntries(kept));
   }
   return canonicalTextRaw(record);
 }

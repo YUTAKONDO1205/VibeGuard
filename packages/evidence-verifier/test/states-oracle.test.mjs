@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { rederiveDigest, sha256Hex } from '../src/rederive.mjs';
 import { VERDICT, verifyBundle } from '../src/verify-bundle.mjs';
-import { buildFixtureBundle, demoRecord } from './_fixture.mjs';
+import { buildFixtureBundle, demoRecord, editRecord } from './_fixture.mjs';
 
 /** Build a bundle whose single property has the given state history. */
 function withStates(states, prefix) {
@@ -98,6 +98,128 @@ test('a state entry with no counts is unchecked, never clean', () => {
     assert.ok(result.unchecked.some((u) => u.endsWith('.oracle')), result.unchecked.join(','));
   } finally {
     built.scratch.dispose();
+  }
+});
+
+test('"we did not look" with counts beside it is still not a reading', () => {
+  for (const cell of [
+    { state: 'NOT_OBSERVED', verdict: 'UNOBSERVED' },
+    { state: 'NOT_OBSERVED', verdict: 'PRESENT' },
+    { verdict: 'UNOBSERVED' },
+  ]) {
+    const built = withStates([ok('ir-pre', 'PRESENT', 1, 1), { checkpoint: 'ir-post', effect: 1, control: 1, ...cell }], 'eca-unread-');
+    try {
+      const result = verifyBundle(built.bundleDir);
+      assert.deepEqual(result.findings, []);
+      assert.equal(result.verdict, VERDICT.INCOMPLETE, JSON.stringify(cell));
+      assert.ok(result.unchecked.includes('demo.erasure.states[1] (not observed)'), result.unchecked.join());
+    } finally {
+      built.scratch.dispose();
+    }
+  }
+});
+
+test('a cell that says nobody looked is not checked, whatever its counts are', () => {
+  // A control of zero is why nobody could look. The record says so, and what it
+  // says is not a measurement to find fault with. Without the word it is one.
+  for (const [counts, id] of [[{ effect: 0, control: 0 }, 'VG-ART-088'], [{ effect: -1, control: 1 }, 'VG-ART-089']]) {
+    for (const [cell, expected] of [[{ state: 'NOT_OBSERVED', verdict: 'UNOBSERVED' }, []], [{ state: 'ABSENT', verdict: 'ABSENT' }, [id]]]) {
+      const built = buildFixtureBundle({ prefix: 'eca-nobody-' });
+      try {
+        editRecord(built.bundleDir, (r) => { Object.assign(r.properties[0].states[1], cell, counts); });
+        const result = verifyBundle(built.bundleDir);
+        assert.deepEqual(result.findings.map((f) => f.id), expected, JSON.stringify([cell, counts]));
+        assert.notEqual(result.verdict, VERDICT.CLEAN);
+      } finally {
+        built.scratch.dispose();
+      }
+    }
+  }
+});
+
+test('a record that says it observed less than it planned, or does not say, is not clean', () => {
+  for (const coverage of [{ observed: 2, planned: 9 }, { planned: 2 }, { observed: 2 }, { observed: '2', planned: '2' }, {}, 'all', null]) {
+    const built = buildFixtureBundle({ prefix: 'eca-shortfall-', record: demoRecord({ coverage }) });
+    try {
+      const result = verifyBundle(built.bundleDir);
+      assert.deepEqual([result.verdict, result.unchecked], [VERDICT.INCOMPLETE, ['coverage']], JSON.stringify(coverage));
+    } finally {
+      built.scratch.dispose();
+    }
+  }
+});
+
+test('evidence-v0: a broken measurement and a declaration that reads as null are not clean', () => {
+  const broken = withStates([{ ...ok('ir-pre', 'PRESENT', 1, 1), measurement: 'BROKEN' }], 'eca-broken-');
+  const plain = withStates([ok('ir-pre', 'PRESENT', 1, 1)], 'eca-null-');
+  try {
+    assert.deepEqual(verifyBundle(broken.bundleDir).unchecked, ['demo.erasure.states[0].measurement']);
+    assert.equal(verifyBundle(plain.bundleDir).verdict, VERDICT.CLEAN);
+    assert.deepEqual(verifyBundle(plain.bundleDir, { declared: null }).unchecked, ['ledger']);
+  } finally {
+    broken.scratch.dispose();
+    plain.scratch.dispose();
+  }
+});
+
+test('a property listed with no states is not checked, beside one that has them', () => {
+  for (const states of [[], undefined]) {
+    const record = demoRecord();
+    record.properties.push(states === undefined ? { propertyId: 'P-EMPTY' } : { propertyId: 'P-EMPTY', states });
+    const built = buildFixtureBundle({ prefix: 'eca-nostates-', record });
+    try {
+      const result = verifyBundle(built.bundleDir);
+      assert.deepEqual([result.verdict, result.unchecked], [VERDICT.INCOMPLETE, ['P-EMPTY.states']]);
+    } finally {
+      built.scratch.dispose();
+    }
+  }
+});
+
+test('a reading of something nobody can name, or of no state anybody can read, is not checked', () => {
+  const named = (edit) => {
+    const built = buildFixtureBundle({ prefix: 'eca-nameless-' });
+    try {
+      editRecord(built.bundleDir, (r) => edit(r.properties[0]));
+      const { verdict, unchecked } = verifyBundle(built.bundleDir);
+      return [verdict, unchecked];
+    } finally {
+      built.scratch.dispose();
+    }
+  };
+  assert.deepEqual(named(() => {}), [VERDICT.CLEAN, []]);
+  assert.deepEqual(named((p) => { delete p.propertyId; }), [VERDICT.INCOMPLETE, ['properties[0].propertyId']]);
+  assert.deepEqual(named((p) => { delete p.states[1].checkpoint; }), [VERDICT.INCOMPLETE, ['demo.erasure.states[1].checkpoint']]);
+  // A cell may leave the state out. The verdict then says it.
+  assert.deepEqual(named((p) => { delete p.states[0].state; }), [VERDICT.CLEAN, []]);
+  for (const junk of [null, true, 5, '', ['ir-pre'], {}]) {
+    assert.deepEqual(named((p) => { p.propertyId = junk; })[1], ['properties[0].propertyId'], JSON.stringify(junk));
+    assert.deepEqual(named((p) => { p.states[0].checkpoint = junk; })[1], ['demo.erasure.states[0].checkpoint'], JSON.stringify(junk));
+    if (junk !== '') assert.deepEqual(named((p) => { p.states[0].state = junk; })[1], ['demo.erasure.states[0].state'], JSON.stringify(junk));
+  }
+});
+
+test('a state and a verdict that say different things are not one reading', () => {
+  const cells = [
+    ['LOST', 'PRESENT', 1],
+    ['PRESENT', 'ABSENT', 0],
+    ['NOT_APPLICABLE', 'PRESENT', 1],
+    ['LOST', null, 0],
+    [null, null, 1],
+    // The name of a state is not a verdict.
+    [undefined, 'LOST', 1],
+    ['LOST', 'LOST', 0],
+  ];
+  for (const [state, verdict, effect] of cells) {
+    const cell = { checkpoint: 'ir-post', ...(state === undefined ? {} : { state }), verdict, effect, control: 1 };
+    const built = withStates([ok('ir-pre', 'PRESENT', 1, 1), cell], 'eca-pair-');
+    try {
+      const result = verifyBundle(built.bundleDir);
+      assert.equal(result.verdict, VERDICT.INCOMPLETE, `${state} ${verdict}`);
+      assert.match(result.unchecked.join(), /states\[1\] \(state .* are not one reading\)/);
+    } finally {
+      built.scratch.dispose();
+    }
   }
 });
 

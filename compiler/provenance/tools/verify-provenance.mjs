@@ -17,9 +17,11 @@
 //
 //   0  everything asked for was checked and held.
 //   2  the record verified cryptographically and disagrees with the world.
-//   3  something could not be checked: no key, an unreadable file, or --strict
-//      with a check the caller gave the verifier no way to make.
-//   4  the trust chain failed — signature, key, digest, context, or the pin.
+//   3  something could not be checked: no key, an unreadable file, a signature
+//      with no record, an argument nobody would read, or --strict with a check
+//      the caller gave the verifier no way to make.
+//   4  the trust chain failed — signature, key, digest, context, or the pin — or
+//      a file gives one name twice, so its text does not say one thing.
 //
 // COUNTING CONTRACT
 //
@@ -28,11 +30,13 @@
 //   the run, whatever the exit code, because a clean exit over three checks
 //   nobody made reads exactly like a clean exit over six.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 
 import { EXIT_INCOMPLETE, EXIT_OK, EXIT_NAMES } from '../../driver/lib/exit.mjs';
-import { parseArgv, reportCounts } from '../lib/cli.mjs';
+import { severityRank } from '../../driver/lib/findings.mjs';
+import { decodeUtf8, signaturePath } from '../../evidence/record-files.mjs';
+import { argumentProblem, collectRecords, ORPHANED_SIGNATURE, parseArgv, reportCounts } from '../lib/cli.mjs';
 import { loadPublicKey } from '../lib/keys.mjs';
 import { loadPin } from '../lib/pin.mjs';
 import { exitCodeFor, verifyProvenance } from '../lib/verify-core.mjs';
@@ -56,6 +60,17 @@ if (typeof keyPath !== 'string' || keyPath.length === 0) {
     '--public-key <file> is required. A signature checked against the key packaged with it\n'
     + 'proves only internal consistency; there is no check to run without a trust anchor.\n',
   );
+  process.exit(EXIT_INCOMPLETE);
+}
+const problem = argumentProblem(args, {
+  values: ['public-key', 'record', 'dir', 'pin', 'expect-commit', 'artifact-root', 'fail-on'],
+  repeatable: ['record', 'dir'],
+  flags: ['strict', 'allow-empty', 'json'],
+}) ?? (args.has('fail-on') && severityRank(args.get('fail-on')) < 0
+  // No finding is at or above a word that is no severity, so a misspelled one was a clean run.
+  ? `--fail-on ${JSON.stringify(args.get('fail-on'))} is not one of low, medium, high, critical` : null);
+if (problem !== null) {
+  process.stderr.write(`${problem}\n`);
   process.exit(EXIT_INCOMPLETE);
 }
 let trustedPublicKey;
@@ -82,46 +97,36 @@ const artifactRoot = typeof args.get('artifact-root') === 'string' ? args.get('a
 const failOn = typeof args.get('fail-on') === 'string' ? args.get('fail-on') : 'low';
 const strict = args.has('strict');
 
-/** Every record named directly, plus every non-signature `*.json` under `--dir`. */
-function collect() {
-  const named = args.all('record').filter((r) => typeof r === 'string');
-  const fromDirs = [];
-  for (const d of args.all('dir').filter((x) => typeof x === 'string')) {
-    let entries;
-    try {
-      entries = readdirSync(d);
-    } catch (err) {
-      process.stderr.write(`cannot read directory ${basename(d)}: ${err.code ?? 'failed'}\n`);
-      process.exit(EXIT_INCOMPLETE);
-    }
-    for (const e of entries.sort()) {
-      if (!e.endsWith('.json') || e.endsWith('.sig.json')) continue;
-      const p = join(d, e);
-      if (statSync(p).isFile()) fromDirs.push(p);
-    }
-  }
-  return [...named, ...fromDirs];
+const { records, orphans, others, error: unlisted } = collectRecords(args);
+if (unlisted !== null) {
+  process.stderr.write(`${unlisted}\n`);
+  process.exit(EXIT_INCOMPLETE);
 }
-
-const inputs = collect();
+const inputs = [...records, ...orphans];
 const results = [];
 let checked = 0;
 let incompleteAny = false;
 
 for (const path of inputs) {
   const label = basename(path);
-  const sigPath = `${path.replace(/\.json$/, '')}.sig.json`;
+  const sigPath = signaturePath(path);
   let record = null;
   let envelope = null;
-  let readError = null;
-  try {
-    record = JSON.parse(readFileSync(path, 'utf8'));
-  } catch (err) {
-    readError = `record not readable as JSON: ${err.message}`;
+  let text = null;
+  let envelopeText = null;
+  let readError = orphans.includes(path) ? ORPHANED_SIGNATURE : null;
+  if (readError === null) {
+    try {
+      text = decodeUtf8(readFileSync(path));
+      record = JSON.parse(text);
+    } catch (err) {
+      readError = `record not readable as JSON: ${err.message}`;
+    }
   }
   if (readError === null) {
     try {
-      envelope = JSON.parse(readFileSync(sigPath, 'utf8'));
+      envelopeText = decodeUtf8(readFileSync(sigPath));
+      envelope = JSON.parse(envelopeText);
     } catch (err) {
       readError = `detached signature ${basename(sigPath)} not readable as JSON: ${err.message}`;
     }
@@ -140,7 +145,7 @@ for (const path of inputs) {
   }
 
   const { checks, findings } = verifyProvenance({
-    artifactRoot, envelope, expectCommit, label, pin, record, trustedPublicKey,
+    artifactRoot, envelope, envelopeText, expectCommit, file: label, label, pin, record, text, trustedPublicKey,
   });
   const code = exitCodeFor({ checks, failOn, findings, strict });
   results.push({ checks, exitCode: code, findings, label });
@@ -162,6 +167,7 @@ if (asJson) {
   }
 }
 
+if (others.length > 0) (asJson ? process.stderr : process.stdout).write(`not read, in the same directory: ${others.join(', ')}\n`);
 const byCounts = reportCounts({
   inputs: inputs.length,
   checked,
