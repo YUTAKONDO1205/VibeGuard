@@ -1,24 +1,23 @@
-/* PC-03: an evasion probe, not a control.
+/* PC-03: an injected function with a name the toolchain would excuse.
  *
  * The other two positive controls inject symbols with ordinary names. This one
  * asks the question those cannot: what happens when the injected symbol is
  * *named* like something the C++ ABI requires the compiler to emit?
  *
- * `lib/origins.mjs` rule R3.abi-entity explains a name by its shape -- `_ZTV` is
- * a virtual table whether or not this build contains one -- and that rule is not
- * a shortcut. It is what lets the baseline generalise to classes nobody had
- * written when the rules were written, and removing it would put every vtable in
- * every future C++ object back into the report. But a shape rule accepts any
- * name of that shape, including one an attacker chose.
+ * A rule that explains a name by its shape -- `_ZTV` is a virtual table whether or
+ * not this build contains one -- generalises to classes nobody had written when the
+ * rule was. It also accepts any name of that shape, including one an attacker
+ * chose.
  *
  * So this file injects `_ZTV12pc03_Laundry` -- the mangled name of a vtable for
  * a class that does not exist -- as a *function* in an executable section, with
  * a call out of the object.
  *
- * THIS FILE HAS NO EXPECTED VERDICT. It is recorded as a probe: whatever the
- * detector does with it is the measurement, and if it comes out clean that is a
- * false negative to write down, not a fixture to adjust. Filing it as a control
- * with an expectation would mean deciding the answer before running it.
+ * Until 2026-12-22 this file was a probe with no expected verdict, and the
+ * measurement was: one finding of the four, for the `dlopen` call. The name excused
+ * the symbol, the section holding it and the .init_array slot pointing at it. A
+ * verdict is now a comparison with the compiler's own output, so this file is a
+ * positive control and all four have to be reported.
  *
  * Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
  */

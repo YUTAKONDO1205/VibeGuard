@@ -14,10 +14,11 @@
  * the object -- which is a precise description of what VG-INTRO-001..004 exist
  * to report.
  *
- * That makes this file the one that decides whether the structural half of the
- * baseline is real or decorative. If the `__asan_` / `asan.module_ctor` shapes
- * in lib/origins.mjs cover what the pass actually emits, the verdict is clean.
- * If they cover only the names somebody remembered, this file says so.
+ * It said so on 2026-08-17: five elements reported under AddressSanitizer at each
+ * level, one under UndefinedBehaviorSanitizer at -O2, because the baseline then
+ * covered what comes after the front end with a list of name shapes, and a list
+ * covers the names somebody remembered. Since 2026-12-22 the baseline is measured
+ * after the passes as well (lib/twin.mjs), and no name in it is written down.
  *
  * What the compiler is being made to instrument:
  *

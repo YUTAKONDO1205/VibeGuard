@@ -38,7 +38,9 @@ one.
 So the toolchain baseline is not a refinement to add later. It is the component,
 and the detector is the small part that runs after it. **Measured result on the
 negative fixture: 0 Unexplained, 0 Unresolved, at both `-O0` (206 elements) and
-`-O2` (52 elements).**
+`-O2` (52 elements).** Measured again on 2026-12-22 with the baseline described below:
+258 and 54 elements, and again 0 Unexplained and 0 Unresolved. There are more of them
+because a call to a function inside the object is an element now.
 
 There is no per-fixture exception list here and no "known noisy symbol" set. If
 the negative fixture produces an Unexplained element, the rules are wrong and
@@ -47,43 +49,116 @@ leaving the detector exactly as broken, behind a green tick.
 
 ### How the baseline is built
 
-Two halves, and both are needed:
+The same compilation is run once more with every piece of assembler text removed,
+and the two objects are compared. That second object is called the **twin**
+(`lib/twin.mjs`; `lib/compile.mjs` makes it):
 
-1. **Measured.** The front end is asked what it produced from *this exact
-   compilation* — same compiler, same flags, same source — by running it again
-   with `-Xclang -disable-llvm-passes -emit-llvm`. Every name in that dump is
-   something the front end emitted, which is a fact about this build rather than
-   a guess about builds in general.
-2. **Structural.** Names whose shape the C++ ABI or LLVM defines. `_ZTV` is a
-   vtable whether or not this build happened to contain one. This covers what
-   appears only after the front end — codegen's unwind tables, the optimiser's
-   clones, the assembler's temporaries — and generalises to classes nobody had
-   written when the rules were.
+1. Compile the source to an object, the ordinary way.
+2. Compile the source to IR with the same compiler and the same flags, through the
+   whole optimisation pipeline.
+3. Drop the `module asm` lines from that IR, and replace the template of each inline
+   `asm`, keeping its operands and constraints. What replaces it is one no-op for each
+   use of a memory operand, so that a variable the source passed to the `asm` is still
+   referred to, and nothing else.
+4. Send the result through the same code generator, with no further passes.
 
-Neither alone is enough. Measurement cannot explain a `.cold` clone that no
-earlier stage contained; shape cannot explain `intro_negative_main`, which is
-just a name.
+Assembler text is the one thing LLVM carries from the source to the object without
+reading it. So the twin contains everything the compiler itself produces for this
+source, at whatever stage: vtables and thunks from the front end, a sanitizer's
+globals and a `calloc` folded from `malloc` and `memset` from the pipeline, unwind
+tables and a merged `sincos` from the code generator. For a source with no assembler
+text the twin is the same object, byte for byte: in 33 of 33 such runs of the negative
+controls on 2026-12-22. That needs the IR text to carry the order in which each value
+is used (`-emit-llvm-uselists`), which it leaves out by default. Without it, 23 of the
+33 were the same, and one real file (`square.cpp` of Crypto++ under
+`-fsanitize=undefined`) could not be decided. With assembler text the two do differ
+beyond that text, so sizes and offsets are not compared.
 
-**With no measured baseline, nothing is Explained and nothing is Unexplained —
-everything the structural rules do not cover is `Unresolved`, and the run exits
-3.** An unavailable baseline must never read as a clean result.
+An element of the object is accounted for when the twin has it:
+
+| Element | Compared by |
+|---|---|
+| defined symbol | name, symbol type, binding, visibility and section |
+| call, to an external symbol or to a function in the object | callee, and the function the call is in, and how many |
+| a call the compiler makes and the object does not | the same, starting from the twin |
+| start-up or exit slot | section (with its priority), target or the lack of one, and how many |
+| executable section | what it holds, its flags, and any stretch of bytes that belongs to no symbol |
+
+A call is any relocation in executable code whose target is a function, an external
+symbol or an absolute address. Which relocation types a call normally uses is not
+asked: a list of those missed `dlopen` reached through a 64-bit field.
+
+**A name explains nothing.** Until 2026-12-22 the baseline had a second half made of
+name shapes: `_ZTV...` is a virtual table, so it was Explained. That covered what
+appears only after the front end, and it was wrong in both directions. An injected
+function called `_ZTV13pc04_Silencer` came out clean, and so did one named like a
+thunk, a template instantiation or `asan.module_ctor`; and AddressSanitizer's
+`___asan_globals_registered` was reported, because its shape was not on the list.
+Name shapes now decide only which *origin* an element that is already accounted for
+is filed under. A declaration explains nothing either: `extern` puts a name into the
+IR and no definition into the object.
+
+**When the twin or either IR dump cannot be made, everything is `Unresolved`, and the
+run exits 3.** An unavailable baseline must never read as a clean result.
+
+Measured on 2026-12-22 with clang-18, one count per case and optimisation level of
+`compiler/eval/negative-controls` (its README has the table and the names): 53 of 53
+runs on normal compiler output are clean, and 138 of 138 runs with an injection report
+the injection and nothing else. The day before, it was 15 of 18 and 8 of 10.
+
+### What the comparison trusts, and what it does not see
+
+* **The compiler and its environment.** Whatever runs inside the compiler runs for
+  the twin too, and corroborates itself. That is why the CLI builds every argv
+  itself and accepts only the flags `lib/compile.mjs` lists: `-fpass-plugin`,
+  `-fplugin`, `-Xclang`, `-mllvm` and `-Wa,` are refused with exit 4. A clang
+  configuration file or `CCC_OVERRIDE_OPTIONS` is not checked.
+* **Who wrote the assembler.** Assembler text in the source by its author is
+  reported like any other, when it defines a symbol, makes a call, registers an
+  initialiser or adds a stretch of code. The policy can allow two of those:
+  `externalCalls.approved` for a call and `sections.approvedExecutable` for a section.
+  A symbol or a start-up slot from the author's own assembler cannot be allowed today.
+* **Which file a symbol came from.** The CLI collects no source attribution and refuses
+  `-g`. With `generatedSources` in the policy, a symbol the compiler does not produce is
+  therefore Unresolved there and not a finding: it could be from one of those files. The
+  `generator-derived` origin is for callers of the library that supply attribution.
+* **Instructions inside a function that already exists**, when they call nothing. The
+  length of a function is not compared, so this includes code that a `.size` directive
+  counts as part of the function before it.
+* **A call to a function with internal linkage in the same section.** The assembler
+  resolves it and leaves no relocation. With `-ffunction-sections` it is visible.
+* **Short code between two functions**, when it fits where the padding could be. That
+  is less than the alignment the compiler gives the section, and the function in front
+  of it has to have changed its length too.
+* **Data.** An added pointer with no symbol, a new value for a named object, and a
+  personality routine or another reference in an unwind table are not read, and neither
+  is a call through one of them.
+* **The binding of an undefined symbol**, which `.weak` can change so that a missing
+  definition links.
+* **Linked images.** This reads one relocatable x86-64 ELF object at a time.
 
 ## Origins and verdicts
 
-Six permitted origins, in the order the rules are tried:
+Six permitted origins, in the order the rules are tried. They are tried only on an
+element the compiler does produce:
 
 | Origin | What it means |
 |---|---|
 | `linker-generated` | the link editor defines it; no input object can contain it |
 | `runtime-support` | an entry point of a runtime the compiler references without the source naming it, including the libcalls LLVM materialises from IR that names no function |
-| `toolchain-derived` | the compiler's own work: ABI entities, static-init machinery, template instantiations, lambdas, codegen artefacts, optimiser clones, assembler temporaries |
+| `toolchain-derived` | the compiler's own work: ABI entities, static-init machinery, template instantiations, lambdas, codegen artefacts, optimiser clones, assembler temporaries, and anything else the pipeline or the code generator added |
 | `dependency-derived` | mangled into a namespace the standard reserves to the implementation, or exported by a declared dependency |
 | `generator-derived` | defined in a file the policy lists as machine-written |
 | `source-derived` | the front end emitted this name from the translation unit |
 
-An element with one of these is **Explained**. With none, **Unexplained** — a
-finding. When the evidence needed to decide was not collected, **Unresolved** —
-exit 3, never conflated with 0.
+An element the compiler produces is **Explained**, and has one of these. One it does
+not produce is **Unexplained** — a finding. When the evidence needed to decide was
+not collected, or the object makes a call more often than the compiler does,
+**Unresolved** — exit 3, never conflated with 0.
+
+The one origin outside this compilation is `generator-derived`: the policy names the
+machine-written files, and debug information has to say that the symbol came from
+one. Without debug information that is Unresolved, and the CLI has none.
 
 The ordering matters. Structural rules run before the measured front-end set,
 because the front-end set contains the ABI entities too and would report a
@@ -95,16 +170,17 @@ vtable the answer is the compiler.
 
 | Id | Severity | Fires when |
 |---|---|---|
-| `VG-INTRO-001` | high | a **defined symbol** is Unexplained |
-| `VG-INTRO-002` | high | an **external call** — a call-shaped relocation at a code offset, or an IR call site whose callee has no body — is Unexplained, or unapproved under `allowlist` mode |
-| `VG-INTRO-003` | critical | a **static initialiser** (an `.init_array` slot, or an `@llvm.global_ctors` entry) is Unexplained. Critical because it runs before `main` |
-| `VG-INTRO-004` | high | an **executable section** is Unexplained |
+| `VG-INTRO-001` | high | a **defined symbol** is Unexplained, or is not what the compiler made of that name: another type, binding, visibility or section |
+| `VG-INTRO-002` | high | a **call** — a relocation in executable code against a function, an external symbol or an absolute address, or an IR call site whose callee has no body — is Unexplained, or is one the compiler makes and the object does not. An external call that the source declares can also be unapproved, under `allowlist` mode |
+| `VG-INTRO-003` | critical | a **static initialiser** (an `.init_array` slot at any priority, or an `@llvm.global_ctors` entry) is Unexplained, including one that holds a number and no relocation. Critical because it runs before `main`. A `.fini_array` slot, which runs after it, is reported the same way |
+| `VG-INTRO-004` | high | an **executable section** is Unexplained, or the compiler does not make it executable, or does not make it writable as well |
 
 An executable section is judged by what it holds, never by its name: `-ffunction-sections`
 produces one `.text.<mangled name>` per function, and a rule that only knew the
 standard names would report all fifty. A section's verdict is its contents'
 verdict — which also means a section cannot be excused by choosing a
-respectable-looking name.
+respectable-looking name. Its contents include bytes no symbol covers: code placed
+in `.init` without a label runs before `main` and leaves no other trace.
 
 ## The oracle rule, on both sides
 
@@ -113,7 +189,7 @@ interfaces.md §4: count the call site, never the symbol name.
 * **In IR** an external call is a `call`/`invoke` whose callee has no body. A
   `declare` line is not one, and a name search would keep reporting it long
   after the last call to it was deleted.
-* **In an object** a call site is a *call-shaped relocation at a code offset* —
+* **In an object** a call site is a *relocation at a code offset* —
   an instruction — not the presence of an undefined symbol in the symbol table.
   A symbol with no relocation against it is a reference that survived, not a
   call.
@@ -169,6 +245,7 @@ disagreements over 20 elements.
 # object level: compile, subtract, report
 node cli/intro-scan.mjs subjects/negative/normal_cxx.cpp --opt -O0 --std c++17
 node cli/intro-scan.mjs subjects/positive/injected.c --opt -O2
+node cli/intro-scan.mjs a.c --opt -O2 --cflag -fsanitize=address --cflag -Iinclude
 
 # pass level: build the plugin, measure, read the log
 tools/live.sh all
@@ -241,10 +318,13 @@ IntroductionObserver.cpp    plugin entry: registers callbacks, nothing else
 Census.h/.cpp               the element census, the state machine, the log
 Config.h/.cpp               INTRO_* environment configuration
 lib/count.mjs               the counting contract
+lib/compile.mjs             the four compilations one measurement is made of
+lib/twin.mjs                the assembly-free twin, and the comparison with it
 lib/lineage.mjs             clone lineage and ABI name shapes
-lib/origins.mjs             the origin taxonomy and its rules
+lib/origins.mjs             the verdict, and the origin taxonomy and its rules
 lib/baseline.mjs            the subtraction, and the two-pass section rule
-lib/irsyms.mjs              reading IR: the front-end set, and call sites
+lib/irsyms.mjs              reading IR: definitions, mentions, call sites; removing
+                            assembler text
 lib/elf.mjs                 reading an object: symbols, relocations, sections
 lib/introlog.mjs            reading the plugin's log
 lib/states.mjs              the state machine again, independently, plus crossCheck

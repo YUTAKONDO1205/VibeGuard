@@ -25,44 +25,133 @@ function unquote(raw) {
   return raw.slice(1, -1).replace(/\\5C/g, '\\').replace(/\\22/g, '"');
 }
 
-const RE_DEFINE = new RegExp(String.raw`^define\b[^@\n]*@(${NAME})\s*\(`, 'gm');
-const RE_DECLARE = new RegExp(String.raw`^declare\b[^@\n]*@(${NAME})\s*\(`, 'gm');
-const RE_GLOBAL = new RegExp(String.raw`^@(${NAME})\s*=`, 'gm');
-const RE_ALIAS = new RegExp(String.raw`^@(${NAME})\s*=[^\n]*\balias\b`, 'gm');
+// The first keyword after `define` or after `@name =` is the linkage when the
+// linkage is not the default one. These three produce no definition in the
+// object: `available_externally` carries a body, but only for the optimiser.
+const NOT_EMITTED = '(?:external|extern_weak|available_externally)\\b';
+
+const RE_DEFINE = new RegExp(String.raw`^define\s+(${NOT_EMITTED})?[^@]*@(${NAME})\s*\(`);
+const RE_DECLARE = new RegExp(String.raw`^declare\b[^@]*@(${NAME})\s*\(`);
+// Anything between the linkage and the word that says which kind of symbol this
+// is may not contain a quote, so the word `alias` inside a string constant is not
+// read as an alias.
+const RE_GLOBAL = new RegExp(
+  String.raw`^@(${NAME})\s*=\s*(${NOT_EMITTED})?(?:[^@"]*?\s)??(global|constant|alias|ifunc)\b`,
+);
 
 // A call site. The callee is the `@name` immediately followed by the argument
 // list, which is what tells it apart from an `@global` passed as an argument:
 // `call void %fp(ptr @g)` has no callee name at all, and this pattern does not
 // invent one for it.
-const RE_CALL = new RegExp(String.raw`\b(?:call|invoke|callbr)\b[^\n]*?@(${NAME})\s*\(`, 'g');
+const RE_CALL = new RegExp(String.raw`\b(?:call|invoke|callbr)\b.*?@(${NAME})\s*\(`);
 
-function collect(re, text) {
+// Any keyword may stand between `asm` and its template. Listing today's four would
+// let a fifth one carry its text through unnoticed.
+const ASM_TEMPLATE = String.raw`((?<![-@%$.\w])asm(?: [a-z]+)* )"((?:[^"\\]|\\.)*)"(?=(?:, "([^"]*)")?)`;
+const QUOTED = String.raw`"(?:[^"\\]|\\.)*"`;
+// Quoted text is matched first wherever it starts first, so a symbol or a string
+// constant that contains the word `asm` is stepped over and not edited.
+const RE_ASM_OR_QUOTED = new RegExp(`${ASM_TEMPLATE}|${QUOTED}`, 'g');
+
+/**
+ * What stands in for the template of one inline `asm`: a no-op for each use of a
+ * memory operand, and nothing else.
+ *
+ * `lock; incl %0` with `"+m"(counter)` refers to `counter` because the source
+ * passed it, through an address the compiler chose. With an empty template that
+ * reference would be in the object and not in the twin. Only the uses count: an
+ * operand the template never prints, or prints in a comment, puts nothing there.
+ */
+function memoryOperandUses(head, template, constraints) {
+  const kinds = constraints.split(',');
+  const nop = head.includes('inteldialect') ? 'nop dword ptr' : 'nopl';
+  const code = template.replace(/(?:#|\/\/).*?(?=\\0A|$)|\/\*.*?\*\//g, '');
+  const uses = [];
+  for (const [, plain, braced] of code.matchAll(/\$\$|\$(?:(\d+)|\{(\d+)[^}]*\})/g)) {
+    const n = plain ?? braced;
+    // `*` marks an operand passed by address, which is how the IR spells "m".
+    if (n !== undefined && /^=?\*/.test(kinds[n] ?? '')) uses.push(`${nop} $${n}`);
+  }
+  return uses.join('\\0A');
+}
+
+// The order of a value's uses, which the code generator depends on and IR text
+// leaves out unless it is asked for. Only the ones for a named value are kept:
+// clang-18 writes orders for constants such as `ptr null` that it then refuses to
+// read, and the one for an inline `asm` repeats its template.
+const RE_USE_LIST = /^\s*uselistorder/;
+const RE_NAMED_USE_LIST = /^\s*uselistorder(?:_bb)? (?:[^@%"(]* )?(?:[@%][^ ]*, )+\{[0-9, ]*\}$/;
+
+/**
+ * The same module with every piece of assembler text taken out: the
+ * `module asm` lines are dropped, and the template of each inline `asm` is
+ * replaced by `memoryOperandUses` while its constraints and operands stay.
+ *
+ * Assembler text is the one part of a module that LLVM carries to the object
+ * without reading it. It is therefore the one part that must not contribute to
+ * a description of what the compiler produced: a payload written in assembler
+ * would otherwise be the evidence for its own symbols.
+ */
+export function withoutAssembly(text) {
   const out = [];
-  re.lastIndex = 0;
-  let m;
-  while ((m = re.exec(text)) !== null) out.push(unquote(m[1]));
-  return out;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('module asm ')) continue;
+    if (RE_USE_LIST.test(line) && !RE_NAMED_USE_LIST.test(line)) continue;
+    out.push(line.includes('asm') && !line.startsWith(';')
+      ? line.replace(RE_ASM_OR_QUOTED, (all, head, template, constraints = '') => (
+        head === undefined ? all : `${head}"${memoryOperandUses(head, template, constraints)}"`))
+      : line);
+  }
+  return out.join('\n');
+}
+
+/** A module with no use-list order at all, for a clang that refuses even the named ones. */
+export function withoutUseLists(text) {
+  return text.split('\n').filter((line) => !RE_USE_LIST.test(line)).join('\n');
 }
 
 /**
  * Everything an IR module says about its own symbols.
  *
+ * `defines` and `globals` hold only what the module defines for the object.
+ * A name that is merely declared -- `declare`, `external`, `extern_weak`,
+ * `available_externally` -- is in `declarations`, because a declaration is not
+ * evidence that anything of that name was produced.
+ *
  * @param {string} text  the contents of a .ll file
  */
 export function readIrModule(text) {
-  const defines = new Set(collect(RE_DEFINE, text));
-  const declarations = new Set(collect(RE_DECLARE, text));
-  const globalsAll = collect(RE_GLOBAL, text);
-  const aliases = new Set(collect(RE_ALIAS, text));
-  const globals = new Set(globalsAll.filter((g) => !aliases.has(g)));
-
+  const defines = new Set();
+  const declarations = new Set();
+  const globals = new Set();
+  const aliases = new Set();
   // Call sites, counted rather than named-and-deduplicated: two calls to the
   // same callee are two call sites, and the count is what the oracle is defined
   // over.
-  const callSiteList = collect(RE_CALL, text);
   const callSites = new Map();
-  for (const callee of callSiteList) {
-    callSites.set(callee, (callSites.get(callee) ?? 0) + 1);
+
+  for (const line of withoutAssembly(text).split('\n')) {
+    let m;
+    if (line.startsWith('define')) {
+      m = RE_DEFINE.exec(line);
+      if (m) (m[1] ? declarations : defines).add(unquote(m[2]));
+      // No `continue`: a one-line body in a hand-written module can hold a call.
+    } else if (line.startsWith('declare')) {
+      m = RE_DECLARE.exec(line);
+      if (m) declarations.add(unquote(m[1]));
+      continue;
+    } else if (line.startsWith('@')) {
+      m = RE_GLOBAL.exec(line);
+      // `@llvm.global_ctors`, `@llvm.used`: instructions to the back end, which
+      // emits no symbol for them.
+      if (m && !unquote(m[1]).startsWith('llvm.')) {
+        const into = m[2] ? declarations : (/alias|ifunc/.test(m[3]) ? aliases : globals);
+        into.add(unquote(m[1]));
+      }
+      continue;
+    }
+    m = RE_CALL.exec(line);
+    if (m) callSites.set(unquote(m[1]), (callSites.get(unquote(m[1])) ?? 0) + 1);
   }
 
   // An external call is a call site whose callee has no body in this module.
@@ -72,26 +161,18 @@ export function readIrModule(text) {
     if (!defines.has(callee)) externalCalls.set(callee, n);
   }
 
-  return {
-    defines, declarations, globals, aliases, callSites, externalCalls,
-    /** Every name the front end put in this module -- the measured baseline. */
-    all: new Set([...defines, ...declarations, ...globals, ...aliases]),
-  };
+  return { defines, declarations, globals, aliases, callSites, externalCalls };
 }
 
 /**
- * The context shape `classifyOrigin` wants, built from a front-end IR dump.
- *
- * `haveFrontEnd` is the flag that keeps an unavailable baseline from being read
- * as a clean one: with no dump, every element that the structural rules do not
- * explain comes back Unresolved, and the run exits 3.
+ * The two sets `classifyOrigin` wants from one IR dump: what the module defines,
+ * and what it only names.
  */
-export function frontEndSetFromIr(text) {
+export function irSymbolSets(text) {
   const m = readIrModule(text);
   return {
-    functions: new Set([...m.defines, ...m.declarations]),
-    globals: m.globals,
-    aliases: m.aliases,
+    defined: new Set([...m.defines, ...m.globals, ...m.aliases]),
+    declared: m.declarations,
   };
 }
 

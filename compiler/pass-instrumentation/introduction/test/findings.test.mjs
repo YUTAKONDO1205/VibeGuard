@@ -115,6 +115,13 @@ test('an approved call is not reported even when unexplained', () => {
   assert.equal(findingFor(el, { policy: p, path: 'x.c' }), null);
 });
 
+test('a call inside the object is reported and approved like one that leaves it', () => {
+  const el = unexplained({ kind: 'call', name: 'disable_guard', finding: 'VG-INTRO-002', detail: { callSites: 2 } });
+  assert.match(findingFor(el, { policy: POLICY, path: 'x.c' }).detail, /disable_guard \(call, 2 call site\(s\)/);
+  const p = { ...POLICY, externalCalls: { mode: 'baseline', approved: ['disable_guard'] } };
+  assert.equal(findingFor(el, { policy: p, path: 'x.c' }), null);
+});
+
 test('an approved executable section is not reported', () => {
   const p = { ...POLICY, sections: { approvedExecutable: ['.text.trampolines'] } };
   const el = unexplained({ kind: 'section', name: '.text.trampolines', finding: 'VG-INTRO-004' });

@@ -71,6 +71,16 @@ and sections — into six origins:
 | `generator-derived` | an Itanium ABI construct (vtable, VTT, typeinfo, thunk, guard, closure, static initialiser) whose source names are all in the preprocessed unit |
 | `source-derived` | a name fully attributable to the preprocessed translation unit |
 
+The last two rest on names. The name of something the ABI makes as data (a
+vtable, VTT, typeinfo, guard or reference temporary) explains nothing on a symbol
+that is a function or lies in an executable section; until 2026-12-24 it did.
+What stays open: code put into a unit under a name made of the unit's own
+identifiers (`_ZN5Shape4areaEv` where the source has both words), or under
+`__cxx_global_var_init`, is explained here. A linked file has nothing left to
+compare it with. `../pass-instrumentation/introduction/intro-scan.mjs` does: it
+compares an object with what the same compiler emits for the same source, and is
+the one to use where injected code is the question.
+
 Then one of three verdicts: `Explained`, `Unexplained`, `Unresolved`.
 
 ### The rule that matters
