@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "vibeguard.fallback-observer-bindings/1",
+  "functions": [
+    {
+      "unit": "key.c", "property": "survive.secure-wipe", "function": "handle_request", "control": "clear_for_caller",
+      "effectSymbols": ["llvm.memset"], "sites": [{ "line": 17, "text": "memset(key, 0, sizeof key)" }]
+    },
+    {
+      "unit": "keyring.c", "property": "survive.secure-wipe", "function": "handle_request", "control": "clear_for_caller",
+      "effectSymbols": ["llvm.memset"], "sites": [{ "line": 14, "text": "memset(keys, 0, sizeof keys)" }]
+    }
+  ]
+}
