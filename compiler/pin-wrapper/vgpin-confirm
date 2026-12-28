@@ -1,0 +1,1702 @@
+#!/usr/bin/env python3
+"""vgpin-confirm -- decide, in the object file, whether each wipe the repair
+plugin repaired in one compile is there.
+
+    VGPIN_PINS=pins.json vgpin-confirm -- clang-18 -O2 -c t.c -o t.o
+
+vgpin-cc runs it after its own check when VG_PIN_CONFIRM=1. It works on any
+source: nothing about the wipe is looked for in the text.
+
+The plugin's record lists every repair it made. For each one this program
+compiles the unit again with the knockout build of the same plugin, which makes
+the same repairs and then takes that one wipe's write out of the program, and
+compares the two objects. One more compile puts a mark behind the write of every
+repair, and the marks say in which functions of the object each has to be: a wipe
+in a helper is one repair and may be in many. CONFIRMED means that in each of them
+the repaired object writes more zeros than the one without the wipe, by at least
+the wipe's length where that is a constant. An object that is the same without the
+wipe does not contain it.
+
+Exit 0: every repair the record lists is confirmed or has nothing to confirm (its
+length is 0, its fill is not a constant, or no function of the object has it). Exit
+3: at least one is not, or nothing could be decided. Exit 4: configuration; the
+compiler was not run. README.md beside this file has what "confirmed" does not cover.
+
+Python 3 standard library only. It runs the compiler and objdump and reads local
+files, nothing else. Everything it writes goes to a temporary directory, and to
+the file named by --report.
+"""
+
+import argparse
+import collections
+import concurrent.futures
+import copy
+import hashlib
+import heapq
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+TAG = 'vgpin-confirm'
+REPORT_SCHEMA = 'vgpin-confirm-v1'
+KNOCKOUT_SCHEMA = 'wipe-knockout-v1'
+
+EXIT_UNDECIDED = 3
+EXIT_CONFIG = 4
+
+
+def load_wrapper():
+    """vgpin-cc beside this file: the command line, the pins and the record are
+    read by one implementation."""
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'vgpin-cc')
+    loader = importlib.machinery.SourceFileLoader('vgpin_cc', path)
+    spec = importlib.util.spec_from_loader('vgpin_cc', loader)
+    module = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = keep
+    return module
+
+
+cc = load_wrapper()
+
+
+class Undecided(Exception):
+    """Nothing about the wipes can be said. Never the same as "confirmed"."""
+
+
+# What reading an object or a record of a shape this does not know raises.
+UNREADABLE = (struct.error, LookupError, ValueError, TypeError, AttributeError)
+
+
+def say(msg):
+    sys.stderr.write(f'{TAG}: {msg}\n')
+    sys.stderr.flush()
+
+
+# --- the object file ------------------------------------------------------------
+
+SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR = 1, 2, 4
+SHT_SYMTAB, SHT_RELA, SHT_NOBITS = 2, 4, 8
+STT_OBJECT, STT_FUNC, STT_SECTION = 1, 2, 3
+# Relocations whose value is an address, not a distance from the instruction.
+ABSOLUTE = {1: 8, 10: 4, 11: 4}  # R_X86_64_64, _32, _32S -> field size
+
+
+# Where one write of a repair is: its offset in the function, how many bytes it
+# clears (None: known at run time only), and whether it is a loop, which clears
+# that many at most.
+Mark = collections.namedtuple('Mark', 'at length loop')
+
+
+class Object:
+    """The parts of an x86-64 relocatable ELF file the comparison needs."""
+
+    def __init__(self, path):
+        try:
+            with open(path, 'rb') as f:
+                d = f.read()
+        except OSError as e:
+            raise Undecided(f'the object cannot be read ({e.__class__.__name__})') from None
+        self.sha256 = hashlib.sha256(d).hexdigest()
+        if d[:4] in (b'BC\xc0\xde', b'\xde\xc0\x17\x0b'):
+            raise Undecided('the output is LLVM bitcode (-flto or -emit-llvm): the machine code is made at '
+                            'link time, which this does not read')
+        if d[:4] != b'\x7fELF' or len(d) < 64:
+            raise Undecided('the output is not an ELF object')
+        if d[4] != 2 or d[5] != 1 or struct.unpack_from('<H', d, 18)[0] != 62:
+            raise Undecided('the object is not 64-bit x86-64, the only code this reads')
+        if struct.unpack_from('<H', d, 16)[0] != 1:
+            raise Undecided('the output is a linked program, not an object file: compile with -c')
+        shoff, = struct.unpack_from('<Q', d, 40)
+        shentsize, shnum, shstrndx = struct.unpack_from('<HHH', d, 58)
+        first = struct.unpack_from('<IIQQQQIIQQ', d, shoff)
+        shnum = shnum or first[5]             # more than 0xff00 sections
+        shstrndx = first[6] if shstrndx == 0xffff else shstrndx
+        heads = [struct.unpack_from('<IIQQQQIIQQ', d, shoff + i * shentsize) for i in range(shnum)]
+
+        def text(off):
+            return d[off:d.index(b'\0', off)].decode('utf-8', 'replace')
+
+        def content(h):
+            return b'\0' * h[5] if h[1] == SHT_NOBITS else d[h[4]:h[4] + h[5]]
+
+        names = [text(heads[shstrndx][4] + h[0]) for h in heads]
+        if any(n.startswith(('.gnu.lto_', '.llvm.lto')) for n in names):
+            raise Undecided('the object carries LTO bytecode: a link with -flto makes its machine code again, '
+                            'and this does not read a link')
+        symbols, extended = [], {}
+        for i, h in enumerate(heads):
+            if h[1] == 18:                    # SHT_SYMTAB_SHNDX
+                extended = dict(enumerate(struct.unpack_from(f'<{h[5] // 4}I', d, h[4])))
+        for i, h in enumerate(heads):
+            if h[1] != SHT_SYMTAB:
+                continue
+            strings = heads[h[6]][4]
+            for k in range(h[5] // 24):
+                name, info, _other, shndx, value, size = struct.unpack_from('<IBBHQQ', d, h[4] + k * 24)
+                shndx = extended.get(k, 0) if shndx == 0xffff else shndx
+                kind = info & 15
+                label = names[shndx] if kind == STT_SECTION and shndx < shnum else text(strings + name)
+                symbols.append((label, kind, shndx, value, size))
+        relocs = {}
+        for h in heads:
+            if h[1] != SHT_RELA:
+                continue
+            into = relocs.setdefault(h[7], {})
+            for k in range(h[5] // 24):
+                off, info, addend = struct.unpack_from('<QQq', d, h[4] + k * 24)
+                into[off] = (info & 0xffffffff, symbols[info >> 32], addend)
+
+        # What the knockout build writes for WPIN_KNOCKOUT=where, in a section of its
+        # own: the address behind a write, the number of the repair, and a length as
+        # text. The address is a relocation.
+        self.marks = []                       # (section number, address, number, text)
+        for i, h in enumerate(heads):
+            if names[i] != '.wpin.where' or h[1] == SHT_RELA:
+                continue
+            data, at = content(h), 0
+            while at < len(data):
+                _type, symbol, addend = relocs[i][at]
+                end = data.index(b'\0', at + 12)
+                self.marks.append((symbol[2], symbol[3] + addend, struct.unpack_from('<I', data, at + 8)[0],
+                                   data[at + 12:end].decode('ascii')))
+                at = end + 1
+        self.functions = []                   # (name, bytes, {offset: relocation}, section number, start)
+        self.exec_sections = []               # (number, name, size), in the order objdump prints them
+        for i, h in enumerate(heads):
+            if not h[2] & SHF_EXECINSTR or h[1] == SHT_NOBITS or not h[5]:
+                continue
+            code, here = content(h), relocs.get(i, {})
+            self.exec_sections.append((i, names[i], h[5]))
+            starts = {}
+            for label, kind, shndx, value, _size in symbols:
+                if shndx == i and value < h[5] and kind != STT_SECTION and (kind == STT_FUNC or value not in starts):
+                    starts[value] = label
+            starts.setdefault(0, names[i])
+            order = sorted(starts)
+            for a, b in zip(order, order[1:] + [h[5]]):
+                self.functions.append((starts[a], code[a:b], {o - a: r for o, r in here.items() if a <= o < b}, i, a))
+        self.starts = {(section, start): name for name, _c, _r, section, start in self.functions}
+        # What a load from read-only memory gives: only bytes that are zero and
+        # that no relocation fills in later.
+        self.zeros = {}
+        self.objects = {}
+        for i, h in enumerate(heads):
+            if h[2] & SHF_ALLOC and not h[2] & (SHF_WRITE | SHF_EXECINSTR):
+                data = bytearray(content(h))
+                for off in relocs.get(i, {}):
+                    data[off:off + 8] = b'\1' * len(data[off:off + 8])
+                self.zeros[i] = bytes(data)
+        for _label, kind, shndx, value, size in symbols:
+            if kind == STT_OBJECT and shndx in self.zeros:
+                self.objects.setdefault(shndx, []).append((value, size))
+
+    def is_zero(self, section, offset, size):
+        data = self.zeros.get(section)
+        return data is not None and 0 <= offset and offset + size <= len(data) and not any(data[offset:offset + size])
+
+    def zeros_after(self, section, offset):
+        """Whether the read-only variable around an address is zero to its end."""
+        return any(value <= offset < value + size and self.is_zero(section, value, size)
+                   for value, size in self.objects.get(section, ()))
+
+    def places(self):
+        """{number of the repair: {function: [Mark]}}: where the marks ended up."""
+        out = {}
+        for section, address, number, text in self.marks:
+            name, start = next(((name, start) for name, code, _r, s, start in self.functions
+                                if s == section and start <= address < start + len(code)), (None, 0))
+            m = re.match(r'^(loop:)?\$?(\d+)?', text)
+            if name is None:
+                raise Undecided('a mark lies in no function')
+            out.setdefault(number, {}).setdefault(name, []).append(
+                Mark(address - start, int(m.group(2)) if m.group(2) else None, bool(m.group(1))))
+        return out
+
+    def bodies(self):
+        """{what a function's code is, but for where it was put: [its index]}."""
+        out = {}
+        for k, (_name, code, relocs, _section, _start) in enumerate(self.functions):
+            key = (code, tuple(sorted((o, t, s[0], s[3], a) for o, (t, s, a) in relocs.items())))
+            out.setdefault(key, []).append(k)
+        return out
+
+    def code(self):
+        """The functions in order, to compare two compiles of one thing. Without the
+        sizes of the symbols: with --coverage one is the path of the output file."""
+        return [(name, code, {o: (t, s[:4], a) for o, (t, s, a) in relocs.items()})
+                for name, code, relocs, _section, _start in self.functions]
+
+
+# --- reading machine code ---------------------------------------------------------
+#
+# What is counted is an instruction that puts zeros into memory: a store of an
+# immediate 0 or of a register that holds 0, `rep stos` with 0, `and $0`, a call of
+# memset or bzero with a zero fill, one of calloc (gcc makes it of a malloc and the
+# memset after it), and a copy from read-only memory that is all zero. Whether a register holds 0 is followed through the function's blocks.
+# Every other instruction that names a register as its last operand is taken to
+# have overwritten it.
+
+REGISTERS = {}
+for _n, _family in enumerate(('a', 'b', 'c', 'd')):
+    REGISTERS.update({f'r{_family}x': (_family, 8), f'e{_family}x': (_family, 4), f'{_family}x': (_family, 2),
+                      f'{_family}l': (_family, 1), f'{_family}h': (_family, 0)})
+for _family in ('si', 'di', 'bp', 'sp'):
+    REGISTERS.update({f'r{_family}': (_family, 8), f'e{_family}': (_family, 4), _family: (_family, 2),
+                      f'{_family}l': (_family, 1)})
+for _n in range(8, 32):
+    REGISTERS.update({f'r{_n}': (f'r{_n}', 8), f'r{_n}d': (f'r{_n}', 4), f'r{_n}w': (f'r{_n}', 2),
+                      f'r{_n}b': (f'r{_n}', 1)})
+for _n in range(32):
+    REGISTERS.update({f'xmm{_n}': (f'v{_n}', 16), f'ymm{_n}': (f'v{_n}', 32), f'zmm{_n}': (f'v{_n}', 64)})
+CALL_KEEPS = ('b', 'bp', 'sp', 'r12', 'r13', 'r14', 'r15')
+# Those a call may change by the calling convention, and which no instruction of a
+# function changes without naming them (`vzeroupper` and its kind aside).
+CALL_MAY_CHANGE = tuple(f'v{n}' for n in range(32)) + ('r8', 'r9', 'r10')
+SUFFIX = {'b': 1, 'w': 2, 'l': 4, 'q': 8}
+
+LINE = re.compile(r'^\s*([0-9a-f]+):\s+(\S.*)$')
+TARGET = re.compile(r'^([0-9a-f]+) <([^>]*)>$')
+VECTOR_MOVE = re.compile(r'^v?(?:mov(?:ap|up|nt)[sd]|movdq[au](?:8|16|32|64)?|movntdq|mov[sld]?q|movd|movs[sd]|mov[lh]p[sd])$')
+VECTOR_ZERO = re.compile(r'^v?p?xor(?:p[sd]|[dq])?$')
+FILLS = {'memset': (1, 2), '__memset_chk': (1, 2), 'bzero': (None, 1)}          # (fill, length) argument
+COPIES = {n: (1, 2) for b in ('memcpy', 'memmove', 'mempcpy') for n in (b, f'__{b}_chk')}
+COPIES['bcopy'] = (0, 2)                                                       # (source, length) argument
+WRITERS = frozenset({*FILLS, *COPIES, 'calloc'})
+ARGUMENTS = ('di', 'si', 'd', 'c')
+# Functions that do not come back. The object does not say so; one that is missing
+# here gives its caller a way on that is not there, in both objects alike.
+NO_RETURN = frozenset({'abort', 'exit', '_exit', '_Exit', 'quick_exit', 'longjmp', 'siglongjmp', '__longjmp_chk',
+                       '__stack_chk_fail', '__chk_fail', '__fortify_fail', '__assert_fail', '__assert_perror_fail',
+                       'pthread_exit', '_Unwind_Resume', '__cxa_throw', '__cxa_rethrow', '__cxa_throw_bad_array_new_length',
+                       '_ZSt9terminatev', '__clang_call_terminate'})
+NEVER = float('inf')
+MANY = 1 << 40            # more bytes than any wipe has, and less than NEVER
+
+
+# What one zero write counts for: its bytes, or one when how many it writes is not
+# known. In a loop a write is repeated, and what is known of it is one round.
+def sized(size, _in_loop):
+    return size or 0
+
+
+def unsized(size, in_loop):
+    return size is None or in_loop
+
+
+def at_most(size, in_loop):
+    return MANY if size is None or in_loop else size
+
+
+def split_operands(text):
+    out, depth, cur = [], 0, ''
+    for ch in text:
+        if ch == ',' and depth == 0:
+            out.append(cur.strip())
+            cur = ''
+            continue
+        depth += {'(': 1, ')': -1}.get(ch, 0)
+        cur += ch
+    return out + [cur.strip()] if cur.strip() else out
+
+
+class Instruction:
+    __slots__ = ('at', 'next', 'prefix', 'op', 'args', 'target', 'reloc', 'reloc_at')
+
+    def __init__(self, at, text):
+        self.at, self.next, self.reloc, self.reloc_at = at, None, None, None
+        text = re.sub(r'\s+#.*$', '', text)
+        self.prefix = ''
+        while True:
+            head, _, rest = text.partition(' ')
+            if head in ('rep', 'repz', 'repnz', 'lock', 'bnd', 'notrack', 'data16', 'cs', 'ds', 'es', 'fs', 'gs',
+                        '{evex}', '{vex}') or head.startswith('rex'):
+                self.prefix += head + ' '
+                text = rest.strip()
+                continue
+            break
+        self.op, rest = head, rest.strip()
+        m = TARGET.match(rest)
+        self.target = (int(m.group(1), 16), m.group(2)) if m else None
+        self.args = [] if m else split_operands(rest)
+
+
+def called_place(x, section, start):
+    """(section number, address) of a call or jump the assembler has bound to a
+    place in this object, or None."""
+    if x.reloc:
+        kind, (_label, symbol_kind, shndx, value, _size), addend = x.reloc
+        return (shndx, value + addend + x.next - x.reloc_at) if symbol_kind == STT_SECTION and kind in (2, 4) else None
+    return (section, x.target[0]) if x.target else None
+
+
+class Code:
+    """The zero writes of one function. `kept` tells which registers a function of
+    this object leaves alone: gcc keeps a zero in %xmm0 across a call of one.
+    `tested`: whether a register that a jump has found to be 0 is one."""
+
+    def __init__(self, obj, function, lines, kept=lambda place: (), read=True, tested=True):
+        self.obj, self.kept, self.tested = obj, kept, tested
+        self.name, code, relocs, self.section, self.start = function
+        self.ins = [Instruction(at - self.start, text) for at, text in lines]
+        for i, x in enumerate(self.ins):
+            x.next = self.ins[i + 1].at if i + 1 < len(self.ins) else len(code)
+        at = {x.at: x for x in self.ins}
+        keys = sorted(at)
+        k = 0
+        for off in sorted(relocs):
+            while k + 1 < len(keys) and keys[k + 1] <= off:
+                k += 1
+            if keys:
+                at[keys[k]].reloc, at[keys[k]].reloc_at = relocs[off], off
+        if read:
+            self.read()
+
+    # The value of a register: ('k', value, low bytes known), ('ro', section,
+    # offset) or ('in', name, lo, hi) in a general one, ('z', low bytes that are
+    # zero) in a vector one. ('in', name, lo, hi) is what a register held at an
+    # earlier instruction plus lo to hi, and with None a number from lo to hi. It is
+    # there for `rep stos`: gcc clears a block whose alignment it does not know with
+    # one store at either end and a count that is the block's length less what
+    # aligning took off.
+
+    @staticmethod
+    def register(arg):
+        return REGISTERS.get(arg[1:]) if arg.startswith('%') else None
+
+    def constant(self, state, arg, width):
+        """The number an operand gives an instruction of `width` bytes, or None."""
+        if arg.startswith('$'):
+            return int(arg[1:], 0) & ((1 << 8 * width) - 1)
+        reg = self.register(arg)
+        value = state.get(reg[0]) if reg and reg[1] else None
+        if value and value[0] == 'k' and value[2] >= width:
+            return value[1] & ((1 << 8 * width) - 1)
+        return None
+
+    def between(self, state, x, arg, width):
+        """(name, lo, hi) of an operand of a 4 or 8 byte instruction, or None."""
+        value = self.constant(state, arg, width)
+        if value is not None:
+            value -= (value >> (8 * width - 1)) << (8 * width)  # as a signed number
+            return None, value, value
+        reg = self.register(arg)
+        if not reg or width < 4:
+            return None
+        if state.get(reg[0], ('in',))[0] != 'in':
+            return None
+        if reg[0] not in state:
+            if width != 8:
+                return None
+            name = (reg[0], x.at)
+            for family in [f for f, v in state.items() if v[0] == 'in' and v[1] == name]:
+                del state[family]             # from the last time round a loop
+            state[reg[0]] = ('in', name, 0, 0)
+        return state[reg[0]][1:]
+
+    def combine(self, state, x, op, width):
+        """The value the two-operand `op` leaves in its last operand, or None."""
+        a, b = (self.between(state, x, arg, width) for arg in (x.args if len(x.args) == 2 else ['$0x1'] + x.args))
+        if a is None or b is None:
+            return None
+        (name, lo, hi), number = b, a[0] is None and a[1] == a[2]
+        if op == 'add' and a[0] is None:
+            lo, hi = lo + a[1], hi + a[2]
+        elif op == 'add' and name is None:
+            name, lo, hi = a[0], lo + a[1], hi + a[2]
+        elif op == 'sub' and a[0] in (None, name):
+            name, lo, hi = None if a[0] else name, lo - a[2], hi - a[1]
+        elif op == 'and' and number and a[1] < 0 and -a[1] & (-a[1] - 1) == 0:
+            lo += a[1] + 1                    # rounds down to a multiple of a power of two
+        elif op == 'shr' and number and name is None and lo >= 0:
+            lo, hi = lo >> a[1], hi >> a[1]
+        else:
+            return None
+        if width == 4 and (name is not None or lo < 0 or hi >= 1 << 32):
+            return None
+        return ('k', lo & (1 << 64) - 1, 8) if name is None and lo == hi else ('in', name, lo, hi)
+
+    def address(self, x, kinds=(2, 4, *ABSOLUTE)):
+        """The place in read-only memory the instruction's relocation points to, for
+        an operand relative to the next instruction or an absolute one."""
+        if not x.reloc or x.reloc[0] not in kinds:
+            return None
+        kind, (_label, _k, shndx, value, _size), addend = x.reloc
+        where = value + addend + (0 if kind in ABSOLUTE else x.next - x.reloc_at)
+        return (shndx, where) if shndx in self.obj.zeros else None
+
+    def loads_zero(self, state, x, arg, width):
+        """Whether the memory operand `arg` is `width` bytes of zeros in read-only
+        memory. One with an index in it is not known."""
+        through = re.match(r'^(-?0x[0-9a-f]+)?\((%r\w+)\)$', arg)
+        if through and through.group(2) != '%rip':
+            base = state.get(self.register(through.group(2))[0])
+            where = (base[1], base[2] + int(through.group(1) or '0', 16)) if base and base[0] == 'ro' and not x.reloc else None
+        else:
+            where = self.address(x) if arg.endswith('(%rip)') or '%' not in arg else None
+        return bool(where and width and self.obj.is_zero(*where, width))
+
+    def immediate_is_address(self, x):
+        return x.reloc is not None and x.reloc[0] in ABSOLUTE and x.reloc_at + ABSOLUTE[x.reloc[0]] == x.next
+
+    def called(self, x):
+        """The name a call or a jump goes to, when it is one of a function."""
+        if x.reloc and x.reloc[1][0]:
+            return x.reloc[1][0]
+        if x.target and '+' not in x.target[1]:
+            return x.target[1]
+        return None
+
+    def calls(self):
+        """{function of this object: [the instructions that call it or jump to it]}. By
+        its place and not by the symbol: a C++ destructor has two names."""
+        out = {}
+        for i, x in enumerate(self.ins):
+            if not x.op.startswith(('call', 'jmp')) or self.inside(x):
+                continue
+            place = called_place(x, self.section, self.start) or (x.reloc[1][2:4] if x.reloc else None)
+            name = self.obj.starts.get(place)
+            if name is not None and name != self.name:
+                out.setdefault(name, []).append(i)
+        return out
+
+    def step(self, x, state):
+        """Applies one instruction to `state`. Returns what it writes to memory,
+        as [(bytes or None, whether it is zeros)]."""
+        op, args = x.op, x.args
+        writes = []
+
+        def forget(*families):
+            for f in families:
+                state.pop(f, None)
+
+        def put(arg, value):
+            reg = self.register(arg)
+            if not reg:
+                return
+            family, width = reg
+            old = state.get(family)
+            if value is None or width == 0:
+                state.pop(family, None)
+            elif width >= 4:                     # a 32-bit write clears the upper half
+                state[family] = value if value[0] != 'k' else ('k', value[1], 8)
+            elif old and old[0] == 'k' and old[2] >= width:
+                mask = (1 << 8 * width) - 1
+                state[family] = ('k', (old[1] & ~mask) | (value[1] & mask), old[2])
+            elif value[0] == 'k':
+                state[family] = ('k', value[1], width)
+            else:
+                state.pop(family, None)
+
+        # gcc -Oz loads a small number with a push and a pop. In between it is on top
+        # of the stack, until an instruction moves or names the stack pointer.
+        if op.startswith(('push', 'pop', 'leave', 'enter')) or any('%rsp' in a or '%esp' in a for a in args):
+            top = state.pop('pushed', None)
+            if op == 'pop' and args and self.register(args[0]):
+                put(args[0], top)
+                return writes
+            if op == 'push' and args and args[0].startswith('$') and not x.reloc:
+                state['pushed'] = ('k', int(args[0][1:], 0) & (1 << 64) - 1, 8)
+                return writes
+
+        if op.startswith('call') or (op.startswith('jmp') and not self.inside(x)):
+            name = self.called(x)
+            given = [state.get(f) for f in ARGUMENTS]
+
+            def number(k, width):
+                v = given[k]
+                return v[1] & ((1 << 8 * width) - 1) if v and v[0] == 'k' and v[2] >= width else None
+
+            if name in FILLS:
+                fill, length = FILLS[name]
+                writes.append((number(length, 8), fill is None or number(fill, 1) == 0))
+            elif name == 'calloc':
+                count, size = number(0, 8), number(1, 8)
+                writes.append((None if count is None or size is None else count * size, True))
+            elif name in COPIES:
+                source, length = COPIES[name]
+                n, src = number(length, 8), given[source]
+                zero = bool(src) and src[0] == 'ro' and (
+                    self.obj.is_zero(src[1], src[2], n) if n else self.obj.zeros_after(src[1], src[2]))
+                writes.append((n, zero))
+            keeps = CALL_KEEPS + tuple(self.kept(called_place(x, self.section, self.start)))
+            for family in [f for f in state if f not in keeps]:
+                del state[family]
+            return writes
+
+        if op.startswith(('stos', 'movs')) and args and args[-1].startswith('%es:'):
+            stos = op.startswith('stos')
+            width = self.register(args[0])[1] if stos and self.register(args[0]) else SUFFIX.get(op[4:5], 0)
+            if stos:
+                zero = self.constant(state, args[0], width) == 0
+            else:
+                src = state.get('si')
+                zero = bool(src) and src[0] == 'ro'
+            count = 1
+            if 'rep' in x.prefix:
+                count = self.constant(state, '%rcx', 8)
+                known = state.get('c')
+                if known and known[0] == 'in' and known[1] is None and known[2] > 0:
+                    count = known[2]          # at least that many
+            size = count * width if count is not None and width else None
+            if not stos and zero:
+                zero = self.obj.is_zero(src[1], src[2], size) if size else self.obj.zeros_after(src[1], src[2])
+            if size != 0:
+                writes.append((size, zero))
+            forget('di', 'si') if not stos else forget('di')
+            if 'rep' in x.prefix:
+                state['c'] = ('k', 0, 8)
+            return writes
+
+        last = args[-1] if args else ''
+        memory = '(' in last or (last and not last.startswith(('%', '$', '{')))
+        masked = '{' in last
+        if masked:
+            last = last[:last.index('{')]
+
+        if VECTOR_ZERO.match(op) and len(args) >= 2 and not masked and args[0] == args[1] and self.register(last):
+            family, width = self.register(last)
+            if family.startswith('v'):
+                state[family] = ('z', 64 if op.startswith('v') else 16)
+            else:
+                put(last, ('k', 0, width))
+            return writes
+        if re.match(r'^(?:xor|sub)[bwlq]?$', op) and len(args) == 2 and args[0] == args[1] and self.register(last):
+            put(last, ('k', 0, 8))
+            return writes
+
+        if VECTOR_MOVE.match(op) and any(a.startswith(('%xmm', '%ymm', '%zmm')) for a in args) and len(args) == 2:
+            source = self.register(args[0])
+            scalar = {'q': 8, 'd': 4}.get(op.lstrip('v')[3:], None)
+            if op.lstrip('v') in ('movss',):
+                scalar = 4
+            elif op.lstrip('v') in ('movsd', 'movlps', 'movlpd', 'movhps', 'movhpd'):
+                scalar = 8
+            if memory:
+                width = scalar or (source[1] if source else None)
+                value = state.get(source[0]) if source else None
+                needs = 16 if op.lstrip('v').startswith('movh') else width
+                zero = bool(value) and (value[0] == 'z' and value[1] >= (needs or 64)
+                                        or value[0] == 'k' and self.constant(state, args[0], width) == 0)
+                writes.append((None if masked else width, zero))
+                return writes
+            family, width = self.register(last) or (None, 0)
+            if source and source[0].startswith('v') and not scalar and not masked:
+                value = state.get(source[0])
+                new = ('z', min(value[1], width)) if value else None
+            elif source and not source[0].startswith('v'):
+                new = ('z', 16) if self.constant(state, args[0], scalar or 8) == 0 else None
+            elif not source and not scalar and not masked:
+                new = ('z', width) if self.loads_zero(state, x, args[0], width) else None
+            else:
+                new = None
+            if family and family.startswith('v'):
+                state.pop(family, None)
+                if new:
+                    state[family] = new
+            elif family:
+                value = state.get(source[0]) if source else None
+                put(last, ('k', 0, 8) if value and value[0] == 'z' and value[1] >= width else None)
+            return writes
+
+        arithmetic = re.match(r'^(add|sub|shr|and)([lq]?)$', op)
+        if arithmetic and self.register(last) and args[0] != '$0x0':
+            width = self.register(last)[1]
+            put(last, self.combine(state, x, arithmetic.group(1), width) if width >= 4 else None)
+            return writes
+
+        plain = re.match(r'^(mov(?:abs|nti)?|and)([bwlq]?)$', op)
+        if plain and len(args) == 2:
+            reg = self.register(last) or self.register(args[0])
+            width = SUFFIX.get(plain.group(2)) or (reg[1] if reg else 0)
+            value = self.constant(state, args[0], width) if width else None
+            if args[0].startswith('$') and self.immediate_is_address(x):
+                value = None
+            if plain.group(1) == 'and':
+                if memory and value == 0:
+                    writes.append((width, True))
+                elif not memory:
+                    put(last, ('k', 0, 8) if value == 0 else None)
+                return writes
+            if memory:
+                writes.append((width or None, value == 0))
+                return writes
+            source = self.register(args[0])
+            if value is not None:
+                put(last, ('k', value, width))
+            elif args[0].startswith('$'):
+                where = self.address(x)
+                put(last, ('ro',) + where if where else None)
+            elif source:
+                kept = state.get(source[0])
+                if width == 8 and not kept:
+                    kept = self.between(state, x, args[0], 8)
+                    kept = kept and ('in',) + kept
+                put(last, kept if kept and kept[0] in ('ro', 'in') and width == 8 else None)
+            else:
+                where = self.address(x, (9, 41, 42))      # a pointer out of the GOT
+                put(last, ('k', 0, 8) if self.loads_zero(state, x, args[0], width) else ('ro',) + where if where else None)
+            return writes
+
+        if op.startswith('lea') and len(args) == 2:
+            where = self.address(x) if '%rip' in args[0] else None
+            plus = re.match(r'^(-?)(0x[0-9a-f]+)?\((%r\w+)\)$', args[0])
+            if plus and plus.group(3) != '%rip' and not x.reloc:
+                base = self.between(state, x, plus.group(3), 8)
+                add = int(plus.group(1) + (plus.group(2) or '0'), 16)
+                put(last, ('in', base[0], base[1] + add, base[2] + add) if base and base[0] and
+                    self.register(last)[1] == 8 else None)
+                return writes
+            put(last, ('ro',) + where if where else None)
+            return writes
+        if re.match(r'^movz[bw][wlq]$', op) and len(args) == 2:
+            width = SUFFIX[op[4]]
+            value = 0 if self.loads_zero(state, x, args[0], width) else self.constant(state, args[0], width)
+            put(last, ('k', value, 8) if value is not None else None)
+            return writes
+
+        if op == 'xchg' and len(args) == 2 and all(self.register(a) and self.register(a)[1] >= 4 for a in args):
+            values = [self.constant(state, a, self.register(a)[1]) for a in args]
+            for arg, value in zip(args, reversed(values)):    # gcc -Oz moves a zero this way
+                put(arg, None if value is None else ('k', value, 8))
+            return writes
+
+        # Everything else.
+        if op.startswith(('cmp', 'test', 'push', 'ucomi', 'comi', 'vucomi', 'vcomi', 'j', 'ret', 'nop', 'bt', 'ptest')) \
+                and not op.startswith(('cmpxchg', 'btc', 'btr', 'bts', 'cmpp', 'cmps')):
+            return writes
+        for arg in args[-2:] if op.startswith(('xchg', 'xadd', 'mulx')) else args[-1:]:
+            reg = self.register(arg.split('{')[0])
+            if reg:
+                forget(reg[0])
+        if op.startswith(('mul', 'div', 'idiv', 'cmpxchg', 'cpuid', 'rdtsc', 'xgetbv')) or \
+                (op.startswith('imul') and len(args) == 1):
+            forget('a', 'd')
+        if op.startswith(('cpuid', 'rdtsc')):
+            forget('b', 'c')
+        if op.startswith(('cltd', 'cqto', 'cwtd')):
+            forget('d')
+        elif op.startswith(('cltq', 'cwtl', 'cbtw', 'lods', 'lahf')):
+            forget('a')
+        if op.startswith('syscall'):
+            forget('a', 'c', 'r11')
+        if op.startswith('leave'):
+            forget('bp')
+        if op.startswith('vzeroall'):
+            state.update({f'v{n}': ('z', 64) for n in range(16)})
+        if x.prefix.startswith('rep') or op.startswith('loop'):
+            forget('c', 'si', 'di')
+        return writes
+
+    def inside(self, x):
+        """A jump to a place in this function, given as its offset."""
+        if x.target is None or x.reloc:
+            return None
+        at = x.target[0] - self.start
+        return at + 1 if 0 <= at < self.ins[-1].next else None  # never 0, so that it is true
+
+    def zero_after(self, b, after):
+        """(block, {register: bytes}): the way out of block `b` on which its jump has
+        found a register to be 0, with the copies made of it before the test, or None.
+        gcc -Os and -Oz then store one of them."""
+        jump, written, found, zero = self.ins[self.end[b] - 1], set(), None, {}
+        if jump.op not in ('je', 'jne') or len(set(after[b])) != 2:
+            return None
+        for x in reversed(self.ins[b:self.end[b] - 1]):
+            reg = self.register(x.args[-1]) if x.args else None
+            if not found and re.match(r'^(?:test|cmp)[bwlq]?$', x.op):
+                asks = x.args[0] == (x.args[-1] if x.op.startswith('test') else '$0x0')
+                if not (asks and reg and reg[1] and not x.reloc):
+                    break
+                found = reg
+                if reg[0] not in written:
+                    zero[reg[0]] = reg[1]
+                continue
+            if not re.match(r'^(?:v?mov(?!s[bwlq]$)|lea|nop)', x.op):
+                break                         # it may have set the flags, or the register
+            if found and reg and reg[0] == found[0]:
+                break                         # before this it was another number
+            if found and reg and reg[0] not in written and re.match(r'^mov[lq]?$', x.op):
+                source = self.register(x.args[0])
+                if source and source[0] == found[0] and source[1] == reg[1]:
+                    zero[reg[0]] = min(source[1], found[1])
+            if reg:
+                written.add(reg[0])
+        return (after[b][jump.op == 'jne'], zero) if zero else None
+
+    def read(self):
+        """bytes: zeros written by instructions whose size is known; unknown: the
+        number of the others; looped: the number of either in a loop; other: the
+        same two for writes that are not zeros."""
+        self.bytes = self.unknown = self.looped = self.other_bytes = self.other_unknown = 0
+        if not self.ins:
+            return
+        index = {x.at: i for i, x in enumerate(self.ins)}
+        leaders = {0}
+        for i, x in enumerate(self.ins):
+            if (x.op.startswith(('j', 'loop', 'ret', 'ud2', 'hlt')) or self.leaves(x)) and i + 1 < len(self.ins):
+                leaders.add(i + 1)
+            if x.op.startswith(('j', 'loop')) and self.inside(x) and self.inside(x) - 1 in index:
+                leaders.add(index[self.inside(x) - 1])
+        order = sorted(leaders)
+        end = dict(zip(order, order[1:] + [len(self.ins)]))
+        after = {}
+        for b in order:
+            x, to = self.ins[end[b] - 1], []
+            if x.op.startswith(('j', 'loop')) and self.inside(x) and self.inside(x) - 1 in index:
+                to.append(index[self.inside(x) - 1])
+            if not x.op.startswith(('jmp', 'ret', 'ud2', 'hlt')) and not self.leaves(x) and end[b] < len(self.ins):
+                to.append(end[b])
+            after[b] = to
+        # What fills the space before an aligned jump target: no way leads through it,
+        # so what is known at the target does not have to hold there.
+        led = {s for to in after.values() for s in to}
+        for b in order[1:]:
+            if b not in led and all(x.op.startswith('nop') or x.op == 'xchg' and x.args == ['%ax', '%ax']
+                                    for x in self.ins[b:end[b]]):
+                after[b] = []
+
+        self.end = end
+        tested = {b: self.zero_after(b, after) if self.tested else None for b in order}
+        entry = {}
+        for seed in order:                    # a block nothing seen leads to starts with nothing known
+            if seed in entry:
+                continue
+            entry[seed] = {}
+            work = [seed]
+            while work:
+                b = work.pop()
+                state = dict(entry[b])
+                for x in self.ins[b:end[b]]:
+                    self.step(x, state)
+                for s in after[b]:
+                    there = state
+                    if tested[b] and tested[b][0] == s:
+                        there = dict(state)
+                        for family, width in tested[b][1].items():
+                            old = state.get(family, ('',))
+                            if old[0] != 'k' or old[2] < width:
+                                there[family] = ('k', 0, width)
+                    new = dict(there) if s not in entry else {k: v for k, v in entry[s].items() if there.get(k) == v}
+                    if s not in entry or new != entry[s]:
+                        entry[s] = new
+                        work.append(s)
+        cyclic = self.cycles(order, after)
+        # A loop that does nothing but write has no call in it. In one around the
+        # whole body of a function a write says no more than anywhere else.
+        busy = {b for b in order if any(x.op.startswith('call') for x in self.ins[b:end[b]])}
+        tight = self.cycles([b for b in order if b not in busy],
+                            {b: [s for s in to if s not in busy] for b, to in after.items()})
+        self.after, self.zero_writes, self.sweeps = after, {}, set()
+        for b in order:
+            state = dict(entry[b])
+            for i, x in enumerate(self.ins[b:end[b]], b):
+                for size, zero in self.step(x, state):
+                    if zero:
+                        self.zero_writes.setdefault(i, []).append(size)
+                        self.bytes += size or 0
+                        self.unknown += size is None
+                        self.looped += b in cyclic
+                        if b in tight:
+                            self.sweeps.add(i)
+                    else:
+                        self.other_bytes += size or 0
+                        self.other_unknown += size is None
+
+    def leaves(self, x):
+        """A call that does not come back."""
+        return x.op.startswith('call') and self.called(x) in NO_RETURN
+
+    def points(self, weight, guess):
+        """For the function's entry and after each call in it, the least of `weight`
+        written on any way from there back to the caller: {name: [(least, call)]},
+        sorted, the entry under '' as call -1 and calls through a register under
+        '*'. `guess` is taken for the ways that go on where this does not look
+        (another part of the function, an address in a register)."""
+        def way_out(x):
+            if x.op.startswith('ret'):
+                return 0
+            if not x.op.startswith('j') or self.inside(x):
+                return NEVER
+            name = self.called(x)
+            if name is None or name.startswith('.') or '.cold' in name:
+                return guess
+            return NEVER if name in NO_RETURN else 0
+
+        of = {i: sum(weight(size, i in self.sweeps) for size in sizes) for i, sizes in self.zero_writes.items()}
+        out = {b: way_out(self.ins[self.end[b] - 1]) for b in self.end}
+        before = {}
+        for b, to in self.after.items():
+            for s in to:
+                before.setdefault(s, []).append(b)
+        whole = {b: sum(of.get(i, 0) for i in range(b, self.end[b])) for b in self.end}
+        best = {}
+        heap = [(out[b] + whole[b], b) for b in self.end if out[b] != NEVER]
+        heapq.heapify(heap)
+        while heap:                           # Dijkstra, from the ways out
+            n, b = heapq.heappop(heap)
+            if b in best:
+                continue
+            best[b] = n
+            for p in before.get(b, ()):
+                if p not in best:
+                    heapq.heappush(heap, (n + whole[p], p))
+        found = {'': [(best.get(0, NEVER), -1)]}
+        for b in self.end:
+            rest = min([out[b]] + [best.get(s, NEVER) for s in self.after[b]])
+            for i in range(self.end[b] - 1, b - 1, -1):
+                x = self.ins[i]
+                if x.op.startswith('call'):
+                    found.setdefault(self.called(x) or '*', []).append((rest, i))
+                rest += of.get(i, 0)
+        return {name: sorted(values) for name, values in found.items()}
+
+    def least(self, weight, guess):
+        return {name: [n for n, _ in values] for name, values in self.points(weight, guess).items()}
+
+    def behind(self, i):
+        """The instructions control can come to after `i`, or, for -1, from the entry."""
+        if i < 0:
+            return set(range(len(self.ins)))
+        b = max(s for s in self.end if s <= i)
+        out, work, seen = set(range(i + 1, self.end[b])), list(self.after[b]), set()
+        while work:
+            b = work.pop()
+            if b not in seen:
+                seen.add(b)
+                out.update(range(b, self.end[b]))
+                work += self.after[b]
+        return out
+
+    @staticmethod
+    def cycles(order, after):
+        """The blocks that lie on a cycle (Tarjan's components, without recursion)."""
+        number, low, on, stack, out, count = {}, {}, set(), [], set(), 0
+        for root in order:
+            if root in number:
+                continue
+            work = [(root, iter(after[root]))]
+            number[root] = low[root] = count
+            count += 1
+            stack.append(root)
+            on.add(root)
+            while work:
+                b, rest = work[-1]
+                for s in rest:
+                    if s not in number:
+                        number[s] = low[s] = count
+                        count += 1
+                        stack.append(s)
+                        on.add(s)
+                        work.append((s, iter(after[s])))
+                        break
+                    if s in on:
+                        low[b] = min(low[b], number[s])
+                else:
+                    work.pop()
+                    if work:
+                        low[work[-1][0]] = min(low[work[-1][0]], low[b])
+                    if low[b] == number[b]:
+                        part = []
+                        while not part or part[-1] != b:
+                            part.append(stack.pop())
+                            on.discard(part[-1])
+                        if len(part) > 1 or b in after[b]:
+                            out.update(part)
+        return out
+
+
+def part_of(function, text):
+    _name, code, _relocs, section, start = function
+    return [(at, t) for at, t in text[section] if start <= at < start + len(code)]
+
+
+class Kept:
+    """The registers of CALL_MAY_CHANGE that a call of a place in the object leaves
+    alone: those that no instruction it can reach there names."""
+
+    def __init__(self, obj, text):
+        self.obj, self.text, self.known, self.own = obj, text, {}, {}
+
+    def __call__(self, place):
+        if place not in self.known:
+            left, seen, work = set(CALL_MAY_CHANGE), set(), [place]
+            while work and left:
+                at = work.pop()
+                if at not in seen:
+                    seen.add(at)
+                    kept, calls = self.alone(at)
+                    left &= kept
+                    work += calls
+            self.known[place] = frozenset(left)
+        return self.known[place]
+
+    def alone(self, place):
+        """(what the function there does not name itself, the places it calls)"""
+        k = next((k for k, (_name, code, _relocs, section, start) in enumerate(self.obj.functions)
+                  if place and section == place[0] and start <= place[1] < start + len(code)), None)
+        if k is None:
+            return set(), []                  # not in this object: it may change them all
+        if k not in self.own:
+            f = self.obj.functions[k]
+            left, calls = set(CALL_MAY_CHANGE), []
+            for x in Code(self.obj, f, part_of(f, self.text), None, False).ins:
+                left -= {REGISTERS[r][0] for a in x.args for r in re.findall(r'%(\w+)', a) if r in REGISTERS}
+                if x.op.startswith(('call', 'jmp')) and not (x.target and not x.reloc and f[4] <= x.target[0] < f[4] + len(f[1])):
+                    calls.append(called_place(x, f[3], f[4]))
+                elif x.op.startswith(('vzero', 'syscall')):
+                    left = set()
+            self.own[k] = left, calls
+        return self.own[k]
+
+
+class Reader:
+    """Reads objects with one disassembler."""
+
+    FIELDS = ('bytes', 'unknown', 'looped', 'other_bytes', 'other_unknown')
+
+    def __init__(self, objdump):
+        self.objdump = objdump
+        # Of the unit with a mark behind every write, and of the repaired one:
+        # {function: [its code]} and {function: {function it calls: [where]}}.
+        self.marked, self.repaired = ({}, {}), ({}, {})
+        self.only = []                        # [(function, {its caller: [where]})]
+
+    def compare(self, path_marked, marked, path, repaired):
+        """Reads who calls whom, before every_place and call_gone are asked. The marks
+        can keep a function from being inlined. One that only the marked unit has
+        goes to `only`, and the calls it makes are then its callers' own."""
+        self.marked, self.repaired = self.code_of(path_marked, marked), self.code_of(path, repaired)
+        codes, calls = self.marked
+        left = set(codes) - set(self.repaired[0])
+        while True:
+            h = next((h for h in sorted(left) if not left & set(calls.get(h, ()))), None)
+            if h is None:
+                return
+            left.remove(h)
+            into = {g: to[h] for g, to in calls.items() if h in to}
+            if not into or any(len(codes[g]) != 1 for g in into):
+                continue                      # its marks stay, and are in no function of the object
+            self.only.append((h, into))
+            made = calls.pop(h, {})
+            for g, at in into.items():
+                del calls[g][h]
+                for k, n in made.items():
+                    calls[g].setdefault(k, []).extend(i for i in at for _ in n)
+
+    def code_of(self, path, obj):
+        codes, calls, text = {}, {}, self.lines(path, obj)
+        for f in obj.functions:
+            c = Code(obj, f, part_of(f, text))
+            codes.setdefault(f[0], []).append(c)
+            for name, at in c.calls().items():
+                calls.setdefault(f[0], {}).setdefault(name, []).extend(at)
+        return codes, calls
+
+    def lines(self, path, obj):
+        """{(section number, address): text} as objdump prints it."""
+        r = subprocess.run([self.objdump, '-d', '-w', '-z', '-M', 'att', '--no-show-raw-insn', path],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, LC_ALL='C'))
+        if r.returncode != 0:
+            raise Undecided(f'{self.objdump} failed on the object (exit {r.returncode})')
+        out, sections, here = {}, list(obj.exec_sections), None
+        for line in r.stdout.decode('utf-8', 'replace').splitlines():
+            if line.startswith('Disassembly of section '):
+                name = line[len('Disassembly of section '):].rstrip(':')
+                if not sections or sections[0][1] != name:
+                    raise Undecided(f'{self.objdump} printed section {name} where the object has another')
+                here = sections.pop(0)[0]
+                out[here] = []
+                continue
+            m = LINE.match(line)
+            if m and here is not None:
+                out[here].append((int(m.group(1), 16), m.group(2)))
+        if sections or any(not v for v in out.values()):
+            raise Undecided(f'{self.objdump} printed no code for a section that has some')
+        return out
+
+    def verdict(self, length, fill, path_a, a, path_b, b, places=None):
+        """(verdict, why, difference) for the wipe that object a has and b does not.
+        Two readings, and either may settle it. The first counts the zeros the code
+        makes. The second also counts a register an `if` has just found to be 0: gcc
+        -Os clears a buffer with one, but a compiler also puts one aside on the
+        stack, for reasons that have nothing to do with the wipe, and there it hides
+        as many zeros as it adds elsewhere.
+
+        `places` is where the marks say the wipe has to be. Then each of those
+        functions is asked for its own, and what the object gains or loses as a whole
+        no longer says anything."""
+        same = a.bodies() == b.bodies()
+        if same and places == {} and length != 0 and fill != 'variable':
+            return NOWHERE, ('the compiler has put it in no function of the object: nothing calls the function it is '
+                             'in, or no way leads to it'), self.difference(path_a, a, path_b, b, False)
+        for tested in (False, True):
+            d = self.difference(path_a, a, path_b, b, tested)
+            verdict, why = judge(length, fill, same, d)
+            if places and not same and verdict not in (VARIABLE, NOTHING):
+                missing = self.every_place(places, d) or self.call_gone(places, d)
+                if missing is None:
+                    verdict, why = CONFIRMED, why if verdict == CONFIRMED else ''
+                elif verdict == CONFIRMED:
+                    verdict, why = missing
+            elif places == {} and verdict == CONFIRMED:
+                verdict, why = 'unclear', 'the object differs without it, and its marks are in no function'
+            if verdict in SETTLED:
+                break
+        return verdict, why, d
+
+    def difference(self, path_a, a, path_b, b, tested):
+        """What object a writes more than object b, as the sum over the functions
+        whose code the other does not have, with a list of which."""
+        bodies = a.bodies(), b.bodies()
+        total, where, sweeps, read = dict.fromkeys(self.FIELDS, 0), {}, {}, ({}, {})
+        for path, obj, mine, other, sign in ((path_a, a, bodies[0], bodies[1], 1), (path_b, b, bodies[1], bodies[0], -1)):
+            # Of functions with the same code, the ones that the other object has under
+            # no such name.
+            names = {key: {(b if sign > 0 else a).functions[k][0] for k in ks} for key, ks in other.items()}
+            only = [k for key, ks in mine.items()
+                    for k in sorted(ks, key=lambda k: obj.functions[k][0] not in names.get(key, ()))[len(other.get(key, ())):]]
+            if not only:
+                continue
+            text = self.lines(path, obj)
+            kept = Kept(obj, text)
+            for k in only:
+                name = obj.functions[k][0]
+                c = Code(obj, obj.functions[k], part_of(obj.functions[k], text), kept, tested=tested)
+                read[sign < 0].setdefault(name, []).append(c)
+                for f in self.FIELDS:
+                    total[f] += sign * getattr(c, f)
+                n = where.setdefault(name, [0, 0])
+                n[0] += sign * c.bytes
+                n[1] += sign * c.unknown
+                sweeps[name] = sweeps.get(name, 0) + sign * len(c.sweeps)
+        total['functions'] = {name: n for name, n in sorted(where.items()) if n != [0, 0]}
+        total['sweeps'], total['read'], total['ways'] = sweeps, read, self.on_every_way(*read)
+        total['way'] = [max([0] + [w[k] for w in total['ways'].values()]) for k in (0, 1)]
+        return total
+
+    def moved(self, places):
+        """`places` with the marks of the functions in `only` at the calls of them."""
+        places = dict(places)
+        for h, into in self.only:
+            marks = places.pop(h, ())
+            for g, at in into.items() if marks else ():
+                ins = self.marked[0][g][0].ins
+                places[g] = places.get(g, []) + [m._replace(at=ins[i].at) for i in at for m in marks]
+        return places
+
+    @staticmethod
+    def asked(marked, marks, weight):
+        """The marked function as if it wrote what `marks` ask for, and nothing else."""
+        of = {}
+        for m in marks:
+            of.setdefault(m.at, []).append(weight(m))
+        code = copy.copy(marked)
+        code.zero_writes = {i: of[x.at] for i, x in enumerate(marked.ins) if x.at in of}
+        return code
+
+    def every_place(self, places, d):
+        """The first function that a wipe was inlined to and that does not have it, or
+        has it at fewer places: (verdict, why), or None."""
+        for name, marks in sorted(places.items()):
+            marks = [m for m in marks if m.length != 0]
+            if not marks:
+                continue
+            if self.enough(marks, name, d) or self.on_the_ways(marks, name, d):
+                short = self.short_way(marks, name, d)
+                if short is None:
+                    continue
+                return 'not-everywhere', (f'in {name} it clears {short[1]} bytes or more on every way out {short[0]}, '
+                                          f'and the object writes only {short[2]} zero bytes on one of them')
+            have, unread = d['functions'].get(name, (0, 0))
+            known = sum(m.length for m in marks if m.length and not m.loop)
+            loops = sum(m.length for m in marks if m.length and m.loop)
+            some = sum(m.length is None for m in marks)
+            asked = [f'{known} bytes'] * bool(known) + [f'up to {loops} bytes in a loop'] * bool(loops) + \
+                [f'{some} write(s) of a length known at run time'] * bool(some)
+            return 'not-everywhere', (f'in {name} it clears {" and ".join(asked)}, and with it the object writes only '
+                                      f'{have} zero bytes and {unread} zero write(s) of unknown size more there')
+        return None
+
+    def enough(self, marks, name, d):
+        """Whether the function `name` as a whole writes what `marks` ask for more than
+        without the wipe. A loop that clears 32 bytes may have become a write of 32
+        bytes, one of unknown size, or still be a loop."""
+        have, unread = d['functions'].get(name, (0, 0))
+        known = sum(m.length for m in marks if m.length and not m.loop)
+        some = sum(m.length is None for m in marks)
+        loops = sorted(m.length for m in marks if m.length and m.loop)
+        open_ended = unread + d['sweeps'].get(name, 0) - some
+        if open_ended < 0:                    # unless the length became a constant after all
+            return some == 1 and not loops and have > known
+        ask = known + sum(loops[:max(0, len(loops) - open_ended)])
+        # Without the wipe a store of zeros it had made superfluous may be back: then
+        # the writes that are gone are counted, size by size.
+        return have >= ask or have > 0 and self.gained(name, d) >= ask
+
+    @staticmethod
+    def gained(name, d):
+        """The bytes of the zero writes that one object has more of, size by size."""
+        mine, other = (codes.get(name, ()) for codes in d['read'])
+        if len(mine) != 1 or len(other) != 1:
+            return 0
+        a, b = (collections.Counter(n for sizes in c[0].zero_writes.values() for n in sizes if n) for c in (mine, other))
+        return sum(size * n for size, n in (a - b).items())
+
+    def on_the_ways(self, marks, name, d):
+        """Whether every place of the wipe in the function is behind a point (the entry,
+        or a call) from where the object writes as much more on every way out as the
+        marks ask for. Places that do the same before the same return become one."""
+        if len(marks) == 1:
+            (m,), way = marks, d['ways'].get(name, (0, 0))
+            if way[0] >= (m.length or 1) or way[1] > 0 and (m.loop or not m.length):
+                return True
+        codes = [c.get(name, ()) for c in (self.marked[0], *d['read'])]
+        if any(len(c) != 1 for c in codes):
+            return False
+        (marked,), (mine,), (other,) = codes
+        left = set()
+        for some, tests in (([m for m in marks if m.length and not m.loop], (sized,)),
+                            ([m for m in marks if m.length and m.loop], (sized, unsized)),
+                            ([m for m in marks if m.length is None], (sized, unsized))):
+            left |= {m.at for m in some}
+            for weight in tests:
+                asks = self.asked(marked, some, lambda m: m.length if m.length and weight is sized else 1)
+                a, b = mine.points(weight, 0), other.points(weight, NEVER)
+                for point, values in asks.points(sized, NEVER).items():
+                    if len(a.get(point, ())) == len(b.get(point, ())) == len(values):
+                        for (n, i), (x, _), (y, _) in zip(values, a[point], b[point]):
+                            if 0 < n < NEVER and NEVER not in (x, y) and x - y >= n:
+                                left -= {marked.ins[k].at for k in asks.behind(i) if k in asks.zero_writes}
+        return not left
+
+    def short_way(self, marks, name, d):
+        """A way out of the function on which the object writes less than the marks ask
+        for on every such way: (from where, bytes asked for, bytes written), or None.
+        What the function writes as a whole does not say it: the compiler peels a loop,
+        and then a wipe in it is there twice, and one can be left for both. The marked
+        unit has to write that much on all of them itself: a loop may run zero times."""
+        marked, mine = self.marked[0].get(name, ()), d['read'][0].get(name, ())
+        if len(marked) != 1 or len(mine) != 1:
+            return None
+        asks = self.asked(marked[0], marks, lambda m: m.length or 1)
+        own, have = marked[0].points(at_most, 0), mine[0].points(at_most, NEVER)
+        for point, values in asks.points(sized, 0).items():
+            if point in WRITERS:              # it may be the wipe itself
+                continue
+            need = sorted(min(n, w) for (n, _), (w, _) in zip(values, own[point]))
+            there = [x for x, _ in have.get(point, ())]
+            for n, x in zip(need if len(need) == len(there) else need[:1], there):
+                if x < n < NEVER:
+                    return f'after a call of {point}' if point else 'from its start', n, x
+        return None
+
+    def call_gone(self, places, d):
+        """The first call that is not in the object and that leads to the wipe: (verdict,
+        why), or None. A compiler that finds that a function only clears its argument
+        deletes the calls of it whose argument nothing reads afterwards. A mark has an
+        effect, so in the marked unit it does not."""
+        leads, grown = {name for name, marks in places.items() if any(m.length != 0 for m in marks)}, True
+        while grown:
+            grown = [g for g, calls in self.marked[1].items() if g not in leads and leads & set(calls)]
+            leads.update(grown)
+        for g, calls in sorted(self.marked[1].items()):
+            for h in sorted(leads & set(calls)) if g in self.repaired[0] else ():
+                have = self.repaired[1].get(g, {}).get(h, [])
+                gone = len(calls[h]) - len(have)
+                if gone <= 0 or have and self.as_often(g, h):
+                    continue
+                # Inlined there and not in the marked unit, the wipe is in g itself.
+                if self.enough(places.get(g, []) + places[h] * gone, g, d) if h in places else \
+                        max(d['functions'].get(g, (0, 0))) > 0:
+                    continue
+                return 'call-gone', (f'{g} calls {h}, which leads to it, at {len(calls[h])} place(s), and in the '
+                                     f'object at {len(have)}')
+        return None
+
+    def as_often(self, g, h):
+        """Whether `g` calls `h` on every way out from the points behind which it does in
+        the marked unit: calls before the same return become one."""
+        read = []
+        for (codes, calls), guess in ((self.marked, NEVER), (self.repaired, 0)):
+            c = copy.copy(codes[g][0])
+            c.zero_writes = {i: [1] * n for i, n in collections.Counter(calls[g][h]).items()}
+            read.append((c, c.points(sized, guess)))
+        (asks, need), (_, have) = read
+        left = set(asks.zero_writes)
+        for point, values in need.items():
+            if len(have.get(point, ())) == len(values):
+                for (n, i), (x, _) in zip(values, have[point]):
+                    if 0 < n < NEVER and x >= n:
+                        left -= asks.behind(i)
+        return not left
+
+    @staticmethod
+    def on_every_way(mine, other):
+        """What a function of object a writes on every way out from some point, and
+        the same function of b does not: {function: [bytes, writes of unknown size]}.
+        The points are the function's entry and its calls, compared by name where both
+        have as many.
+
+        A sum over the object misses a wipe whose code is shared: a compiler that
+        finds the same wipe before three returns keeps one copy and sends all
+        three there, and with one of the three taken out the copy stays."""
+        ways = {}
+        for name in mine:
+            if len(mine[name]) != 1 or len(other.get(name, ())) != 1:
+                continue
+            most = ways[name] = [0, 0]
+            for k, weight in enumerate((sized, unsized)):
+                a, b = mine[name][0].least(weight, 0), other[name][0].least(weight, NEVER)
+                for point, values in a.items():
+                    if len(b.get(point, ())) == len(values):
+                        most[k] = max([most[k]] + [x - y for x, y in zip(values, b[point]) if x != NEVER and y != NEVER])
+        return ways
+
+
+# --- the compiles -----------------------------------------------------------------
+
+# Options that make the compiler write a file beside the object, or say where or
+# under what name. None changes the code. The knockout compiles are given the
+# caller's line without them, so that they never touch a file of the build. One has
+# to stay: with -fsave-optimization-record clang gives the code source lines, and the
+# plugin's record has them. Its file goes beside the temporary object.
+# -save-temps stays, because clang then compiles in other steps and its record names
+# the preprocessed file; with =obj the files go beside the temporary object.
+SAVE_TEMPS = re.compile(r'^--?save-temps(?:=.*)?$')
+REMARKS = re.compile(r'^-f(?:save-optimization-record(?:=.*)?|optimization-record-file=.*)$')
+DROP = re.compile(r'^(?:-MM?D|-MP|-MG|-ftime-trace(?:=.*)?|-fdiagnostics-(?:format|add-output|set-output)=.*'
+                  r'|-f(?:dump|opt-info).*=.*|-fdump-ada-spec(?:-slim)?|-fproc-stat-report(?:=.*)?|-fmodule-output(?:=.*)?|-fprofile-note=.*'
+                  r'|-fdeps-.*|--output=.*|-(?:MF|MT|MQ|MJ|o)..*)$')
+DROP_VALUE = frozenset({'-o', '--output', '-MF', '-MT', '-MQ', '-MJ', '-aux-info', '-dumpbase', '-dumpbase-ext',
+                        '-dumpdir', '-serialize-diagnostics', '--serialize-diagnostics', '-gen-cdb-fragment-path'})
+# The same options on their way to a later program: `-Wp,` and `-Wa,` are taken
+# apart, and with -Xclang, -Xpreprocessor and -Xassembler nothing is decided.
+PASSED_WITH_VALUE = frozenset({'-MD', '-MMD', '-MF', '-MT', '-MQ', '--MD', '-o'})
+PASSED_ON = re.compile(r'^(?:-MM?D|-M[FTQGPJ]|--MD|-a[a-z]*=|-dependency-file|-serialize-diagnostic-file|-o$)')
+ENVIRONMENT = ('DEPENDENCIES_OUTPUT', 'SUNPRO_DEPENDENCIES', 'CC_PRINT_OPTIONS', 'CC_LOG_DIAGNOSTICS')
+
+
+def quiet_line(args, family='gcc'):
+    """`args` without -o and without anything that writes another file."""
+    out, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a in DROP_VALUE:
+            i += 2
+            continue
+        if a in ('-Xclang', '-Xpreprocessor', '-Xassembler') and i + 1 < len(args) and PASSED_ON.match(args[i + 1]):
+            raise Undecided(f'{a} {args[i + 1]} names an output file, and the unit is not compiled again with it')
+        if a in cc.VALUE_OPTS:
+            out += args[i:i + 2]
+            i += 2
+            continue
+        i += 1
+        if a.startswith(('-Wp,', '-Wa,')):
+            kept, value = [], False
+            for part in a.split(','):
+                if value or part in PASSED_WITH_VALUE:
+                    value = not value
+                elif not DROP.match(part) and not PASSED_ON.match(part):
+                    kept.append(part)
+            if len(kept) > 1:
+                out.append(','.join(kept))
+        elif SAVE_TEMPS.match(a):
+            out.append('-save-temps=obj')
+        elif REMARKS.match(a):
+            out += ['-fsave-optimization-record'] if family == 'clang' else []
+        elif not DROP.match(a) or a.startswith('-objc'):
+            out.append(a)
+    return out
+
+
+class Unit:
+    """One command line, compiled with either plugin into a temporary directory."""
+
+    def __init__(self, compiler, path, family, major, pin, args, info, tmp):
+        self.compiler, self.path, self.family, self.major, self.pin = compiler, path, family, major, pin
+        self.args, self.info, self.tmp = args, info, tmp
+
+    def compile(self, args, plugin, component, schema, site=None):
+        """(object path, record). `site` is given to the knockout plugin."""
+        base = tempfile.mkdtemp(dir=self.tmp)
+        out, record = os.path.join(base, 'unit.o'), os.path.join(base, 'record.json')
+        env = {k: v for k, v in cc.compiler_env().items() if not k.startswith(ENVIRONMENT)}
+        env.update(self.pin['env'], WPIN_OUT=record, WPIN_SCOPE='module')
+        if site is not None:
+            env['WPIN_KNOCKOUT'] = site
+        try:
+            r = subprocess.run([self.compiler, cc.FAMILIES[self.family]['flag'] + plugin] + args + ['-o', out],
+                               executable=self.path, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE)
+        except OSError as e:
+            raise Undecided(f'cannot run {self.compiler} ({e.__class__.__name__})') from None
+        said = r.stderr.decode('utf-8', 'replace').strip().splitlines()
+        if r.returncode != 0:
+            errors = [line for line in said if 'error' in line] or said or ['']
+            raise Undecided(f'a compile of the unit failed (exit {r.returncode}): {errors[0][:200]}')
+        try:
+            with open(record, 'rb') as f:
+                rec = json.loads(f.read().decode('utf-8'))
+        except (OSError, ValueError):
+            refusal = [line for line in said if 'refusing to install' in line] or ['it wrote no record']
+            raise Undecided(f'the plugin {os.path.basename(plugin)} did not run: {refusal[0][:200]}') from None
+        if not isinstance(rec, dict) or rec.get('component') != component or rec.get('schemaVersion') != schema:
+            raise Undecided(f'{os.path.basename(plugin)} wrote a {rec.get("schemaVersion")!r} record of '
+                            f'{rec.get("component")!r}, not {schema} of {component}' if isinstance(rec, dict)
+                            else f'{os.path.basename(plugin)} wrote no record object')
+        return out, rec
+
+    def repaired(self, args):
+        return self.compile(args, self.pin['plugin'], cc.FAMILIES[self.family]['component'], cc.RECORD_VERSIONS[0])
+
+    def without(self, args, site):
+        return self.compile(args, self.pin['knockout'], cc.FAMILIES[self.family]['knockout'], KNOCKOUT_SCHEMA, site)
+
+
+# --- the sites ----------------------------------------------------------------------
+
+SITE = ('list', 'index', 'function', 'line', 'lengthBytes', 'followedByUse', 'ask')
+
+
+def placed_sites(rec):
+    """Every repair the record lists, in order, as the knockout plugin is asked
+    for it. A pinned entry that was volatile already is the source's own doing:
+    the plugin changed nothing there."""
+    out = []
+    for key, entries in (('pinned', rec.get('pinned')),
+                         *((k, (rec.get(k) or {}).get('sites')) for k in ('barrierCalls', 'zeroCopy', 'bufferBarriers'))):
+        if not isinstance(entries, list) or not all(isinstance(e, dict) and isinstance(e.get('function'), str)
+                                                    for e in entries):
+            raise Undecided(f'the record has no usable list {key}')
+        seen = {}
+        for n, e in enumerate(entries):
+            nth = seen[e['function']] = seen.get(e['function'], -1) + 1
+            if key == 'pinned' and e.get('alreadyVolatile') is True:
+                continue
+            out.append({'list': key, 'index': n, 'function': e['function'], 'line': e.get('line'),
+                        'lengthBytes': e.get('lengthBytes'), 'followedByUse': e.get('followedByUse'),
+                        'ask': f'{key}:{nth}:{e["function"]}'})
+    return out
+
+
+def asked(rec, site):
+    """The site of `rec` that `site` of another record of the unit is. Not compared
+    by the whole record: a function only the removed call used is gone from it."""
+    return next((dict(s, index=site['index']) for s in placed_sites(rec) if s['ask'] == site['ask']), {})
+
+
+def took_out(knockout, site):
+    """Whether the knockout record says that exactly this repair was taken out, by what
+    the writes it took out say of themselves."""
+    gone = knockout.get('removed') if isinstance(knockout, dict) else None
+    if not gone or knockout.get('site') != site['ask'] or knockout.get('matched') != 1 or \
+            any(w['site'] != site['ask'] or w['function'] != site['function'] for w in gone):
+        return False
+    if site['list'] == 'bufferBarriers':      # its entries have neither a line nor a length
+        return True
+    sizes = [w['lengthBytes'] for w in gone]
+    return (None if None in sizes else sum(sizes)) == site['lengthBytes'] and site['line'] in [w['line'] for w in gone]
+
+
+def comparable(rec):
+    return {k: v for k, v in rec.items()
+            if k not in ('schemaVersion', 'component', 'knockout', 'evidenceDigest', 'context')}
+
+
+CONFIRMED = 'confirmed'
+VARIABLE = 'variable-fill'    # not known to be a wipe, so never confirmed and never a failure
+NOTHING = 'writes-nothing'    # its length is the constant 0
+NOWHERE = 'no-place'          # in no function of the object: nothing calls it, or no way leads to it
+SETTLED = (CONFIRMED, VARIABLE, NOTHING, NOWHERE)
+
+
+def judge(length, fill, same, d):
+    """(verdict, why) for one site from what the repaired object writes more than
+    the one without it."""
+    if length == 0:
+        return NOTHING, 'its length is 0'
+    if fill == 'variable':
+        there = not same and any(d[k] > 0 for k in ('other_bytes', 'other_unknown', 'bytes', 'unknown'))
+        return VARIABLE, 'its fill is not a constant, so it may be no wipe; ' + (
+            'the object has its write' if there else 'its write was not found in the object')
+    if same:
+        return 'no-trace-in-object', 'the object is the same without it: this write is not in it'
+    if d['bytes'] >= 0 and d['unknown'] >= 0 and (d['bytes'] >= length if length else d['bytes'] + d['unknown'] > 0):
+        return CONFIRMED, ''
+    if d['way'][0] >= length if length else max(d['way']) > 0:
+        return CONFIRMED, 'shared code: without it a way out of the function writes that much less'
+    if d['bytes'] < 0 or d['unknown'] < 0:
+        return 'unclear', 'without it other zeros appear, so the two objects differ in more than this wipe'
+    if d['bytes'] == 0 and d['unknown'] == 0:
+        return 'no-zero-write', 'the object differs without it, and writes no fewer zeros'
+    if d['unknown'] or d['looped'] > 0:
+        return 'size-unread', f'the object writes more zeros with it, and whether they are {length} bytes was not read'
+    return 'too-few', f'the object writes only {d["bytes"]} zero bytes more with it, and it clears {length}'
+
+
+# --- the control ----------------------------------------------------------------------
+
+CONTROL = '''%s void vgpin_control_use(unsigned char *p);
+%s void vgpin_control_fixed(void);
+%s void vgpin_control_sized(unsigned char *p, unsigned long n);
+void vgpin_control_fixed(void) {
+  unsigned char b[32] __attribute__((uninitialized));
+  vgpin_control_use(b);
+  __builtin_memset(b, 0, sizeof b);
+}
+void vgpin_control_sized(unsigned char *p, unsigned long n) { __builtin_memset(p, 0, n); }
+'''
+
+
+def control_file(source, args, tmp):
+    """A unit with two wipes the plugin keeps, one of 32 bytes and one of n, in
+    the unit's own language."""
+    lang, i = None, 0
+    while i < len(args) and args[i] != source:
+        if args[i] in ('-x', '--language') and i + 1 < len(args):
+            lang = args[i + 1]
+        elif args[i].startswith('--language='):
+            lang = args[i][len('--language='):]
+        elif args[i].startswith('-x') and len(args[i]) > 2:
+            lang = args[i][2:]
+        i += 2 if args[i] in cc.VALUE_OPTS else 1
+    ext = os.path.splitext(source)[1]
+    lang = None if lang == 'none' else lang
+    if lang == 'ir' or not lang and ext in ('.ll', '.bc'):
+        raise Undecided('the control unit is C, and the source is LLVM IR')
+    cxx = '++' in lang if lang else ext not in ('.c', '.i', '.m', '.mi')
+    path = os.path.join(tmp, 'control' + (ext or '.c'))
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(CONTROL % (('extern "C"' if cxx else 'extern',) * 3))
+    return path
+
+
+def marked_unit(unit, line, rec):
+    """({repair: {function: [Mark]}}, the object, its path) from a compile of the unit
+    with a mark behind every write of every repair. A repair with a write that could
+    not be marked, or whose marks say another length than the record, has None."""
+    path, found = unit.without(line, 'where')
+    marks = (found.get('knockout') or {}).get('marks')
+    if comparable(found) != comparable(rec) or not isinstance(marks, list) or \
+            not {s['ask'] for s in placed_sites(rec)} <= {m['site'] for m in marks}:
+        raise Undecided('the knockout plugin does not find the same repairs: build both from one source')
+    obj = Object(path)
+    where, length = obj.places(), {s['ask']: s['lengthBytes'] for s in placed_sites(rec)}
+    out = {}
+    for n, m in enumerate(marks):
+        places, says = where.get(n, {}), length.get(m['site'])
+        sound = m['marked'] == m['writes'] and (says is None or m['writes'] != 1 or all(
+            k.length == says for ks in places.values() for k in ks))
+        out[m['site']] = places if sound else None
+    return out, obj, path
+
+
+def control(unit, reader, line, source):
+    """The reader has to see the plugin's own two repairs in a unit where they
+    are known to be, compiled with the same compiler and options. It is what
+    makes "not there" a statement about the unit and not about the reader."""
+    path = control_file(source, line, unit.tmp)
+    at = [i for i, a in enumerate(line) if a == source]
+    args = line[:at[-1]] + [path] + line[at[-1] + 1:] + ['-w']
+    out, rec = unit.repaired(args)
+    whole = Object(out)
+    places, _, _ = marked_unit(unit, args, rec)
+    for function, length in (('vgpin_control_fixed', 32), ('vgpin_control_sized', None)):
+        got = [s for s in placed_sites(rec) if s['list'] == 'pinned' and s['function'] == function]
+        if len(got) != 1:
+            raise Undecided(f'the control does not hold: the plugin pinned {len(got)} writes in {function}, which has one')
+        if [m[1:] for m in (places.get(got[0]['ask']) or {}).get(function, ())] != [(length, False)]:
+            raise Undecided(f'the control does not hold: the mark of the wipe in {function} was not read')
+        without, r = unit.without(args, got[0]['ask'])
+        if not took_out(r.get('knockout'), got[0]):
+            raise Undecided(f'the control does not hold: the knockout plugin did not take out the wipe in {function}')
+        verdict, why, _ = reader.verdict(length, 'zero', out, whole, without, Object(without))
+        if verdict != CONFIRMED:
+            raise Undecided(f'the control does not hold: the wipe in {function}, which the plugin keeps, was read '
+                            f'as {verdict} ({why})')
+
+
+# --- one unit ---------------------------------------------------------------------------
+
+FROM_STDIN = 'the source came from standard input, and cannot be read again'
+
+
+def confirm(unit, reader, source, given, ignore, jobs):
+    """The report of one unit. `given` is the build's own (object, record), or
+    None to judge the object this command line makes."""
+    report = {'schemaVersion': REPORT_SCHEMA, 'source': source, 'compiler': f'{unit.family} {unit.major}',
+              'objectSha256': None, 'recordDigest': None, 'recordProblems': [], 'sites': [], 'control': None, 'undecided': None}
+    try:
+        line = quiet_line(unit.args, unit.family)
+        if source == '-' and not given:
+            raise Undecided(FROM_STDIN)
+        path, rec = given or unit.repaired(line)
+        report['recordDigest'] = rec.get('evidenceDigest')
+        report['recordProblems'], _ = cc.check_record(rec, unit.family, unit.major, unit.pin['env'], ignore, False)
+        if rec.get('schemaVersion') not in cc.RECORD_VERSIONS or \
+                rec.get('component') != cc.FAMILIES[unit.family]['component']:
+            raise Undecided('the record is not one of the repair plugin')
+        sites = placed_sites(rec)
+        report['sites'] = [dict(s, verdict='undecided', why='') for s in sites]
+        variable = ((rec.get('barrierCalls') or {}).get('variableFill') or {}).get('inSites')
+        if not sites or len(sites) == variable:  # none, or none that is known to be a wipe
+            report['sites'] = [dict(s, verdict=VARIABLE, why='its fill is not a constant, so it may be no wipe')
+                               for s in sites]
+            return report
+        if source == '-':
+            raise Undecided(FROM_STDIN)
+        if unit.info['stop'] != 'obj':
+            raise Undecided('the output is not an object file: compile with -c')
+        whole = Object(path)
+        report['objectSha256'] = whole.sha256
+        again, same = unit.without(line, 'none')
+        if comparable(same) != comparable(rec):
+            raise Undecided('the knockout plugin does not find the same repairs: build both from one source')
+        if Object(again).code() != whole.code():
+            raise Undecided('compiling the unit again with nothing taken out gives other code, so a difference '
+                            'would say nothing')
+        places, marked, marked_path = marked_unit(unit, line, rec)
+        # gcc may put one elsewhere for a mark, so their order says nothing.
+        there = {f[0] for f in whole.functions}
+        if sorted(f[0] for f in marked.functions if f[0] in there) != sorted(f[0] for f in whole.functions):
+            raise Undecided('with a mark behind each wipe the object has other functions, so where a wipe has to be '
+                            'is not known')
+        reader.compare(marked_path, marked, path, whole)
+        places = {ask: where and reader.moved(where) for ask, where in places.items()}
+        report['control'] = 'failed'
+        control(unit, reader, line, source)
+        report['control'] = 'held'
+
+        def one(site):
+            out, r = unit.without(line, site['ask'])
+            k = r.get('knockout')
+            if not took_out(k, site) or asked(r, site) != {key: site[key] for key in SITE}:
+                return dict(site, verdict='undecided', why='the knockout plugin did not take out this one write')
+            there = places.get(site['ask'])
+            if there is None:
+                return dict(site, verdict='undecided', why='the knockout plugin could not say where this write is')
+            verdict, why, d = reader.verdict(site['lengthBytes'], k.get('fill'), path, whole, out, Object(out), there)
+            shutil.rmtree(os.path.dirname(out), ignore_errors=True)
+            return dict(site, verdict=verdict, why=why, zeroBytes=d['bytes'], zeroWritesOfUnknownSize=d['unknown'],
+                        functions=d['functions'], places={name: len(marks) for name, marks in sorted(there.items())})
+
+        def guarded(site):
+            try:
+                return one(site)
+            except Undecided as e:
+                return dict(site, verdict='undecided', why=str(e))
+            except UNREADABLE as e:
+                return dict(site, verdict='undecided', why=f'an object was not read ({e.__class__.__name__})')
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            report['sites'] = list(pool.map(guarded, sites))
+    except Undecided as e:
+        report['undecided'] = str(e)
+    except UNREADABLE as e:
+        report['undecided'] = f'an object or a record was not read ({e.__class__.__name__})'
+    return report
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    split = argv.index('--') if '--' in argv else len(argv)
+    ap = argparse.ArgumentParser(prog=TAG, usage='vgpin-confirm [options] -- COMPILER ARGUMENTS...',
+                                 description='Decide in the object whether each repaired wipe is there.')
+    ap.add_argument('--object', help='the object the build made; without it, the one this command line makes')
+    ap.add_argument('--record', help='the record the repair plugin wrote for --object')
+    ap.add_argument('--report', help='write the result there, as JSON')
+    ap.add_argument('--jobs', type=int, default=1, help='compiles at a time (default 1)')
+    ap.add_argument('--verbose', action='store_true', help='one line for every repair, not only for those not confirmed')
+    try:
+        opt = ap.parse_args(argv[:split])
+        line = argv[split + 1:]
+        if not line or bool(opt.object) != bool(opt.record) or opt.jobs < 1:
+            ap.error('give a command line after --, --object together with --record, and --jobs 1 or more')
+    except SystemExit as e:
+        return EXIT_CONFIG if e.code else 0
+
+    if opt.report:                            # one from an earlier run says nothing about this object
+        try:
+            os.remove(opt.report)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            say(f'cannot replace the old report ({e.__class__.__name__})')
+            return EXIT_CONFIG
+    tmp = tempfile.mkdtemp(prefix='vgpin-confirm-')
+    try:
+        args, bad = cc.expand_response_files(line[1:], os.getcwd())
+        if bad:
+            raise cc.Refusal(EXIT_CONFIG, 'a response file could not be expanded: ' + '; '.join(bad))
+        info = cc.classify(args)
+        action, why = cc.decide(info)
+        if action == 'pass':
+            raise cc.Refusal(EXIT_CONFIG, f'nothing is compiled by this command line: {why}')
+        path = cc.resolve_compiler(line[0])
+        pins_path = os.environ.get('VGPIN_PINS', '')
+        if not pins_path:
+            raise cc.Refusal(EXIT_CONFIG, 'VGPIN_PINS is not set (the path of the pins JSON file)')
+        pins, ignore = cc.load_pins(pins_path)
+        family, major = cc.compiler_identity(line[0], path)
+        pin = cc.select_pin(pins, family, major, line[0])
+        cc.check_plugin(pin)
+        cc.check_knockout(pin)
+        reader = Reader(cc.find_objdump())
+        given = None
+        if opt.object:
+            try:
+                with open(opt.record, 'rb') as f:
+                    given = opt.object, json.loads(f.read().decode('utf-8'))
+            except (OSError, ValueError) as e:
+                raise cc.Refusal(EXIT_CONFIG, f'the record cannot be read ({e.__class__.__name__})') from None
+            if not isinstance(given[1], dict):
+                raise cc.Refusal(EXIT_CONFIG, 'the record is not a JSON object')
+        source = info['sources'][0]
+        unit = Unit(line[0], path, family, major, pin, args, info, tmp)
+        report = confirm(unit, reader, source, given, ignore, opt.jobs)
+    except cc.Refusal as e:
+        say(e.message)
+        return EXIT_CONFIG
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if opt.report:
+        try:
+            with open(opt.report, 'w', encoding='utf-8') as f:
+                f.write(json.dumps(report, indent=1, sort_keys=True) + '\n')
+        except OSError as e:
+            say(f'could not write the report ({e.__class__.__name__})')
+    for p in report['recordProblems']:
+        say(f'{source}: {p}')
+    counts = {}
+    for s in report['sites']:
+        counts[s['verdict']] = counts.get(s['verdict'], 0) + 1
+        if report['undecided'] is None and (opt.verbose or s['verdict'] not in SETTLED):
+            line_no = '' if s['line'] is None else f' line {s["line"]}'
+            used = s['followedByUse'] is True and s['verdict'] not in SETTLED
+            say(f'{source}: {s["list"]}[{s["index"]}] in {s["function"]}{line_no}: {s["verdict"]}'
+                + (f': {s["why"]}' if s['why'] else '')
+                + (' (the buffer is used afterwards, so this may be its first value and no wipe)' if used else ''))
+    if report['undecided'] is not None:
+        say(f'{source}: nothing decided about {len(report["sites"])} repair(s): {report["undecided"]}')
+        return EXIT_UNDECIDED
+    summary = ', '.join(f'{n} {v}' for v, n in sorted(counts.items())) or 'the record lists no repair'
+    done = all(v in SETTLED for v in counts) and not report['recordProblems']
+    if opt.verbose or not done:
+        say(f'{source}: {summary}')
+    return 0 if done else EXIT_UNDECIDED
+
+
+if __name__ == '__main__':
+    sys.exit(main())

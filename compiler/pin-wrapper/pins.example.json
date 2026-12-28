@@ -7,6 +7,8 @@
       "compilerMajor": 18,
       "plugin": "<path to libWipePin.so built against LLVM 18>",
       "sha256": "<sha256 of that file: 64 lowercase hex digits>",
+      "knockoutPlugin": "<only for VG_PIN_CONFIRM=1: path to libWipeKnockout.so of the same build>",
+      "knockoutSha256": "<sha256 of that file; leave both out if you do not use it>",
       "env": {}
     },
     {
@@ -14,6 +16,8 @@
       "compilerMajor": 13,
       "plugin": "<path to libWipePinGcc.so built by g++-13>",
       "sha256": "<sha256 of that file: 64 lowercase hex digits>",
+      "knockoutPlugin": "<only for VG_PIN_CONFIRM=1: path to libWipeKnockoutGcc.so of the same build>",
+      "knockoutSha256": "<sha256 of that file; leave both out if you do not use it>",
       "env": {}
     }
   ],

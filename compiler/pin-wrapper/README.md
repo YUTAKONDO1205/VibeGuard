@@ -1,4 +1,4 @@
-# compiler/pin-wrapper — `vgpin-cc`
+# compiler/pin-wrapper — `vgpin-cc` and `vgpin-confirm`
 
 **This wrapper changes the compile on purpose.** It puts a repair plugin
 (`WipePin`, `../llvm-repair/`, for clang; `WipePinGcc`, `../gcc-repair/`, for
@@ -7,21 +7,30 @@ compiler: `CC=vgpin-clang-18 make`. Nobody who calls it — a person, a code
 generator, `make` — needs to know the plugin's name, its environment variables,
 or which functions hold a wipe.
 
-It is an interlock, not the confirm step. The plugins fail open: without
+On its own `vgpin-cc` is an interlock and reads no object. The plugins fail
+open: without
 `WPIN_OUT` or a target they print `refusing to install`, exit 0 and leave the
 stock code (`../llvm-repair/README.md`, *The silent failures*). The wrapper
 makes that impossible to miss: it pins the plugin by sha256 and by the compiler
 major version it was built for, configures it itself, reads the record the
 plugin writes, and withholds the output when the record does not show the
 repair installed. What the record says is still the plugin's account of what it
-did to the IR — never whether the wipe reached the object file. That is decided
-by comparing assembly, and the numbers under *Measured* were decided that way,
-not by this wrapper.
+did to the IR — never whether the wipe reached the object file. `vgpin-confirm`,
+beside it, decides that for one compile of any project by building the unit
+again with one repaired wipe taken out and comparing the two objects (*Confirming
+in the object*). The wrapper runs it when `VG_PIN_CONFIRM=1`, and not otherwise.
 
-Python 3 standard library only, one file, no network. Written from a
+Python 3 standard library only, two files, no network. Written from a
 prototype, `vgpin_cc.py`, kept with lab notes outside this repository, with the
 pin moved out of the code into a file and the command-line rules re-decided by
 measurement (below).
+
+**What exit status 0 means.** Every wipe in a form the plugin *reads* was repaired,
+or needed nothing. It does not mean that the file has no wipe in another form: the
+plugin does not count those, so this wrapper cannot say anything about them. Each
+plugin's README lists the forms that were found (*Not counted* in
+`../llvm-repair/README.md`), and `vgpin-confirm` does not see one of them either: it
+reads from the object whether each wipe the record lists as repaired is there.
 
 ## What it does, in order
 
@@ -45,7 +54,10 @@ measurement (below).
    plugin's lines arrive unchanged.
 5. **Read the record** (*The record* below). If the compiler failed, its exit
    code is returned and nothing is read.
-6. **Decide.** No problem: exit 0. A problem: print each one with a `vgpin:`
+6. **Confirm**, with `VG_PIN_CONFIRM=1` and no problem so far: run
+   `vgpin-confirm` on the object and the record. Anything but its exit 0 is a
+   problem.
+7. **Decide.** No problem: exit 0. A problem: print each one with a `vgpin:`
    prefix and, under `VG_PIN_MODE=strict` (the default), rename the output to
    `<output>.vgpin-rejected` and exit 3; under `warn`, keep the output and
    exit 0.
@@ -57,7 +69,7 @@ machines does not keep it; `../driver/cli/` has the same property), so install
 a copy:
 
 ```sh
-install -m 755 compiler/pin-wrapper/vgpin-cc ~/bin/vgpin-cc
+install -m 755 compiler/pin-wrapper/vgpin-cc compiler/pin-wrapper/vgpin-confirm ~/bin/
 ln -s vgpin-cc ~/bin/vgpin-clang-18          # the name after vgpin- is the compiler
 ln -s vgpin-cc ~/bin/vgpin-gcc-13
 VGPIN_PINS=~/vgpin/pins.json CC=~/bin/vgpin-clang-18 make
@@ -65,7 +77,7 @@ VGPIN_PINS=~/vgpin/pins.json CC=~/bin/vgpin-clang-18 make
 
 The compiler is `VG_PIN_CC` if set, otherwise the part of the program name
 after `vgpin-` (so `vgpin-cc` itself runs `cc`). A compiler that resolves to the
-wrapper is exit 4.
+wrapper is exit 4. The two files find each other by being in one directory.
 
 | variable | |
 |---|---|
@@ -73,10 +85,12 @@ wrapper is exit 4.
 | `VG_PIN_MODE` | `strict` (default) or `warn`. Anything else is exit 4 |
 | `VG_PIN_CC` | the compiler to run, instead of the name after `vgpin-` |
 | `VG_PIN_REQUIRE_REPAIR` | `1`: a unit in which nothing was repaired is a problem (default `0`, below) |
-| `VG_PIN_RECORD_DIR` | copy each record there as `<basename of the output>.wipe-pin.json` |
+| `VG_PIN_RECORD_DIR` | copy each record there as `<basename of the output>.wipe-pin.json`. The files an earlier compile left there for that output are removed before the compiler runs, so what is there afterwards is about this compile |
 | `VG_PIN_VERBOSE` | `1`: one line per compile saying what the record held |
+| `VG_PIN_CONFIRM` | `1`: also decide in the object file whether each repaired wipe is there (default `0`; *Confirming in the object*). The report goes to `VG_PIN_RECORD_DIR` as `<basename of the output>.wipe-confirm.json`. A pin without the knockout plugin is then exit 4 |
+| `VG_PIN_OBJDUMP` | the `objdump` `vgpin-confirm` reads with, instead of the one on `PATH` |
 
-The three switches are `0` or `1` and nothing else (exit 4 otherwise): a
+The four switches are `0` or `1` and nothing else (exit 4 otherwise): a
 misspelt value read as off would turn a check off without anyone deciding it,
 the same rule the plugins apply to `WPIN_DRY_RUN`.
 
@@ -88,9 +102,9 @@ sha256 values are placeholders.
 | key | |
 |---|---|
 | `schemaVersion` | `"vgpin-pins-v1"` |
-| `pins[]` | one entry per plugin: `family` (`clang` or `gcc`), `compilerMajor` (positive integer: the major version of the compiler the plugin was built for), `plugin` (path; a relative one is read against the pins file's directory), `sha256` (64 lowercase hex digits), optional `env`, optional `comment` |
-| `pins[].env` | plugin switches to set, `WPIN_*` names only, values `"0"` or `"1"`. `WPIN_OUT`, `WPIN_SCOPE`, `WPIN_TARGET_FNS` and `WPIN_DRY_RUN` belong to the wrapper and are refused here |
-| `unhandledIgnore` | `unhandled` counters that do not stop a compile. Default `["memsetChk", "nonZeroFill"]` |
+| `pins[]` | one entry per plugin: `family` (`clang` or `gcc`), `compilerMajor` (positive integer: the major version of the compiler the plugin was built for), `plugin` (path; a relative one is read against the pins file's directory), `sha256` (64 lowercase hex digits), optional `knockoutPlugin` and `knockoutSha256` (both or neither: the library `VG_PIN_CONFIRM=1` needs, built from the same source as `plugin`), optional `env`, optional `comment` |
+| `pins[].env` | plugin switches to set, `WPIN_*` names only, values `"0"` or `"1"`. `WPIN_OUT`, `WPIN_SCOPE`, `WPIN_TARGET_FNS`, `WPIN_DRY_RUN` and `WPIN_KNOCKOUT` belong to the wrapper and are refused here |
+| `unhandledIgnore` | `unhandled` counters that do not stop a compile, and `variableFill` and `zeroAssign` for the ones in `barrierCalls` and `zeroCopy` (below). Default `["memsetChk", "nonZeroFill"]` |
 | `comment` | free text |
 
 Every key is checked and an unknown one is refused, as is a second pin for the
@@ -103,8 +117,42 @@ the one matching `--version` is used.
 wipe survived: measured, gcc-13 at its default `_FORTIFY_SOURCE=3` and at `=2`,
 `memsetChk` ≥ 1 in 51/51 records of files whose wipe survived (*Measured*). Had
 it stopped the compile, every one of those would have been refused. The cost is
-named under *What it does not do*. `nonZeroFill` is a fill that is not zero, so
-not a wipe.
+named under *What it does not do*.
+
+**Why `nonZeroFill` is ignored by default.** A constant fill that is not zero is
+not a wipe. Since 2026-12-22 WipePin counts it there for a memset that is a call
+as well as for the intrinsic; until then `memset(p, 0xff, n)` under clang's
+`_FORTIFY_SOURCE` was counted in `inlineWrapperMemset`, and strict stopped a file
+with nothing to repair (26 of the 33 files libsodium stopped on with
+every switch on, `../eval/repair-reach/README.md`). A fill that is **not a
+constant** may be a wipe, and one that a plugin leaves alone is in `nonZeroFill`
+or `memsetChk` too when its form is counted there: `__builtin_memset(p, c, n)`
+and libstdc++'s `std::array::fill` with the switches off, on clang an invoke of
+`__memset_chk` with them on. `barrierCalls.variableFill.leftAlone` counts those
+(WipePin since 2026-12-22, WipePinGcc since 2026-12-23),
+and it stops strict under the name `variableFill`, whatever the two above say. A
+pin whose project fills buffers with a parameter and wipes nothing that way may
+put `variableFill` in `unhandledIgnore`. libstdc++'s own `fill` templates hold such
+fills, so C++ files stop on them often (`../gcc-repair/README.md`, *A fill that is
+not a constant*). With `WPIN_BARRIER_CALLS=1` only what no
+barrier can follow or keep is left: an invoke, a `musttail` memset, one that leads
+back to its own function or stands in a function that the unit's own `memset` calls,
+an `undef` fill, and on gcc a call that is not the compiler's builtin
+(`-fno-builtin`). A record of a plugin built before
+those dates has no such key, and this wrapper cannot tell it from one with
+nothing to count: build plugin and wrapper from one tree.
+
+**`zeroAssign`** (both plugins, since 2026-12-23). `k = (struct T){0};` is a wipe
+that is no memset and names no zero constant, and it can as well be the first
+value of `k`, so `unhandled` has no counter for it. With `WPIN_ZERO_COPY=1` they
+are repaired, but for the few no barrier may follow (schema §14.4). Of those left
+alone, `zeroCopy.zeroAssign.leftAlone` counts the ones that nothing uses the object
+after, and strict stops on it; `mayInitialise` counts the rest and never stops. **So a wipe of that form through a pointer or of a heap
+object passes strict with the switch off** (exit 0; the plugin's stderr line
+counts it). Turn the switch on where that matters. The other way round, strict
+stops with the switch off on an object whose address a called function kept and
+reads later, which is no wipe (`../llvm-repair/README.md`, *What it does not
+handle*).
 
 ## Command lines
 
@@ -163,10 +211,16 @@ or of the wrong type is a problem, never a pass. The problems:
   ignores the variable — or whose block says `enabled: false`;
 - any `unhandled` counter above 0 that is not in `unhandledIgnore`, including
   one this wrapper has never heard of (v3's `bzeroCall`, `inlineWrapperBzero`,
-  `zeroGlobalCopy`, `zeroGlobalCopyCall` among them);
+  `zeroGlobalCopy`, `zeroGlobalCopyCall` among them), and
+  `barrierCalls.variableFill.leftAlone` above 0 unless `variableFill` is in
+  `unhandledIgnore`; a `variableFill` without its two counts;
+- `zeroCopy.zeroAssign.leftAlone` above 0 unless `zeroAssign` is in
+  `unhandledIgnore`; a `zeroAssign` without its three counts;
 - with `VG_PIN_REQUIRE_REPAIR=1`, nothing repaired: `pinnedCount` +
   `barrierCalls.barrierCount` + `zeroCopy.repairedCount` +
-  `bufferBarriers.count` is 0 (schema §14.8).
+  `bufferBarriers.count` is 0, where `barrierCalls.variableFill.inSites` of the
+  barriers do not count (schema §14.8): a unit whose only barrier is after
+  `memset(out, c, n)` has not had its wipe repaired.
 
 **Nothing to pin is not a problem by default.** A unit with no zero-fill
 memset and nothing counted in `unhandled` — most files of a real project —
@@ -185,19 +239,182 @@ symlink (the link itself) is moved: `-o /dev/null` is a configure-script idiom,
 and a wrapper running as root must not move a device node (measured below).
 Intermediate files (`-save-temps`, a `.d` from `-MD`) are left alone.
 
+## Confirming in the object: `vgpin-confirm`
+
+```sh
+VG_PIN_CONFIRM=1 VGPIN_PINS=~/vgpin/pins.json CC=~/bin/vgpin-clang-18 make          # in a build
+VGPIN_PINS=~/vgpin/pins.json vgpin-confirm --verbose --report t.json -- clang-18 -O2 -c t.c   # one unit
+```
+
+The second form needs no wrapper around it. It makes its own object in a
+temporary directory, or judges the build's when `--object` and `--record` name
+that object and the record the plugin wrote for it. `--jobs N` is how many
+compiles run at a time (default 1).
+
+**The question it asks.** What of this object is there because of this one wipe?
+The record lists every repair of the unit. For each, the unit is compiled again
+with the *knockout build* of the same plugin (`libWipeKnockout.so`,
+`libWipeKnockoutGcc.so`), which makes the same repairs in the same order and then
+takes the write of that one out of the program, and only the write: the barrier
+stays, so the buffer is in memory as before. For a buffer barrier (schema §14.6)
+the writes are the zero fills of the buffer it protects. What the repaired
+object writes and the other does not is that wipe. No name, source line or
+pattern of a project is looked at, so it works on any source the plugin does.
+
+The knockout build is a library of its own, and the repair plugin contains none
+of it: a repair plugin that deletes a wipe when an environment variable says so
+would be a way to attack a build. Its record has `schemaVersion`
+`wipe-knockout-v1` and `component` `WipeKnockout` or `WipeKnockoutGcc`, which
+this wrapper and `../eval/repair-loop/lib/pin-record.mjs` refuse, and it refuses
+to install unless `WPIN_KNOCKOUT` says what to do.
+
+**Every copy of it.** A wipe in a helper is one entry of the record, and is in every
+function the helper was inlined into. Which those are only the compiler knows, so one
+more compile (`WPIN_KNOCKOUT=where`) takes nothing out and puts a `nop` behind the
+write of every repair, or where the loop is entered when the write is in one, with
+its address and the length to be cleared there in a section of its own
+(`../schema/wipe-pin.md` §14.12). Each function of the object that has such a mark is
+then asked for its own zeros, and each call that leads to one has to be in the
+object as often as in the marked unit; where the compiler has made one of several, each
+way out that had one of them has to have it. The marked code is not the repaired code, and
+nothing else is read from it.
+
+**In order.** Nothing about a wipe is decided until the first four hold:
+
+1. The record has a repair to confirm. One with none, or with nothing but fills
+   that are not a constant, is exit 0 and nothing more is compiled.
+2. The knockout build with nothing taken out gives the same list of repairs, and
+   the same machine code. That is one compile for two questions: is the compile
+   reproducible, and are the two libraries twins.
+3. With the marks it gives the same list of repairs and the same functions. The marks
+   can keep a static function from being inlined; one that only the marked unit has
+   counts as part of its callers.
+4. A control unit of two functions, compiled with the unit's own options, has a mark
+   of 32 bytes and one of a length that is not a constant, and both of its wipes read
+   as *confirmed*. The plugin keeps both, so if either is not seen, it is the reader
+   that does not see.
+5. For each repair, the knockout record says it took out exactly that one, by the
+   function, the line and the length of the write it removed.
+6. The two objects are compared function by function, and the code only one of them
+   has is read with `objdump -d`.
+
+| verdict | | blocks |
+|---|---|---|
+| `confirmed` | in every function that has a copy of it, the object writes more zeros with the wipe than without it: at least its length there where that is a constant, any otherwise | |
+| `writes-nothing` | the wipe's length is the constant 0 | |
+| `variable-fill` | the fill is not a constant (`memset(p, c, n)`), so it may be no wipe. Never `confirmed` | |
+| `no-place` | it has a mark in no function, and the object is the same without it: nothing calls the function it is in, or no way leads to it | |
+| `not-everywhere` | one of those functions has fewer zeros than its marks ask for, or a way out with fewer. The line names it | yes |
+| `call-gone` | a call that leads to the wipe is not in the object: the compiler took the function called for one without an effect. The line names caller and callee | yes |
+| `no-trace-in-object` | it has a mark, and the object is the same without it: the write is not in it. The compiler removed it after the repair | yes |
+| `no-zero-write` | the object differs without it, and writes no fewer zeros | yes |
+| `too-few` | it writes more zeros with it, but fewer than the wipe's length | yes |
+| `size-unread` | the same, and how many was not read (a loop, a `memset` whose size is computed) | yes |
+| `unclear` | without it zeros appear elsewhere, so the objects differ in more than the wipe; or they differ, and it has a mark in no function | yes |
+| `undecided` | the knockout was not made, a write of it could not be marked, or an object could not be read | yes |
+
+**What counts as writing zeros.** A store of the constant 0, or of a register
+that is zero there on every path; `rep stos` with zero; a call of `memset`,
+`__memset_chk` or `bzero` with a zero fill, of `calloc` (gcc makes one of a
+`malloc` and the `memset` after it), and of the copying functions from a constant
+that is all zero; each with its length where the reader can follow it. The rest of
+the code is not modelled, so a count is a lower bound, and an unknown one is never
+taken for a large one. The objects are read twice, and either reading may confirm:
+once without, and once with, the registers that an `if` has just found to be 0. gcc
+`-Os` clears a buffer with one, and any compiler may put one aside on the stack,
+where it would hide the zeros of the wipe.
+
+**Shared code.** clang keeps one copy of a wipe that stands before each of three
+returns and sends all three there. With one of the three taken out the copy is
+still in the object, and counting zeros over the function finds nothing missing. So
+the reader also asks, for the function's entry and after each of its calls, how many
+zero bytes *every* way from there to a return writes at least. A repair whose
+absence lowers that by the wipe's length is `confirmed`, and the report says
+`shared code`. Where the reader cannot follow a jump it takes 0 for the repaired
+object and does not use the way in the other, so that not knowing never confirms.
+The same reading finds the reverse: a compiler that peels a loop has the wipe in it
+twice, and may keep one for both. A way out on which the object writes less than the
+marks ask for on every such way is `not-everywhere`, whatever the function writes as a
+whole.
+
+**What it leaves alone.** The compiles of steps 2 to 5 get the caller's
+arguments without `-o` and without every option that writes a file beside the
+object (`-MD`, `-MF`, `-ftime-trace`, `-Wp,-MD,…`; `-save-temps` and
+clang's `-fsave-optimization-record` are turned to the temporary directory), and without
+`DEPENDENCIES_OUTPUT`. An option of that kind
+passed on with `-Xclang`, `-Xpreprocessor` or `-Xassembler` is not taken apart, and
+nothing is decided about the unit.
+
+**What a confirmation does not say.**
+
+- That the wipe runs. It says that its write is in the object because of this repair,
+  in every function that has a copy of it.
+- That a write whose length is not a constant clears all of it. `scrub(p, n)` is asked
+  for its length in each caller in which `n` became a constant. Where it did not, and
+  for a wipe that is still a loop, one zero write of unknown size is enough: a loop is
+  not followed round by round.
+- That no other copy of the secret is left, or that the source wipes the right
+  thing.
+- Anything about a wipe the plugin did not repair. It asks about the repairs in the
+  record and nothing else. A wipe the plugin does not see has no entry (*What it does
+  not do*), and neither has one it sees and leaves alone. Four that were found, all
+  with exit 0:
+  - a helper that clears its argument with a plain loop and is not inlined. clang may
+    delete the calls of it, and nothing here names one;
+  - a loop that clears a buffer byte by byte and is followed by another write to the
+    buffer: the plugin prints `not barriered: every zero fill is followed by a later
+    use`;
+  - an array of variable length in a loop, cleared by a loop, on clang;
+  - a wipe in a `catch` that throws again, on clang. For these two the plugin prints
+    `not barriered: the buffer does not dominate a return its wipe reaches, or there is
+    no place`. 42 and 64 bytes were left in one function each.
+- Anything about a linked program. With `-flto` the object is bitcode, or carries it,
+  and the machine code is made at link time: exit 3 with that reason. So are `-S`,
+  a compile that links in the same command, `.ll` input, source from standard
+  input, and an object that is not 64-bit x86-64.
+
+**What stops a build that has every wipe it needs.** Taking a wipe out can change
+more than the wipe, and a mark can change what is around it:
+
+- Copies of one wipe on ways that merge and split again can be fewer in the object than
+  in the marked unit without one of them being gone: `not-everywhere`.
+- Without the wipe the compiler may write other zeros in the same function, which
+  then count against it: `not-everywhere`, `unclear` or `no-zero-write`.
+- A loop that clears only a part of its array is asked for the whole array when the
+  compiler has made one write of a constant size of it: `not-everywhere`.
+- In module scope the plugin also repairs a `memset` that is a buffer's first value,
+  and that is asked about like any other. Where the record says the buffer is used
+  afterwards (`followedByUse`), the line printed says it may be no wipe.
+- With some options nothing is decided, because the control does not hold: with
+  `-mcmodel=large` a call goes through a register, and with clang's address, memory,
+  thread and hwaddress sanitizers a wipe is another code than the one read here.
+  gcc's `-fsanitize=thread` leaves the wipes of `loops` (*Tests*) `not-everywhere`.
+
+None of them is let through, because the object does not show the wipe the record
+lists. How often each happened is under *Measured*.
+
+**Cost.** For a unit with *n* repairs, *n* + 6 compiles more: one for step 2, one with
+the marks, four for the control, one per repair. A unit with none costs none. Without
+`--object` there is one more, for the object to judge.
+
 ## Exit codes
 
 | exit | meaning | compiler run? | output |
 |---|---|---|---|
 | `0` | the record shows the repair installed and nothing left alone; or the line was passed through; or `warn` | yes | kept |
 | the compiler's | it failed; a compiler killed by signal *n* is 128+*n*. The record is not read | yes | as the compiler left it |
-| `3` | compiled, and the record does not show the repair (*The record*); strict | yes | renamed to `<output>.vgpin-rejected` |
-| `4` | configuration: `VGPIN_PINS` unset or not a valid pins file, no pin for this family and major, a `--version` it cannot read, the plugin missing or with another sha256, a switch that is not `0`/`1`, the compiler not found | no (`--version` only) | none |
+| `3` | compiled, and the record does not show the repair (*The record*), or with `VG_PIN_CONFIRM=1` the object does not show every repaired wipe; strict | yes | renamed to `<output>.vgpin-rejected` |
+| `4` | configuration: `VGPIN_PINS` unset or not a valid pins file, no pin for this family and major, a `--version` it cannot read, the plugin missing or with another sha256, a switch that is not `0`/`1`, the compiler not found; a file of an earlier compile in `VG_PIN_RECORD_DIR` that cannot be removed; with `VG_PIN_CONFIRM=1`, a pin without `knockoutPlugin`, that file missing or with another sha256, no `vgpin-confirm` beside the wrapper, no `objdump` | no (`--version` only) | none |
 | `5` | a command line it does not verify (*Command lines*) | no | none |
 
 A compiler can itself exit 3, 4 or 5 (gcc's internal compiler error is 4). The
 wrapper's own refusals always print a `vgpin:` line; a compiler failure arrives
 with the compiler's diagnostics and no `vgpin:` line.
+
+`vgpin-confirm` alone: `0` when every repair is `confirmed` or does not block, or
+there is none; `3` when one blocks, when nothing could be decided, or when the
+record has a problem of its own; `4` for configuration, a command line that
+compiles nothing or is one of the exit-5 shapes, and bad arguments.
 
 ## How it differs from the driver
 
@@ -214,8 +431,9 @@ because the translation unit is the granularity, and so does this wrapper.
 
 ## What it does not do
 
-- **Decide whether a wipe survived.** That is the confirm step's question
-  (compare assembly). The wrapper reads a record.
+- **Decide whether a wipe survived**, unless `VG_PIN_CONFIRM=1`. Without it the
+  wrapper reads a record and no object; with it, *What a confirmation does not say*
+  above is what is left.
 - **See what the plugin was not configured to see.** With a pin whose `env`
   leaves `WPIN_BUFFER_BARRIER` unset, a wipe written as stores (a zeroing loop)
   leaves "nothing to pin", which passes: on E3 v2 every loop wipe stock deleted
@@ -229,8 +447,10 @@ because the translation unit is the granularity, and so does this wrapper.
   `memset` call: strict stops it on `inlineWrapperMemset` unless the pin also
   sets `WPIN_BARRIER_CALLS=1` (measured: r4 L 51/51 stopped, E3 v2 2). Either
   way, a wipe inside a helper in another unit, a call through a function
-  pointer, and a loop into memory that is not a stack buffer of the function
-  leave nothing for the plugin. It cannot add a wipe the source does not have.
+  pointer, a loop into memory that is not a stack buffer of the function, and
+  with clang a copy of zeros in a function that is only given a pointer to them
+  (`../llvm-repair/README.md`, *What it does not handle*) leave nothing for the
+  plugin. It cannot add a wipe the source does not have.
 - **Catch a `memsetChk` wipe by default.** Because `memsetChk` is ignored (see
   *The pins file*), a gcc `__builtin___memset_chk` whose size is not a constant
   — counted in `memsetChk` and not pinned by the plugins at `22e7222` — passes
@@ -238,7 +458,14 @@ because the translation unit is the granularity, and so does this wrapper.
   §14.4) or the pins file stops ignoring `memsetChk`. Not measured through the
   wrapper on that shape: the v3 run under *Measured* reads `memsetChk` ≥ 1 in
   every FORTIFY row with the switch on as well, and does not say which call
-  each count is.
+  each count is. On clang a zero fill through `__memset_chk` that gets no
+  barrier passes the same way: with the switch off, or as an invoke or a
+  `musttail` call with it on (measured with the switch on, 2026-12-22: an invoke
+  of `__memset_chk(key, 0, 32, 32)`, exit 0, `memsetChk` 1).
+- **Notice that a barrier costs something.** A barrier after a memset that covers
+  a part of an object makes clang store the rest of the object, a secret among
+  it, to the stack (`../llvm-repair/README.md`, *What it does*); the record and
+  the exit status are the same as without that effect.
 - **Work with the `22e7222` plugins.** They write `wipe-pin-v2`, which this
   wrapper refuses (*The record*).
 - **Stop a hang or a crash from a mis-declared pin.** The `--version` check is
@@ -271,8 +498,9 @@ because the translation unit is the granularity, and so does this wrapper.
 ## Tests
 
 ```sh
+python3 compiler/pin-wrapper/test/test_vgpin_confirm.py # 113 tests: vgpin-confirm, alone and in the wrapper
 python3 compiler/pin-wrapper/test/test_vgpin_parse.py   # 29 tests: tokenizer, classifier, version, pins, record, withhold
-python3 compiler/pin-wrapper/test/test_vgpin_cc.py      # 69 tests: end to end against a fake compiler
+python3 compiler/pin-wrapper/test/test_vgpin_cc.py      # 77 tests: end to end against a fake compiler
 ```
 
 Run as files (the directory name has a hyphen). No compiler or plugin is
@@ -282,7 +510,35 @@ and a "plugin" is a JSON file telling the fake compiler which record to write
 (or to refuse). POSIX only; CI runs them on Linux. The record examples of
 `../schema/wipe-pin.md` §14.11 are read as they are written there.
 
-Before trusting them, each of 12 deliberate breakages of the wrapper (the major
+`test_vgpin_confirm.py` needs no compiler either: `test/confirm_fakes.py` has a
+compiler for a language of a few lines that writes small x86-64 object files, a
+knockout build of it that can be told to lie in each of the ways step 2 to 5 are
+there for, and an `objdump` for the instructions it writes. Every verdict that blocks
+has a test in which it is the only one and the object is withheld, and so has a lost
+entry of each of the record's four lists. It says that the rules
+above are applied as written, and not that real objects look like that. For that
+there are the native cells, which need clang-18 and gcc-13 and both builds of each
+plugin:
+
+```sh
+bash compiler/pin-wrapper/scripts/run-confirm-cells.sh --lab <dir> \
+     --clang-plugins ~/vg-build/llvm-repair --gcc-plugins ~/vg-build/gcc-repair   # 0 / 2 / 3
+```
+
+They compile a handful of sources, most at `-O2` and some at other levels, against a table of
+expected exit codes that is written in the script: 46 cells with clang-18 and as many with
+gcc-13. Among them are wipes that a compiler has lost, each named by its function: `lost`
+and three like it put a script in front of the real compiler that drops the zeros, or a
+call, of one function.
+
+Each of 90 deliberate breakages of `vgpin-confirm` and of the wrapper's part of it makes
+at least one test of `test_vgpin_confirm.py` fail. Ten did not at first, and what they
+break has tests of its own since. Each of seven broken knockout builds fails native
+cells: they take out another write than the one they are asked for, or every write of
+the function, or nothing, mark every write as one of the first entry, or do not say that
+a fill is no constant (measured on copies outside this tree, 2026-12-24).
+
+Before trusting the older two files, each of 12 deliberate breakages of the wrapper (the major
 ignored when picking a pin, `inlineWrapperMemset` ignored, two sources allowed,
 the caller's `WPIN_*` kept, withholding disabled, `-v` passed through, sha256 not
 compared, `toolchain` not compared, the gcc LTO line allowed, `warn` ignored, no
@@ -290,6 +546,105 @@ record accepted, the switch check off) made at least one test fail (measured
 once, on copies outside this tree).
 
 ## Measured
+
+### Confirming in the object, 2026-12-24
+
+WSL Ubuntu 24.04, clang 18.1.3, gcc 13.3.0, objdump 2.42, python3 3.12.3. Both
+builds of each plugin from this tree: `libWipePin.so` `bede179d…`,
+`libWipeKnockout.so` `57c42e61…`, `libWipePinGcc.so` `64363a3a…`,
+`libWipeKnockoutGcc.so` `ada15e7f…`. Pins with all three switches on. The scripts
+are lab notes kept outside this repository.
+
+**Files of five projects.** 27 files, chosen because they clear secrets, compiled
+with `-c` and the macros, include paths and optimisation level of the project's
+build (`-O2`; libsodium `-O3`). None of them is a file of `../eval/oss`. A *repair* is one entry of a
+record's lists.
+
+| project | files | clang-18: repairs | confirmed | `no-place` | gcc-13: repairs | confirmed | `no-place` |
+|---|---|---|---|---|---|---|---|
+| NSS 3.127, `lib/freebl` | 14 | 84 | 84 | 0 | 77 | 77 | 0 |
+| OpenVPN 2.6.22 | 6 | 43 | 43 | 0 | 21 | 21 | 0 |
+| secp256k1, as in Bitcoin Core 29.4 | 1 | 57 | 54 | 2 | 42 | 41 | 1 |
+| krb5 1.21.3, `lib/crypto/builtin` | 4 | 9 | 9 | 0 | 9 | 9 | 0 |
+| libsodium 1.0.22 | 2 | 16 | 16 | 0 | 16 | 16 | 0 |
+| together | 27 | 209 | 206 | 2 | 165 | 164 | 1 |
+
+The control held in every file with a repair, and no file was left undecided. Strict stops
+one of the 27 files on clang-18 and none on gcc-13. One libsodium file
+has nothing to repair and is exit 0. 37 of the 374 repairs are in more than one function of
+the object: `secp256k1_memclear`, one entry, is in 31 on clang-18. The four that were not
+confirmed, read by hand with `objdump`:
+
+| compiler | repair | verdict | what the object has |
+|---|---|---|---|
+| clang-18, gcc-13 | `secp256k1_hmac_sha256_initialize`, line 189 | `no-place` | nothing: the branch is for keys over 64 bytes, every caller in the file passes 32, and the branch is gone. `.text` is the same without the wipe |
+| clang-18 | `secp256k1_scratch_alloc`, line 93 | `no-place` | not even the function: it is static, and nothing calls it |
+| clang-18 | `secp256k1_memclear`, line 239 | `not-everywhere`, in `secp256k1_musig_partial_sign` | **the wipe is there**: 481 bytes, five times 96 and one more. Without it the function writes 16 zero bytes in another place, so the difference is 465. A false stop |
+
+Three that were confirmed, read the same way, lose the wipe and nothing else that
+writes zeros: OpenVPN `ntlm_phase_3` line 267 on gcc-13 (a `movb` and a `movl` of 0, five bytes),
+krb5 `krb5int_cmac_checksum` line 167 on clang-18 (`xorps` and `movaps`, 16 bytes),
+NSS `DH_Derive` line 213 on gcc-13 (a call of `memset`).
+
+**With a project's hardening options.** 12 files of OpenSSH 10.5p1 on clang-18 with the options
+its own build uses, `-ftrivial-auto-var-init=zero`, `-fzero-call-used-regs=used` and `-mretpoline` among
+them: 76 of 76 repairs confirmed, in 8 files; the other 4 have none. On gcc-13, with the
+same options but the one it does not know, the plugin repairs nothing in them, because
+`-fno-builtin-memset` leaves it plain calls of a function; three of the files stop on that
+(`libcallMemset`) with or without this check.
+
+**What it found.** With the plugin as it was on the morning of 2026-12-24, three repairs in NSS
+`aeskeywrap.c` and `blake2b.c` and in secp256k1's `musig_pubkey_agg` were not confirmed on
+clang-18: LLVM had shortened a pinned `memset` that a `memcpy` to the same place
+follows, and deleted the rest. The three are first values of 8, 128 and 248 bytes, and
+no key was lost there. A small program written after them did lose one: a strict build of it
+exited 0 with 40 to 48 of 64 bytes of a key left. The plugin keeps the whole of such a
+`memset` since then (`../llvm-repair/README.md`, *2026-12-24*), and the three are confirmed above.
+
+**Run and looked at.** 150 generated units of four functions, each buffer of which is
+filled with a pattern, used, and wiped in one of twelve spellings on every way out,
+at `-O1`, `-O2`, `-O3` and `-Os` on both compilers. Each function was then run on a stack of
+its own and the stack searched for the pattern; *left* is four bytes of it in a row
+or more. Of 1,200 compiles 1,160 left it without the plugin. With `VG_PIN_CONFIRM=1`:
+
+| compiler | passed | of them, pattern left | stopped | of them, pattern left |
+|---|---|---|---|---|
+| clang-18 | 596 | 0 | 4 | 0 |
+| gcc-13 | 597 | 0 | 3 | 0 |
+
+The seven stops were needless. They are three repairs in three units: two `no-zero-write`,
+of a copy of zeros, and one `size-unread`. A byte loop that another write to the buffer
+follows is not among the spellings: the plugin does not repair it (*What a confirmation
+does not say*).
+
+Two gaps in clang's half of the plugin were found by running programs and not by this check,
+which let them pass as it was then: at `-O1` LLVM shortened the `memset` of a helper in one of
+the functions it was inlined into, and it deleted the calls of a helper that only clears its
+argument. The plugin has closed both. With a build of it that has not, this check now stops
+every object that kept the pattern:
+
+| plugin without | units | compiles | passed | of them, pattern left | stopped | of them, pattern left |
+|---|---|---|---|---|---|---|
+| the repair of `-O1` | 150 | 600 | 532 | 0 | 68 | 25 |
+| the repair of calls, helper `noinline` | 40 | 120 | 40 | 0 | 80 | 80 |
+| the repair of calls, helper free | 40 | 120 | 120 | 0 | 0 | 0 |
+
+In the last two rows a unit has one helper for all its wipes, a function that only clears
+its argument; it is `noinline`, or free to be inlined, and then there was no call to
+delete. The same 80 units with the plugins of this tree, on both compilers and at four
+levels: no object that passed kept the pattern, all 320 of clang-18 passed, and 12 of 320
+of gcc-13 were stopped without need.
+
+**Lengths.** One wipe per function, 1 to 80 bytes, as `memset`, `memcpy`, `memmove`
+and an assignment, at `-O0` to `-Os` on both compilers: all of 3,200 confirmed.
+
+**Other versions.** Both builds of each plugin compile without a warning for LLVM 15, 16, 17, 19 and 20
+and GCC 10, 11, 12 and 14, and the native cells hold with each: 46 cells, but 44 with
+clang-15 and 42 with gcc-10 and gcc-11, which do not know an option of the others.
+
+**Time.** Seconds for one file on this machine, one compile at a time and with other work
+running: 0.1 to 14 for every file but one. secp256k1 is one file of 57 repairs on clang-18
+and 42 on gcc-13, and took 272 and 70, two at a time.
 
 ### With the final `wipe-pin-v3` builds, 2026-11-10
 
