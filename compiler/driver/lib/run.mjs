@@ -19,7 +19,9 @@ import { evaluateFallback, readFallbackPolicy } from './fallback.mjs';
 import { CFG, atOrAboveThreshold, isWellFormedFinding, makeFinding, normaliseFinding } from './findings.mjs';
 import { checkFlags } from './flags.mjs';
 import { parsePipeline, runObservation, runShipping } from './invoke.mjs';
+import { classifyLink } from './link-inputs.mjs';
 import { relativiseToken, toRecordPath } from './paths.mjs';
+import { observeProperties } from './property-observation.mjs';
 import {
   evidenceOutDir, failOnIncomplete, loadPolicy, pinPath, requireDigestMatch, sourceDateEpoch,
 } from './policy.mjs';
@@ -243,12 +245,15 @@ export async function run({
   const labDir = outDir ? resolve(outDir, 'work', 'plugin-integrity') : null;
   if (labDir) mkdirSync(labDir, { recursive: true });
 
-  // Declared here rather than beside the build because §5b writes into it too.
+  // Declared here rather than beside the build because §5a and §5b write into it too.
   // Everything in it is a duration, and durations live in `context`, which is
   // removed before the record is digested.
   const timings = {};
 
-  let plugin = { findings: [], pipeline: null, pipelineAvailable: null, complete: false };
+  let plugin = {
+    findings: [], pipeline: null, pipelineAvailable: null, pipelineNotApplicable: null, complete: false, reasons: [],
+    loadsUnread: false,
+  };
   let pluginError = null;
   if (integrityFailure) {
     // Nothing else runs after an integrity failure (interfaces.md §7). Saying
@@ -263,9 +268,12 @@ export async function run({
       // one —it runs a shadow invocation of its own to capture the pipeline.
       // Passing the bare argument list would silently drop argv[1] from the
       // plugin scan, because the callee slices the compiler off the front.
+      //
+      // The caller's own argv, `@file` tokens unexpanded: the component expands
+      // them itself, and hands the line to `clang -###` the way clang gets it.
       const raw = await checkPlugins({
         policy,
-        argv: [compilerPath, ...expansion.argv],
+        argv: [compilerPath, ...compilerArgv],
         env,
         labDir,
       });
@@ -273,6 +281,8 @@ export async function run({
         findings: Array.isArray(raw?.findings) ? raw.findings : [],
         ...readPipeline(raw?.pipeline),
         complete: raw?.complete === true,
+        reasons: Array.isArray(raw?.reasons) ? raw.reasons : [],
+        loadsUnread: raw?.effective?.available === false,
       };
     } catch (err) {
       pluginError = err?.message ?? String(err);
@@ -306,6 +316,39 @@ export async function run({
     }));
   }
 
+  // ---- 5a. The requested properties, observed. -----------------------------
+  //
+  // §4b established that each requested property has an extractor somewhere. That
+  // is not a look at this build, and a must-survive property is a statement about
+  // this build. It runs after the plugin check because it spawns the compiler,
+  // and before §5b because the fallback has to know whether this step's finding
+  // is the only thing standing against the build.
+  const stopped = integrityFailure ? 'toolchain-or-policy-integrity'
+    : !properties.complete ? 'policy-properties-unanswerable'
+      : atOrAboveThreshold([...driverFindings, ...peerFindings], policy.failOn).length > 0
+        ? 'findings-at-threshold'
+        // Both steps compile the line again without its `-o`, which can turn a
+        // line clang rejects into one that runs a plugin nobody read.
+        : plugin.loadsUnread ? 'plugin-loads-unreadable'
+          : null;
+  const observed = observeProperties({
+    policy,
+    normalised,
+    compilerArgv,
+    compiler: compilerPath,
+    cwd,
+    root,
+    workDir: outDir ? resolve(outDir, 'work', 'property-observation') : null,
+    observer: own.observer,
+    env,
+    blocked: stopped,
+    cataloguePath,
+    notify: (message) => say(stderr, message),
+  });
+  Object.assign(timings, observed.timings);
+  for (const message of observed.messages) say(stderr, message);
+  if (own.verbose && observed.record) say(stderr, `property observation —${observed.record.claim}`);
+
   // ---- 5b. Security-preserving fallback (policy.fallback; opt-in). ---------
   //
   // Entered only when the policy carries a `fallback` block. A policy that does
@@ -319,6 +362,9 @@ export async function run({
   // findings that the threshold then judges, so it must run before §6.
   const fallbackPolicy = readFallbackPolicy(policy);
   let fallbackResult = null;
+  // Findings that say something was not read, from this step and from §5a. They are
+  // acted on after the build.
+  const unobserved = [...observed.unobserved];
   if (fallbackPolicy.configured) {
     fallbackResult = evaluateFallback({
       policy,
@@ -338,23 +384,38 @@ export async function run({
       // half of the comparison that is taken per build.
       exposureFrontier: own.exposureFrontier,
       env,
-      blocked: integrityFailure ? 'toolchain-or-policy-integrity'
-        : !properties.complete ? 'policy-properties-unanswerable'
-          : atOrAboveThreshold([...driverFindings, ...peerFindings], policy.failOn).length > 0
-            ? 'findings-at-threshold'
-            : null,
+      // Not §5a's findings: a property lost at the shipping level is what the
+      // fallback is for, so it cannot also be the reason not to try it.
+      blocked: stopped,
+      wipeReader: observed.wipeReader,
+      linkKind: normalised.sources.length === 0 ? classifyLink({ argv: compilerArgv, cwd }).kind : null,
+      noOptimiser: plugin.pipelineNotApplicable,
     });
-    driverFindings.push(...fallbackResult.findings);
+    // The fallback raises its own VG-CFG-020 for a property it found lost, with
+    // the severity its recompile earned. One property, one finding. Anything it
+    // did not decide -- it was refused, disabled, or could not read the property
+    // -- keeps the finding from §5a.
+    const decided = new Set((fallbackResult.record.properties ?? [])
+      .filter((p) => p.verdict === 'restored' || p.verdict === 'still-lost').map((p) => p.id));
+    observed.lost = observed.lost.filter((l) => !decided.has(l.id));
+    unobserved.push(...fallbackResult.unobserved);
+    driverFindings.push(...fallbackResult.findings.filter((f) => !fallbackResult.unobserved.includes(f)));
     Object.assign(timings, fallbackResult.timings);
     if (own.verbose || fallbackResult.record.status !== 'disabled') {
       say(stderr, `fallback ${fallbackResult.record.status}/${fallbackResult.record.verdict} —${fallbackResult.record.claim}`);
     }
   }
 
-  const findings = [...driverFindings, ...peerFindings];
+  driverFindings.push(...observed.lost.map((l) => l.finding));
+
+  const findings = [...driverFindings, ...unobserved, ...peerFindings];
   const complete = plugin.complete && normalisationComplete && flagResult.complete !== false
-    && properties.complete && pinVersionsComplete && (fallbackResult ? fallbackResult.complete : true);
-  const overThreshold = atOrAboveThreshold(findings, policy.failOn);
+    && properties.complete && pinVersionsComplete && (fallbackResult ? fallbackResult.complete : true)
+    && observed.complete;
+  // A property that was not observed is acted on after the build, like every
+  // other incomplete check: a source that does not compile cannot be observed
+  // either, and its answer is clang's diagnostics and exit 1.
+  const overThreshold = atOrAboveThreshold([...driverFindings, ...peerFindings], policy.failOn);
 
   // ---- 6. Decide whether to compile at all. --------------------------------
   //
@@ -366,7 +427,8 @@ export async function run({
   //   2  findings   —at or above failOn; the build is not attempted, so a
   //                   forbidden configuration produces no object file to ship
   //   1  tool       —clang failed; its diagnostics already went to the caller
-  //   3  incomplete —the build succeeded but a check could not be made, and
+  //   3  incomplete —the build succeeded but a check could not be made, a
+  //                   must-survive property that was not observed included, and
   //                   the policy says that is fatal
   //   3  evidence   —the record could not be written, so nothing was proved
   //   0  clean
@@ -449,6 +511,12 @@ export async function run({
       if (!complete && failOnIncomplete(policy)) {
         exitCode = EXIT_INCOMPLETE;
         reason = 'checks-incomplete';
+        // Only here: for a build that failed, the compiler has already said why.
+        for (const r of plugin.reasons) say(stderr, `plugin check incomplete: ${r}`);
+      } else if (atOrAboveThreshold(unobserved, policy.failOn).length > 0) {
+        // failOn: low, in a policy that does not fail on incomplete checks.
+        exitCode = EXIT_FINDINGS;
+        reason = 'findings-at-threshold';
       }
     }
   } else {
@@ -510,8 +578,15 @@ export async function run({
         // asserting something nobody observed.
         pipelineAvailable: plugin.pipelineAvailable,
         pipelineConstrained: Array.isArray(policy.toolchain?.allowedPassPipeline),
+        // Present only for a link of native objects, where `pipelineAvailable:
+        // false` beside `complete: true` would otherwise need explaining. A key
+        // holding null would move the digest of every other build.
+        ...(plugin.pipelineNotApplicable ? { pipelineNotApplicable: plugin.pipelineNotApplicable } : {}),
         pipelineLength: plugin.pipeline ? plugin.pipeline.length : null,
       },
+      // Absent when the policy requests no property, for the reason given above
+      // for `fallback`.
+      ...(observed.record ? { propertyObservation: observed.record } : {}),
       properties: {
         catalogue: catalogueStatus,
         // "the policy never raised the question" and "the policy raised it and
@@ -583,15 +658,16 @@ export async function run({
  * different from "an empty pipeline", and is recorded as such.
  */
 function readPipeline(pipeline) {
-  if (Array.isArray(pipeline)) return { pipeline, pipelineAvailable: true };
+  if (Array.isArray(pipeline)) return { pipeline, pipelineAvailable: true, pipelineNotApplicable: null };
   if (pipeline && typeof pipeline === 'object') {
     const available = pipeline.available === true;
     return {
       pipeline: available && Array.isArray(pipeline.passes) ? pipeline.passes : null,
       pipelineAvailable: available,
+      pipelineNotApplicable: pipeline.applicable === false ? String(pipeline.reason) : null,
     };
   }
-  return { pipeline: null, pipelineAvailable: false };
+  return { pipeline: null, pipelineAvailable: false, pipelineNotApplicable: null };
 }
 
 function recordInvocation({ normalised, expansion, cwd, root, driverName }) {

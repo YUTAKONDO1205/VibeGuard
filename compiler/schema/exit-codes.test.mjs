@@ -375,11 +375,14 @@ test('the set of exit sites this fence cannot resolve has not silently grown', (
   //   - 1 for an uncaught crash in fate-ledger, where section 7 says 5.
   // Recorded, not blessed, as with the claude-code hooks above.
   //
-  // 193 -> 196 on 2026-12-24, read. compiler/provenance/tools/sign-evidence.mjs has
+  // 193 -> 197 on 2026-12-24, on two branches, read. One is not an exit of a
+  // component: `${CLANG} "$@" || exit $?` is a line of the shell script that
+  // compiler/driver/test/wipe-observation.test.mjs writes as a stand-in compiler,
+  // so the code is clang's own. compiler/provenance/tools/sign-evidence.mjs has
   // two more, EXIT_INCOMPLETE (3) and EXIT_INTEGRITY (4, a record that
   // says one thing twice and is not signed), and verify-provenance.mjs one more
   // EXIT_INCOMPLETE. The constants are in compiler/driver/lib/exit.mjs.
-  const BASELINE = 196;
+  const BASELINE = 197;
   const files = execFileSync('git', ['ls-files', 'compiler'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 28 })
     .split('\n')
     .filter((f) => /\.(mjs|js|cjs|ts|py|sh|c|cc|cpp)$/.test(f))

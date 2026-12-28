@@ -104,6 +104,8 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isEntryPoint } from '../evidence/entry.mjs';
+
 export const SCHEMA_VERSION = 'envelope-pipeline-v0';
 export const COMPONENT = 'EnvelopePipeline';
 
@@ -614,7 +616,7 @@ export function main(
   return outcome.exitCode;
 }
 
-if (process.argv[1] && /(^|[/\\])envelope-pipeline\.mjs$/.test(process.argv[1].replace(/\\/g, '/'))) {
+if (isEntryPoint(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (err) {

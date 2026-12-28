@@ -157,13 +157,31 @@ const FALLBACK_LOSS = ['lost', 'still-lost', 'restored', 'reject'];
 const FALLBACK_NOT_ASKED = ['disabled', 'not-applicable', 'not-attempted'];
 
 /**
- * What `checks.fallback` read in the build as it was configured (`before`), one
- * row for each property, and what it says about all of them (`verdict`).
+ * A row whose build the driver read in the machine code too: 'lost', 'held',
+ * 'nothing-here' or 'unread'.
  *
- * The one row that holds is `preserved` beside PRESENT, with the machine code read
- * the same way where it was read at all. A row that says neither that nor a loss
- * is one nobody read. `not-applicable` is the driver saying that there was nothing
- * to recompile, which it writes with `complete: true`.
+ * The machine code decides there, and `before` is the word of the IR beside it. The
+ * back end deletes what the IR kept, and each of the two readers knows forms of a
+ * wipe that the other does not, so ABSENT in the IR is not a loss when the code has
+ * the wipe. LOST in the IR and not in the code is a question the driver leaves open.
+ */
+function settledInCode(row, before, verdict) {
+  const [state, held] = ['state', 'controlHeld'].map((k) => at(row, `/machine/before/${k}`));
+  if (state === 'LOST' && held === true) return 'lost';
+  if (verdict === 'preserved' && state === 'PRESENT' && held === true && before !== 'LOST') return 'held';
+  if (verdict !== 'not-applicable') return 'unread';
+  return state === 'NOT_APPLICABLE' || (state === 'ABSENT' && !['LOST', 'PRESENT', 'REINTRODUCED'].includes(before))
+    ? 'nothing-here' : 'unread';
+}
+
+/**
+ * What `checks.fallback` read in the build as it was configured, one row for each
+ * property, and what it says about all of them (`verdict`).
+ *
+ * Where only the IR was read, the one row that holds is `preserved` beside PRESENT.
+ * A row that says neither that nor a loss is one nobody read. `not-applicable` is
+ * the driver saying that there was nothing to recompile, which it writes with
+ * `complete: true`.
  */
 function readFallback(record) {
   const lost = [];
@@ -173,16 +191,16 @@ function readFallback(record) {
   const rows = own(block, 'properties');
   if (!Array.isArray(rows)) unchecked.push('checks.fallback has no list of properties');
   for (const row of Array.isArray(rows) ? rows : []) {
-    const [id, before, verdict, machine] = ['id', 'before', 'verdict', 'machine'].map((k) => own(row, k) ?? null);
-    if (verdict === 'not-applicable' && (before === null || before === 'NOT_APPLICABLE')) continue;
+    const [id, before, verdict] = ['id', 'before', 'verdict'].map((k) => own(row, k) ?? null);
+    const inCode = own(row, 'machine') === undefined ? null : settledInCode(row, before, verdict);
     const name = JSON.stringify(id);
-    // The machine code beside the IR: the backend can delete what the IR kept.
-    const [state, held] = ['state', 'controlHeld'].map((k) => at(machine, `/before/${k}`));
-    const machineHolds = machine === null || (state === 'PRESENT' && held === true);
-    if (typeof before === 'string' && before !== 'PRESENT' && verdict !== 'unusable') lost.push(`checks.fallback read ${name} as ${JSON.stringify(before)}`);
-    else if (state === 'LOST' && held === true) lost.push(`checks.fallback read ${name} as LOST in the machine code`);
+    if (inCode === 'lost') lost.push(`checks.fallback read ${name} as LOST in the machine code`);
     else if (FALLBACK_LOSS.includes(verdict)) lost.push(`checks.fallback calls ${name} ${JSON.stringify(verdict)}`);
-    else if (before !== 'PRESENT' || verdict !== 'preserved' || !machineHolds) unchecked.push(`checks.fallback has no usable reading of ${name}`);
+    else if (inCode !== null) {
+      if (inCode === 'unread') unchecked.push(`checks.fallback has no usable reading of ${name}`);
+    } else if (verdict === 'not-applicable' && (before === null || before === 'NOT_APPLICABLE')) continue;
+    else if (typeof before === 'string' && before !== 'PRESENT' && verdict !== 'unusable') lost.push(`checks.fallback read ${name} as ${JSON.stringify(before)}`);
+    else if (before !== 'PRESENT' || verdict !== 'preserved') unchecked.push(`checks.fallback has no usable reading of ${name}`);
   }
   const verdict = own(block, 'verdict') ?? null;
   if (FALLBACK_LOSS.includes(verdict)) {

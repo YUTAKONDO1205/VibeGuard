@@ -28,9 +28,9 @@ apart without anybody noticing.
 | `testdata/digest-vectors.json` | 22 input/output pairs and 8 inputs that must be refused. |
 | `testdata/bundles/`, `testdata/records/`, `testdata/declarations/` | Static record and bundle fixtures: three `evidence-v0`, eleven `evidence-v1` and one `evidence-v2` that exists only because this verifier must refuse it, plus three bundle manifests and two declaration documents — 23 files, which is what `find testdata -type f ! -name make-fixtures.mjs ! -name digest-vectors.json | wc -l` prints. Sealed through `canon.mjs` once and committed as bytes; `node testdata/make-fixtures.mjs` rebuilds the whole set byte-identically when a record body has to change, and `node verify.mjs --digest <file>` re-derives one digest on its own. The stand-in artefact is ASCII and is called `wipe-object.txt`, not `wipe.o`: `.gitignore` line 100 is `compiler/**/*.o`, so under the obvious name the file is never committed and every bundle test fails on a fresh clone with `VG-ART-060`; and `scripts/check-packaging-invariants.mjs` refuses a committable file under `compiler/` whose extension its egress tripwire cannot read, which ruled out inventing one. |
 | `test/data/ledger-vectors.json` | 35 `evidence-v1` ledgers with the findings each must produce. `packages/evidence-verifier` holds a byte-identical copy: its verifier and this one are written apart, and this file is what keeps their answers the same. Edit it here and copy it there. |
-| `test/data/driver-record-vectors.json` | 153 synthetic driver records and 6 directories of them, each with the exit code and the finding ids it must give. Copied to `packages/evidence-verifier` the same way, for the same reason. |
+| `test/data/driver-record-vectors.json` | 161 synthetic driver records and 6 directories of them, each with the exit code and the finding ids it must give. Copied to `packages/evidence-verifier` the same way, for the same reason. |
 | `test/data/bundle-vectors.json` | 68 bundles, sealed or with one part gone, the same for `--bundle`. |
-| `test/*.test.mjs` | 512 cases. `node --test compiler/evidence/test/*.test.mjs` — glob it; passing the directory throws `MODULE_NOT_FOUND` on newer runtimes. |
+| `test/*.test.mjs` | 520 cases. `node --test compiler/evidence/test/*.test.mjs` — glob it; passing the directory throws `MODULE_NOT_FOUND` on newer runtimes. |
 
 > That count read "71 cases" until the ledger was added, when the suite as it
 > then stood ran 72. The line was one out and nothing was checking it; it is
@@ -38,8 +38,9 @@ apart without anybody noticing.
 > once the ten cases below — nine of them regressions found by taking this
 > directory apart rather than by reading it — were added, 143 with the
 > producer and the alias table, 241 on 2026-12-22 with the driver records,
-> the shared ledger vectors and the path gate, and 512 on 2026-12-23 with the
-> shared driver record and bundle vectors.
+> the shared ledger vectors and the path gate, 512 on 2026-12-23 with the
+> shared driver record and bundle vectors, and 520 on 2026-12-28 with eight more
+> of the former.
 
 The measurement record store — where records live, what one must carry, and what
 none of it can detect — is documented separately in [`STORE.md`](./STORE.md).
@@ -364,15 +365,24 @@ a property gone (`VG-CFG-020`, high). The policy may accept that. Here it is
 is the build as it was configured. A row or a verdict of that block that is
 neither a loss nor a reading that held is exit 3.
 
+For a wipe the driver reads the machine code beside the observer's IR, and that
+reading decides (`machine` in the row). `ABSENT` in the IR and `PRESENT` in the code
+is a wipe in a form the observer does not know, and no loss. Until 2026-12-28 both
+readers of driver records called it one. All 360 pairs of readings were put through the
+driver's own step that day: both readers gave the driver's answer on 340. On the other
+20 the control of the IR reading had fallen, which the row does not say, and both gave
+exit 3 where the driver had passed.
+
 **What the driver read about each property.** A policy that requests a property
 gives a record with `checks.propertyObservation`. Every run prints one line for
 each: its state, the reader, the reason. The state is the driver's reading, and
 nothing here repeats it on the artefact.
 
-The driver in this tree does not write that block yet (2026-12-24). So a record it
-makes under a policy that requests a property is not checked, exit 3, and only one
-whose policy requests none can be clean. The reader was written first, against
-records of a driver that has the block.
+A driver from before 2026-12-28 does not write that block. A record it made under a
+policy that requests a property is not checked, exit 3. The builds of
+`compiler/fallback-observer/test-plugin` give each record to this reader and to the one
+in `packages/evidence-verifier`: exit 2 where the driver read the wipe as lost, 3 where a
+check was left unfinished, 0 on the rest.
 
 | In the block | Answer |
 |---|---|
@@ -942,7 +952,7 @@ exit 0.
 124 different driver records from real builds with clang 18.1.3, read without
 `--root` and with that one gap left out of the count: 44 clean, 23 with a finding,
 57 not checked. 50 of them have `checks.propertyObservation`, written by a driver
-that is not in this tree yet; the driver in this tree does not write the block.
+that was not in this tree then. It is now (2026-12-28), and the 124 were not made again.
 Between the earlier code and this one, four answers moved, all four `-o /dev/null`:
 `VG-ART-093` before, not checked now.
 

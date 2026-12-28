@@ -28,6 +28,8 @@ const OBSERVER = here('../observer.mjs');
 const CASES = here('../cases');
 const DERIVE = here('../../driver/tools/derive-fallback-table.mjs');
 const ENVELOPE = here('../../llvm-pass/data/envelope.json');
+const VERIFY = here('../../evidence/verify.mjs');
+const VERIFY_RECORD = here('../../../packages/evidence-verifier/bin/verify-driver-record.mjs');
 const PLUGIN = process.env.IRCK_PLUGIN || join(homedir(), 'vg-build', 'llvm-pass', 'libIrCheckpoints.so');
 
 const missing = [
@@ -272,12 +274,12 @@ live('no reading: each of these is exit 3 with nothing on stdout, next to the sa
 /** A project directory with the unit, its bindings and the table derived from the real envelope. */
 const AUTO = { enabled: true, profile: 'auto', profileTable: 'table.json' };
 
-function project(t, unit, fallback = AUTO, { entry, flags = [] } = {}) {
+function project(t, unit, fallback = AUTO, { entry, flags = [], scope } = {}) {
   const fx = makeFixture('fb-observer', {
     failOn: 'critical',
     fallback,
-    flags: { required: [], forbidden: ['-fno-stack-protector'], optLevels: ['-O2', '-O1', '-O0'] },
-    properties: [{ id: 'survive.secure-wipe', kind: 'must-survive' }],
+    flags: { required: [], forbidden: ['-fno-stack-protector'], optLevels: ['-O2', '-O1', '-O0', '-Os'] },
+    properties: [{ id: 'survive.secure-wipe', kind: 'must-survive', ...(scope ? { scope: { functions: [scope] } } : {}) }],
   });
   t.after(fx.cleanup);
   for (const name of [unit, 'bindings.json']) copyFileSync(join(CASES, name), join(fx.src, name));
@@ -290,10 +292,23 @@ function project(t, unit, fallback = AUTO, { entry, flags = [] } = {}) {
     });
     const records = evidenceRecords(fx.evidence);
     assert.equal(records.length, 1);
-    return { fallback: records[0].record.checks.fallback, findings: records[0].record.findings.map((f) => `${f.id} ${f.severity}`), run };
+    const [{ path: file, record }] = records;
+    const findings = record.findings.map((f) => `${f.id} ${f.severity}`);
+    // Both readers of driver records, on a record nobody wrote by hand: a loss is
+    // exit 2 also when the policy let the build pass, and no pass becomes a loss.
+    const answer = findings.some((f) => /^VG-CFG-02[01] /.test(f)) ? 2 : run.status;
+    for (const [reader, option] of [[VERIFY, '--driver-record'], [VERIFY_RECORD, '--record']]) {
+      const r = spawnSync(process.execPath, [reader, option, file, '--root', fx.dir, '--record-root', fx.src], { encoding: 'utf8' });
+      assert.equal(r.status, answer, `${reader}: ${r.stdout}${r.stderr}`);
+    }
+    return { fallback: record.checks.fallback, findings, run };
   };
   return { build, src: fx.src };
 }
+
+/** What was read before and after, without the detail of the driver's own reading of the code. */
+const answers = (fallback) => fallback.properties.map(({ after, before, id, verdict }) => ({ after, before, id, verdict }));
+const RESTORED = { after: P, before: A, id: 'survive.secure-wipe', verdict: 'restored' };
 
 const callsMemset = (object) => {
   const r = spawnSync('objdump', ['-dr', '--disassemble=handle_request', object], { encoding: 'utf8' });
@@ -306,17 +321,26 @@ live('auto: a wipe lost at -O2 is recompiled at the measured level and seen agai
   const { fallback, run } = p.build('-O2');
   assert.equal(run.status, 0, run.stderr);
   assert.equal(fallback.profileSource, 'auto');
-  assert.equal(fallback.profile, '-O1');
+  assert.equal(fallback.profile, '-O0');
   assert.deepEqual(fallback.profileResolution.rows[0].matchedAs, ['survive.secure-wipe']);
   assert.equal(fallback.verdict, 'restored');
-  assert.deepEqual(fallback.properties, [{ after: P, before: A, id: 'survive.secure-wipe', verdict: 'restored' }]);
+  assert.deepEqual(answers(fallback), [RESTORED]);
   // Not taken from the observer: the two objects, disassembled.
   assert.equal(callsMemset(join(p.src, 'out.o')), false);
   assert.equal(callsMemset(join(p.src, fallback.candidate.path)), true);
 });
 
-live('auto: a wipe the measured level keeps in the IR and not in the code is not called restored', (t) => {
-  const p = project(t, 'key.c');
+live('auto: a wipe of 32 bytes is lost at -O1 as well, and is seen again at the level the table names', (t) => {
+  for (const level of ['-O1', '-O2']) {
+    const { fallback, run } = project(t, 'key.c').build(level);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(fallback.profile, '-O0');
+    assert.deepEqual(answers(fallback), [RESTORED], level);
+  }
+});
+
+live('a wipe the level keeps in the IR and not in the code is not called restored', (t) => {
+  const p = project(t, 'key.c', { enabled: true, profile: '-O1' });
   const { fallback, findings, run } = p.build('-O2');
   assert.equal(run.status, 2, run.stderr);
   assert.equal(fallback.profile, '-O1');
@@ -334,19 +358,31 @@ live('a build whose wipe is gone is not passed because some other zeroing is lef
     [wipe('keyring.c', 'handle_request'), ['-ftrivial-auto-var-init=zero']],
     [wipe('keyring.c', 'handle_request'), ['-ftrivial-auto-var-init=pattern']],
   ]) {
-    const { fallback, run } = project(t, entry.unit.split(/[\\/]/).at(-1), AUTO, { entry, flags }).build('-O2');
+    const { fallback, run } = project(t, entry.unit.split(/[\\/]/).at(-1), AUTO, { entry, flags, scope: entry.function }).build('-O2');
     assert.equal(run.status, 0, run.stderr);
-    assert.equal(fallback.profile, '-O1');
-    assert.deepEqual(fallback.properties, [{ after: P, before: A, id: 'survive.secure-wipe', verdict: 'restored' }], entry.function);
+    assert.equal(fallback.profile, '-O0');
+    assert.deepEqual(answers(fallback), [RESTORED], entry.function);
   }
 });
 
-live('a build with one copy of the wipe left ends at exit 3, whichever level is asked for', (t) => {
+live('without scope.functions the driver answers for the whole file, and one wipe it cannot settle is exit 3', (t) => {
+  // The binding is about one function of copies.c. The driver's own reader is told
+  // of functions by the policy alone, and there are others in that file.
+  const { fallback, findings, run } = project(t, 'copies.c', AUTO, { entry: wipe('copies.c', 'clears_a_table_first') }).build('-O2');
+  assert.equal(run.status, 3, run.stderr);
+  assert.deepEqual(answers(fallback), [RESTORED]);
+  assert.ok(findings.includes('VG-CFG-024 low'), findings.join('; '));
+});
+
+live('a build with one copy of the wipe left is not passed, whichever level is asked for', (t) => {
+  // The observer refuses these two. The driver reads the code itself, and says lost.
   for (const fallback of [AUTO, { enabled: true, profile: '-O0' }]) {
     for (const fn of ['wiped_every_round', 'logs_when_asked']) {
-      const p = project(t, 'copies.c', fallback, { entry: wipe('copies.c', fn) });
-      const { fallback: record, run } = p.build('-O2');
-      assert.equal(run.status, 3, `${fn}: ${run.stderr}`);
+      const p = project(t, 'copies.c', fallback, { entry: wipe('copies.c', fn), scope: fn });
+      const { fallback: record, findings, run } = p.build('-O2');
+      assert.equal(run.status, 2, `${fn}: ${run.stderr}`);
+      assert.ok(findings.includes('VG-CFG-020 critical'), findings.join('; '));
+      assert.equal(existsSync(join(p.src, 'out.o')), false);
       assert.equal(record.complete, false);
       assert.equal(record.counts.preserved, 0);
     }
@@ -367,16 +403,31 @@ live('nothing lost, nothing recompiled', (t) => {
   assert.equal(fallback.counts.preserved, 1);
 });
 
-live('auto at a level the table has no row for is refused before anything is observed', (t) => {
-  // The table lists what was lost. At -O1 the envelope lost nothing, so there is
-  // no row, and the driver resolves the level first and observes second.
-  const { fallback, run } = project(t, 'keyring.c').build('-O1');
-  assert.equal(run.status, 3, run.stderr);
-  assert.equal(fallback.profileResolution.error.reason, 'fallback-no-matching-row');
+live('auto at a level the table has no row for stops a build that lost something and no other', (t) => {
+  // The table lists what was lost: nothing at -O0, and -Os was not swept.
+  const kept = project(t, 'keyring.c').build('-O0');
+  assert.equal(kept.run.status, 0, kept.run.stderr);
+  assert.equal(kept.fallback.verdict, 'no-loss');
+  const lost = project(t, 'keyring.c').build('-Os');
+  assert.equal(lost.run.status, 2, lost.run.stderr);
+  assert.ok(lost.findings.includes('VG-CFG-020 critical'), lost.findings.join('; '));
+  for (const { fallback } of [kept, lost]) assert.equal(fallback.profileResolution.error.reason, 'fallback-no-matching-row');
 });
 
-live('an observer with nothing to say stops the build at exit 3', (t) => {
-  const { fallback, run } = project(t, 'keyring.c').build('-O2', { VG_FALLBACK_PLUGIN: join('no', 'such', 'plugin.so') });
-  assert.equal(run.status, 3, run.stderr);
-  assert.equal(fallback.complete, false);
+live('a wipe the observer was not shown is not lost when the code has it', (t) => {
+  // The entry names a line of another function, so the IR has no wipe where it says.
+  const entry = { ...wipe('shapes.c', 'small_key'), function: 'wiped_explicitly' };
+  const { fallback, findings, run } = project(t, 'shapes.c', AUTO, { entry, scope: 'wiped_explicitly' }).build('-O2');
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(answers(fallback), [{ after: null, before: A, id: 'survive.secure-wipe', verdict: 'preserved' }]);
+  assert.deepEqual(findings, []);
+});
+
+live('an observer with nothing to say never makes a pass', (t) => {
+  // -O1 keeps this wipe and the driver sees it there. -O2 loses it.
+  for (const [level, status] of [['-O1', 3], ['-O2', 2]]) {
+    const { fallback, run } = project(t, 'keyring.c').build(level, { VG_FALLBACK_PLUGIN: join('no', 'such', 'plugin.so') });
+    assert.equal(run.status, status, run.stderr);
+    assert.equal(fallback.complete, false);
+  }
 });

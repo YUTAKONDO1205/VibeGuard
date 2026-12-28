@@ -406,11 +406,28 @@ function fallbackReading(record) {
 const GONE = ['lost', 'still-lost', 'restored'];
 
 /**
+ * Whether a row that is no loss says what a driver may conclude from its reading of
+ * the machine code: `preserved` when the code has the property, `not-applicable`
+ * when there was nothing of the kind. A word of the IR that contradicts it leaves
+ * the question open, and the driver then writes `unusable`.
+ */
+function agreesWithCode({ before, controlHeld, state, verdict }) {
+  switch (verdict) {
+    case 'preserved': return state === 'PRESENT' && controlHeld === true && before !== 'LOST';
+    case 'not-applicable': return state === 'NOT_APPLICABLE'
+      || (state === 'ABSENT' && !['PRESENT', 'REINTRODUCED', 'LOST'].includes(before));
+    default: return false;
+  }
+}
+
+/**
  * What `checks.fallback` says of the build as it was configured. Three places
  * say it: the reading of the IR (`before`), the reading of the machine code
  * where the driver made one, and the driver's own word on each property and on
- * the whole step. A loss in any of them is a loss. Everything else is a pass
- * only when it is one of the words and shapes known here.
+ * the whole step. The driver's word for a loss is a loss. Of the two readings the
+ * one of the machine code decides where it was made: an optimiser's last word is
+ * the code, and ABSENT in the IR can be a form that reader does not know. Everything
+ * else is a pass only when it is one of the words and shapes known here.
  */
 function readFallback(record) {
   const out = { lost: [], unchecked: [] };
@@ -422,16 +439,16 @@ function readFallback(record) {
   for (const row of Array.isArray(rows) ? rows : []) {
     const { before = null, machine, verdict } = row ?? {};
     const id = JSON.stringify(row?.id) ?? 'a property with no id';
-    const inMachineCode = machine === undefined ? null : (machine?.before ?? {});
-    const held = (state) => inMachineCode?.controlHeld === true && inMachineCode.state === state;
+    if (GONE.includes(verdict)) out.lost.push(`checks.fallback calls ${id} ${verdict}`);
+    else if (machine !== undefined) {
+      const { controlHeld, state } = machine?.before ?? {};
+      if (state === 'LOST' && controlHeld === true) out.lost.push(`checks.fallback reads ${id} as LOST in the machine code`);
+      else if (!agreesWithCode({ before, controlHeld, state, verdict })) out.unchecked.push(`checks.fallback has no usable reading of ${id} in the machine code`);
     // Its control fell, so a word beside it is not a reading.
-    if (verdict === 'unusable') out.unchecked.push(`checks.fallback has no usable reading of ${id}`);
+    } else if (verdict === 'unusable') out.unchecked.push(`checks.fallback has no usable reading of ${id}`);
     else if (verdict === 'not-applicable' && [null, 'NOT_APPLICABLE'].includes(before)) continue;
-    else if (GONE.includes(verdict)) out.lost.push(`checks.fallback calls ${id} ${verdict}`);
     else if (isWord(before) && before !== 'PRESENT') out.lost.push(`checks.fallback reads ${id} as ${before}`);
-    else if (held('LOST')) out.lost.push(`checks.fallback reads ${id} as LOST in the machine code`);
     else if (before !== 'PRESENT' || verdict !== 'preserved') out.unchecked.push(`checks.fallback has no usable reading of ${id}`);
-    else if (inMachineCode !== null && !held('PRESENT')) out.unchecked.push(`checks.fallback has no usable reading of ${id} in the machine code`);
   }
 
   if (overall === 'reject' || overall === 'restored') {

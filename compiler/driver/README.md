@@ -15,7 +15,10 @@ node compiler/driver/cli/vg++.mjs -c hello.cc -O2 -o hello.o
 ```
 
 `cli/vgcc` and `cli/vg++` are `/bin/sh` shims for the same programs, so
-`CC=…/cli/vgcc make` works without the caller knowing this is a node program.
+`CC=…/cli/vgcc make` works without the caller knowing this is a node program:
+each compile and the link of the objects it produced exit 0 under a policy they
+satisfy. Until 2026-12-22 the link step of such a build exited 3, because a link
+has no pass pipeline and the driver counted that as an unfinished check.
 
 They live in `cli/` and not in `bin/` because the repository's `.gitignore`
 line 115 is `compiler/**/bin/`, written for the build directories CMake
@@ -65,7 +68,33 @@ before another component here adds a `bin/`.
    Neither is ever rendered as "all requirements met".
 5. **Plugin integrity.** `checkPlugins` from `plugin-integrity/integrity.mjs`,
    a static import. If that module is missing the driver refuses to start and
-   exits 3 rather than running an unchecked build.
+   exits 3 rather than running an unchecked build. It reads the caller's line
+   and the commands `clang -###` prints for it, so a plugin loaded by the linker
+   or by a config file is checked too. When a load is refused, the shadow
+   compile that reads the pass pipeline is not run, because it would execute the
+   plugin.
+   A link of native objects has no pass pipeline. `lib/link-inputs.mjs` reads the
+   inputs to say so, the check stays complete, and the record says why in
+   `checks.pluginIntegrity.pipelineNotApplicable`. A link that holds LLVM bitcode
+   runs a pipeline in the linker that nothing here reads, and that is exit 3.
+   An assembly file, `-E`, `-M`, `-fsyntax-only`, a precompiled header and a
+   question such as `--version` have none either, and a build system sends all of
+   them.
+   `lib/effective-jobs.mjs` decides that from the commands `clang -###` prints
+   and not from the names of the files: a command counts as running no pipeline
+   only when every action it carries is one known to stop before LLVM IR. The
+   plugin loads on such a line are checked all the same.
+5a. **Requested properties, observed.** 4b says an extractor exists somewhere. It
+   does not look at this build, and until 2026-12-22 nothing did: a policy
+   requiring `survive.secure-wipe`, a `memset` the optimiser deletes, exit 0.
+   Now every `must-survive` property is read from separate builds whose output is
+   discarded, whenever the command line generates code. See
+   [What is read of a requested property](#what-is-read-of-a-requested-property).
+   Lost is `VG-CFG-020` (critical), **exit 2**, and the compiler is not run. Not
+   read is `VG-CFG-024` (low) and **exit 3** after the build. Properties of the
+   other kinds are read by other components from other objects; they are listed
+   as `deferred` in the record and named on stderr, never as held. A policy that
+   requests no property gets no `checks.propertyObservation` key.
 5b. **Security-preserving fallback**, and only when `policy.fallback` is
    present. See the section below. A policy that does not mention it never
    reaches this step and its record does not grow a `checks.fallback` key.
@@ -84,9 +113,9 @@ between them, first match wins:
 |---|---|---|
 | **4** | policy malformed, a pin digest does not match, or the compiler is not in the pinned set | no |
 | **3** | the policy declares a property with no reachable checkpoint | no |
-| **2** | findings at or above `failOn` | **no** — a forbidden configuration produces nothing to ship |
+| **2** | findings at or above `failOn`, a `must-survive` property this command line loses included | **no** — a forbidden configuration produces nothing to ship |
 | **1** | clang failed; its diagnostics already reached the caller | yes, and it failed |
-| **3** | the build succeeded but a check could not be completed, and `verification.failOnIncomplete` (default true) | yes |
+| **3** | the build succeeded but a check could not be completed, a `must-survive` property nobody could read included, and `verification.failOnIncomplete` (default true) | yes |
 | **3** | the record could not be written, so nothing was proved | yes |
 | **0** | everything asked for was checked and nothing was found | yes |
 
@@ -160,14 +189,17 @@ digests, and the digests decide.
   "root": "/",
   "drivers": { "cc": "usr/bin/clang-18", "cxx": "usr/bin/clang++-18" },
   "packages": [
-    { "name": "clang-18", "version": "1:18.1.3-1ubuntu1",
+    { "name": "clang-18", "package": "clang-18", "version": "1:18.1.3-1ubuntu1",
       "path": "usr/bin/clang-18", "sha256": "8ef402d4…" }
   ]
 }
 ```
 
 `path` is relative to `root` so a pin is portable between prefixes and so that
-no absolute path has to be written into a record. Generate one from the
+no absolute path has to be written into a record. `package` is optional: the
+name the package manager knows the file by, which is the one its version is asked
+for under. `name` is a label and need not be one, and a pin without `package` has
+its owner looked up on every run, which is slower. Generate a pin from the
 installed toolchain with:
 
 ```sh
@@ -215,6 +247,89 @@ not compared with anything: `policy.toolchain` has no key for either.
 above, so other policies keep their record byte for byte. Not measured: gcc's
 reading of the cc1 forms, `-Xarch_*`, and mold.
 
+## What is read of a requested property
+
+`checks.propertyObservation` lists every property the policy requests.
+
+| Property | Reader |
+|---|---|
+| `survive.secure-wipe` | the driver itself, `lib/wipe-observation.mjs`, from the machine code |
+| any other `must-survive` id | the observer named by `--vg-observer`, from the IR of this command line. The extractors live in the LLVM pass, so without an observer there is no reading, and that is `VG-CFG-024` and exit 3 |
+| any other kind | not read here; the record names the component that does |
+
+A wipe is judged by taking it out. The driver compiles the source to the
+compiler's own IR once, then generates code from that IR as it is and again with
+one clearing statement removed. If a function that contains the statement comes
+out the same, the statement was contributing nothing: the wipe is gone. This is
+asked in every function the statement was inlined into, so a cleanup helper that
+keeps its wipe and loses it in one caller is a loss. A statement that only
+initialises memory, or whose bytes are written over afterwards, is not a loss.
+Every reading needs a control, a wipe added to the same unit that cannot be
+deleted.
+
+A small key can live in registers for its whole life. There is then no memory to
+clear, and the clear goes with it: `NOT_APPLICABLE`, and exit 3 when the policy names
+the function. That is said only on x86, and only when the function has nothing on the
+stack but the registers it saves for its caller. In a function that has anything else
+there the answer is `LOST`, also when the key itself never left the registers: another
+array, a vector the code generator puts there to get at its bytes, a temporary for a
+struct that a call returns. The code does not say what in that memory was the key.
+`NOT_APPLICABLE` is not a statement about the registers: a function that is called
+while the key is in one can save it on its own stack.
+
+A lost wipe is reported when the buffer's name says it holds a secret (`key`,
+`password`, `secret` and so on) or when the policy names the function in
+`scope.functions`. Any other deleted zero write is `VG-CFG-024`, with that
+advice: the driver cannot tell a scratch buffer from a secret it was not told
+about, and it does not stay silent. `scope.files` limits which sources are read.
+
+What this does not say: nothing about copies of the secret in registers, in spill
+slots or in other buffers, nothing about code generated at link time (`-flto` is
+`VG-CFG-024`), and nothing about a source that clears no memory, which is
+recorded as `ABSENT` and is not a finding.
+
+Some clears it does not see, or cannot settle:
+
+- A call to a function of your own that is defined in another file is not known to
+  clear anything, whatever its name. A file whose only wipe is such a call is
+  `ABSENT`. `x = 0` on a scalar or on one field is not taken as a wipe either, nor is
+  writing something else than zeros over a secret, such as `memset(key, 0xff, 32)`.
+  When one of these is deleted, nothing says so, also next to another clear that is
+  `PRESENT`. The other forms that are not looked for are listed at the top of
+  `lib/wipe-observation.mjs`.
+- `ABSENT` therefore means that no clear of a form the reader looks for was found,
+  and not that the file has nothing to clear.
+- `s = (struct s){ .fd = -1 };` clears the key in `s` as well. When the compiler drops
+  it, that is reported; when it is there, it is not counted as a wipe.
+- A clear is only as long as the program made it. `memset(p, 0, sizeof p)` on a
+  pointer is `PRESENT` when its eight bytes are.
+- A deleted clear of an object that is then used again, such as a lookup key that is
+  zeroed and filled in with a constant, is `NOT_OBSERVED` and exit 3: the code does not
+  say whether a secret ended there. The same holds inside the sorting, growing and
+  node-making code of the C++ library where only some copies of a clear are gone.
+- A program's own `calloc` (a `memset` in an allocator it reaches through a pointer)
+  is an initialisation the reader cannot always recognise. When the compiler drops
+  it, the answer is `NOT_OBSERVED` and exit 3. QuickJS's `quickjs.c` is such a file.
+  Leave a file out with `scope.files`, or name the functions that matter in
+  `scope.functions`.
+
+It costs builds of the same source. Over 96 files of mbedTLS the median was 4 and
+the most 19. `quickjs.c`, a file of 1.7 MB, took 14: 5 minutes and about 550 MB of
+memory for the reader, where one build of it takes 15 seconds. `monocypher-ed25519.c`,
+with one function that has many clears inlined into it, took 134 builds and 90
+seconds. At 160 the driver stops and answers `NOT_OBSERVED`. After 20 seconds it
+says on stderr that the reading takes long. Nothing of this runs unless the policy
+requests the property.
+
+The same reader without a policy:
+
+```sh
+node compiler/driver/tools/observe-wipe.mjs --compiler clang-18 --source t.c --function handle -- -O2
+```
+
+It prints one JSON object and exits 0 for present, 2 for lost, 3 for no answer
+and 4 for arguments it cannot use.
+
 ## Records
 
 Written to `<evidence.out>/driver/driver-<first 16 hex of the digest>.json`.
@@ -252,9 +367,9 @@ never enters this step. This is not a research claim — `-fno-builtin-memset`,
 
 ### Where "lost" comes from
 
-The driver does not decide `must-survive` for itself. The implemented extractors
-for that kind are `ir.wipe-effect` and `ir.guarded-call`
-(`compiler/schema/properties.json`), and both live in the C++ pass in
+For everything but a wipe, the driver does not decide `must-survive` for itself.
+The implemented extractors for that kind (`compiler/schema/properties.json`) live
+in the C++ pass in
 `compiler/llvm-pass/`, reachable only by loading a pass plugin into the
 compilation — which the non-invasiveness rules above forbid folding into a
 shipping build. A third JavaScript re-implementation of the counting rule inside
@@ -289,7 +404,115 @@ stdout is the record. A `.mjs`/`.cjs`/`.js` path is run with the node already
 running; anything else is executed directly. A reading is refused, rather than
 quoted, unless `historyComplete` is true **and** the entry's own `control` is
 `PRESENT`: a measurement whose control did not survive has disowned itself.
-`compiler/driver/test/observer-fixture.mjs` is a working one in 90 lines.
+`compiler/driver/test/observer-fixture.mjs` is a working one in 90 lines, and
+[`compiler/fallback-observer`](../fallback-observer/README.md) is the one to use on a
+build: it reads the IR of clang-18 with the LLVM pass, in the functions a file names.
+
+The record names the observer by the sha256 of the one file it was given
+(`observer.sha256`). Whatever that file runs or loads in turn (a plugin, a
+script it sources, a compiler) is not in the digest, so two records with the
+same digest are from the same observer only if those did not change either.
+
+There is one entry per property. A record with two entries for one id is refused
+(`observer-record-bad-entry`), because nothing says which of them answers for the
+file. An observer that looks at several functions gives the worst of their states.
+
+For a property the IR settles, such as `survive.authorization-check`, the state is
+the answer about the file: `NOT_APPLICABLE` says that no such guard is in it and is
+not a loss, `NOT_OBSERVED` was not read, and every other state but `PRESENT` is a
+loss, `ABSENT` too.
+
+### A wipe is read twice
+
+The observer looks at the IR, and the back end deletes a dead wipe after it: at
+`-O1` clang-18 leaves the `memset` call in the IR and no store in the object. So
+for `survive.secure-wipe` the generated code is read as well, with the reader of
+`checks.propertyObservation`, at the shipping level and again after the recompile.
+
+| machine code | IR `PRESENT` or `REINTRODUCED` | IR `LOST` | IR `ABSENT`, `NOT_APPLICABLE` or not usable |
+|---|---|---|---|
+| `LOST`, its control held | lost | lost | lost |
+| `PRESENT`, its control held | kept | not read | kept |
+| `NOT_APPLICABLE`, and it lists no function | nothing to lose | nothing to lose | nothing to lose |
+| `NOT_APPLICABLE` | nothing to lose | not read | nothing to lose |
+| `ABSENT` | not read | not read | nothing to lose |
+| `NOT_OBSERVED`, or a control that did not hold | not read | not read | not read |
+
+Only the machine code can say that a wipe was lost. An observer counts the forms
+of a wipe it knows, and an eight-byte clear that became a plain store leaves that
+count just as a deleted one does. "Not read" is `VG-CFG-022` at `low` and an
+incomplete check, exit 3 after the build: no refusal, and no pass. A reader that
+lists no function examined none, because `scope.functions` names nothing in this
+file; an observer that counts over the whole file is not told that scope.
+
+An observer whose `control.unit` is a function of the same file, and whose control
+wipe the reader found there, is taken as pointed at one function. The control is
+not counted, and everything but "lost" and "`PRESENT` in both" is then "not read",
+because what the reader found elsewhere in the file does not answer for that
+function. Name the function in `scope.functions`, so that both look at one place.
+
+An observer that sees only the final IR cannot tell `LOST` from `ABSENT`. For a
+wipe it should answer `ABSENT`: a real loss is found by the reader, and `LOST` on a
+file that never had a wipe makes the check of that file incomplete.
+
+Every build of this step gets `-w`: a flag that is unused once the action or the
+level changes must not stop a `-Werror` line that the caller's own build passes.
+
+### What counts as restored
+
+A state is an answer about a file, and a file can have several wipes. So each wipe
+this build was read to have, or to have lost, has to read `PRESENT` in the recompile:
+at the same line of the same function, or in the body of the helper it is written
+in, when the code of the function still leads there. A recompile that only calls a
+helper defined in another file, or that expands the clearing macro to nothing, is
+`machine-code-did-not-confirm`, whatever else in the file is cleared.
+
+- Two calls of one helper from one function are one wipe here.
+- When a helper in a header is called more than once from one function, the reader
+  can list the calls under one line at one level and under several at another. The
+  recompile is then not confirmed.
+- An observer names no statement. For a property the IR settles, a guard that is back
+  in one function answers for the file.
+
+### The level `auto` stands for
+
+`profile: "auto"` takes its level from a table derived by
+`tools/derive-fallback-table.mjs`, which holds a wipe to the same rule. Until
+2026-12-22 it used IR readings alone and sent a wipe lost at `-O2` to `-O1`, where
+the machine code has lost it too. A table has rows for the configurations that lost
+a property, so a build at `-O0` matches none. That stops a build only when the build
+lost something: it is then `VG-CFG-020` at `critical` and `VG-CFG-022`, and no
+candidate. A table that cannot be read, or that was derived from another envelope
+than the one on disk, stops every build.
+
+### Which sources a property is asked about
+
+`scope.files` holds paths relative to the policy file. An entry is a file, a directory
+and everything below it, a glob (`*`, `?`, `**`, `[ab]`, `{a,b}`), or a name without a
+slash, which is that name in any directory. A source is in scope when an entry names
+it **or a file it includes**, by clang's own `-MM` list: a wipe in a header, or in a
+`.c` another one includes, is compiled there and in no other place. When clang cannot
+list the files, the source is in scope.
+
+Every function of a source in scope is then read. With `scope.functions` the answer is
+about the clears in the functions it names: those written there or in something that is
+written inside them (a lambda, a local class, a parallel region), those inlined into
+them, and those of them that were inlined into others. A clear of a secret in a function
+they call counts when it is gone or may be, because whether that function is inlined is
+the compiler's choice. When it is there, or is of something no name calls secret, it does
+not: name that function too when its wipe matters. Where the call goes through a pointer
+that the file does not settle, such as a table of operations or a virtual function, every
+function that could be meant is looked at, and a `LOST` in one of them is `NOT_OBSERVED`
+here. The record says how many other zero writes the answer
+leaves out, and in which functions some are not known to be there. It takes as many
+builds, because one clear can cover for another. A name is `handle` or
+`app::Session::rekey`; template arguments are ignored, and every instance is read.
+
+What is not looked at: headers of a system include directory (`-isystem`), what a
+precompiled header was built from, and what a source on standard input includes. An
+entry that matches no file at all is not noticed, and neither is a name in
+`scope.functions` that no file defines: one invocation cannot know that no other one
+has it.
 
 ### Granularity is the translation unit, and the record says so
 
@@ -297,17 +520,30 @@ The schema's prose says "recompiling a function". A function is not something a
 compiler driver can recompile: clang takes translation units and there is no
 supported way to ask it for one function of one TU at another optimisation
 level. Every record says `granularity: "translation-unit"`, and an invocation
-with more than one source is **refused** (`multi-source-invocation`) rather than
-rebuilt wholesale and described as the unit that lost the property.
+with more than one source is **not recompiled** (`multi-source-invocation`, exit 3
+after the build) rather than rebuilt wholesale and described as the unit that lost the
+property. A link of LTO objects is the same case (`no-source-to-recompile`): the code
+is generated there and no source is named.
 
 ### What it can and cannot do to an exit code
 
 | outcome | `VG-CFG-020` | also | candidate |
 |---|---|---|---|
-| property `PRESENT` at the shipping level | — | — | — |
+| kept at the shipping level (`no-loss`) | — | — | — |
+| nothing in the source to lose (`nothing-to-lose`) | — | — | — |
+| the line generates no code, links only native objects, or no property names this source (`no-code-generated`, `link-of-native-objects`, `not-in-scope`) | — | — | — |
+| not read at the shipping level, or a line this step cannot recompile (`multi-source-invocation`, `no-source-to-recompile`) | — | `VG-CFG-022` at `low`, `complete: false` | — |
 | lost, restored by the recompile | `high` | — | recorded, with digest and byte count |
-| lost, still lost after the recompile | `critical` | `VG-CFG-021` at `critical`, or `high` with `rejectIfStillLost: false` | **none** |
-| enabled and unable to run | — | `VG-CFG-022` at `high`, `complete: false` | — |
+| lost, restored, and the candidate could not be built | `high` | `VG-CFG-022` at `high`, `complete: false` | **none** |
+| lost, still lost after the recompile (`still-lost`) | `critical` | `VG-CFG-021` at `critical`, or `high` with `rejectIfStillLost: false` | **none** |
+| lost, restored, and the recompile loses another property (`fallback-loses-another-property`) | `critical` | `VG-CFG-021` as above | **none** |
+| lost, and the recompile not confirmed in the machine code (`machine-code-did-not-confirm`) | `critical` | `VG-CFG-022` at `high`, `complete: false` | **none** |
+| lost, and the `auto` table names no level for this build | `critical` | `VG-CFG-022` at `high`, `complete: false` | **none** |
+| enabled by a policy that cannot be applied (no profile, no observer, an `auto` table that is missing, unreadable or stale) | — | `VG-CFG-022` at `high`, `complete: false` | — |
+
+A `VG-CFG-022` at `low` is acted on after the build and under no `failOn` before it: it
+says nothing about the program, and a source that does not compile has diagnostics to
+show.
 
 `critical` is the top of the severity ladder, so a still-lost property is at or
 above every legal `failOn` and is exit 2 under all of them. **There is no
@@ -319,8 +555,9 @@ separate refusal, and leaves `VG-CFG-020` where it is.
 A policy that wants the candidate workflow sets `failOn: critical`, under which
 the restored case (`high`) is exit 0 with the warning and the candidate both in
 the record, and the still-lost case is still exit 2. The caller's own artefact is
-always the one their command line asked for; the candidate is a separate file in
-`<evidence.out>/work/driver-fallback/`, and the finding says so.
+always the one their command line asked for; the candidate is a separate file under
+`<evidence.out>/work/driver-fallback/`, in a directory named after the command line,
+and the finding says so.
 
 `fallback.profile` must appear in `flags.optLevels` when that list is
 non-empty. Recompiling at a level the policy has never been evaluated at is the
@@ -335,7 +572,7 @@ Consumed by the driver, never forwarded to clang.
 |---|---|
 | `--policy <path>` | use this policy instead of searching upward |
 | `--vg-clang <path>` | run this compiler instead of the pinned or `PATH` one |
-| `--vg-observer <path>` | the property observer `policy.fallback` needs. Ignored unless the policy enables fallback; on its own it changes nothing, which the test suite checks by digest |
+| `--vg-observer <path>` | the property observer. Read when the policy requests a `must-survive` property other than `survive.secure-wipe`, and by `policy.fallback`; with neither it changes nothing, which the test suite checks by digest |
 | `--vg-observe-pipeline` | additionally run a separate observation build; the shipped artefact is unaffected |
 | `--vg-exposure-frontier <path>` | the frontier measured for THIS build, for the guard `policy.fallback.exposureFrontiers` turns on. Read only when the policy names a sidecar; a policy that names one and a build that supplies none is refused, because an unanswered guard is not a passed one |
 | `--vg-verbose` | name the evidence record on stderr |
@@ -353,8 +590,9 @@ node --test compiler/driver/test/*.test.mjs
 Pass a glob, not the directory: on some Node builds here a bare directory
 argument throws `MODULE_NOT_FOUND` before a single test runs.
 
-184 tests, no skips on a machine with clang-18 and a POSIX shell. The live ones
-skip with a printed reason elsewhere. One of them exists only to check that
+No skips on a machine with clang-18, lld-18, GNU ld, gold and a POSIX shell. The
+live ones skip with a printed reason elsewhere; `VG_LINKER_PLUGINS_NO_SKIP=1`, which
+CI sets, turns a missing linker into a failure. One of them exists only to check that
 they are running at all: `node:test` in Node 18 skips on `{ skip: null }` — the
 check is for the property being *present*, not for it being truthy — and this
 suite once reported green with all 26 live tests silently skipped.

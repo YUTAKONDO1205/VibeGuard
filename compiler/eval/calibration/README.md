@@ -283,8 +283,8 @@ reason, and editing the catalogue forces the ledger to move in the same commit.
 
 Fenced scope: the `degradationRisk` arrays of the three implemented extractor
 entries — **15 sentences** (`ir.wipe-effect` 8, `ir.guarded-call` 4,
-`ir.forbidden-callee` 3), of which 6 are `measured`, 6 `deferred` and 3
-`untestable-here`. The per-*property* arrays elsewhere in the catalogue are
+`ir.forbidden-callee` 3), of which 5 are `measured`, 7 `deferred` and 3
+`untestable-here` (6, 6 and 3 until 2026-12-23, see Finding 2). The per-*property* arrays elsewhere in the catalogue are
 **not** fenced by this revision, and neither are the other three extractor
 entries — `invocation.flag-set`, `artifact.hardening-fields` and
 `artifact.section-flags`, for none of which this battery has a specimen.
@@ -353,6 +353,19 @@ property is `LOST`**.
 This errs **towards `PRESENT`** — the report says the defence is there. Every other
 risk in that list errs towards a visible `ABSENT` or `LOST`. A sentence was appended
 as `degradationRisk[7]`.
+
+> **Fixed 2026-12-23.** An unrelated zero store no longer counts, and while the
+> buffer is there the count decides nothing (`compiler/llvm-pass/README.md`, *Which
+> zero write is the wipe*). Re-run at standard revision 8, clang 18.1.3:
+> `cal-wipe-zeroinit` reads `LOST` at `-O2`, `-O3` and `-Os`, its true value, and no
+> other state of the battery moved at any of the five configurations. In four specimens
+> the effect count is one lower: it no longer has the store that is no wipe in it.
+> `degradationRisk[7]` now names what still errs. This battery has no specimen for
+> any of it, so the claim went from `measured` to `deferred` and the tally is
+> claim-agrees 6, doctrine-held 2, claim-deferred 7, claim-not-a-prediction 3, out of
+> 18; `check-claims.py` exits 0. The comment above the specimen in
+> `tools/make-battery.sh` still describes the old counting: that file is pinned by
+> digest, and a changed comment is a new revision of the standard.
 
 The asm oracle shares this flaw (`detectInlineZeroStore` counts `movl $0, 12(%rsp)`
 too), so cross-checking the two instruments would **not** have found it. Only the

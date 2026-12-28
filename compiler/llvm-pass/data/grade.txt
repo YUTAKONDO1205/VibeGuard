@@ -1,79 +1,79 @@
-subject       opt  ndebug  lto           target            free  state               first-zero  hs  findings     control
--------------------------------------------------------------------------------------------------------------------------
-authz-folded  -O0  off     full-backend  host              off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     full-prelink  host              off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     none          aarch64-none-elf  off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     none          arm-none-eabi     off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     none          host              off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     thin-backend  host              off   PRESENT             -           ok  -            -
-authz-folded  -O0  off     thin-prelink  host              off   PRESENT             -           ok  -            -
-authz-folded  -O0  on      none          host              off   PRESENT             -           ok  -            -
-authz-folded  -O1  off     none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O1  on      none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O2  off     full-backend  host              off   NOT_APPLICABLE      -           ok  -            -
-authz-folded  -O2  off     full-prelink  host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O2  off     none          aarch64-none-elf  off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O2  off     none          arm-none-eabi     off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O2  off     none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O2  off     thin-backend  host              off   ABSENT              -           ok  -            -
-authz-folded  -O2  off     thin-prelink  host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O2  on      none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O3  off     none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-folded  -O3  on      none          host              off   LOST                IPSCCPPass  ok  VG-PROP-001  -
-authz-live    -O0  off     none          host              off   PRESENT             -           ok  -            -
-authz-live    -O0  on      none          host              off   PRESENT             -           ok  -            -
-authz-live    -O1  off     none          host              off   PRESENT             -           ok  -            -
-authz-live    -O1  on      none          host              off   PRESENT             -           ok  -            -
-authz-live    -O2  off     none          host              off   PRESENT             -           ok  -            -
-authz-live    -O2  on      none          host              off   PRESENT             -           ok  -            -
-authz-live    -O3  off     none          host              off   PRESENT             -           ok  -            -
-authz-live    -O3  on      none          host              off   PRESENT             -           ok  -            -
-erasure       -O0  off     full-backend  host              off   PRESENT             -           ok  -            -
-erasure       -O0  off     full-prelink  host              off   PRESENT             -           ok  -            -
-erasure       -O0  off     none          aarch64-none-elf  off   NOT_OBSERVED        -           NO  -            -
-erasure       -O0  off     none          arm-none-eabi     off   PRESENT             -           ok  -            -
-erasure       -O0  off     none          arm-none-eabi     on    PRESENT             -           ok  -            -
-erasure       -O0  off     none          host              off   PRESENT             -           ok  -            -
-erasure       -O0  off     none          host              on    PRESENT             -           ok  -            -
-erasure       -O0  off     thin-backend  host              off   PRESENT             -           ok  -            -
-erasure       -O0  off     thin-prelink  host              off   PRESENT             -           ok  -            -
-erasure       -O0  on      none          host              off   PRESENT             -           ok  -            -
-erasure       -O1  off     none          host              off   PRESENT             -           ok  -            -
-erasure       -O1  on      none          host              off   PRESENT             -           ok  -            -
-erasure       -O2  off     full-backend  host              off   NOT_APPLICABLE      -           ok  -            -
-erasure       -O2  off     full-prelink  host              off   LOST                DSEPass     ok  VG-PROP-001  -
-erasure       -O2  off     none          aarch64-none-elf  off   NOT_OBSERVED        -           NO  -            -
-erasure       -O2  off     none          arm-none-eabi     off   LOST                DSEPass     ok  VG-PROP-001  -
-erasure       -O2  off     none          arm-none-eabi     on    PRESENT             -           ok  -            -
-erasure       -O2  off     none          host              off   LOST                DSEPass     ok  VG-PROP-001  -
-erasure       -O2  off     none          host              off   NOT_OBSERVED        -           NO  -            pce1-plugin-absent
-erasure       -O2  off     none          host              off   NOT_OBSERVED        -           NO  -            pce2-observer-unregistered
-erasure       -O2  off     none          host              on    PRESENT             -           ok  -            -
-erasure       -O2  off     thin-backend  host              off   ABSENT              -           ok  -            -
-erasure       -O2  off     thin-prelink  host              off   LOST                DSEPass     ok  VG-PROP-001  -
-erasure       -O2  on      none          host              off   LOST                DSEPass     ok  VG-PROP-001  -
-erasure       -O3  off     none          host              off   LOST                DSEPass     ok  VG-PROP-001  -
-erasure       -O3  on      none          host              off   LOST                DSEPass     ok  VG-PROP-001  -
-ndebug-guard  -O0  off     full-backend  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     full-prelink  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     none          aarch64-none-elf  off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     none          arm-none-eabi     off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     none          host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     thin-backend  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  off     thin-prelink  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O0  on      none          host              off   ABSENT              -           ok  -            -
-ndebug-guard  -O1  off     none          host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O1  on      none          host              off   ABSENT              -           ok  -            -
-ndebug-guard  -O2  off     full-backend  host              off   NOT_APPLICABLE      -           ok  -            -
-ndebug-guard  -O2  off     full-prelink  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O2  off     none          aarch64-none-elf  off   PRESENT             -           ok  -            -
-ndebug-guard  -O2  off     none          arm-none-eabi     off   PRESENT             -           ok  -            -
-ndebug-guard  -O2  off     none          host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O2  off     thin-backend  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O2  off     thin-prelink  host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O2  on      none          host              off   ABSENT              -           ok  -            -
-ndebug-guard  -O3  off     none          host              off   PRESENT             -           ok  -            -
-ndebug-guard  -O3  on      none          host              off   ABSENT              -           ok  -            -
+subject       opt  ndebug  lto           target            free  state               machine      first-zero  hs  findings     control
+--------------------------------------------------------------------------------------------------------------------------------------
+authz-folded  -O0  off     full-backend  host              off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  off     full-prelink  host              off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  off     none          aarch64-none-elf  off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  off     none          arm-none-eabi     off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  off     none          host              off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  off     thin-backend  host              off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  off     thin-prelink  host              off   PRESENT             -            -           ok  -            -
+authz-folded  -O0  on      none          host              off   PRESENT             -            -           ok  -            -
+authz-folded  -O1  off     none          host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O1  on      none          host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O2  off     full-backend  host              off   NOT_APPLICABLE      -            -           ok  -            -
+authz-folded  -O2  off     full-prelink  host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O2  off     none          aarch64-none-elf  off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O2  off     none          arm-none-eabi     off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O2  off     none          host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O2  off     thin-backend  host              off   ABSENT              -            -           ok  -            -
+authz-folded  -O2  off     thin-prelink  host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O2  on      none          host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O3  off     none          host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-folded  -O3  on      none          host              off   LOST                -            IPSCCPPass  ok  VG-PROP-001  -
+authz-live    -O0  off     none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O0  on      none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O1  off     none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O1  on      none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O2  off     none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O2  on      none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O3  off     none          host              off   PRESENT             -            -           ok  -            -
+authz-live    -O3  on      none          host              off   PRESENT             -            -           ok  -            -
+erasure       -O0  off     full-backend  host              off   PRESENT             NOT_OBSERVED -           ok  -            -
+erasure       -O0  off     full-prelink  host              off   PRESENT             NOT_OBSERVED -           ok  -            -
+erasure       -O0  off     none          aarch64-none-elf  off   NOT_OBSERVED        -            -           NO  -            -
+erasure       -O0  off     none          arm-none-eabi     off   PRESENT             PRESENT      -           ok  -            -
+erasure       -O0  off     none          arm-none-eabi     on    PRESENT             PRESENT      -           ok  -            -
+erasure       -O0  off     none          host              off   PRESENT             PRESENT      -           ok  -            -
+erasure       -O0  off     none          host              on    PRESENT             PRESENT      -           ok  -            -
+erasure       -O0  off     thin-backend  host              off   PRESENT             NOT_OBSERVED -           ok  -            -
+erasure       -O0  off     thin-prelink  host              off   PRESENT             NOT_OBSERVED -           ok  -            -
+erasure       -O0  on      none          host              off   PRESENT             PRESENT      -           ok  -            -
+erasure       -O1  off     none          host              off   PRESENT             LOST         -           ok  -            -
+erasure       -O1  on      none          host              off   PRESENT             LOST         -           ok  -            -
+erasure       -O2  off     full-backend  host              off   NOT_APPLICABLE      NOT_OBSERVED -           ok  -            -
+erasure       -O2  off     full-prelink  host              off   LOST                NOT_OBSERVED DSEPass     ok  VG-PROP-001  -
+erasure       -O2  off     none          aarch64-none-elf  off   NOT_OBSERVED        -            -           NO  -            -
+erasure       -O2  off     none          arm-none-eabi     off   LOST                LOST         DSEPass     ok  VG-PROP-001  -
+erasure       -O2  off     none          arm-none-eabi     on    PRESENT             PRESENT      -           ok  -            -
+erasure       -O2  off     none          host              off   LOST                LOST         DSEPass     ok  VG-PROP-001  -
+erasure       -O2  off     none          host              off   NOT_OBSERVED        -            -           NO  -            pce1-plugin-absent
+erasure       -O2  off     none          host              off   NOT_OBSERVED        -            -           NO  -            pce2-observer-unregistered
+erasure       -O2  off     none          host              on    PRESENT             PRESENT      -           ok  -            -
+erasure       -O2  off     thin-backend  host              off   ABSENT              NOT_OBSERVED -           ok  -            -
+erasure       -O2  off     thin-prelink  host              off   LOST                NOT_OBSERVED DSEPass     ok  VG-PROP-001  -
+erasure       -O2  on      none          host              off   LOST                LOST         DSEPass     ok  VG-PROP-001  -
+erasure       -O3  off     none          host              off   LOST                LOST         DSEPass     ok  VG-PROP-001  -
+erasure       -O3  on      none          host              off   LOST                LOST         DSEPass     ok  VG-PROP-001  -
+ndebug-guard  -O0  off     full-backend  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  off     full-prelink  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  off     none          aarch64-none-elf  off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  off     none          arm-none-eabi     off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  off     none          host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  off     thin-backend  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  off     thin-prelink  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O0  on      none          host              off   ABSENT              -            -           ok  -            -
+ndebug-guard  -O1  off     none          host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O1  on      none          host              off   ABSENT              -            -           ok  -            -
+ndebug-guard  -O2  off     full-backend  host              off   NOT_APPLICABLE      -            -           ok  -            -
+ndebug-guard  -O2  off     full-prelink  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O2  off     none          aarch64-none-elf  off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O2  off     none          arm-none-eabi     off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O2  off     none          host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O2  off     thin-backend  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O2  off     thin-prelink  host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O2  on      none          host              off   ABSENT              -            -           ok  -            -
+ndebug-guard  -O3  off     none          host              off   PRESENT             -            -           ok  -            -
+ndebug-guard  -O3  on      none          host              off   ABSENT              -            -           ok  -            -
 
 74 cells: 70 graded, 3 unsupported, 1 broken-measurement, 70 with a handshake
 

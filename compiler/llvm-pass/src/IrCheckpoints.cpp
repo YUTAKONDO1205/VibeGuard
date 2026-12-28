@@ -73,6 +73,7 @@
 #include "MetadataChannel.h"
 #include "Record.h"
 
+#include "llvm/Analysis/LoopInfo.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/PassInstrumentation.h"
@@ -354,8 +355,9 @@ Verdict decideDominance(const UnitFacts &Pre, const UnitFacts &Post,
 /// effect would have to be hiding in if it survived being inlined. It is only
 /// consulted when the subject unit is gone; `HaveModuleCounts` says whether it
 /// was measurable at all, because an unmeasured count must not read as zero.
+/// `Peak` is the highest count read at any checkpoint.
 Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
-               bool SawZeroThenNonZero, int64_t InheritedPost,
+               bool SawZeroThenNonZero, int64_t Peak, int64_t InheritedPost,
                bool HaveModuleCounts) {
   Verdict V;
 
@@ -387,10 +389,14 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
     // For ir.dominating-call the module-wide count is of validator call SITES,
     // so it is compared with the subject's validator call sites -- not with its
     // dominated-use number, which is a different unit and would make the
-    // comparison meaningless.
-    const int64_t SubjectPre = C.Which == Extractor::DominatingCall
-                                   ? Pre.EffectCallSites
-                                   : Pre.effect(C.Which);
+    // comparison meaningless. A wipe unit with call sites is compared the same
+    // way: its effect leaves out initialisers, and a carried initialiser would
+    // otherwise pass for the wipe.
+    const bool ByCallSite =
+        C.Which == Extractor::DominatingCall ||
+        (C.Which == Extractor::WipeEffect && Pre.EffectCallSites > 0);
+    const int64_t SubjectPre =
+        ByCallSite ? Pre.EffectCallSites : Pre.effect(C.Which);
     if (!HaveModuleCounts) {
       V.S = State::NotObserved;
       V.Reason = "unit-absent: the subject function is no longer a definition, and "
@@ -435,6 +441,16 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
   const int64_t PostE = Post.effect(C.Which);
 
   if (PreE == 0) {
+    // A wipe that the first checkpoint did not see came in with a function that was
+    // inlined. If it has gone again, on all ways or on some, nothing here says
+    // whether it still had something to clear.
+    if (C.Which == Extractor::WipeEffect && (Peak > PostE || Post.WipedObjectsUndecided > 0)) {
+      V.S = State::NotObserved;
+      V.Reason = "inlined-wipe-gone: the unit had no wipe at the pre-optimisation "
+                 "checkpoint, a function that was inlined brought one in, and a "
+                 "later pass took it, or one of its copies, out again";
+      return V;
+    }
     if (PostE > 0) {
       V.S = State::Present;
       V.Reason = "effect first appears after the pre-optimisation checkpoint";
@@ -445,12 +461,52 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
     return V;
   }
 
+  // Something in an object that a wipe acted on now reaches the object's end
+  // uncleared, and at the first checkpoint it did not. Another zero write in the
+  // unit clears something else, or another path, and says nothing about this.
+  // (Zero for every extractor but ir.wipe-effect.)
+  if (Post.WipedObjectsLeft > 0) {
+    V.S = State::Lost;
+    V.Reason = PostE == 0
+        ? "effect removed while the object it acted on is still in memory "
+          "at the post-optimisation checkpoint"
+        : "effect removed from " + std::to_string(Post.WipedObjectsLeft) +
+              " wiped object(s): what was put in now reaches the end of the "
+              "object uncleared; the effect still counted acts on another "
+              "object, on other bytes or on another path";
+    return V;
+  }
+
+  // The same question, where the answer cannot be read off the two checkpoints.
+  // Neither PRESENT nor LOST would be true to that.
+  if (Post.WipedObjectsUndecided > 0) {
+    V.S = State::NotObserved;
+    V.Reason = "wipe-coverage-undecided: in " +
+               std::to_string(Post.WipedObjectsUndecided) +
+               " wiped object(s) something reaches the object's end, and whether "
+               "a wipe used to stop it, or still does, cannot be told from the "
+               "IR at these two checkpoints";
+    return V;
+  }
+
   if (PostE > 0) {
     V.S = SawZeroThenNonZero ? State::Reintroduced : State::Present;
     V.Reason = SawZeroThenNonZero
                    ? "effect count returned above zero after reaching zero "
                      "mid-pipeline; the whole sequence is in passHistory"
                    : "effect still counted at the post-optimisation checkpoint";
+    return V;
+  }
+
+  // No wipe is counted any more, and what it cleared does not reach the end of
+  // the object either: it went with the wipe or with the object, or something is
+  // written over all of it. There is no wipe to call PRESENT and nothing that would
+  // make this LOST.
+  if (Post.WipedObjectsHeld) {
+    V.S = State::NotObserved;
+    V.Reason = "nothing-left-to-clear: the effect is gone, and so is what it "
+               "cleared: nothing that was put into an object that is still there "
+               "reaches its end";
     return V;
   }
 
@@ -515,6 +571,21 @@ Verdict decide(const UnitFacts &Pre, const UnitFacts &Post, const Config &C,
               "same referent";
         return V;
       }
+      // Something of that size is there, and the wiped object is not. If new
+      // stores of zero go into other objects, those may be its parts.
+      if (Post.WipedObjectsGone && Post.ZeroedElsewhere) {
+        V.S = State::NotObserved;
+        V.Reason = "wipe-coverage-undecided: the object the effect acted on is "
+                   "gone from the unit, and zeros are stored into other objects "
+                   "that may be parts of it";
+        return V;
+      }
+    } else if (Post.WipedObjectsGone) {
+      V.S = State::NotApplicable;
+      V.Reason = "memory-object-gone: every object the effect acted on has been "
+                 "deleted from the unit, so 'was the buffer cleared' no longer "
+                 "has the same referent";
+      return V;
     }
   }
 
@@ -636,8 +707,14 @@ public:
     Selected = &M;
     reportResolution(M);
     ModuleName = sys::path::filename(M.getModuleIdentifier()).str();
-    if (const Function *F = M.getFunction(C.TargetFn)) Pre = irck::collectFacts(*F, C.Ext);
-    if (const Function *F = M.getFunction(C.ControlFn)) PreCtl = irck::collectFacts(*F, C.Ext);
+    if (const Function *F = M.getFunction(C.TargetFn)) {
+      takeScope(*F, SubjectScope);
+      Pre = read(*F, SubjectScope);
+    }
+    if (const Function *F = M.getFunction(C.ControlFn)) {
+      takeScope(*F, ControlScope);
+      PreCtl = read(*F, ControlScope);
+    }
     if (hasNegative())
       if (const Function *F = M.getFunction(C.NegativeControlFn))
         PreNeg = irck::collectFacts(*F, C.Ext);
@@ -720,12 +797,24 @@ public:
     }
   }
 
+  /// A pass changed something: `F`, or (null) anything. What the units call is read
+  /// as well, so that any change may be one to the reading of either.
+  void noteChange(const Function *F = nullptr) {
+    TargetChanged = ControlChanged = true;
+    // Only the thread that works on the selected module may look at the scopes.
+    auto knows = [&](const std::unique_ptr<irck::WipeScope> &S) { return S && S->Known->has(*F); };
+    if (!F || (F->getParent() == Selected && (knows(SubjectScope) || knows(ControlScope))))
+      CalleesChanged = true;
+  }
+
   /// after-pass checkpoint, for attribution only. The verdict is never taken
   /// from here: interfaces.md section 3 forbids stopping at the first
   /// PRESENT -> LOST transition, so this keeps every transition and the
   /// post-optimisation reading decides.
   void recordAfterPass(StringRef PassID, const Function &F) {
     if (!SawPre || F.getParent() != Selected) return;
+    // The record is written, and the wipe scopes it was read with are gone.
+    if (Emitted && !PreAtFirstPass) return;
     const bool IsTarget = F.getName() == C.TargetFn;
     const bool IsControl = F.getName() == C.ControlFn;
     const bool IsNegative = hasNegative() && F.getName() == C.NegativeControlFn;
@@ -744,9 +833,20 @@ public:
       return;
     }
     if (!IsTarget && !IsControl) return;
+    // Most passes change nothing, and reading a large function takes time.
+    bool &Changed = IsTarget ? TargetChanged : ControlChanged;
+    if (!Changed) return;
+    Changed = false;
 
-    UnitFacts U = irck::collectFacts(F, C.Ext);
+    UnitFacts U = read(F, IsTarget ? SubjectScope : ControlScope);
     const int64_t N = U.effect(C.Which);
+    if (IsTarget) {
+      // The pass that left a wiped object uncleared, for the finding: when
+      // another object's wipe keeps the count above zero there is no zero
+      // transition to name.
+      if (U.WipedObjectsLeft == 0) ObjectLossPass.clear();
+      else if (ObjectLossPass.empty()) ObjectLossPass = PassID.str();
+    }
     int64_t &Last = IsTarget ? LastTarget : LastControl;
     bool &Have = IsTarget ? HaveTarget : HaveControl;
 
@@ -754,6 +854,7 @@ public:
       if (!HaveCtlMin || N < CtlMin) { CtlMin = N; HaveCtlMin = true; }
     }
     if (IsTarget) {
+      Peak = std::max(Peak, N);
       if (Have && Last > 0 && N == 0) SawZero = true;
       if (SawZero && N > 0) SawZeroThenNonZero = true;
     }
@@ -788,6 +889,10 @@ public:
     Emitted = true;
     readPostOpt(M);
     emit();
+    // Nothing reads the units again in this pipeline. Code generation runs next
+    // and rewrites the values these handles follow.
+    SubjectScope.reset();
+    ControlScope.reset();
   }
 
   /// post-optimisation checkpoint for the pipeline recordPreOptAtFirstPass
@@ -813,9 +918,24 @@ public:
   }
 
 private:
+  /// Only ir.wipe-effect has a scope. A unit that is not a definition yet has
+  /// nothing to take one from, and is read without one.
+  void takeScope(const Function &F, std::unique_ptr<irck::WipeScope> &Out) {
+    if (C.Which == Extractor::WipeEffect && !F.isDeclaration())
+      Out = std::make_unique<irck::WipeScope>(irck::takeWipeScope(F, C.Ext));
+  }
+  UnitFacts read(const Function &F, const std::unique_ptr<irck::WipeScope> &Scope) {
+    for (const auto *S : {&SubjectScope, &ControlScope})
+      if (CalleesChanged && *S) (*S)->Known->clear();
+    CalleesChanged = false;
+    return irck::collectFacts(F, C.Ext, Scope.get());
+  }
+
   void readPostOpt(const Module &M) {
-    if (const Function *F = M.getFunction(C.TargetFn)) Post = irck::collectFacts(*F, C.Ext);
-    if (const Function *F = M.getFunction(C.ControlFn)) PostCtl = irck::collectFacts(*F, C.Ext);
+    if (const Function *F = M.getFunction(C.TargetFn))
+      Post = read(*F, SubjectScope);
+    if (const Function *F = M.getFunction(C.ControlFn))
+      PostCtl = read(*F, ControlScope);
     if (hasNegative())
       if (const Function *F = M.getFunction(C.NegativeControlFn))
         PostNeg = irck::collectFacts(*F, C.Ext);
@@ -919,15 +1039,19 @@ private:
     //
     // For ir.dominating-call the module count is of validator call sites, so
     // what is subtracted is the controls' validator call sites -- both of
-    // them, since the negative control calls the validator too.
+    // them, since the negative control calls the validator too. ir.wipe-effect
+    // is the same: a control whose wipe has been lowered to a store has an
+    // effect of 1 and no call site in the module's count to subtract.
     const bool IsDom = C.Which == Extractor::DominatingCall;
+    const bool IsWipe = C.Which == Extractor::WipeEffect;
     const int64_t InheritedPost =
         ModuleCallsPost -
         (PostCtl.UnitPresent && !SubjectIsControlToo
-             ? (IsDom ? PostCtl.EffectCallSites : PostCtl.effect(C.Which))
+             ? (IsDom || IsWipe ? PostCtl.EffectCallSites
+                                : PostCtl.effect(C.Which))
              : 0) -
         (IsDom && PostNeg.UnitPresent ? PostNeg.EffectCallSites : 0);
-    Verdict V = decide(Pre, Post, C, SawZeroThenNonZero,
+    Verdict V = decide(Pre, Post, C, SawZeroThenNonZero, Peak,
                        InheritedPost < 0 ? 0 : InheritedPost, true);
 
     const int64_t CtlPre = PreCtl.effect(C.Which);
@@ -983,6 +1107,14 @@ private:
             ? "reachable call sites to a use symbol that a validator call "
               "dominates, the validator's argument being the same value as the "
               "use's; zero unless every reachable use is dominated"
+        : IsWipe
+            ? "call sites to an effect symbol, resolved from the call "
+              "instruction, plus zero writes into the objects those call sites "
+              "act on at the first checkpoint, or that something put in can "
+              "reach; an initialiser is not counted. zeroWriteBasis says which "
+              "rule the unit was read by. The count decides nothing about an "
+              "object that is still there: wipedObjectsLeft and "
+              "wipedObjectsUndecided do"
             : "call sites to an effect symbol, resolved from the call "
               "instruction, plus inline zero stores into a stack object or "
               "pointer parameter";
@@ -1191,7 +1323,9 @@ private:
       W.set("kind", Json::str("ir"));
       W.set("path", Json::str(C.FixtureRel));
       W.set("unit", Json::str(C.TargetFn));
-      W.set("pass", FoundLoss ? Json::str(firstLossPass()) : Json::null());
+      W.set("pass", FoundLoss ? Json::str(firstLossPass())
+                    : ObjectLossPass.empty() ? Json::null()
+                                             : Json::str(ObjectLossPass));
       F.set("where", std::move(W));
       Fs.push(std::move(F));
     } else if (V.S == State::Present && C.Which == Extractor::ForbiddenCallee) {
@@ -1348,6 +1482,10 @@ private:
   Config C;
   std::string ModuleName;
   UnitFacts Pre, Post, PreCtl, PostCtl;
+  // ir.wipe-effect's, one per unit; null for every other extractor. They hold
+  // value handles into Selected, which become null when it is destroyed.
+  std::unique_ptr<irck::WipeScope> SubjectScope, ControlScope;
+  std::string ObjectLossPass;
   // ir.dominating-call's negative control. Default (UnitPresent false) for
   // every other extractor, and never written into their records.
   UnitFacts PreNeg, PostNeg;
@@ -1355,7 +1493,7 @@ private:
   irck::UnitMetadata PreMeta, PostMeta, PreCtlMeta, PostCtlMeta;
   irck::ModuleMetadata PreModMeta, PostModMeta;
   std::vector<Transition> History;
-  int64_t LastTarget = 0, LastControl = 0, CtlMin = 0;
+  int64_t LastTarget = 0, LastControl = 0, CtlMin = 0, Peak = 0;
   bool HaveTarget = false, HaveControl = false, HaveCtlMin = false;
   bool SawPre = false, Emitted = false;
   // The pre-opt reading came from recordPreOptAtFirstPass, so the post-opt
@@ -1368,6 +1506,11 @@ private:
   bool NaivePre = false, NaivePost = false;
   int64_t ModuleCallsPre = 0, ModuleCallsPost = 0;
   std::vector<std::string> ResiduePost;
+
+  /// Something has changed since the last after-pass reading of that unit.
+  bool TargetChanged = true, ControlChanged = true;
+  /// ... in what one of the units calls.
+  bool CalleesChanged = false;
 
   // Oracle-divergence bookkeeping.
   int64_t ObsSeq = 0, ZeroSeq = 0, FamilyAbsenceSeq = 0, ResidueSweptSeq = 0;
@@ -1515,8 +1658,14 @@ llvmGetPassPluginInfo() {
                       S->recordPreOptAtFirstPass(**MPtr);
                   });
               PIC->registerAfterPassCallback(
-                  [S](StringRef PassID, Any IR, const PreservedAnalyses &) {
-                    if (const auto **FPtr = any_cast<const Function *>(&IR)) {
+                  [S](StringRef PassID, Any IR, const PreservedAnalyses &PA) {
+                    const auto **LPtr = any_cast<const Loop *>(&IR);
+                    const auto **FPtr = any_cast<const Function *>(&IR);
+                    if (!PA.areAllPreserved())
+                      S->noteChange(FPtr   ? *FPtr
+                                    : LPtr ? (*LPtr)->getHeader()->getParent()
+                                           : nullptr);
+                    if (FPtr) {
                       S->noteModule(PassID, *(*FPtr)->getParent());
                       S->recordAfterPass(PassID, **FPtr);
                       return;
@@ -1530,6 +1679,9 @@ llvmGetPassPluginInfo() {
                       S->recordPostOptAtPass(**MPtr);
                     }
                   });
+              // What the pass worked on is gone, and nobody says what else.
+              PIC->registerAfterPassInvalidatedCallback(
+                  [S](StringRef, const PreservedAnalyses &) { S->noteChange(); });
             }
           }};
 }

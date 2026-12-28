@@ -259,7 +259,10 @@ leaves the root like any other.
 - `checks.fallback`, when it is there, has a usable reading of each property it
   lists. `lost`, `still-lost`, `restored` and a block that ends in `reject` are a
   loss (097): `restored` is the fallback build, and the build as it was
-  configured had lost the property. A row marked `unusable`, a word this package
+  configured had lost the property. Where a row has a reading of the machine code,
+  that reading decides, as it does in the driver: `ABSENT` in the IR beside `PRESENT`
+  in the code is not a loss (it was called one until 2026-12-28), and `LOST` in the IR
+  beside it is "not checked". A row marked `unusable`, a word this package
   does not know, `no-loss` over an empty list and a machine-code reading whose
   control fell are "not checked". `not-applicable` is neither.
 
@@ -304,10 +307,9 @@ line names who reads it and why, and ends with "This record says nothing about
 it". The JSON has the same in `propertyObservation.deferred[].readBy`. Nothing
 here looks for the other component's answer.
 
-A policy that requests none needs no block. **The driver in this repository does
-not write the block yet** (2026-12-24), so a record it makes under a policy that
-requests a property is exit 3 here, and only one whose policy requests none can be
-clean. Such a record used to be clean. It is exit 3 also when all it requested is a
+A policy that requests none needs no block. **A driver from before 2026-12-28 does not
+write the block**, so a record it made under a policy that requests a property is exit 3
+here. Such a record used to be clean. It is exit 3 also when all it requested is a
 `must-be-configured` property: a driver that has the block writes it for those too,
 and without it nothing says they were left to somebody.
 
@@ -357,7 +359,7 @@ different escapers.
 The only thing the two sides share is the **contract**: `digest-vectors.json`,
 `ledger-vectors.json` and, since 2026-12-23, `driver-record-vectors.json` and
 `bundle-vectors.json`, vendored here as well, byte for byte. The second holds 35
-records with the ledger answer each must get. The third holds 153 driver records
+records with the ledger answer each must get. The third holds 161 driver records
 and 6 directories of them, and the fourth 68 bundles, with the exit code
 and the finding ids each must get. The test suite runs all of them.
 

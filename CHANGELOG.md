@@ -22,10 +22,10 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
 - **A driver record can be checked by someone else.** `evidence-verify-driver-record`
   (`packages/evidence-verifier`) and `compiler/evidence/verify.mjs --driver-record` read
   the record the compiler driver writes and compare it with the files it names. The two
-  share no code; they are held to one set of test vectors. The driver does not yet write
-  the block that says which properties were read (`checks.propertyObservation`), so a
-  record made under a policy that requests a property is exit 3 in both, and only one
-  whose policy requests none can be clean.
+  share no code; they are held to one set of test vectors. A record in which the driver
+  read a requested property as lost is exit 2 in both, also when the policy let the build
+  pass. One made by an earlier driver under a policy that requests a property is exit 3:
+  it does not say what was read (`checks.propertyObservation`).
 - **`evidence-v1` records are accepted by the independent verifier**, with their ledger
   audited (`VG-ART-064` to `VG-ART-068`, `--declared`).
 - **`compiler/provenance/tools/verify-signature.mjs`** checks the detached signature on
@@ -110,8 +110,8 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
   unless it called something outside the object. It is reported now.
 - **`fallback.profile: "auto"` could not resolve for any property a policy can name.** It
   does for `survive.secure-wipe`, `survive.authorization-check` and
-  `survive.fail-closed-branch`. Properties with no measurement behind them are refused
-  with `fallback-property-not-measured`.
+  `survive.fail-closed-branch`. A build that lost a property with no measurement behind
+  it is refused with `fallback-property-not-measured`.
 - **gcc: a wipe written as a copy of zeroes was neither repaired nor reported** when
   FORTIFY is off and the size is 1, 2, 4, 8 or 16 bytes. `memcpy`, `memmove`, `mempcpy` and
   `bcopy` from a constant of zeroes are read now before the compiler takes them apart, at

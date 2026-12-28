@@ -12,13 +12,18 @@ ones you declared. For a wipe, `llc` generates the code from the same IR and tha
 is read as well, because a wipe can be in the IR and not in the object (measured,
 below).
 
+For a wipe the driver also has a reader of its own, `checks.propertyObservation`,
+and holds this observer's answer against it. Only that reader can say that a wipe was
+lost, and a build passes only when both say it is there.
+
 It needs clang-18's `opt-18` and `llc-18`, and the plugin built from
 `compiler/llvm-pass`. x86-64 ELF only for wipes.
 
 ## Using it on your own function
 
-The policy says *which* property; it has no place to say *where* it is. That is
-what the binding file is for.
+The policy says *which* property and, in `scope`, in which functions and files. It
+has no place for the control, or for the lines the calls are on. That is what the
+binding file is for.
 
 **1. Give the function a control.** Say `src/session.c` is this file:
 
@@ -100,8 +105,9 @@ names:
   "failOn": "critical",
   "verification": { "failOnIncomplete": true },
   "toolchain": { "pin": "toolchain.pin.json", "requireDigestMatch": true },
-  "flags": { "optLevels": ["-O2", "-O1"] },
-  "properties": [{ "id": "survive.secure-wipe", "kind": "must-survive" }],
+  "flags": { "optLevels": ["-O2", "-O1", "-O0"] },
+  "properties": [{ "id": "survive.secure-wipe", "kind": "must-survive",
+                   "scope": { "functions": ["handle_request"] } }],
   "fallback": { "enabled": true, "profile": "auto", "profileTable": "fallback-table.json" },
   "evidence": { "out": "evidence" }
 }
@@ -114,7 +120,12 @@ node compiler/driver/tools/derive-fallback-table.mjs --envelope compiler/llvm-pa
 
 `profile: "auto"` takes the level to recompile at from the table; a level written by
 hand, `"-O1"`, needs no `profileTable`. Either way `flags.optLevels` has to list that
-level, or the driver will not recompile at it.
+level, or the driver will not recompile at it. The table names -O0 for a wipe.
+
+`scope.functions` keeps the driver's own reader to the function this observer is bound
+to. Without it that reader answers for every function of the file, and one clear it
+cannot settle somewhere else in the file is exit 3. Names there are written as in the
+source, `app::Session::rekey`; the ones in the binding file as the IR spells them.
 
 **5. Build through the driver**, with `-gline-tables-only` (or `-g`) on the compile
 line and the same two variables set:
@@ -131,18 +142,20 @@ When the wipe is lost and recompiling brings it back, the driver says `restored`
 `session.o` is still the -O2 object, without the wipe. The recompiled object is another
 file, named under `checks.fallback.candidate` in the evidence record.
 
-These are the answers with the files above (2026-12-24):
+These are the answers with the files above (2026-12-28):
 
 | build | exit | `session.o` |
 |---|---|---|
 | `-O2` | 0, with `VG-CFG-020` (`high`) in the record | the -O2 object, without the wipe |
 | `-O2`, `"failOn": "high"` | 2 | not written |
-| `-O1` | 3: the table has no row for it | written |
-| `-O2`, with 32 bytes in the place of 1024 | 2: -O1 does not bring that wipe back | not written |
+| `-O2`, and `-O0` not in `optLevels` | 2: lost, and no recompile at the level the table names | not written |
+| `-O1`, `-O0` | 0: nothing was lost | written, with the wipe |
+| `-O2` or `-O1`, with 32 bytes in the place of 1024 | 0, with `VG-CFG-020` (`high`) | without the wipe |
+| `-Os`, added to `optLevels` | 2: lost, and the table has no row for it | not written |
 
-They were measured with the entry `clang++-18` taken out of `packages` in the pin.
-With it, this driver cannot read back the package version the pin tool wrote, and
-the first row is exit 3 (`VG-CFG-014`). That is not about the fallback.
+Exit 0 on a build that lost the wipe is what `"failOn": "critical"` asks for. The two
+readers of the record (`compiler/evidence/verify.mjs --driver-record` and
+`evidence-verify-driver-record`) give exit 2 on it, and 0 only on the fourth row.
 
 `VG_FALLBACK_OPT` and `VG_FALLBACK_LLC` name other `opt` and `llc` binaries.
 `cases/` has the example above as `keyring.c`, with its binding file.
@@ -216,9 +229,9 @@ clang, opt and llc 18.1.3 on x86-64 Linux, with the functions of `cases/`.
 
 The bold cell is why the generated code is read. The `memset` is in the -O1 IR,
 and the code generator deletes it at the sizes measured from 16 to 256 bytes and
-keeps it at 257, 512 and 4096. The configuration envelope reads IR, so the table
-made from it says -O1 for `survive.secure-wipe`. An observer that read only IR
-would then have called a build without a wipe restored.
+keeps it at 257, 512 and 4096. An observer that read only IR would call a build at
+-O1 without a wipe restored. The table said -O1 for `survive.secure-wipe` while it was
+made from IR readings alone; it says -O0 now.
 
 Line tables: the instructions clang writes for the four C files with wipes are the
 same with and without `-gline-tables-only`, and the same as what `llc-18` writes
@@ -228,15 +241,14 @@ from the IR, at all six levels.
 
 - **Find the function for you.** Code that is in no binding file is not looked
   at, and a unit without an entry is exit 3.
-- **Follow `auto` below the level the table names.** For a 32-byte wipe the table
-  says -O1, -O1 does not keep it, and the build ends as `still-lost`, exit 2. That
-  is correct and not helpful: write `"profile": "-O0"` for such a unit, or use a
-  wipe the optimiser may not remove.
-- **Let `auto` pass a build that lost nothing.** The table has rows only for levels
-  where something was lost, and the driver resolves the level before it observes.
-  With `auto`, a build at a level without a row (-O0 or -O1 for a wipe, any -Os)
-  stops at exit 3, `fallback-no-matching-row`. With a level written by hand it is
-  observed and passes.
+- **Give `auto` a level at -Os or -Oz.** The sweep behind the table has none of them.
+  A build there that lost nothing passes, and one that lost the wipe is exit 2
+  (`VG-CFG-020` at `critical`, `fallback-no-matching-row`) with no candidate. Write
+  `"profile": "-O0"` for such a build.
+- **Find a level between.** A 1024-byte wipe is kept at -O1, and the table sends it to
+  -O0 with the 32-byte one, because it cannot tell them apart. `"-O1"` written by hand
+  is tried and read again: the large wipe is restored, and the small one ends as
+  `still-lost`, exit 2.
 - **Read an LTO build.** What ships is generated at the link, from other IR.
   Exit 3.
 - **Read a function that was inlined away**, or one with a copy inlined

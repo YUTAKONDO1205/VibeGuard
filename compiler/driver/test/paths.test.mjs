@@ -89,3 +89,19 @@ test('a malformed peer finding is rejected rather than reshaped into a plausible
   assert.equal(isWellFormedFinding({ id: 'VG-PLG-002', severity: 'bad', title: 't', detail: 'd', where: { kind: 'invocation' } }), false);
   assert.equal(isWellFormedFinding(null), false);
 });
+
+// `./configure` writes `-DLOCALEDIR=\"/usr/share/locale\"`. Unrewritten, the gate
+// refused the record and every file of such a project was exit 3.
+test('a quoted path inside a macro definition is rewritten, and what is not a path is kept', { skip: process.platform === 'win32' ? 'POSIX paths' : undefined }, () => {
+  const clean = (token) => {
+    const out = relativiseToken(token, '/work');
+    assert.deepEqual(findAbsolutePaths(out), [], `${token} -> ${out}`);
+    return out;
+  };
+  assert.match(clean('-DPREFIX="/usr/local"'), /^-DPREFIX="<outside:[0-9a-f]{12}>"$/);
+  assert.match(clean("-DP='/opt/x/y'"), /^-DP='<outside:[0-9a-f]{12}>'$/);
+  assert.match(clean('-DPATHS="/usr/lib/a:/lib/x/b"'), /^-DPATHS="<outside:[0-9a-f]{12}>:<outside:[0-9a-f]{12}>"$/);
+  assert.equal(clean('-DHOOK="/work/sub/hook.sh"').startsWith('-DHOOK='), true);
+  assert.notEqual(clean('-DA="/usr/share/a"'), clean('-DA="/usr/share/b"'), 'two values stay two values');
+  for (const same of ['-DURL="https://example.org/home"', '-DSEP="/"', '-DN=1', 'a.c', '-DE=']) assert.equal(clean(same), same);
+});

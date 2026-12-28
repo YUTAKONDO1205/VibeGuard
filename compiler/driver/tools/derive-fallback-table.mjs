@@ -14,21 +14,24 @@
 // two words that say we have no such citation. The three-word resolution
 // vocabulary is load-bearing and must not be collapsed:
 //
-//   fallback        a C' exists whose cells are all PRESENT under a held control
+//   fallback        a C' exists whose cells are all PRESENT under a held control,
+//                   and for a wipe, PRESENT in the machine code as well
 //   no-safe-target  every candidate C' was measured, and every one of them LOST
 //   not-observed    some candidate is missing, broken or unsupported, and no
 //                   candidate held. We do not know. Saying "no-safe-target" here
 //                   would upgrade an absence of measurement into a measurement.
 //
-// THREE THINGS THAT LOOK LIKE DETAILS AND ARE NOT
+// FOUR THINGS THAT LOOK LIKE DETAILS AND ARE NOT
 //
-// 1. The envelope's identity is (subject, config), never (propertyId, config).
-//    One property can be carried by more than one program — `authz.failclosed`
-//    is carried by both `authz-folded` and `authz-live`. Keying by propertyId
-//    silently merges two different programs, and then a fallback is chosen
-//    because *the other* program survived there.
+// 1. The envelope's identity is (subject, propertyId, config), and all three are
+//    needed. One property can be carried by more than one program —
+//    `authz.failclosed` is carried by both `authz-folded` and `authz-live` — and
+//    without the subject two different programs are merged, and then a fallback is
+//    chosen because *the other* program survived there. One program can carry more
+//    than one property, and without the propertyId a guard that is PRESENT at a
+//    level answers for a wipe that nobody measured there.
 //
-// 2. Even (subject, config) collides, because the envelope carries positive
+// 2. Even that identity collides, because the envelope carries positive
 //    controls for the observer's two silent-failure modes (plugin absent,
 //    observer unregistered) at the same coordinates as a real measurement. They
 //    are statements about the instrument, not about the property. Cells whose
@@ -45,14 +48,32 @@
 //    therefore report `not-observed` on the other targets. That is the correct
 //    answer, not a gap to be papered over.
 //
+// 4. A wipe the IR still has is not a wipe the program has. The IR observer's
+//    last checkpoint is the end of the IR optimiser, and the backend deletes a
+//    dead memset after it: at -O1 on the host target the envelope's own erasure
+//    cell reads PRESENT and the object code of the same fixture holds no wipe.
+//    So a cell measured by `ir.wipe-effect` counts as held only when its
+//    `machine` reading is PRESENT too, and a machine reading of LOST is a loss
+//    with a row of its own whatever the IR said and whichever extractor the cell
+//    names. A cell with no machine reading is `not-observed`. The rule is the
+//    default and not a case: only the extractors in `IR_SETTLED_EXTRACTORS` need
+//    no second reading, and a cell that names any other, or none, is held to it.
+//
+//    The driver's own fallback step can answer "not read" when its two readings
+//    disagree. A table recommends a level for programs nobody has measured, so it
+//    takes the stricter reading: both have to hold, and either one can lose.
+//
 // EXIT CODES
 //   0  a table was written
 //   1  the command line is wrong
 //   2  an invariant failed: a LOST cell exists that no row accounts for. No
 //      table is written, because a table that quietly drops a loss is worse
 //      than none
-//   3  nothing to reason from: the envelope could not be read, or not one cell
-//      in it carries `measurement === "OK"`
+//   3  nothing to reason from: the envelope could not be read, or a cell in it
+//      could not, or not one cell carries `measurement === "OK"`. A cell filed
+//      under a misspelt axis or property id is a measurement that is missing from
+//      where it belongs, and what is missing may be a loss at the very level the
+//      table would send somebody to
 //
 // There is no path that finishes quietly with rc=0 and no summary. The last
 // thing written to stderr on success is always the counting line.
@@ -60,7 +81,15 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+
+import {
+  IR_SETTLED_EXTRACTORS, WIPE_EXTRACTOR, machineHeld, machineLost, needsMachineReading,
+} from '../../envelope/fragility.mjs';
+import { isEntryPoint } from '../../evidence/entry.mjs';
+
+// Which cells need the second reading is one rule, and the fragility score of
+// the same envelope reads it from the same place.
+export { IR_SETTLED_EXTRACTORS, WIPE_EXTRACTOR, machineLost, needsMachineReading };
 
 export const EXIT_OK = 0;
 export const EXIT_USAGE = 1;
@@ -68,7 +97,9 @@ export const EXIT_INVARIANT = 2;
 export const EXIT_INCOMPLETE = 3;
 
 export const TABLE_SCHEMA_VERSION = 'vibeguard.fallback-table/1';
-export const GENERATOR_VERSION = '1';
+// '2': a wipe needs a machine-code reading as well. The same envelope gives a
+// different table under '1', so the number has to move.
+export const GENERATOR_VERSION = '2';
 
 /** Weakest first. "Weakening" the opt axis means moving towards index 0. */
 export const OPT_ORDER = Object.freeze(['-O0', '-O1', '-O2', '-O3']);
@@ -120,8 +151,13 @@ export function isControlCell(cell) {
   return String(cell?.cellId ?? '').includes('ctl=');
 }
 
-function subjectKey(subject, config) {
-  return `${subject}\u0000${configKey(config)}`;
+/** Was it measured to be missing from the IR, by an observer that worked? */
+function irLost(cell) {
+  return cell.state === 'LOST' && cell.measurement === 'OK';
+}
+
+function measuredKey(subject, propertyId, config) {
+  return [subject, propertyId, configKey(config)].join('\u0000');
 }
 
 /** Count cells by one field, key order sorted so two runs agree byte for byte. */
@@ -180,9 +216,20 @@ export function knownOptLevel(opt) {
  * the property was measured to be lost; the property was measured to be absent
  * (a different fact — it was never there to lose); the instrument failed; the
  * cell was never run at all.
+ *
+ * The machine-code loss is asked first, because it answers the question on its
+ * own: it comes from a separate build, so neither the IR state nor a broken IR
+ * observer takes it back.
  */
 export function verdictFor(cell) {
   if (!cell) return { held: false, why: 'absent-from-envelope' };
+  if (machineLost(cell)) {
+    return {
+      held: false,
+      why: 'measured-lost',
+      ...(irLost(cell) ? {} : { note: `the machine code has lost the wipe; the IR reading was ${JSON.stringify(cell.state)}` }),
+    };
+  }
 
   const m = cell.measurement;
   if (m === 'BROKEN_MEASUREMENT') return { held: false, why: 'broken-measurement' };
@@ -197,7 +244,7 @@ export function verdictFor(cell) {
 
   switch (cell.state) {
     case 'PRESENT':
-      if (cell.controlHeld === true) return { held: true };
+      if (cell.controlHeld === true) return needsMachineReading(cell) ? machineVerdict(cell) : { held: true };
       // A PRESENT with no held control is an observation we cannot underwrite:
       // the same rc=0 is produced by an observer that ran and by one that never
       // registered. It is not evidence, and it is not a loss either.
@@ -221,6 +268,87 @@ export function verdictFor(cell) {
   }
 }
 
+/**
+ * The second half of a wipe's verdict, once the IR has said PRESENT. A loss
+ * never reaches here: `verdictFor` has already returned it.
+ */
+function machineVerdict(cell) {
+  if (machineHeld(cell)) return { held: true };
+  const { machine } = cell;
+  return {
+    held: false,
+    why: 'not-observed',
+    note: machine === undefined || machine === null
+      ? 'PRESENT in the IR with no machine-code reading; the backend can still delete a wipe the IR kept'
+      : `PRESENT in the IR with a machine-code reading of ${JSON.stringify(machine.state ?? null)} and `
+        + `controlHeld=${JSON.stringify(machine.controlHeld ?? null)}, which does not confirm it`,
+  };
+}
+
+/**
+ * The verdict on every cell measured at one (subject, propertyId, config). Held only when
+ * all of them held, lost when any of them was measured to be: two readings of
+ * one build that disagree do not make it a level to send anybody to.
+ */
+export function verdictForAll(cells) {
+  if (cells.length === 0) return verdictFor(null);
+  const verdicts = cells.map(verdictFor);
+  return verdicts.find((v) => v.why === 'measured-lost') ?? verdicts.find((v) => !v.held) ?? { held: true };
+}
+
+const NAME = /^[\w.+=-]+$/;
+const WORD = /^[A-Z][A-Z_]*$/;
+/** What the envelope's own producers write under `machine`. */
+const MACHINE_KEYS = Object.freeze(['controlHeld', 'method', 'reason', 'state']);
+
+/**
+ * What is wrong with one cell's identity, or an empty list. These are the fields
+ * a table is keyed by and quotes, so a name is letters, digits and `. _ + = -`:
+ * no space or look-alike letter that would make a second key of the first one,
+ * and no separator, without which no absolute path can be written
+ * (interfaces.md section 5).
+ */
+function cellProblems(cell) {
+  if (cell === null || typeof cell !== 'object') return ['is not an object'];
+  const named = (v) => typeof v === 'string' && NAME.test(v);
+  const out = [];
+  for (const k of ['cellId', 'subject', 'propertyId']) if (!named(cell[k])) out.push(`${k} is not a plain name`);
+  const config = cell.config ?? {};
+  for (const k of CONFIG_KEYS) {
+    if (k === 'freestanding' || k === 'ndebug') {
+      if (typeof config[k] !== 'boolean') out.push(`config.${k} is not true or false`);
+    } else if (!named(config[k])) {
+      out.push(`config.${k} is not a plain name`);
+    }
+  }
+  const others = Object.keys(config).filter((k) => !CONFIG_KEYS.includes(k)).length;
+  if (others > 0) out.push(`config has ${others} key(s) that are no axis of the table`);
+  // A reading that cannot be read may be the loss, so it is not the same as none.
+  const machine = cell.machine ?? null;
+  const isObject = typeof machine === 'object' && !Array.isArray(machine);
+  if (!isObject) out.push('machine is not an object or null');
+  const reading = isObject && machine !== null ? machine : null;
+  const unknown = Object.keys(reading ?? {}).filter((k) => !MACHINE_KEYS.includes(k)).length;
+  if (unknown > 0) out.push(`machine has ${unknown} key(s) other than ${MACHINE_KEYS.join(', ')}`);
+  for (const [k, v] of [['state', cell.state], ['measurement', cell.measurement], ...(reading ? [['machine.state', reading.state]] : [])]) {
+    if (typeof v !== 'string' || !WORD.test(v)) out.push(`${k} is not a state word`);
+  }
+  for (const [k, v] of [['controlHeld', cell.controlHeld], ['machine.controlHeld', reading?.controlHeld]]) {
+    if (typeof (v ?? false) !== 'boolean') out.push(`${k} is not true, false or null`);
+  }
+  return out;
+}
+
+/**
+ * Free text from the envelope, as a table may repeat it, or null when it may
+ * not. interfaces.md section 5 allows no absolute path in a record. The names
+ * quoted through here need no path separator, and no absolute path can be
+ * written without one, so the separator is what is refused.
+ */
+function quotable(text) {
+  return typeof text === 'string' && text.trim() !== '' && !/[\\/]/.test(text) ? text : null;
+}
+
 // ── the derivation ──────────────────────────────────────────────────────────
 
 /**
@@ -232,6 +360,17 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
   const anomalies = [];
   const problems = [];
 
+  // ── 0. every cell has to be where it says it is ───────────────────────────
+  const unreadable = cells.map((c, i) => [i, cellProblems(c)]).filter(([, wrong]) => wrong.length > 0);
+  if (unreadable.length > 0) {
+    return {
+      table: null,
+      exitCode: EXIT_INCOMPLETE,
+      summary: `unreadable cells: cells=${cells.length} unreadable=${unreadable.length}`,
+      problems: unreadable.slice(0, 20).map(([i, wrong]) => `cells[${i}]: ${wrong.join('; ')}`),
+    };
+  }
+
   // ── 1. split off the positive controls, loudly ────────────────────────────
   const controls = cells.filter(isControlCell);
   const population = cells.filter((c) => !isControlCell(c));
@@ -239,6 +378,9 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
   for (const c of [...controls].sort((a, b) => String(a.cellId).localeCompare(String(b.cellId)))) {
     anomalies.push(
       `control-excluded: ${c.cellId} state=${c.state} measurement=${c.measurement} `
+      // A `ctl=` cell is a control for the IR observer. The machine code of the
+      // same build is a real loss at -O2, so it is shown and not judged here.
+      + (c.machine?.state ? `machine=${c.machine.state} ` : '')
       + '(positive control for an observer silent-failure mode; not a measurement of the property)',
     );
     // A positive control is supposed to fail to observe. One that reports a
@@ -259,25 +401,39 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
     };
   }
 
-  // ── 3. index by (subject, config) — never by (propertyId, config) ─────────
-  const bySubjectConfig = new Map();
+  // ── 3. index by (subject, propertyId, config) — see (1) in the header ─────
+  const measured = new Map();
   for (const c of population) {
-    const k = subjectKey(c.subject, c.config);
-    if (!bySubjectConfig.has(k)) bySubjectConfig.set(k, []);
-    bySubjectConfig.get(k).push(c);
+    const k = measuredKey(c.subject, c.propertyId, c.config);
+    if (!measured.has(k)) measured.set(k, []);
+    measured.get(k).push(c);
   }
-  const duplicated = [...bySubjectConfig.entries()].filter(([, v]) => v.length > 1);
+  const duplicated = [...measured.entries()].filter(([, v]) => v.length > 1);
   for (const [k, v] of duplicated.sort((a, b) => a[0].localeCompare(b[0]))) {
+    const [subject, propertyId, config] = k.split('\u0000');
     anomalies.push(
-      `duplicate-cell: subject=${k.split('\u0000')[0]} config=${k.split('\u0000')[1]} `
-      + `cellIds=${JSON.stringify(v.map((c) => c.cellId).sort())} — first by cellId used for lookups`,
+      `duplicate-cell: subject=${subject} property=${propertyId} config=${config} `
+      + `cellIds=${JSON.stringify(v.map((c) => c.cellId).sort())} — a level is held only when all of them are`,
     );
   }
-  const lookup = (subject, config) => {
-    const v = bySubjectConfig.get(subjectKey(subject, config));
-    if (!v || v.length === 0) return null;
-    return [...v].sort((a, b) => String(a.cellId).localeCompare(String(b.cellId)))[0];
-  };
+  const byCellId = (a, b) => String(a.cellId).localeCompare(String(b.cellId));
+  const cellsAt = (subject, propertyId, config) => [...(measured.get(measuredKey(subject, propertyId, config)) ?? [])].sort(byCellId);
+
+  // A name outside both lists is read as a wipe's, which is the safe side, and
+  // it is said here because it is more often a misspelling than a new extractor.
+  const unknownExtractors = new Map();
+  for (const c of population) {
+    if (c.extractor === WIPE_EXTRACTOR || !needsMachineReading(c)) continue;
+    const name = c.extractor ? JSON.stringify(quotable(c.extractor) ?? 'not a plain name') : 'none';
+    if (!unknownExtractors.has(name)) unknownExtractors.set(name, []);
+    unknownExtractors.get(name).push(c);
+  }
+  for (const [name, named] of [...unknownExtractors].sort((a, b) => a[0].localeCompare(b[0]))) {
+    anomalies.push(
+      `unknown-extractor: ${named.length} cell(s), the first ${[...named].sort(byCellId)[0].cellId}, give the extractor as ${name}, which is `
+      + `neither ${WIPE_EXTRACTOR} nor one the IR settles (${IR_SETTLED_EXTRACTORS.join(', ')}); a machine-code reading is required of them`,
+    );
+  }
 
   // ── 4. which subjects carry which property ────────────────────────────────
   const subjectsOfProperty = new Map();
@@ -289,8 +445,8 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
   // ── 5. non-monotonic survival, recorded rather than smoothed ──────────────
   const ladders = new Map();
   for (const c of population) {
-    if (c.measurement !== 'OK') continue;
-    const k = [c.subject, c.config?.cc, c.config?.target, c.config?.freestanding, c.config?.ndebug, c.config?.lto].join('|');
+    if (c.measurement !== 'OK' && !machineLost(c)) continue;
+    const k = [c.subject, c.propertyId, c.config?.cc, c.config?.target, c.config?.freestanding, c.config?.ndebug, c.config?.lto].join('|');
     if (!ladders.has(k)) ladders.set(k, []);
     ladders.get(k).push(c);
   }
@@ -298,7 +454,12 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
     const rung = ladders.get(k).slice().sort((a, b) => OPT_ORDER.indexOf(a.config.opt) - OPT_ORDER.indexOf(b.config.opt));
     for (let i = 0; i < rung.length; i += 1) {
       for (let j = i + 1; j < rung.length; j += 1) {
-        if (rung[i].state === 'LOST' && rung[j].state === 'PRESENT') {
+        // Like with like: a loss seen in the IR is compared with the IR state
+        // above it, and one seen only in the machine code with a held reading.
+        // Two cells of one level are a duplicate and not an order.
+        const higher = OPT_ORDER.indexOf(rung[j].config.opt) > OPT_ORDER.indexOf(rung[i].config.opt)
+          && rung[j].state === 'PRESENT' && !machineLost(rung[j]);
+        if (higher && (irLost(rung[i]) || (machineLost(rung[i]) && verdictFor(rung[j]).held))) {
           anomalies.push(
             `non-monotonic: ${k} is LOST at ${rung[i].config.opt} (${rung[i].cellId}) `
             + `but PRESENT at ${rung[j].config.opt} (${rung[j].cellId}) — weakening is not a total order here`,
@@ -316,13 +477,39 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
   // already refuses such a cell when it appears on the candidate side; the row
   // side has to refuse it too, or the table would recommend a recompile on the
   // strength of a measurement it would not accept as evidence.
-  const lostButUnmeasured = population.filter((c) => c.state === 'LOST' && c.measurement !== 'OK');
-  const lostInPopulation = population.filter((c) => c.state === 'LOST' && c.measurement === 'OK');
+  const lostButUnmeasured = population.filter((c) => c.state === 'LOST' && c.measurement !== 'OK' && !machineLost(c));
+  const lostInPopulation = population.filter((c) => irLost(c) || machineLost(c));
   for (const c of [...lostButUnmeasured].sort((a, b) => String(a.cellId).localeCompare(String(b.cellId)))) {
     anomalies.push(
       `lost-under-broken-instrument: ${c.cellId} reports state=LOST with measurement=${c.measurement}, so it is not `
       + 'a measurement of the property and gets no row. The same cell would be refused as evidence on the candidate side',
     );
+  }
+
+  // Losses the state column does not show. Each gets a row like any other, and
+  // is named here because a reader who opens the envelope at that cell will find
+  // PRESENT in the column every other row is explained by.
+  const lostByMachineOnly = lostInPopulation.filter((c) => !irLost(c));
+  for (const c of [...lostByMachineOnly].sort((a, b) => String(a.cellId).localeCompare(String(b.cellId)))) {
+    anomalies.push(
+      `machine-loss: ${c.cellId} reports state=${c.state} measurement=${c.measurement} from the IR and machine=LOST with `
+      + 'its control held, so the wipe is not in the program and this configuration has a row',
+    );
+  }
+  for (const c of [...population].sort((a, b) => String(a.cellId).localeCompare(String(b.cellId)))) {
+    if (needsMachineReading(c) && irLost(c) && machineHeld(c)) {
+      anomalies.push(
+        `machine-contradicts-ir: ${c.cellId} reports state=LOST from the IR and machine=PRESENT, and both controls held. `
+        + 'The IR extractor counts the forms of a wipe it knows, so a wipe rewritten into another form can be missing from its '
+        + 'count and still be in the code. A table takes the stricter of the two readings, so the loss stands',
+      );
+    }
+    if (needsMachineReading(c) && c.machine?.method && quotable(c.machine.method) === null) {
+      anomalies.push(
+        `method-not-quoted: ${c.cellId} gives machine.method a value that is not a plain name, and a table must not carry a path, `
+        + 'so evidence from this cell says "unstated"',
+      );
+    }
   }
 
   const groups = new Map();
@@ -349,17 +536,23 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
     let evidence = [];
 
     for (const cand of candidates) {
-      const perSubject = subjects.map((s) => ({ subject: s, cell: lookup(s, cand), verdict: verdictFor(lookup(s, cand)) }));
+      const perSubject = subjects.map((subject) => {
+        const at = cellsAt(subject, g.propertyId, cand);
+        return { subject, cells: at, verdict: verdictForAll(at) };
+      });
       const failures = perSubject.filter((p) => !p.verdict.held);
       if (failures.length === 0) {
         accepted = cand;
-        evidence = perSubject.map((p) => ({
+        evidence = perSubject.flatMap((p) => p.cells.map((c) => ({
           subject: p.subject,
-          cellId: p.cell.cellId,
-          state: p.cell.state,
-          measurement: p.cell.measurement,
-          controlHeld: p.cell.controlHeld,
-        }));
+          cellId: c.cellId,
+          state: c.state,
+          measurement: c.measurement,
+          controlHeld: c.controlHeld,
+          ...(needsMachineReading(c) ? {
+            machine: { state: c.machine.state, controlHeld: c.machine.controlHeld, method: quotable(c.machine.method) ?? 'unstated' },
+          } : {}),
+        })));
         break;
       }
       for (const f of failures) {
@@ -449,7 +642,9 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
   // supposed to measure a loss, and letting the instrument column excuse that
   // would hand the alarm an off switch.
   const excusedLostCellIds = new Set(lostButUnmeasured.filter((c) => !isControlCell(c)).map((c) => c.cellId));
-  const uncovered = lostEverywhere.filter(
+  // Taken from the population again and not from the list the rows were made
+  // from, which would agree with itself. A control's machine loss is expected.
+  const uncovered = [...lostEverywhere, ...population.filter((c) => machineLost(c) && c.state !== 'LOST')].filter(
     (c) => !coveredLostCellIds.has(c.cellId) && !excusedLostCellIds.has(c.cellId),
   );
   if (uncovered.length > 0) {
@@ -462,7 +657,8 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
     return {
       table: null,
       exitCode: EXIT_INVARIANT,
-      summary: `rows=${rows.length} lost=${lostEverywhere.length} control=${controls.length} uncovered=${uncovered.length}`,
+      summary: `rows=${rows.length} lost=${lostEverywhere.length} lostByMachineOnly=${lostByMachineOnly.length} `
+        + `control=${controls.length} uncovered=${uncovered.length}`,
       problems,
     };
   }
@@ -476,7 +672,7 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
       path: sourcePath,
       sha256: sourceSha256,
       cells: cells.length,
-      schemaVersion: envelope?.schemaVersion ?? null,
+      schemaVersion: quotable(envelope?.schemaVersion),
     },
     generator: { name: 'derive-fallback-table', version: GENERATOR_VERSION },
     policy: {
@@ -485,11 +681,13 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
       direction: 'weaken-only',
       preferenceOrder: ['highest-opt-first', 'lexicographic-config'],
       subjectAggregation: 'all-subjects-of-the-property-must-hold',
+      wipeEvidence: 'ir-and-machine-code-must-both-hold',
     },
     counts: {
       cells: cells.length,
       controlCells: controls.length,
       lostCells: lostEverywhere.length,
+      lostCellsByMachineOnly: lostByMachineOnly.length,
       lostCellsUnderBrokenInstrument: lostButUnmeasured.length,
       rows: rows.length,
       byResolution,
@@ -508,7 +706,7 @@ export function deriveTable(envelope, { sourcePath, sourceSha256 }) {
     table,
     exitCode: EXIT_OK,
     summary:
-      `rows=${rows.length} lost=${lostEverywhere.length} control=${controls.length} `
+      `rows=${rows.length} lost=${lostEverywhere.length} lostByMachineOnly=${lostByMachineOnly.length} control=${controls.length} `
       + `byResolution=${JSON.stringify(byResolution)}`,
     problems,
   };
@@ -594,5 +792,4 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr } 
   return EXIT_OK;
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (invokedDirectly) process.exit(main(process.argv.slice(2)));
+if (isEntryPoint(import.meta.url)) process.exit(main(process.argv.slice(2)));

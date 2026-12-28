@@ -34,9 +34,10 @@ export const EXIT = { OK: 0, TOOL_FAILED: 1, FINDINGS: 2, INCOMPLETE: 3, INTEGRI
 export function canonicalise(value) {
   if (Array.isArray(value)) return value.map(canonicalise);
   if (value && typeof value === 'object') {
-    const out = {};
-    for (const k of Object.keys(value).sort()) out[k] = canonicalise(value[k]);
-    return out;
+    // Not `out[k] = ...`: that sets the prototype for a member named `__proto__`
+    // and drops it, so it could be added to a sealed record without moving the
+    // digest.
+    return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonicalise(value[k])]));
   }
   return value;
 }

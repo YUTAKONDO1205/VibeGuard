@@ -1,7 +1,7 @@
 {
   "schemaVersion": "repro-expected-v0",
   "experiment": "ablation",
-  "recorded": "2026-12-24",
+  "recorded": "2026-12-28",
   "recordedFrom": {
     "commit": null,
     "note": "not recorded in a git checkout; the digests under \"inputs\" are what identifies the tree"
@@ -39,7 +39,7 @@
     "compiler/eval/ablation": "35b2c0651df6f7f2dacd3cf274a79acd5f42bd71cab55150272d88b13e689b4f",
     "compiler/pass-instrumentation/observer": "973fef1223f13551dfd35142c7ffd967c3195ba9be386f75935a33863df0b75c",
     "compiler/clang-plugin": "afdd39886cd2ed4afa8099e4ff3554990b537b55124d5c70e3386025a58d7a46",
-    "compiler/evidence": "b823ac63be5816f735ce98e2aba84196bf248d5c0db584dcaa23ef2b09e529b4",
+    "compiler/evidence": "0e3c2c04196a985d5e33d2a0a72364f0b35278b8e57820c62f81986122ade662",
     "apps/cli/dist/index.js": "e4359a10f11b885fda37ea5614909c696cfa8d10cd2e14e1513d7e5502970597"
   },
   "parts": {

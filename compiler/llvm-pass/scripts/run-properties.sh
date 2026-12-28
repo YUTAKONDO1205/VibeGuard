@@ -96,9 +96,10 @@ audit audit-event        audit_with_event
 audit audit-status       audit_folded_with_status
 
 # Two subjects read by the wipe extractor, which is what the catalogue said not
-# to do. Kept as cells so each wrong answer is a measurement: the promoted
-# event struct turns a deleted call into NOT_APPLICABLE, and a surviving store
-# of zero turns one into PRESENT.
+# to do. The promoted event struct turns a deleted call into NOT_APPLICABLE: a
+# wrong answer, kept as a measurement. The other one had a wrong answer until
+# 2026-12-22 -- a surviving store of zero read as the effect, PRESENT -- and is
+# kept because it now shows that store being left out: LOST.
 for O in $LEVELS; do
   for pair in audit-event-as-wipe:audit_with_event audit-status-as-wipe:audit_folded_with_status; do
     cell OBS_EXTRACTOR=ir.wipe-effect OBS_PROPERTY_ID=survive.audit-record \

@@ -79,9 +79,13 @@ test('the envelope still says what the ndebug.failclosed rule rests on', () => {
 // ---------------------------------------------------------------------------
 
 test('survive.secure-wipe resolves on the table derived from the real envelope', (t) => {
+  // -O1 as well: the wipe is in the IR there and not in the machine code.
+  for (const level of ['-O1', '-O2', '-O3']) {
+    const lost = resolveWith(t, ['survive.secure-wipe'], at(level));
+    assert.equal(lost.profile, '-O0', lost.detail);
+  }
   const r = resolveWith(t, ['survive.secure-wipe'], at('-O2'));
   assert.equal(r.ok, true, r.detail);
-  assert.equal(r.profile, '-O1');
   assert.equal(r.record.envelopeCheck, 'matched');
   assert.deepEqual(r.record.rows.map(({ propertyId, matchedAs, measuredOn }) => ({ propertyId, matchedAs, measuredOn })), [
     { propertyId: 'erasure.wipe', matchedAs: ['survive.secure-wipe'], measuredOn: ['erasure'] },
@@ -135,11 +139,13 @@ test('a program the table only lists as lost, or as rejected, still has to be co
 });
 
 test('-O is -O1, for the build and for the row that is looked up', (t) => {
-  const guard = resolveWith(t, ['survive.authorization-check'], at('-O'));
-  assert.equal(guard.profile, '-O0', guard.detail);
-  assert.equal(guard.record.rows[0].from.opt, '-O1');
-  // The same answer as for -O1 spelled out: nothing was lost there, so there is no row.
-  for (const level of ['-O', '-O1']) assert.equal(resolveWith(t, ['survive.secure-wipe'], at(level)).reason, 'fallback-no-matching-row', level);
+  for (const id of ['survive.authorization-check', 'survive.secure-wipe']) {
+    const r = resolveWith(t, [id], at('-O'));
+    assert.equal(r.profile, '-O0', r.detail);
+    assert.equal(r.record.rows[0].from.opt, '-O1');
+  }
+  // Nothing is lost at -O0, so no row is about it.
+  assert.equal(resolveWith(t, ['survive.secure-wipe'], at('-O0')).reason, 'fallback-no-matching-row');
 });
 
 test('a fail-closed branch resolves without NDEBUG and is refused with it', (t) => {
@@ -183,9 +189,13 @@ test('an id neither file knows is still refused, and is not taken for an alias',
 });
 
 test('two mapped properties whose tables disagree on the level are not averaged', (t) => {
-  // -O1 keeps the wipe and -O0 is what the guard needs.
-  const r = resolveWith(t, ['survive.secure-wipe', 'survive.authorization-check'], at('-O2'));
-  assert.equal(r.ok, false, `resolved to ${r.profile}`);
+  const both = ['survive.secure-wipe', 'survive.authorization-check'];
+  assert.equal(resolveWith(t, both, at('-O2')).profile, '-O0');
+  // The measured rows agree, so one of them is sent to -O1 here.
+  const r = resolveWith(t, both, at('-O2'), (table) => {
+    for (const row of table.rows) if (row.propertyId === 'erasure.wipe' && row.to) Object.assign(row, { profile: '-O1', to: { ...row.to, opt: '-O1' } });
+  });
+  assert.equal(r.reason, 'fallback-profile-disagreement', `resolved to ${r.profile}`);
 });
 
 test('a table filed under the policy\'s own id is read as it is, without the map', () => {

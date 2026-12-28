@@ -38,6 +38,51 @@
 //   lto-weakening              the only surviving target needs LTO dropped, which is not a fallback
 //   non-monotonic              PRESENT at a higher opt level than a LOST one; recorded, not smoothed
 //   opt-off-ladder             LOST at -Os, which the ladder does not rank -> not-observed
+//   wipe-lost-by-backend       a wipe the IR keeps at -O1 and the machine code does not
+//   wipe-ir-only               the same wipe with no machine reading taken -> never `fallback`
+//   wipe-lost-everywhere       the machine code lost it at every level -> no-safe-target
+//   wipe-machine-conflicts     a machine reading whose own control failed, one that contradicts the
+//                              IR, one on a ctl= cell, and one that could not read a guard
+//
+// The guard-shaped envelopes name `ir.guarded-call` on every cell, as
+// build-envelope.py does. A cell that names no extractor, or one the generator
+// does not know to be settled by the IR, is treated like a wipe.
+
+/**
+ * One cell of a wipe property. `machine` is the state read in the machine code,
+ * a whole `machine` object, or null for a cell where no such reading was taken.
+ * The helper exists because these cells differ from each other in three words
+ * and would otherwise fill the file.
+ */
+function wipeCell(opt, state, machine, extra = {}) {
+  const { cellId, config, ...rest } = extra;
+  return {
+    cellId: cellId ?? `w-a+opt=${opt.slice(1)}+ndebug=0+lto=none+target=host+free=0`,
+    propertyId: 'p.wipe',
+    extractor: 'ir.wipe-effect',
+    subject: 'w-a',
+    config: { cc: 'cc-fixture', freestanding: false, lto: 'none', ndebug: false, opt, target: 'host', ...config },
+    state,
+    measurement: 'OK',
+    controlHeld: true,
+    ...(machine === null ? {} : {
+      machine: typeof machine === 'string'
+        ? { state: machine, controlHeld: true, method: 'fixture-reading', reason: null }
+        : machine,
+    }),
+    ...rest,
+  };
+}
+
+function wipeEnvelope(note, cells) {
+  return {
+    schemaVersion: 'security-configuration-envelope-v0',
+    component: 'FixtureOnly',
+    note,
+    counts: { cells: cells.length },
+    cells,
+  };
+}
 
 /** name -> envelope document. Frozen so a test cannot mutate another test's input. */
 export const ENVELOPES = Object.freeze({
@@ -77,6 +122,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -93,6 +139,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -109,6 +156,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -160,6 +208,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -176,6 +225,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O0+ndebug=0+lto=none+target=host+free=0+ctl=pce3-control-that-did-not-trip",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -192,6 +242,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -208,6 +259,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O1+ndebug=0+lto=none+target=host+free=0+ctl=pce2-observer-unregistered",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -224,6 +276,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -240,6 +293,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O2+ndebug=0+lto=none+target=host+free=0+ctl=pce1-plugin-absent",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -291,6 +345,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -307,6 +362,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -323,6 +379,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -374,6 +431,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -390,6 +448,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -406,6 +465,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -422,6 +482,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-a+opt=O1+ndebug=0+lto=none+target=host+free=0+ctl=pce1-plugin-absent",
         "propertyId": "p.alpha",
+        "extractor": "ir.guarded-call",
         "subject": "s-a",
         "config": {
           "cc": "cc-fixture",
@@ -468,6 +529,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-b+opt=O2+broken",
         "propertyId": "p.beta",
+        "extractor": "ir.guarded-call",
         "subject": "s-b",
         "config": {
           "cc": "cc-fixture",
@@ -484,6 +546,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-b+opt=O3",
         "propertyId": "p.beta",
+        "extractor": "ir.guarded-call",
         "subject": "s-b",
         "config": {
           "cc": "cc-fixture",
@@ -500,6 +563,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-b+opt=O0",
         "propertyId": "p.beta",
+        "extractor": "ir.guarded-call",
         "subject": "s-b",
         "config": {
           "cc": "cc-fixture",
@@ -551,6 +615,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-l+opt=O2+ndebug=0+lto=thin-prelink+target=host+free=0",
         "propertyId": "p.eta",
+        "extractor": "ir.guarded-call",
         "subject": "s-l",
         "config": {
           "cc": "cc-fixture",
@@ -567,6 +632,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-l+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.eta",
+        "extractor": "ir.guarded-call",
         "subject": "s-l",
         "config": {
           "cc": "cc-fixture",
@@ -618,6 +684,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-z+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.zeta",
+        "extractor": "ir.guarded-call",
         "subject": "s-z",
         "config": {
           "cc": "cc-fixture",
@@ -634,6 +701,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-z+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.zeta",
+        "extractor": "ir.guarded-call",
         "subject": "s-z",
         "config": {
           "cc": "cc-fixture",
@@ -685,6 +753,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-b+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.beta",
+        "extractor": "ir.guarded-call",
         "subject": "s-b",
         "config": {
           "cc": "cc-fixture",
@@ -701,6 +770,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-b+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.beta",
+        "extractor": "ir.guarded-call",
         "subject": "s-b",
         "config": {
           "cc": "cc-fixture",
@@ -717,6 +787,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-b+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.beta",
+        "extractor": "ir.guarded-call",
         "subject": "s-b",
         "config": {
           "cc": "cc-fixture",
@@ -768,6 +839,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-n+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.theta",
+        "extractor": "ir.guarded-call",
         "subject": "s-n",
         "config": {
           "cc": "cc-fixture",
@@ -784,6 +856,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-n+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.theta",
+        "extractor": "ir.guarded-call",
         "subject": "s-n",
         "config": {
           "cc": "cc-fixture",
@@ -800,6 +873,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-n+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.theta",
+        "extractor": "ir.guarded-call",
         "subject": "s-n",
         "config": {
           "cc": "cc-fixture",
@@ -816,6 +890,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-n+opt=O3+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.theta",
+        "extractor": "ir.guarded-call",
         "subject": "s-n",
         "config": {
           "cc": "cc-fixture",
@@ -867,6 +942,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-g+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.gamma",
+        "extractor": "ir.guarded-call",
         "subject": "s-g",
         "config": {
           "cc": "cc-fixture",
@@ -883,6 +959,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-g+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.gamma",
+        "extractor": "ir.guarded-call",
         "subject": "s-g",
         "config": {
           "cc": "cc-fixture",
@@ -930,6 +1007,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-o+opt=Os",
         "propertyId": "p.omega",
+        "extractor": "ir.guarded-call",
         "subject": "s-o",
         "config": {
           "cc": "cc-fixture",
@@ -946,6 +1024,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "s-o+opt=O0",
         "propertyId": "p.omega",
+        "extractor": "ir.guarded-call",
         "subject": "s-o",
         "config": {
           "cc": "cc-fixture",
@@ -997,6 +1076,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "d-folded+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.delta",
+        "extractor": "ir.guarded-call",
         "subject": "d-folded",
         "config": {
           "cc": "cc-fixture",
@@ -1013,6 +1093,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "d-folded+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.delta",
+        "extractor": "ir.guarded-call",
         "subject": "d-folded",
         "config": {
           "cc": "cc-fixture",
@@ -1029,6 +1110,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "d-folded+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.delta",
+        "extractor": "ir.guarded-call",
         "subject": "d-folded",
         "config": {
           "cc": "cc-fixture",
@@ -1045,6 +1127,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "d-live+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.delta",
+        "extractor": "ir.guarded-call",
         "subject": "d-live",
         "config": {
           "cc": "cc-fixture",
@@ -1061,6 +1144,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "e-one+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.epsilon",
+        "extractor": "ir.guarded-call",
         "subject": "e-one",
         "config": {
           "cc": "cc-fixture",
@@ -1077,6 +1161,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "e-one+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.epsilon",
+        "extractor": "ir.guarded-call",
         "subject": "e-one",
         "config": {
           "cc": "cc-fixture",
@@ -1093,6 +1178,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "e-one+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.epsilon",
+        "extractor": "ir.guarded-call",
         "subject": "e-one",
         "config": {
           "cc": "cc-fixture",
@@ -1109,6 +1195,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "e-two+opt=O0+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.epsilon",
+        "extractor": "ir.guarded-call",
         "subject": "e-two",
         "config": {
           "cc": "cc-fixture",
@@ -1125,6 +1212,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "e-two+opt=O1+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.epsilon",
+        "extractor": "ir.guarded-call",
         "subject": "e-two",
         "config": {
           "cc": "cc-fixture",
@@ -1141,6 +1229,7 @@ export const ENVELOPES = Object.freeze({
       {
         "cellId": "e-two+opt=O2+ndebug=0+lto=none+target=host+free=0",
         "propertyId": "p.epsilon",
+        "extractor": "ir.guarded-call",
         "subject": "e-two",
         "config": {
           "cc": "cc-fixture",
@@ -1156,4 +1245,46 @@ export const ENVELOPES = Object.freeze({
       }
     ]
   },
+  "wipe-lost-by-backend": wipeEnvelope(
+    'The IR keeps the wipe at -O0 and -O1 and loses it at -O2 and -O3. The machine code keeps it at -O0 only.',
+    [
+      wipeCell('-O0', 'PRESENT', 'PRESENT'),
+      wipeCell('-O1', 'PRESENT', 'LOST'),
+      wipeCell('-O2', 'LOST', 'LOST'),
+      wipeCell('-O3', 'LOST', 'LOST'),
+    ],
+  ),
+  "wipe-ir-only": wipeEnvelope(
+    'The same IR states with no machine reading anywhere.',
+    [
+      wipeCell('-O0', 'PRESENT', null),
+      wipeCell('-O1', 'PRESENT', null),
+      wipeCell('-O2', 'LOST', null),
+    ],
+  ),
+  "wipe-lost-everywhere": wipeEnvelope(
+    'The IR keeps the wipe at -O0 and -O1; the machine code has it at no level.',
+    [
+      wipeCell('-O0', 'PRESENT', 'LOST'),
+      wipeCell('-O1', 'PRESENT', 'LOST'),
+      wipeCell('-O2', 'LOST', 'LOST'),
+    ],
+  ),
+  "wipe-machine-conflicts": wipeEnvelope(
+    'Four machine readings that must not be taken at face value: LOST under a control that also failed (-O1), PRESENT '
+    + 'where the IR says LOST (-O2), LOST on a cell that is a control for the IR observer, and NOT_OBSERVED on a guard property.',
+    [
+      wipeCell('-O0', 'PRESENT', 'PRESENT'),
+      wipeCell('-O1', 'PRESENT', { state: 'LOST', controlHeld: false, method: 'fixture-reading', reason: 'the control was lost too' }),
+      wipeCell('-O2', 'LOST', 'PRESENT'),
+      wipeCell('-O2', 'NOT_OBSERVED', 'LOST', {
+        cellId: 'w-a+opt=O2+ndebug=0+lto=none+target=host+free=0+ctl=pce1-plugin-absent',
+        measurement: 'UNSUPPORTED',
+        controlHeld: null,
+      }),
+      wipeCell('-O0', 'PRESENT', null, { cellId: 'g-a+opt=O0', propertyId: 'p.guard', subject: 'g-a', extractor: 'ir.guarded-call' }),
+      wipeCell('-O1', 'PRESENT', 'NOT_OBSERVED', { cellId: 'g-a+opt=O1', propertyId: 'p.guard', subject: 'g-a', extractor: 'ir.guarded-call' }),
+      wipeCell('-O2', 'LOST', null, { cellId: 'g-a+opt=O2', propertyId: 'p.guard', subject: 'g-a', extractor: 'ir.guarded-call' }),
+    ],
+  ),
 });

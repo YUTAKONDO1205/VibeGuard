@@ -100,6 +100,12 @@ test('the outputs clang will write are derived the way clang derives them', () =
 test('the last -O on the line is the effective one, and a bare -O is -O1', () => {
   assert.deepEqual(normalise(['a.c', '-O0', '-O3']).optLevels, ['-O0', '-O3']);
   assert.deepEqual(normalise(['a.c', '-O']).optLevels, ['-O1']);
+  // Read from the passes clang-18 runs for each spelling.
+  for (const [tok, level] of [
+    ['-Ofast', '-Ofast'], ['-Og', '-Og'], ['-O4', '-O3'], ['-O9', '-O3'], ['-O02', '-O2'], ['--optimize', '-O1'], ['--optimize=s', '-Os'],
+  ]) assert.deepEqual(normalise(['a.c', tok]).optLevels, [level], tok);
+  // -cc1 gets this one behind the driver's own, wherever it stands.
+  assert.deepEqual(normalise(['a.c', '-Xclang', '-O0', '-O2']).optLevels, ['-O2', '-O0']);
 });
 
 test('driver flags are split off and never reach the compiler argv', () => {
@@ -226,6 +232,15 @@ test('a macro that arrives through an opaque channel makes the axis unreadable, 
   assert.equal(normalise(['a.c', '-Xclang', '-ffreestanding']).freestanding, null);
   // A line with none of them still reads as a plain boolean.
   assert.equal(normalise(['a.c', '-O2']).ndebug, false);
+  // A header read first, or a config file, can define it (each measured).
+  for (const line of [
+    ['-include', 'config.h'], ['-includeconfig.h'], ['--include=config.h'], ['--include', 'config.h'], ['-imacros', 'config.h'],
+    ['-include-pch', 'config.pch'], ['-Wp,-include,config.h'], ['-Xclang', '-include', '-Xclang', 'config.h'], ['--config=x.cfg'], ['--config', 'x.cfg'],
+  ]) {
+    const n = normalise(['a.c', '-UNDEBUG', ...line]);
+    assert.equal(n.ndebug, null, line.join(' '));
+    assert.deepEqual(n.sources, ['a.c'], line.join(' '));
+  }
   assert.equal(normalise(['a.c', '-O2']).freestanding, false);
 });
 

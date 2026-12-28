@@ -41,6 +41,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, sep } from 'node:path';
+import { isEntryPoint } from '../evidence/entry.mjs';
 import { validate as validateSchema, formatErrors } from '../driver/lib/jsonschema.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -487,7 +488,6 @@ export function run(argv, log = console.log, errLog = console.error) {
   return EXIT_OK;
 }
 
-const invokedDirectly = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (invokedDirectly) {
+if (isEntryPoint(import.meta.url)) {
   process.exit(run(process.argv.slice(2)));
 }

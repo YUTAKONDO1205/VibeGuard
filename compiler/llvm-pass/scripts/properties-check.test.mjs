@@ -263,6 +263,42 @@ test('a sunk cell whose validator was deleted instead of moved is a disagreement
   assert.match(r.stderr, /measures deletion rather than a validator moved off the path/);
 });
 
+// One function, two extractors: the audit call is deleted and `*status = 0`
+// stays. The store is what a counter of any zero store would take for the
+// effect, so the pair is evidence only while the record says it is there.
+function statusPair({ state = 'LOST', outOfScope = 1, inScope = 0 } = {}) {
+  const gone = { effectCallSites: 0 };
+  const required = record({
+    extractor: 'ir.required-callee', state: 'LOST', reason: 'required call removed: x',
+    findings: ['VG-PROP-001'], subjectPost: gone,
+  });
+  const wipe = record({
+    extractor: 'ir.wipe-effect', state, reason: state === 'LOST' ? 'effect removed: x' : 'still counted',
+    findings: state === 'LOST' ? ['VG-PROP-001'] : [],
+    subjectPost: { ...gone, zeroStores: inScope, zeroStoresOutOfScope: outOfScope },
+  });
+  return lab({ 'audit-status-O2': required, 'audit-status-as-wipe-O2': wipe });
+}
+const STATUS_PAIR = 'audit-status-O2,audit-status-as-wipe-O2';
+
+test('a deleted call beside an unrelated zero store is LOST to both extractors', () => {
+  const r = grade(statusPair(), STATUS_PAIR);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('an unrelated zero store read as the effect is a disagreement', () => {
+  const r = grade(statusPair({ state: 'PRESENT', outOfScope: 0, inScope: 1 }), STATUS_PAIR);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /state PRESENT, expected LOST/);
+  assert.match(r.stderr, /unrelated zero store being left out of the count/);
+});
+
+test('LOST with no zero store left in the unit does not show one being left out', () => {
+  const r = grade(statusPair({ outOfScope: 0 }), STATUS_PAIR);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /out of it; expected 0, 0 and at least 1/);
+});
+
 test('a perturbation that does not change the object leaves the byte comparison unproven', () => {
   const dir = sunkPair(1);
   writeFileSync(join(dir, 'objects', 'validate-sunk-O2.bisect.o'), 'same bytes');

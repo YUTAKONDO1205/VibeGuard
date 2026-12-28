@@ -65,7 +65,8 @@ reads from the object whether each wipe the record lists as repaired is there.
 ## Installing and calling
 
 The tracked file's executable bit is not relied on (a checkout on some
-machines does not keep it; `../driver/cli/` has the same property), so install
+machines does not keep it; the shims in `../driver/cli/` are tracked as
+executable since 2026-12-22 and run from a checkout that does), so install
 a copy:
 
 ```sh
@@ -498,7 +499,7 @@ because the translation unit is the granularity, and so does this wrapper.
 ## Tests
 
 ```sh
-python3 compiler/pin-wrapper/test/test_vgpin_confirm.py # 113 tests: vgpin-confirm, alone and in the wrapper
+python3 compiler/pin-wrapper/test/test_vgpin_confirm.py # 114 tests: vgpin-confirm, alone and in the wrapper
 python3 compiler/pin-wrapper/test/test_vgpin_parse.py   # 29 tests: tokenizer, classifier, version, pins, record, withhold
 python3 compiler/pin-wrapper/test/test_vgpin_cc.py      # 77 tests: end to end against a fake compiler
 ```
