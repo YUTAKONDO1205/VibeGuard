@@ -535,6 +535,12 @@ calibration battery exists to bound. It is written down here rather than repaire
 here, because repairing an extractor from inside the lane that measures property
 breakage is how the two lanes stop being two lanes.
 
+Fixed 2026-12-23 in the extractor (`compiler/llvm-pass/README.md`, *Which zero write is
+the wipe*): a write that clears nothing is not counted. Re-run that day at `-O0` and
+`-O2`, `W-R1S-LOOP`'s mutant reports `zeroStores 1` at `-O0`, the store into the buffer,
+and `W-R2C-UNPIN`'s reports 0. The counts of these two mutants are all that moved in the
+36 `ir.wipe-effect` records; no state did.
+
 ## Licence
 
 Apache-2.0 WITH LLVM-exception, like the rest of `compiler/`. See

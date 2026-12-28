@@ -134,6 +134,32 @@ test('a rewrite operator makes the check incomplete, not a finding about the bui
   assert.equal(findings[0].severity, 'low');
 });
 
+test('every -O spelling is a level, so none of them passes for -O0 or for an earlier one', () => {
+  const policy = { ...base, flags: { optLevels: ['-O0', '-O2'] } };
+  for (const [line, effective] of [
+    [['-Ofast'], '-Ofast'], [['-O2', '-Ofast'], '-Ofast'], [['-Og'], '-Og'], [['-O4'], '-O3'], [['-O2', '--optimize=3'], '-O3'],
+    [['-O2', '-Xclang', '-O1'], '-O1'], [['-Xclang=-O3', '-O2'], '-O3'],
+  ]) {
+    const { findings, detail } = checkFlags(normalise(['a.c', ...line]), policy);
+    assert.equal(detail.optLevel.effective, effective, line.join(' '));
+    assert.deepEqual(findings.map((f) => f.id), [CFG.OPT_LEVEL_NOT_EVALUATED], line.join(' '));
+  }
+  assert.equal(checkFlags(normalise(['a.c', '-O2']), policy, { CCC_OVERRIDE_OPTIONS: '+-Ofast' }).detail.optLevel.effective, '-Ofast');
+});
+
+test('a config file can hold the flag the policy asks about, so the check is not complete', () => {
+  const n = normalise(['a.c', '--config=x.cfg', '-O2']);
+  for (const flags of [{ forbidden: ['-fno-stack-protector'] }, { required: ['-fPIE'] }]) {
+    const { findings, complete } = checkFlags(n, { ...base, flags });
+    assert.equal(complete, false);
+    assert.ok(findings.some((f) => f.id === CFG.COMMAND_LINE_UNRECOVERABLE && f.severity === 'low'));
+  }
+  // The line's own -O comes last, so it decides. Without one, the file may.
+  assert.equal(checkFlags(n, { ...base, flags: { optLevels: ['-O2'] } }).complete, true);
+  assert.equal(checkFlags(normalise(['a.c', '--config', 'x.cfg']), { ...base, flags: { optLevels: ['-O0'] } }).complete, false);
+  assert.equal(checkFlags(n, base).complete, true, 'a policy that asks nothing about flags');
+});
+
 test('an unrecognised operator is unrecoverable rather than ignored', () => {
   const n = normalise(['a.c']);
   const { complete } = checkFlags(n, base, { CCC_OVERRIDE_OPTIONS: '!-O0' });

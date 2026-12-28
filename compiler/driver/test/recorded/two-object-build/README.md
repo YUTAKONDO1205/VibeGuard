@@ -12,8 +12,11 @@ $CC target.o main.o -o app
 
 `CC` was `compiler/driver/cli/vgcc`, and the policy set
 `verification.failOnIncomplete: false`. The link record has exit 0 and also
-`/checks/pluginIntegrity/complete: false`, which is what every link-only
-invocation carries, because a link has no pass pipeline to check.
+`/checks/pluginIntegrity/complete: false`. The driver marked every link-only
+invocation that way when these were recorded. Since 2026-12-22 a link of native
+objects is complete, because it has no pass pipeline to miss, and only a link
+that holds LLVM bitcode, or an input the driver cannot read, is marked. A record
+made today from this script would differ in that field.
 
 They are kept unedited because their `evidenceDigest` covers their content.
 The files keep the names the driver gave them, which are content-addressed.

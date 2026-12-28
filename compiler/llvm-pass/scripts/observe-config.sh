@@ -19,6 +19,13 @@
 # a record alone does not carry its own invocation, which is the whole gap the
 # configuration envelope exists to close.
 #
+# A wipe is read twice (2026-12-22). The plugin's last checkpoint is the end of
+# the IR optimiser, and the backend deletes a dead wipe after that, so a compile
+# without LTO is also read in its machine code, by the reader the driver uses.
+# That answer goes to machine/<cell>.json. It never changes this script's exit
+# code: a missing second reading is a fact about the cell, and
+# build-envelope.py writes it down as one.
+#
 # Exit codes follow interfaces.md section 7:
 #   0  the observation happened and a record exists
 #   1  the toolchain refused the invocation (UNSUPPORTED)
@@ -44,15 +51,18 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 LAB=${IRCK_LAB:-$HOME/vg-lab/llvm-pass}
 PLUGIN=${IRCK_PLUGIN:-$HOME/vg-build/llvm-pass/libIrCheckpoints.so}
 CC=${IRCK_CC:-clang-18}
+NODE=${IRCK_NODE:-node}
+WIPE_READER=${IRCK_WIPE_READER:-$HERE/../../driver/tools/observe-wipe.mjs}
 ARM_SYSROOT=${IRCK_ARM_SYSROOT:-$HOME/vg-lab/toolchains/gcc-arm-none-eabi-10.3-2021.10/arm-none-eabi}
 
-mkdir -p "$LAB/cells" "$LAB/records" "$LAB/objects" "$LAB/stderr"
+mkdir -p "$LAB/cells" "$LAB/records" "$LAB/objects" "$LAB/stderr" "$LAB/machine"
 
 RECORD="$LAB/records/$CELL.json"
 ERRFILE="$LAB/stderr/$CELL.txt"
 MANIFEST="$LAB/cells/$CELL.kv"
+MACHINE="$LAB/machine/$CELL.json"
 
-rm -f "$RECORD" "$ERRFILE"
+rm -f "$RECORD" "$ERRFILE" "$MACHINE"
 
 # Paths that leave this script are relative or tilde-shortened. The lab lives
 # under a home directory whose name is not this repository's business, and
@@ -120,6 +130,7 @@ emit_manifest() { # rc
     echo "expectedBroken=${CELL_EXPECTED_BROKEN:-0}"
     echo "expectedBrokenReason=${CELL_EXPECTED_BROKEN_REASON:-}"
     if [ -s "$RECORD" ]; then echo "record=records/$CELL.json"; else echo "record="; fi
+    if [ -s "$MACHINE" ]; then echo "machine=machine/$CELL.json"; else echo "machine="; fi
     printf 'extraArgsB64=%s\n' \
       "$(printf '%s\n' "${EXTRA[@]+"${EXTRA[@]}"}" | sanitise | base64 -w0)"
     printf 'stderrB64=%s\n' \
@@ -144,6 +155,13 @@ if [ "$STAGE" = "compile" ]; then
     *) rc=3 ;;
   esac
   if [ $rc -eq 0 ] && [ ! -s "$RECORD" ]; then rc=3; fi
+  # Its exit code is the reading (0 present, 2 lost, 3 no answer), and all three
+  # come with a JSON answer. No answer at all leaves the file empty.
+  if [ $rc -eq 0 ] && [ "$LTO" = "none" ] && [ "${OBS_EXTRACTOR:-ir.wipe-effect}" = "ir.wipe-effect" ]; then
+    "$NODE" "$WIPE_READER" --compiler "$CC" --source "$FIXTURE/$SRC" \
+            --function "$OBS_TARGET_FN" --expect-control "$OBS_CONTROL_FN" \
+            -- "$OPT" "${EXTRA[@]+"${EXTRA[@]}"}" > "$MACHINE" 2>> "$ERRFILE" || true
+  fi
   finish $rc
 fi
 

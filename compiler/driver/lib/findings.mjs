@@ -111,11 +111,17 @@ export const CFG = {
   PROPERTY_KIND_MISMATCH: 'VG-CFG-017',
   PROPERTY_NOT_OBSERVABLE: 'VG-CFG-018',
   PROPERTY_CATALOGUE_UNREADABLE: 'VG-CFG-019',
-  // policy.fallback. Only ever raised when the policy opts in; see fallback.mjs.
+  // A must-survive property read from this build and not there. Raised by the
+  // property-observation step, and by policy.fallback for what it decided.
   PROPERTY_LOST: 'VG-CFG-020',
+  // policy.fallback. Only ever raised when the policy opts in; see fallback.mjs.
   FALLBACK_DID_NOT_RESTORE: 'VG-CFG-021',
   FALLBACK_UNSUPPORTED: 'VG-CFG-022',
   // policy.link.allowedLinkers against the -fuse-ld= / --ld-path= of a link
   // line, read in order by ./configured.mjs (2026-12-07).
   LINKER_NOT_ALLOWED: 'VG-CFG-023',
+  // A must-survive property this build owed a reading of and did not get one.
+  // `low`, because it says nothing about the program; what makes it count is
+  // that the run is then incomplete, which is exit 3. See property-observation.mjs.
+  PROPERTY_NOT_OBSERVED: 'VG-CFG-024',
 };

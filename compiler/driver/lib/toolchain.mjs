@@ -15,10 +15,16 @@
 //     "root": "/",                                     // optional, default "/"
 //     "drivers": { "cc": "usr/bin/clang-18", "cxx": "usr/bin/clang++-18" },
 //     "packages": [
-//       { "name": "clang-18", "version": "1:18.1.3-1ubuntu1",
-//         "path": "usr/bin/clang-18", "sha256": "<64 lowercase hex>" }
+//       { "name": "clang++-18", "version": "1:18.1.3-1ubuntu1",
+//         "package": "clang-18",                       // optional
+//         "path": "usr/bin/clang++-18", "sha256": "<64 lowercase hex>" }
 //     ]
 //   }
+//
+// `name` is the name of the binary, and `package` is the distribution package
+// that owns it. They are two fields because they are two names: `clang++-18` is
+// a file inside the package `clang-18`, and asking dpkg for a package called
+// `clang++-18` gets no answer.
 //
 // `path` is relative to `root` so that a pin is portable between machines that
 // install the toolchain in different prefixes, and so that no absolute path has
@@ -87,28 +93,80 @@ export function defaultProbeVersion(ccPath) {
   }
 }
 
+const DPKG_IO = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+
+/** The installed version of a distribution package, or null. */
+export function packageVersion(name) {
+  try {
+    return execFileSync('dpkg-query', ['-W', '-f=${Version}', name], DPKG_IO).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The distribution package that owns a file, or null.
+ *
+ * One definition, used by `tools/make-pin.mjs` when it writes a version and by
+ * the check below when it reads one back. They used to look the package up in
+ * two different ways -- by owner when writing, by the binary's name when
+ * reading -- so a pin made by the documented tool was refused on the machine
+ * that had just made it: no package is called `clang++-18`.
+ */
+export function packageOwning(abs) {
+  // dpkg -S takes a pattern, not a path. A path holding one of its wildcards
+  // would match other files, so it is left unanswered.
+  if (/[*?[\]\\]/.test(abs)) return null;
+  const candidates = [abs];
+  try {
+    const real = realpathSync(abs);
+    if (real !== abs) candidates.push(real);
+  } catch { /* the digest check reports a missing file */ }
+  for (const path of candidates) {
+    let out;
+    try {
+      out = execFileSync('dpkg', ['-S', path], DPKG_IO);
+    } catch {
+      continue;
+    }
+    // `pkg: /path` or `pkg:arch: /path`. A file shared by several packages is
+    // printed as `a, b: /path`, which names no single owner.
+    const owners = out.split('\n')
+      .filter((l) => l.endsWith(`: ${path}`) && !l.startsWith('diversion '))
+      .map((l) => l.slice(0, -(path.length + 2)));
+    if (owners.length === 1 && !owners[0].includes(',')) return owners[0];
+  }
+  return null;
+}
+
 /**
  * Observe the *package* version of a pinned entry, as opposed to the upstream
  * version the binary prints.
  *
  * `packages[].version` is written by `tools/make-pin.mjs`, which gets it from
- * `dpkg-query`. So dpkg is what can be asked to say it again; there is no way
+ * dpkg. So dpkg is what can be asked to say it again; there is no way
  * to read a distribution package version out of the bytes of a file. On a
  * machine with no dpkg the answer is "not observed", which the caller turns
  * into a finding rather than into a pass — a pinned version nobody checked is
  * exactly the silent record this work exists to remove.
  *
+ * The package is the one the pin names. A pin written before `package` existed
+ * is answered by asking who owns the file, which costs about 70 ms per entry
+ * where the named lookup costs about 10 (measured on Ubuntu 24.04), and this
+ * runs on every compile: regenerate the pin to get the faster form. The entry's
+ * own name is the last resort, for a pinned file that no package owns.
+ *
  * @returns {{version: string|null, method: string}}
  */
-export function defaultObservePackageVersion(entry) {
-  try {
-    const out = execFileSync('dpkg-query', ['-W', '-f=${Version}', entry.name], {
-      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return out ? { version: out, method: 'dpkg-query' } : { version: null, method: 'dpkg-query-empty' };
-  } catch {
-    return { version: null, method: 'unavailable' };
+export function defaultObservePackageVersion(entry, abs = null) {
+  if (typeof entry.package === 'string' && entry.package.length > 0) {
+    const version = packageVersion(entry.package);
+    return version ? { version, method: 'dpkg-query' } : { version: null, method: 'unavailable' };
   }
+  const owner = abs === null ? null : packageOwning(abs);
+  const version = packageVersion(owner ?? entry.name);
+  if (!version) return { version: null, method: 'unavailable' };
+  return { version, method: owner ? 'dpkg-owner' : 'dpkg-query' };
 }
 
 /**

@@ -68,9 +68,9 @@
 // describes. The build's own verdict and exit code are fields inside the record.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { dirname, relative, sep } from 'node:path';
 
+import { isEntryPoint } from '../evidence/entry.mjs';
 import {
   loadSchema,
   validateDocument,
@@ -935,7 +935,7 @@ export function draftFromDriverRecord(rec) {
   }
 
   // Observation points: one per (property, checkpoint) the policy asked for.
-  const NOT_REACHED = 'the driver observes the invocation layer only; nothing in this tree observed this checkpoint during the run that wrote the record';
+  const NOT_REACHED = 'the driver record carries no reading made at this checkpoint; what the driver itself read of a must-survive property is in checks.propertyObservation of that record';
   const entries = Array.isArray(rec.checks?.properties?.entries) ? rec.checks.properties.entries : [];
   const observationPoints = [];
   const usedIds = new Set();
@@ -1222,7 +1222,6 @@ function shortPath(p) {
   return (r && !r.startsWith('..') ? r : p).split(sep).join('/');
 }
 
-const invokedDirectly = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (invokedDirectly) {
+if (isEntryPoint(import.meta.url)) {
   process.exit(await run(process.argv.slice(2)));
 }

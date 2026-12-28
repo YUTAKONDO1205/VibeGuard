@@ -6,7 +6,7 @@
 // `-fstack-protector-strong`. Neither failure is visible in a green build.
 
 import { CFG, makeFinding } from './findings.mjs';
-import { OPT_LEVELS, parseOverrideEnv } from './cmdline.mjs';
+import { optLevel, parseOverrideEnv } from './cmdline.mjs';
 import {
   readConfigured, isStackProtectorPattern, sanitizerPatternNames, canonicalLinker, recordable,
 } from './configured.mjs';
@@ -50,7 +50,8 @@ export function checkFlags(normalised, policy, env = {}) {
   const override = parseOverrideEnv(env.CCC_OVERRIDE_OPTIONS);
   const envTokens = [...override.prepend, ...override.append];
   const space = envTokens.length > 0 ? [...normalised.matchSpace, ...envTokens] : normalised.matchSpace;
-  const envOptLevels = envTokens.filter((t) => OPT_LEVELS.has(t) || t === '-O');
+  const levels = (tokens) => tokens.map(optLevel).filter((l) => l !== null);
+  const envOptLevels = levels(envTokens);
 
   if (override.opaque) {
     findings.push(makeFinding({
@@ -65,6 +66,22 @@ export function checkFlags(normalised, policy, env = {}) {
       detail: 'CCC_OVERRIDE_OPTIONS carries a rewrite or delete operator, so the tokens clang '
         + 'actually compiled cannot be recovered without replaying its own edit. The flag checks '
         + 'below are reported as incomplete rather than as having passed.',
+      where,
+    }));
+  }
+
+  // A config file adds options in front of the ones here, and a flag in one is as
+  // real as a flag on the line. Only a policy that asks about flags is told so.
+  const constrains = (key) => Array.isArray(flags[key]) && flags[key].length > 0;
+  const configUnread = normalised.configFile === true && (constrains('required') || constrains('forbidden')
+    || (constrains('optLevels') && normalised.optLevels.length === 0 && envOptLevels.length === 0));
+  if (configUnread) {
+    findings.push(makeFinding({
+      id: CFG.COMMAND_LINE_UNRECOVERABLE,
+      severity: 'low',
+      title: 'The command line names a config file whose options this check does not read',
+      detail: 'The compiler puts the options of a `--config` file in front of the ones on the command line. '
+        + 'The flag checks below read the command line alone, so they are reported as incomplete.',
       where,
     }));
   }
@@ -213,11 +230,10 @@ export function checkFlags(normalised, policy, env = {}) {
   // prepends, argv sits in the middle, `+X` appends, and clang takes the last
   // `-O` in that assembled line. An appended `-O0` therefore beats an argv
   // `-O2`, which is exactly the case that made this necessary.
-  const normaliseLevel = (t) => (t === '-O' ? '-O1' : t);
   const orderedLevels = [
-    ...override.prepend.filter((t) => OPT_LEVELS.has(t) || t === '-O').map(normaliseLevel),
+    ...levels(override.prepend),
     ...normalised.optLevels,
-    ...override.append.filter((t) => OPT_LEVELS.has(t) || t === '-O').map(normaliseLevel),
+    ...levels(override.append),
   ];
   optLevelResult.fromEnvironment = envOptLevels.length > 0;
 
@@ -299,12 +315,13 @@ export function checkFlags(normalised, policy, env = {}) {
 
   return {
     findings,
-    // False when the command line could not be recovered, or when a pattern in
+    // False when the command line could not be recovered or names a config file
+    // that may answer the question, or when a pattern in
     // the stack-protector / sanitizer families, or the linker, could not be
     // placed in order. The caller turns this into exit 3, because "the
     // forbidden flag was not there" and "we could not tell whether it was
     // there" are different sentences and only one of them is a pass.
-    complete: !override.opaque && undecided.length === 0,
+    complete: !override.opaque && !configUnread && undecided.length === 0,
     detail,
   };
 }

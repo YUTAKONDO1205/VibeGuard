@@ -37,6 +37,31 @@
 // is that the question was never put. That is `status: "unsupported"`,
 // `complete: false`, and `VG-CFG-022`; never a pass.
 //
+// ── A WIPE IS READ TWICE, AND A CONTRADICTION IS NOT AN ANSWER ─────────────
+//
+// The observer's last look is at the end of the IR optimiser, and the backend
+// deletes a dead wipe after it: at -O1 clang-18 leaves the `memset` call in the IR
+// and no store in the object. So for the ids in `MACHINE_READ_IDS` the machine
+// code is asked as well, through `wipeReader`, which `run.mjs` passes in and which
+// reads the code generated for the same command line. A loss there is a loss
+// whatever the IR said, and nothing is called kept from the IR alone.
+//
+// Nothing is called lost from the IR alone either. An observer counts the wipes it
+// knows by their form, and an eight-byte clear that became a plain store leaves
+// that count just as a deleted one does. Nor can the reader overrule it: a field
+// set to zero can be a wipe to the observer and unknown to the reader, so a wipe
+// the reader found may be another one than the wipe that disappeared from the IR,
+// and neither says which it read. An IR LOST with no loss in the machine code is
+// `unread`: a finding and an incomplete check, no refusal and no pass. `settle` is
+// the whole rule, at both levels.
+//
+// The recompile is asked one thing more. A state is an answer about a file, and a
+// file can have several wipes: with the one in `login` gone and the one in
+// `session_end` kept, the file reads PRESENT. So each statement this build was read
+// to have, or to have lost, has to be PRESENT in the recompile. `notCarried` is that
+// rule. An observer's record names no statement, so for a property the IR settles the
+// state of the file is all there is.
+//
 // ── GRANULARITY: TRANSLATION UNIT, SAID IN AS MANY WORDS ────────────────────
 //
 // The schema's prose says "recompiling a function". A function is not a unit a
@@ -55,7 +80,19 @@
 //
 //   - restored  -> VG-CFG-020 at `high`, and the candidate artefact is recorded.
 //   - still lost -> VG-CFG-020 stays `critical`, plus VG-CFG-021, and no
-//     candidate is recorded at all.
+//     candidate is recorded at all. So it is when the recompile brings the
+//     property back and loses another one that this build has.
+//   - not confirmed after the recompile -> VG-CFG-020 stays `critical`, plus
+//     VG-CFG-022 because the check is incomplete, and no candidate is recorded.
+//     A recompile with no wipe to read is in here: that is not a restoration.
+//   - not read at the shipping level, or a command line this cannot recompile (a
+//     link, several sources) -> VG-CFG-022 at `low` and an incomplete check, which
+//     is exit 3 after the build. It says nothing about the program, so it is not a
+//     reason to refuse it; VG-CFG-024 is `low` for the same reason. These findings
+//     are returned as `unobserved` too, for the caller to act on after the build.
+//   - nothing to lose -> at the shipping level only. No finding, the check is
+//     complete, and the row's verdict is `not-applicable`, which is not
+//     `preserved`.
 //
 // `critical` is the top of the severity ladder, so a still-lost property is at
 // or above every legal `failOn` and is exit 2 under all of them.
@@ -66,20 +103,21 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, join, posix, resolve } from 'node:path';
 
 import { SIDECAR_SCHEMA_VERSION, configKey } from '../../envelope/derive-frontier-sidecar.mjs';
 import {
   FrontierError, compareFrontiers, declaresBroken, declaresUnhealthy, readHealthyDocument,
 } from '../../envelope/frontier-match.mjs';
-import { OPT_LEVELS } from './cmdline.mjs';
+import { SEPARATE_VALUE_FLAGS, expandResponseFiles, optLevel } from './cmdline.mjs';
 import { driverConfigAxes, shippingOptLevel } from './config-axes.mjs';
 import { CFG, makeFinding } from './findings.mjs';
 import { runObservation } from './invoke.mjs';
 import { relativiseToken, toRecordPath } from './paths.mjs';
 import { sha256File } from './toolchain.mjs';
+import { observationArgv, sourceKind } from './wipe-observation.mjs';
 
 // Re-exported rather than redefined. Both moved to `config-axes.mjs` because
 // `derive-frontier-sidecar.mjs` has to read a command line into the six axes the
@@ -103,13 +141,39 @@ export const OBSERVATION_VERSION = 'observation-v0';
 /** Written into every record this module produces. See the header. */
 export const GRANULARITY = 'translation-unit';
 
+/**
+ * The `must-survive` ids whose reading in the IR has to be confirmed in the
+ * machine code: the ones compiler/schema/properties.json gives the extractor
+ * `ir.wipe-effect`. A test holds this list to that file. It is a list here and
+ * not a question to `wipeReader`, because the case it matters most in is the one
+ * where no reader was passed.
+ */
+export const MACHINE_READ_IDS = Object.freeze(['survive.secure-wipe']);
+
+/**
+ * What a table can be refused for before the build is looked at: it cannot be read,
+ * or it describes measurements that are no longer the ones on disk. Any other refusal
+ * says that the table has no level for this build, which only matters to a build that
+ * lost something. A table has rows for the configurations where a property was lost, so
+ * an -O0 build matches none of them, and stopping there made `auto` refuse every debug
+ * build.
+ */
+const TABLE_UNUSABLE = Object.freeze(['no-profile-table', 'fallback-table-unreadable', 'fallback-table-stale']);
+
+/** The states a `wipeReader` may answer with. Anything else is no answer. */
+const MACHINE_STATES = Object.freeze(['PRESENT', 'LOST', 'NOT_OBSERVED', 'NOT_APPLICABLE', 'ABSENT']);
+
+/**
+ * Appended to every build of this step. A line that compiles clean under
+ * `-Werror` does not have to with another action or level added: `-lm` is then an
+ * unused argument, and `_FORTIFY_SOURCE` warns at -O0. No warning changes the code.
+ */
+const NO_WARNINGS = '-w';
+
 /** Flags the driver adds to get textual IR out of an observation build. */
 export const IR_FLAGS = Object.freeze(['-emit-llvm', '-S']);
 
 const OBSERVER_TIMEOUT_MS = 120000;
-
-/** Actions that cannot produce IR, so cannot be observed this way. */
-const UNOBSERVABLE_ACTIONS = new Set(['preprocess', 'syntax-only']);
 
 const where = { kind: 'invocation', path: null, unit: null, pass: null };
 
@@ -123,12 +187,17 @@ const where = { kind: 'invocation', path: null, unit: null, pass: null };
  * would otherwise cost the whole record: the driver's own gate would refuse to
  * write it, and the run would report exit 3 with nothing on disk to say why.
  * Reporting the problem instead of emitting the path is what §5 asks for.
+ *
+ * A slash starts an absolute path unless it continues a relative one, so what is
+ * listed here is what a relative path can end with before a slash and not what an
+ * absolute one can follow. The one exception is a flag joined to its path,
+ * `-I/opt/…`, whose last letter looks like the end of a directory name.
  */
 function clip(s, n = 120) {
   const one = String(s ?? '')
     .replace(/\s+/g, ' ')
-    .replace(/[A-Za-z]:[\\/][^\s'"]*/g, '<path>')
-    .replace(/(^|[\s:="'(,[])\/[^\s'"]*/g, '$1<path>')
+    .replace(/(?:[A-Za-z]:[\\/]|\\\\)[^\s'"]*/g, '<path>')
+    .replace(/(^|[^\w.~+-])(-{1,2}[A-Za-z][\w+-]*)?\/[^\s'"]*/g, '$1$2<path>')
     .trim();
   return one.length > n ? `${one.slice(0, n)}…` : one;
 }
@@ -936,7 +1005,7 @@ export function exposureArgs(normalised) {
     // The recognised levels only. `-Ofast` is not one `normalise` reads, so it
     // is not in `opt` either, and it travels in `extraArgs` where it will be the
     // last `-O` on the ladder's line exactly as it is on this one.
-    if (OPT_LEVELS.has(tok) || tok === '-O') continue;
+    if (optLevel(tok) !== null) continue;
     if (EXPOSURE_BARE_FLAGS.includes(tok)) { extraArgs.push(tok); continue; }
     // Before the prefix test, because `-Wp,-D…` starts with `-W` and would
     // otherwise fall past every prefix and be dropped. Carried whenever the
@@ -1489,12 +1558,18 @@ export function parseObservation(text) {
     if (!control || typeof control !== 'object' || Array.isArray(control) || !PROPERTY_STATES.includes(control.state)) {
       return { ok: false, reason: 'bad-control', detail: `${clip(e.id, 60)}: control.state is missing or not a declared state` };
     }
+    // One entry per property. Of two, whichever was read last would decide, and
+    // nothing in this subset says which of them answers for the file.
+    if (byId.has(e.id)) {
+      return { ok: false, reason: 'bad-entry', detail: `${clip(e.id, 60)} has more than one properties[] entry` };
+    }
     byId.set(e.id, {
       id: e.id,
       kind: typeof e.kind === 'string' ? e.kind : null,
       finalState: e.finalState,
       historyComplete: e.historyComplete,
       controlState: control.state,
+      controlUnit: typeof control.unit === 'string' ? control.unit : null,
     });
   }
   const clang = raw.toolchain?.clang;
@@ -1509,13 +1584,18 @@ export function usable(entry) {
   return !!entry && entry.historyComplete === true && entry.controlState === PRESERVED_STATE;
 }
 
+/** What the observer says about a property, or null when it cannot be quoted or says nothing. */
+function irState(entry) {
+  return usable(entry) && entry.finalState !== 'NOT_OBSERVED' ? entry.finalState : null;
+}
+
 function emptyRecord(fb, requested, extra) {
   return {
     candidate: null,
     claim: '',
     complete: true,
     configured: true,
-    counts: { lost: 0, preserved: 0, requested: requested.length, restored: 0, stillLost: 0, unusable: 0 },
+    counts: { lost: 0, notApplicable: 0, preserved: 0, requested: requested.length, restored: 0, stillLost: 0, unusable: 0 },
     enabled: fb.enabled,
     // Spread, not an `exposureCheck: null`. run.mjs makes exactly this argument
     // one level up about `checks.fallback` itself — "a key holding null is
@@ -1547,10 +1627,31 @@ function emptyRecord(fb, requested, extra) {
 /**
  * Run one observation: emit IR with `extraFlags`, then ask the observer about
  * it. Returns the parsed map, or the reason it could not be had.
+ *
+ * The IR goes to a directory of this call and is gone when it returns. `make -j`
+ * runs one driver per translation unit, all of them with the same `workDir`, and
+ * under one fixed file name a unit was judged on the IR its neighbour had just
+ * written.
+ *
+ * Exported so that `run.mjs` can put the same question without a second copy of
+ * this. `observerPath` is what `observerCommand` returns. With `references` the
+ * result also says which symbols of the unit lead to which: see `referencesIn`.
  */
-function observe({ compiler, compilerArgv, cwd, env, workDir, label, extraFlags, observerPath, observerArgv, unit, profile }) {
+export function observe({ workDir, ...asked }) {
+  mkdirSync(workDir, { recursive: true });
+  const dir = mkdtempSync(join(workDir, 'run-'));
+  try {
+    return observeIn(dir, asked);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function observeIn(scratchDir, {
+  compiler, compilerArgv, cwd, env, label, extraFlags, observerPath, observerArgv, unit, profile, references = false,
+}) {
   const obs = runObservation({
-    compiler, argv: compilerArgv, cwd, scratchDir: workDir, extraFlags, label, env,
+    compiler, argv: compilerArgv, cwd, scratchDir, extraFlags: [...extraFlags, NO_WARNINGS], label, env,
   });
   if (!obs.ok) {
     return {
@@ -1580,7 +1681,10 @@ function observe({ compiler, compilerArgv, cwd, env, workDir, label, extraFlags,
   if (!parsed.ok) {
     return { ok: false, reason: `observer-record-${parsed.reason}`, detail: parsed.detail, durationMs: obs.durationMs };
   }
-  return { ok: true, byId: parsed.byId, clang: parsed.clang, durationMs: obs.durationMs };
+  return {
+    ok: true, byId: parsed.byId, clang: parsed.clang, durationMs: obs.durationMs,
+    ...(references ? { references: referencesIn(readFileSync(obs.outputPath, 'latin1')) } : {}),
+  };
 }
 
 /**
@@ -1588,9 +1692,332 @@ function observe({ compiler, compilerArgv, cwd, env, workDir, label, extraFlags,
  * already running; anything else is executed directly, because a real observer
  * is a compiled tool and wrapping it in node would be nonsense.
  */
-function observerCommand(path) {
+export function observerCommand(path) {
   if (/\.(mjs|cjs|js)$/i.test(path)) return { exec: process.execPath, prefix: [path] };
   return { exec: path, prefix: [] };
+}
+
+/**
+ * Ask the reader what the machine code of this build holds. `reading` is the
+ * shape a record can carry, `wipesIn` names the functions a wipe was read in, and
+ * `statements` lists what was read of each statement for `notCarried`.
+ * A reader that throws, or answers with something outside the contract, has not
+ * read anything: that is NOT_OBSERVED with a reason and never a state of the wipe.
+ * So is an answer that something it lists takes back: a state for the whole build
+ * that is better than a part of it.
+ *
+ * Only the units that are not PRESENT are kept in the record. They are what a
+ * reader of it has to go and look at, and the state above them already covers the
+ * rest.
+ */
+function readMachine(wipeReader, extraFlags) {
+  const notRead = (reason) => ({ reading: { controlHeld: null, notPresent: [], reason, state: 'NOT_OBSERVED' }, statements: [], unitsRead: 0, wipesIn: [] });
+  let raw;
+  try {
+    raw = wipeReader.read({ extraFlags: [...extraFlags] });
+  } catch (err) {
+    return notRead(`the machine-code reader failed: ${clip(err?.message ?? err)}`);
+  }
+  if (!MACHINE_STATES.includes(raw?.state)) return notRead('the machine-code reader gave no state this driver reads');
+  const text = (v) => (v === null || v === undefined ? null : clip(v, 200));
+  const isList = (v) => (Array.isArray(v) ? v : []);
+  const bad = (x) => x?.state === 'LOST' || x?.state === 'NOT_OBSERVED';
+  const against = bad(raw) ? undefined : isList(raw.units).map((u) => (bad(u) ? { function: u.function, state: u.state }
+    : { function: u?.function, state: isList(u?.spans).find(bad)?.state })).find(bad);
+  const reading = {
+    controlHeld: typeof raw.controlHeld === 'boolean' ? raw.controlHeld : null,
+    notPresent: isList(raw.units).filter((u) => u?.state !== PRESERVED_STATE).map((u) => ({
+      function: text(u?.function),
+      readAt: text(u?.readAt),
+      spans: isList(u?.spans).filter((sp) => sp?.state !== PRESERVED_STATE).map((sp) => ({
+        attributed: sp?.attributed === true,
+        line: Number.isSafeInteger(sp?.line) ? sp.line : null,
+        reason: text(sp?.reason),
+        state: text(sp?.state),
+      })),
+      state: text(u?.state),
+    })),
+    reason: against
+      ? `the reader answered ${raw.state} and lists ${text(against.function) ?? 'a unit'} as ${against.state}, so its answer contradicts itself`
+      : text(raw.reason),
+    state: against ? 'NOT_OBSERVED' : raw.state,
+  };
+  const statements = isList(raw.units).flatMap((u) => isList(u?.spans).map((sp) => {
+    const from = isList(sp?.from).filter((f) => typeof f === 'string');
+    const body = typeof u.function === 'string' ? u.function : null;
+    return { body, inlined: from.length > 0, line: sp?.line ?? null, state: sp?.state, writtenIn: from[0] ?? body };
+  }));
+  return {
+    reading,
+    statements,
+    unitsRead: isList(raw.units).length,
+    wipesIn: isList(raw.units).filter((u) => u?.state === PRESERVED_STATE && u.function).map((u) => text(u.function)),
+  };
+}
+
+/** Does `symbol`, a name in the IR, stand for the function the source calls `name`? */
+function isSymbolOf(symbol, name) {
+  if (typeof symbol !== 'string') return false;
+  // `_Z9wipe_keptPc`: a mangled name carries the length and then the name.
+  const at = symbol.startsWith('_Z') ? symbol.indexOf(`${name.length}${name}`) : -1;
+  return symbol === name || (at > 0 && !/\d/.test(symbol[at - 1]));
+}
+
+/**
+ * Which symbols of a unit of textual IR lead to which: a function to everything its
+ * body names, a global to everything its initialiser names. Naming is wider than
+ * calling, so a function reached through a pointer in a table is found too.
+ *
+ * @returns {Map<string, Set<string>>} one entry for each symbol defined here
+ */
+function referencesIn(ir) {
+  const out = new Map();
+  const NAME = /@("[^"]*"|[\w$.-]+)/g;
+  const plain = (name) => name.replace(/^"(?:\\01)?|"$/g, '');
+  let body = null;
+  for (const line of ir.split('\n')) {
+    const fn = /^define\b[^@]*@("[^"]*"|[\w$.-]+)\(/.exec(line);
+    const global = /^@("[^"]*"|[\w$.-]+) = /.exec(line);
+    if (fn) out.set(plain(fn[1]), body = new Set());
+    const names = global ? new Set() : body;
+    if (global) out.set(plain(global[1]), names);
+    if (names) for (const [, name] of line.matchAll(NAME)) names.add(plain(name));
+    if (line === '}') body = null;
+  }
+  return out;
+}
+
+/**
+ * Can the code of the function `from` get to the function `to`? A reader names a
+ * function as the source does and the IR has symbols, so of several functions with
+ * one name any will do, and `operator()` is found under any C++ symbol: a mangled
+ * operator has a code where a function has its name.
+ */
+function leadsTo(references, from, to) {
+  const is = (symbol, name) => typeof name === 'string'
+    && (isSymbolOf(symbol, name.replace(/^~/, '')) || symbol.startsWith(`${name}.`) || (/^operator\W/.test(name) && symbol.startsWith('_Z')));
+  const reached = new Set([...references.keys()].filter((symbol) => is(symbol, from)));
+  for (const symbol of reached) { // grows while it is walked
+    if (references.has(symbol) && is(symbol, to)) return true;
+    for (const next of references.get(symbol) ?? []) reached.add(next);
+  }
+  return false;
+}
+
+/**
+ * The statements `before` has as LOST or PRESENT and `after` does not have as
+ * PRESENT, in words. That a file reads PRESENT says that it has some wipe: when the
+ * one in `login` is gone and the one in `session_end` is not, a recompile that has
+ * no wipe in `login` at all (its helper is defined in another file, or is a macro
+ * that only expands under optimisation) still reads PRESENT.
+ *
+ * A statement is the function it is written in and its line. One that was inlined
+ * into `login` in this build can be in the helper's own body in the recompile, which
+ * answers for `login` only when `login` still leads to that body. And a statement of
+ * a header is listed at the line of the call where it was inlined and at its own
+ * line in its own body, so between those two the line says nothing, unless some
+ * line is common to both and shows that this function's lines are its own.
+ *
+ * Two calls of one helper from one function are one statement here.
+ */
+function notCarried(before, after, references) {
+  const asked = before.filter((s) => s.state === 'LOST' || s.state === PRESERVED_STATE);
+  if (asked.length === 0) return ['any of them, because the reading of this build names none'];
+  const missing = asked.filter((b) => {
+    const written = (list, inlined) => list.filter((s) => s.writtenIn === b.writtenIn && s.inlined === inlined);
+    const reachable = after.filter((a) => a.writtenIn === b.writtenIn
+      && (a.body === b.body || (references !== null && leadsTo(references, b.body, a.body))));
+    const otherForm = written(after, !b.inlined);
+    const linesAreItsOwn = written(before, b.inlined).some((s) => otherForm.some((a) => a.line === s.line));
+    return !reachable.some((a) => a.state === PRESERVED_STATE
+      && (a.line === b.line || (a.inlined !== b.inlined && !linesAreItsOwn)));
+  });
+  return [...new Set(missing.map((s) => clip(`line ${s.line} in ${s.body}${s.inlined ? ` (inlined from ${s.writtenIn})` : ''}`)))];
+}
+
+/**
+ * What the readings of one property at one level come to: `held`, `lost`,
+ * `nothing-here` or `unread`, and in `note` whatever a person needs to understand
+ * an outcome that does not follow from both.
+ *
+ * PRESENT and LOST need the control of the reading they come from. A LOST whose
+ * control was lost with it is a broken reading (interfaces.md section 4), so it
+ * counts as a reading that was never made. NOT_APPLICABLE is not a loss (section 3):
+ * for a property the IR settles it is the answer about a file with no guard in it.
+ *
+ * A reader that lists no unit examined nothing, because nothing in the file is what
+ * the policy asks about: scope.functions names no function of it. An observer that
+ * counts over the file is not told that scope, so its state is about something else.
+ *
+ * The observer's control is a wipe somebody made sure of. Finding it in the
+ * machine code says nothing about the wipe that was asked about, so it is left out
+ * of what the reader found. It does say what the observer was asked: one that has
+ * its control in this very file was pointed at one function of it, and what the
+ * reader found, or set aside, elsewhere in the file does not answer for that
+ * function. One that counts over the file was asked what the reader was asked.
+ *
+ * @param {object|undefined} entry the observer's entry
+ * @param {{reading: object, unitsRead: number, wipesIn: string[]}|null} machine from `readMachine`; null when nobody asked
+ * @param {boolean} needsMachine false for a property the IR settles
+ * @returns {{is: 'held'|'lost'|'nothing-here'|'unread', note?: string}}
+ */
+function settle(entry, machine, needsMachine) {
+  const { controlHeld, state } = machine?.reading ?? {};
+  if (state === 'LOST' && controlHeld === true) return { is: 'lost' };
+  const ir = irState(entry);
+  if (!needsMachine) return { is: ir === null ? 'unread' : { PRESENT: 'held', NOT_APPLICABLE: 'nothing-here' }[ir] ?? 'lost' };
+  if (state === 'NOT_APPLICABLE' && machine.unitsRead === 0) return { is: 'nothing-here' };
+
+  const wipesIn = (machine?.wipesIn ?? []).filter((f) => !isSymbolOf(entry?.controlUnit, f));
+  const pointed = wipesIn.length < (machine?.wipesIn ?? []).length;
+  let here = null; // what the machine code has besides the control; null when it was not read
+  if (state === 'NOT_APPLICABLE' || state === 'ABSENT') here = state;
+  else if (state === PRESERVED_STATE && controlHeld === true) {
+    here = !pointed || wipesIn.length > 0 ? state : 'ABSENT';
+  }
+  if (here === null) return { is: 'unread' };
+
+  const found = {
+    ABSENT: 'no wipe',
+    NOT_APPLICABLE: 'only zero writes that are no wipe',
+    PRESENT: wipesIn.length > 0 ? `a wipe in ${wipesIn.slice(0, 4).join(', ')}${wipesIn.length > 4 ? ` and ${wipesIn.length - 4} more` : ''}` : 'a wipe',
+  }[here];
+  const note = `the observer read ${ir ?? 'nothing usable'} in the IR${pointed ? ' of the one function it was pointed at' : ''} `
+    + `and the machine-code reader found ${found}${pointed ? ' besides the observer\'s control' : ''}`;
+  if (here === PRESERVED_STATE && ir === PRESERVED_STATE) return { is: 'held' };
+  // Either reading knows forms of a wipe that the other does not. So one of them
+  // seeing what the other has no answer to is a question and not an answer.
+  if (ir === 'LOST') return { is: 'unread', note: `${note}; the two may be about different statements` };
+  if (pointed) return { is: 'unread', note };
+  if (here === PRESERVED_STATE) return { is: 'held', note };
+  if (ir === null || ir === 'ABSENT' || ir === 'NOT_APPLICABLE') return { is: 'nothing-here' };
+  return here === 'NOT_APPLICABLE' ? { is: 'nothing-here', note } : { is: 'unread', note };
+}
+
+/**
+ * The words of a command line up to `--`, after which every one is an input, and
+ * without the values that follow some flags. `-Xlinker -M` asks the linker for a map;
+ * read as clang's own `-M` it would make a compilation look like a line that only
+ * lists dependencies.
+ */
+function flagsOf(argv) {
+  const flags = [];
+  let end = 0;
+  for (; end < argv.length && argv[end] !== '--'; end += 1) {
+    flags.push(argv[end]);
+    if (SEPARATE_VALUE_FLAGS.has(argv[end]) || /^-X[\w-]+$/.test(argv[end])) end += 1;
+  }
+  return { end, flags };
+}
+
+/** The line without its `--`, which can be in a response file, so that a flag put at its end is not the name of a file. */
+function withRoomForFlags(compilerArgv, cwd) {
+  const { argv } = expandResponseFiles(compilerArgv, { cwd });
+  const { end } = flagsOf(argv);
+  return [...argv.slice(0, end), ...argv.slice(end + 1).map((name) => (/^-./.test(name) ? `./${name}` : name))];
+}
+
+/** Why this command line generates no code, or null when it does. */
+export function generatesNoCode(normalised) {
+  const flags = new Set(flagsOf(normalised.argv).flags);
+  if (normalised.action === 'preprocess' || flags.has('-M') || flags.has('-MM')) return 'this command line only preprocesses, so it generates no code';
+  if (normalised.action === 'syntax-only') return 'this command line only checks syntax, so it generates no code';
+  if (flags.has('-###')) return 'this command line only prints the commands it would run';
+  if (flags.has('--analyze')) return 'this command line runs the static analyser and generates no code';
+  if (normalised.sources.length > 0) return null;
+  return normalised.linkInputs.length > 0
+    ? 'this command line only links; the invocation that compiled each object is the one that can read it'
+    : 'this command line names no source file';
+}
+
+/** A glob as the source of a regular expression: `*`, `?`, `**`, `[ab]` and `{a,b}`. */
+function globSource(glob) {
+  return glob.split(/(\*\*\/|\*\*|\*|\?|\[[^\]/]+\]|\{[^{}]*\})/).map((part) => {
+    if (part === '**/') return '(?:.*/)?';
+    if (part === '**') return '.*';
+    if (part === '*') return '[^/]*';
+    if (part === '?') return '[^/]';
+    if (/^\[.+\]$/.test(part)) return `[${part.slice(1, -1).replace(/^!/, '^').replace(/\[/g, '\\[')}]`;
+    if (/^\{.*\}$/.test(part)) return `(?:${part.slice(1, -1).split(',').map(globSource).join('|')})`;
+    return part.replace(/[.+^${}()|[\]\\*?]/g, '\\$&');
+  }).join('');
+}
+
+/**
+ * Does `path`, relative to the policy's directory, match one of scope.files? An
+ * entry is a path, a glob, or a name, which is that name in any directory. An entry
+ * that is a directory covers what is below it.
+ */
+export function inScopeFiles(files, path, root) {
+  if (!Array.isArray(files) || files.length === 0) return true;
+  return files.some((raw) => {
+    const entry = posix.normalize(isAbsolute(raw) ? toRecordPath(raw, root) : raw.replace(/\\/g, '/')).replace(/\/$/, '');
+    const anywhere = !entry.includes('/');
+    if (entry === '.' || path === entry || (anywhere && path.endsWith(`/${entry}`))) return true;
+    try {
+      return new RegExp(`^${anywhere ? '(?:.*/)?' : ''}${globSource(entry)}(?:/.*)?$`).test(path);
+    } catch {
+      return true; // `[z-a]`: a scope that cannot be read leaves nothing out
+    }
+  });
+}
+
+const INCLUDED = new WeakMap(); // the argument list of a run -> source -> includedBy()
+
+/**
+ * The files `source` includes, absolute, from clang's own list; null when clang gave
+ * none. Not the ones of a system include directory (`-MM`), which a scope is not
+ * about. Asked once per run, because two steps need the answer.
+ */
+function includedBy(source, { compiler, compilerArgv, cwd, env }) {
+  if (!INCLUDED.has(compilerArgv)) INCLUDED.set(compilerArgv, new Map());
+  const known = INCLUDED.get(compilerArgv);
+  if (!known.has(source)) {
+    const line = observationArgv(compilerArgv, source, { cwd });
+    const res = spawnSync(compiler, [...line.argv, '-MM', NO_WARNINGS, '-o', '-'], {
+      cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: OBSERVER_TIMEOUT_MS, maxBuffer: 1 << 26,
+    });
+    const names = (res.stdout ?? '').replace(/\\\r?\n/g, ' ').replace(/^.*?:\s/, '').match(/(?:\\[ #]|\$\$|\S)+/g) ?? [];
+    known.set(source, res.error || res.status !== 0 ? null
+      : names.map((n) => resolve(cwd, line.workingDirectory ?? '.', n.replace(/\\([ #])/g, '$1').replace(/\$\$/g, '$'))));
+  }
+  return known.get(source);
+}
+
+/**
+ * Is `source`, as the command line names it, one that scope.files asks about? It is
+ * when an entry names it or a file it includes: a wipe in a header or in an
+ * included `.c` is compiled here and in no other place, so an answer that looked at
+ * the name of the source alone would leave it unread without a word. The whole
+ * translation unit is then in scope. When clang cannot list the files, nothing says
+ * that the source is out of scope.
+ *
+ * An entry that names no file of any source is not noticed: one invocation cannot
+ * know that. Standard input is no file, and what it includes is not looked up.
+ */
+export function sourceInScope(files, source, { compiler, compilerArgv, cwd, env = process.env, root }) {
+  const named = (path) => inScopeFiles(files, toRecordPath(resolve(cwd, path), root), root);
+  if (!Array.isArray(files) || files.length === 0) return true;
+  if (source === '-') return named(source);
+  return named(source) || (includedBy(source, { compiler, compilerArgv, cwd, env })?.some(named) ?? true);
+}
+
+/**
+ * Why this command line has no code that a recompile could change, or null when
+ * it may have. The question is the one property-observation.mjs asks, except for
+ * a link: what it links decides whether any code is generated.
+ */
+function nothingToRecompile({ normalised, compilerArgv, cwd, linkKind }) {
+  const { action, linkInputs, sources } = normalised;
+  if (action === 'link' && sources.length === 0 && linkInputs.length > 0) {
+    return linkKind === 'native-objects'
+      ? { reason: 'link-of-native-objects', why: 'the invocation links objects that are already machine code and compiles nothing; this step says nothing about how those objects were built' }
+      : null;
+  }
+  const why = generatesNoCode(normalised);
+  if (why !== null) return { reason: 'no-code-generated', why };
+  const optimised = sources.some((s) => !['assembly', 'header'].includes(sourceKind(s, observationArgv(compilerArgv, s, { cwd }).xLang)));
+  return optimised ? null : { reason: 'no-code-generated', why: 'no optimiser runs on an assembly source or on a header compiled on its own' };
 }
 
 /**
@@ -1606,11 +2033,27 @@ function observerCommand(path) {
  * compare it against. Absent, with a sidecar named, is a refusal rather than a
  * pass: see `checkExposure`.
  *
- * @returns {{record: object, findings: object[], complete: boolean, timings: object}}
+ * `wipeReader` reads the machine code of this command line, or of this command
+ * line with `extraFlags` appended: `{ applies(id), read({ extraFlags }) }`. With
+ * none, every wipe is unread.
+ *
+ * `linkKind` is what a line that compiles nothing links: `'native-objects'`,
+ * `'lto'`, `'unknown'`, or null when nobody classified it. Only the first is let
+ * go, because only there is no code generated by this step.
+ *
+ * `noOptimiser` is why no command of this line runs the optimiser, or null when
+ * one does or nobody read the commands: an assembly file, `-E`, `--version`.
+ * There is no level to recompile such a line at.
+ *
+ * `unobserved` are those of `findings` that say something was not read and nothing
+ * about the program. A build is not refused for them before the compiler has run: a
+ * source that does not compile cannot be read either, and has diagnostics to show.
+ *
+ * @returns {{record: object, findings: object[], unobserved: object[], complete: boolean, timings: object}}
  */
 export function evaluateFallback({
   policy, normalised, compilerArgv, compiler, cwd, root, workDir, observer, env = process.env, blocked = null,
-  exposureFrontier = null,
+  exposureFrontier = null, wipeReader = null, linkKind = null, noOptimiser = null,
 }) {
   const declared = readFallbackPolicy(policy);
   // `fb` is rebound once, when `profile: "auto"` is resolved to a level. Every
@@ -1624,63 +2067,53 @@ export function evaluateFallback({
   const requested = mustSurviveIds(policy);
   const findings = [];
   const timings = {};
+  const done = (record) => ({
+    record, findings, unobserved: findings.filter((f) => f.severity === 'low'), complete: record.complete, timings,
+  });
 
   // `extra` is merged last so that a refusal taken AFTER the observer has been
   // resolved can still name it. Without it the drift refusal below would emit a
   // record saying no observer was supplied, on a run whose observer had just
-  // answered.
-  const unsupported = (reason, detail, extra = {}) => {
+  // answered. A policy that cannot be applied is `high`; a command line that this
+  // step has no way to recompile is `low`, because the policy asks nothing wrong and
+  // the build is not at fault either.
+  const unsupported = (reason, detail, extra = {}, severity = 'high') => {
     findings.push(makeFinding({
       id: CFG.FALLBACK_UNSUPPORTED,
-      severity: 'high',
+      severity,
       title: 'The policy enables the security-preserving fallback, but it could not be applied',
       detail: `${detail}. The build was not checked for lost must-survive properties, and "not checked" is not "nothing was lost".`,
       where,
     }));
-    return {
-      record: emptyRecord(fb, requested, {
-        claim: `fallback is enabled and could not run (${reason}); no must-survive property was observed and none is claimed to hold`,
-        complete: false,
-        reason,
-        status: 'unsupported',
-        verdict: 'unsupported',
-        ...extra,
-      }),
-      findings,
+    return done(emptyRecord(fb, requested, {
+      claim: `fallback is enabled and could not run (${reason}); no must-survive property was observed and none is claimed to hold`,
       complete: false,
-      timings,
-    };
+      reason,
+      status: 'unsupported',
+      verdict: 'unsupported',
+      ...extra,
+    }));
   };
 
   if (!fb.enabled) {
-    return {
-      record: emptyRecord(fb, requested, {
-        claim: 'policy.fallback.enabled is false, which is the default: no observation was made and no recompilation was attempted',
-        reason: 'disabled',
-        status: 'disabled',
-        verdict: 'disabled',
-      }),
-      findings,
-      complete: true,
-      timings,
-    };
+    return done(emptyRecord(fb, requested, {
+      claim: 'policy.fallback.enabled is false, which is the default: no observation was made and no recompilation was attempted',
+      reason: 'disabled',
+      status: 'disabled',
+      verdict: 'disabled',
+    }));
   }
 
   // An already-failing build is not rescued by compiling it again. Nothing runs
   // after an integrity failure (interfaces.md section 7), and a configuration
   // the policy has already refused does not get a second opinion here.
   if (blocked) {
-    return {
-      record: emptyRecord(fb, requested, {
-        claim: `fallback was not attempted because the build had already stopped (${blocked})`,
-        reason: blocked,
-        status: 'not-attempted',
-        verdict: 'not-attempted',
-      }),
-      findings,
-      complete: true,
-      timings,
-    };
+    return done(emptyRecord(fb, requested, {
+      claim: `fallback was not attempted because the build had already stopped (${blocked})`,
+      reason: blocked,
+      status: 'not-attempted',
+      verdict: 'not-attempted',
+    }));
   }
 
   if (requested.length === 0) {
@@ -1690,12 +2123,53 @@ export function evaluateFallback({
       + 'so there is nothing this could rescue and the enablement describes a build that was never at issue',
     );
   }
+  // Before the profile is resolved, because a link line carries no `-O` and
+  // would be refused for matching no row before anyone noticed it is a link. The
+  // policy checks above still apply: they are about the policy and not the line.
+  const inScope = (id, source) => policy.properties.some((p) => p?.id === id && p.kind === 'must-survive'
+    && sourceInScope(p.scope?.files, source, { compiler, compilerArgv, cwd, env, root }));
+  const { sources } = normalised;
+  const nothing = nothingToRecompile({ normalised, compilerArgv, cwd, linkKind })
+    ?? (noOptimiser !== null ? { reason: 'no-optimiser-runs', why: noOptimiser } : null)
+    ?? (sources.length > 0 && !requested.some((id) => sources.some((source) => inScope(id, source)))
+      ? { reason: 'not-in-scope', why: 'no must-survive property of the policy names this source, or a file it includes, in scope.files' } : null);
+  if (nothing !== null) {
+    return done(emptyRecord(fb, requested, {
+      claim: `${nothing.why}, so there is nothing here to recompile`,
+      reason: nothing.reason,
+      status: 'not-applicable',
+      verdict: 'not-applicable',
+    }));
+  }
+
+  if (fb.profile === null) {
+    return unsupported(
+      'no-profile',
+      'policy.fallback.profile is not set, so no approved lower optimisation profile exists to recompile at',
+    );
+  }
+  // What the line compiles is asked before the table is: a level looked up for a
+  // line that cannot be recompiled at any level would be refused as a missing row.
+  if (sources.length === 0) {
+    return unsupported('no-source-to-recompile', 'the invocation compiles no source file, so there is no translation unit to rebuild', {}, 'low');
+  }
+  if (sources.length > 1) {
+    return unsupported(
+      'multi-source-invocation',
+      `the invocation names ${sources.length} sources. This works at translation-unit granularity; `
+      + 'recompiling all of them and describing the result as the unit that lost the property would claim a resolution the measurement does not have',
+      {},
+      'low',
+    );
+  }
+
   // `"auto"` is spent here: from this line on `fb.profile` is a compiler flag
   // or the run has already been refused. It sits after the must-survive check
   // so that a policy with nothing to rescue is told that, rather than being
   // sent to look at a table that was never going to matter, and before the
-  // `no-profile` and `flags.optLevels` checks so that both judge the level that
-  // will actually be compiled at rather than the word that stood in for it.
+  // `flags.optLevels` check so that it judges the level that will actually be
+  // compiled at rather than the word that stood in for it.
+  let noLevel = null; // why the table has no level for this build
   if (fb.profile === AUTO_PROFILE) {
     const auto = resolveAutoProfile({
       normalised,
@@ -1704,7 +2178,9 @@ export function evaluateFallback({
       tablePath: policy?.fallback?.profileTable,
     });
     fb = { ...fb, profile: auto.ok ? auto.profile : AUTO_PROFILE, profileResolution: auto.record };
-    if (!auto.ok) return unsupported(auto.reason, auto.detail);
+    const canObserve = workDir !== null && typeof observer === 'string' && observer.length > 0;
+    if (!auto.ok && (TABLE_UNUSABLE.includes(auto.reason) || !canObserve)) return unsupported(auto.reason, auto.detail);
+    if (!auto.ok) noLevel = auto;
   }
 
   // ---- was this build the exposure that cell was measured in? --------------
@@ -1720,7 +2196,7 @@ export function evaluateFallback({
   // the observation build below. Null when no guard ran, or when the reading
   // names no compiler.
   let frontierClang = null;
-  if (typeof frontiersPath === 'string' && frontiersPath.length > 0) {
+  if (noLevel === null && typeof frontiersPath === 'string' && frontiersPath.length > 0) {
     const quoted = fb.profileResolution?.rows ?? [];
     if (quoted.length === 0) {
       // A hand-written `profile` quotes no measurement, so there is no cell
@@ -1745,14 +2221,8 @@ export function evaluateFallback({
     }
   }
 
-  if (fb.profile === null) {
-    return unsupported(
-      'no-profile',
-      'policy.fallback.profile is not set, so no approved lower optimisation profile exists to recompile at',
-    );
-  }
   const evaluated = policy?.flags?.optLevels;
-  if (Array.isArray(evaluated) && evaluated.length > 0 && !evaluated.includes(fb.profile)) {
+  if (noLevel === null && Array.isArray(evaluated) && evaluated.length > 0 && !evaluated.includes(fb.profile)) {
     return unsupported(
       'profile-not-in-evaluated-opt-levels',
       `policy.fallback.profile is ${fb.profile} and flags.optLevels is [${evaluated.join(', ')}]; `
@@ -1762,19 +2232,6 @@ export function evaluateFallback({
   }
   if (workDir === null) {
     return unsupported('no-evidence-work-directory', 'the policy sets no evidence.out, so there is nowhere to put an observation or a candidate');
-  }
-  if (UNOBSERVABLE_ACTIONS.has(normalised.action)) {
-    return unsupported('action-produces-no-ir', `the invocation's action is ${normalised.action}, which produces no IR to observe`);
-  }
-  if (normalised.sources.length === 0) {
-    return unsupported('no-source-to-recompile', 'the invocation compiles no source file, so there is no translation unit to rebuild');
-  }
-  if (normalised.sources.length > 1) {
-    return unsupported(
-      'multi-source-invocation',
-      `the invocation names ${normalised.sources.length} sources. This works at translation-unit granularity; `
-      + 'recompiling all of them and describing the result as the unit that lost the property would claim a resolution the measurement does not have',
-    );
   }
   if (typeof observer !== 'string' || observer.length === 0) {
     return unsupported(
@@ -1789,8 +2246,10 @@ export function evaluateFallback({
   }
   const observerSha = sha256File(observerPath);
   const cmd = observerCommand(observerPath);
-  const unit = normalised.sources[0];
-  const unitPath = toRecordPath(resolve(cwd, unit), root);
+  const [unit] = sources;
+  const unitPath = unit === '-' ? unit : toRecordPath(resolve(cwd, unit), root);
+  // The line without what writes a file of the caller's, and with room for flags.
+  const toObserve = observationArgv(compilerArgv, unit, { cwd }).argv;
   // The same function `driverConfigAxes` matched the table on. Two spellings of
   // "the level this build compiles at" could drift, and then the record would
   // name one level as the shipping configuration while a row chosen for another
@@ -1804,31 +2263,37 @@ export function evaluateFallback({
   });
 
   // ---- before: the configuration the caller asked for ----------------------
-  const before = observe({
-    compiler, compilerArgv, cwd, env, workDir, label: 'before', extraFlags: IR_FLAGS,
+  // Standard input can be read once, and that belongs to the shipped build. An
+  // observation build would read an empty file and find nothing lost in it.
+  const before = unit === '-' ? {
+    ok: false, reason: 'source-is-standard-input', detail: 'the source is standard input, which only the shipped build can read',
+  } : observe({
+    compiler, compilerArgv: toObserve, cwd, env, workDir, label: 'before', extraFlags: IR_FLAGS,
     observerPath: cmd, observerArgv: [], unit, profile: shippingProfile,
   });
   timings.fallbackBeforeMs = before.durationMs ?? 0;
-  if (!before.ok) {
+  const readerApplies = (id) => wipeReader !== null && wipeReader.applies(id) === true;
+  const needsMachine = (id) => MACHINE_READ_IDS.includes(id);
+  // A build that left no IR is not an answer of the observer's. What the machine
+  // code settles does not wait for it; everything else stays unread.
+  const stopsHere = (phase) => !phase.ok
+    && !(phase.reason === 'observation-build-failed' && requested.some((id) => needsMachine(id) && readerApplies(id)));
+  const noIr = before.ok ? null : `${before.reason}: ${before.detail}`;
+  if (stopsHere(before)) {
     findings.push(makeFinding({
       id: CFG.FALLBACK_UNSUPPORTED,
-      severity: 'high',
+      severity: 'low',
       title: 'The security-preserving fallback could not observe the build it was enabled for',
-      detail: `${before.reason}: ${before.detail}. No must-survive property was observed, and that is not "nothing was lost".`,
+      detail: `${noIr}. No must-survive property was observed, and that is not "nothing was lost".`,
       where,
     }));
-    return {
-      record: withObserver({
-        claim: `the shipping configuration could not be observed (${before.reason}); no property state was read`,
-        complete: false,
-        reason: before.reason,
-        status: 'unsupported',
-        verdict: 'unsupported',
-      }),
-      findings,
+    return done(withObserver({
+      claim: `the shipping configuration could not be observed (${before.reason}); no property state was read`,
       complete: false,
-      timings,
-    };
+      reason: before.reason,
+      status: 'unsupported',
+      verdict: 'unsupported',
+    }));
   }
 
   // ---- did the same compiler take the reading and compile this build? ------
@@ -1852,7 +2317,7 @@ export function evaluateFallback({
   // could not be made, and it is recorded as one rather than passed off as a
   // comparison that succeeded.
   if (frontierClang !== null) {
-    const observedClang = before.clang;
+    const observedClang = before.clang ?? null;
     const drift = { frontier: frontierClang, observed: observedClang };
     if (observedClang !== null && observedClang !== frontierClang) {
       const detail = `the frontier is a reading of clang ${clip(frontierClang, 60)} and this build was compiled by clang `
@@ -1879,69 +2344,182 @@ export function evaluateFallback({
     };
   }
 
+  // ---- the second reading, for a wipe -------------------------------------
+  //
+  // One reading per phase answers for every wipe id, because it is a reading of
+  // the translation unit. It is made on first use, so a policy that declares no
+  // wipe costs no extra build.
+  const readings = new Map();
+  const irs = { before: before.byId ?? new Map(), after: null };
+  let references = null; // of the recompile, once there is one
+  const read = (row, phase, extraFlags) => {
+    const entry = irs[phase].get(row.id);
+    let machine = null;
+    if (readerApplies(row.id)) {
+      if (!readings.has(phase)) readings.set(phase, readMachine(wipeReader, extraFlags));
+      machine = readings.get(phase);
+      row.machine = { after: null, before: null, ...row.machine, [phase]: machine.reading };
+    }
+    row[phase] = entry ? entry.finalState : null;
+    let { is, note } = settle(entry, machine, needsMachine(row.id));
+    if (phase === 'after' && is === 'held' && machine !== null && ['lost', 'preserved'].includes(row.verdict)) {
+      const missing = notCarried(readings.get('before').statements, machine.statements, references);
+      if (missing.length > 0) {
+        is = 'unread';
+        note = 'of the wipes this build was read to have or to have lost, the machine-code reader did not find '
+          + `${missing.slice(0, 4).join('; ')}${missing.length > 4 ? `; and ${missing.length - 4} more` : ''}`;
+      }
+    }
+    if (note) row.note = [row.note, phase === 'after' ? `after the recompile, ${note}` : note].filter(Boolean).join('; ');
+    return { is, note };
+  };
+  const irOf = (id, phase) => irState(irs[phase].get(id));
+  /** What was read of a wipe that was not confirmed, for the findings. */
+  const whyUnread = (id, phase, note) => {
+    const m = readings.get(phase)?.reading;
+    return `${id}: ${note ?? `the observer read ${irOf(id, phase) ?? 'nothing usable'} in the IR and ${m
+      ? `the machine-code reading was ${m.state} with controlHeld ${m.controlHeld}${m.reason ? ` (${m.reason})` : ''}`
+      : 'no machine-code reader was passed for it'}`}`;
+  };
+
   const rows = [];
   let preserved = 0;
+  let notApplicable = 0;
   let unusableCount = 0;
   const lostIds = [];
+  const lostInMachineIds = [];
+  // A wipe without an answer at the shipping level, by the reason: two readings that
+  // do not agree are not a reading that could not be made.
+  const unconfirmed = [];
+  const disagreeing = [];
   for (const id of requested) {
-    const entry = before.byId.get(id);
-    if (!usable(entry)) {
-      unusableCount += 1;
-      rows.push({ after: null, before: entry ? entry.finalState : null, id, verdict: 'unusable' });
-      continue;
-    }
-    if (entry.finalState === PRESERVED_STATE) {
+    const row = { after: null, before: null, id, verdict: 'lost' };
+    rows.push(row);
+    if (!inScope(id, unit)) row.note = 'scope.files does not name this source or a file it includes';
+    const { is, note } = inScope(id, unit) ? read(row, 'before', []) : { is: 'nothing-here' };
+    if (is === 'held') {
       preserved += 1;
-      rows.push({ after: null, before: entry.finalState, id, verdict: 'preserved' });
-      continue;
+      row.verdict = 'preserved';
+    } else if (is === 'nothing-here') {
+      notApplicable += 1;
+      row.verdict = 'not-applicable';
+    } else if (is === 'lost') {
+      lostIds.push(id);
+      // For a wipe the only other way here is a LOST read in the machine code.
+      if (needsMachine(id) && irOf(id, 'before') !== 'LOST') lostInMachineIds.push(id);
+    } else {
+      unusableCount += 1;
+      if (note) disagreeing.push(whyUnread(id, 'before', note));
+      else if (irOf(id, 'before') !== null) unconfirmed.push(whyUnread(id, 'before', note));
+      row.verdict = 'unusable';
     }
-    lostIds.push(id);
-    rows.push({ after: null, before: entry.finalState, id, verdict: 'lost' });
   }
 
-  if (unusableCount > 0) {
+  for (const [why, title] of [
+    [disagreeing, 'The two readings of a wipe the policy declares must survive do not answer the same thing'],
+    [unconfirmed, 'A wipe the policy declares must survive was not confirmed in the machine code'],
+  ]) {
+    if (why.length === 0) continue;
     findings.push(makeFinding({
       id: CFG.FALLBACK_UNSUPPORTED,
-      severity: 'high',
+      severity: 'low',
+      title,
+      detail: `At ${shippingProfile}, ${why.join('; ')}. This is not a reading that the wipe was kept, and not one that it was lost.`,
+      where,
+    }));
+  }
+  const noState = unusableCount - unconfirmed.length - disagreeing.length;
+  if (noState > 0) {
+    findings.push(makeFinding({
+      id: CFG.FALLBACK_UNSUPPORTED,
+      severity: 'low',
       title: 'The observer gave no usable state for a must-survive property the policy declared',
-      detail: `${unusableCount} of ${requested.length} declared must-survive propert${requested.length === 1 ? 'y' : 'ies'} came back `
-        + 'absent from the observation, with an incomplete history, or with a control that did not survive. '
+      detail: `${noState} of ${requested.length} declared must-survive propert${requested.length === 1 ? 'y' : 'ies'} came back `
+        + `absent from the observation, NOT_OBSERVED, with an incomplete history, or with a control that did not survive${noIr ? ` (${noIr})` : ''}. `
         + 'None of those is a reading that a property held.',
       where,
     }));
   }
 
   if (lostIds.length === 0) {
-    return {
-      record: withObserver({
-        claim: unusableCount > 0
-          ? `${preserved} of ${requested.length} declared must-survive properties were observed PRESENT and ${unusableCount} could not be read; nothing was recompiled`
-          : `all ${requested.length} declared must-survive propert${requested.length === 1 ? 'y was' : 'ies were'} observed PRESENT at ${shippingProfile}; nothing needed rescuing`,
-        complete: unusableCount === 0,
-        counts: { lost: 0, preserved, requested: requested.length, restored: 0, stillLost: 0, unusable: unusableCount },
-        properties: rows,
-        reason: unusableCount > 0 ? 'unusable-observation' : 'no-loss',
-        status: 'observed',
-        // Not `no-loss`. Nothing was observed to be lost, and that sentence is
-        // only a verdict when everything was observed; with an unreadable entry
-        // in the set it is the absence of a verdict.
-        verdict: unusableCount > 0 ? 'unusable' : 'no-loss',
-      }),
-      findings,
+    const nothingHere = notApplicable > 0 ? `${notApplicable} had nothing in ${unitPath} that either reading knows as something to lose` : null;
+    let claim;
+    let reason;
+    let verdict;
+    if (unusableCount > 0) {
+      const open = [
+        disagreeing.length > 0 ? `${disagreeing.length} had two readings that do not answer the same thing` : null,
+        unusableCount > disagreeing.length ? `${unusableCount - disagreeing.length} could not be read` : null,
+        nothingHere,
+      ].filter(Boolean);
+      claim = `${preserved} of ${requested.length} declared must-survive properties were confirmed PRESENT, `
+        + `${open.join(', ')}; nothing was recompiled`;
+      reason = 'unusable-observation';
+      // Not `no-loss`. Nothing was observed to be lost, and that sentence is
+      // only a verdict when everything was observed; with an unreadable entry
+      // in the set it is the absence of a verdict.
+      verdict = 'unusable';
+    } else if (preserved === 0) {
+      claim = `of ${requested.length} declared must-survive propert${requested.length === 1 ? 'y' : 'ies'}, ${nothingHere}; `
+        + 'nothing was observed to be kept and nothing needed rescuing';
+      reason = 'nothing-to-lose';
+      verdict = 'not-applicable';
+    } else {
+      claim = nothingHere
+        ? `${preserved} of ${requested.length} declared must-survive properties were observed PRESENT at ${shippingProfile} and ${nothingHere}; nothing needed rescuing`
+        : `all ${requested.length} declared must-survive propert${requested.length === 1 ? 'y was' : 'ies were'} observed PRESENT at ${shippingProfile}; nothing needed rescuing`;
+      reason = 'no-loss';
+      verdict = 'no-loss';
+    }
+    return done(withObserver({
+      claim,
       complete: unusableCount === 0,
-      timings,
-    };
+      counts: { lost: 0, notApplicable, preserved, requested: requested.length, restored: 0, stillLost: 0, unusable: unusableCount },
+      properties: rows,
+      reason,
+      status: 'observed',
+      verdict,
+    }));
+  }
+
+  const lost = (ids, severity, tail) => lostFinding(
+    ids, shippingProfile, severity, tail, ids.filter((id) => lostInMachineIds.includes(id)),
+  );
+
+  if (noLevel !== null) {
+    for (const row of rows) if (row.verdict === 'lost') row.verdict = 'still-lost';
+    findings.push(lost(lostIds, 'critical', `the table names no level to recompile this build at (${noLevel.reason})`));
+    findings.push(makeFinding({
+      id: CFG.FALLBACK_UNSUPPORTED,
+      severity: 'high',
+      title: 'A property was lost and the fallback table has no level for this build',
+      detail: `${noLevel.detail}.`,
+      where,
+    }));
+    return done(withObserver({
+      claim: `${lostIds.length} must-survive propert${lostIds.length === 1 ? 'y is' : 'ies are'} not PRESENT at ${shippingProfile} and the table names no level to recompile at (${noLevel.reason}); rejected`,
+      complete: false,
+      counts: { lost: lostIds.length, notApplicable, preserved, requested: requested.length, restored: 0, stillLost: lostIds.length, unusable: unusableCount },
+      properties: rows,
+      reason: noLevel.reason,
+      status: 'observed',
+      verdict: 'reject',
+    }));
   }
 
   // ---- after: the same translation unit at the approved lower profile ------
+  //
+  // One list for the machine reading and for the candidate, so that the artefact
+  // the record names is the build that was read and not a neighbour of it.
+  const fallbackFlags = Object.freeze([fb.profile]);
   const after = observe({
-    compiler, compilerArgv, cwd, env, workDir, label: 'after', extraFlags: [fb.profile, ...IR_FLAGS],
-    observerPath: cmd, observerArgv: [], unit, profile: fb.profile,
+    compiler, compilerArgv: toObserve, cwd, env, workDir, label: 'after', extraFlags: [...fallbackFlags, ...IR_FLAGS],
+    observerPath: cmd, observerArgv: [], unit, profile: fb.profile, references: lostIds.some(needsMachine),
   });
   timings.fallbackAfterMs = after.durationMs ?? 0;
-  if (!after.ok) {
+  if (stopsHere(after)) {
     for (const row of rows) if (row.verdict === 'lost') row.verdict = 'still-lost';
-    findings.push(lostFinding(lostIds, shippingProfile, 'critical',
+    findings.push(lost(lostIds, 'critical',
       `the recompile at ${fb.profile} could not be observed (${after.reason}: ${after.detail}), so nothing says the property came back`));
     findings.push(makeFinding({
       id: CFG.FALLBACK_UNSUPPORTED,
@@ -1950,84 +2528,158 @@ export function evaluateFallback({
       detail: `${after.reason}: ${after.detail}.`,
       where,
     }));
-    return {
-      record: withObserver({
-        claim: `${lostIds.length} must-survive propert${lostIds.length === 1 ? 'y is' : 'ies are'} not PRESENT at ${shippingProfile} and the ${fb.profile} recompile could not be observed`,
-        complete: false,
-        counts: { lost: lostIds.length, preserved, requested: requested.length, restored: 0, stillLost: lostIds.length, unusable: unusableCount },
-        properties: rows,
-        reason: after.reason,
-        status: 'observed',
-        verdict: 'reject',
-      }),
-      findings,
+    return done(withObserver({
+      claim: `${lostIds.length} must-survive propert${lostIds.length === 1 ? 'y is' : 'ies are'} not PRESENT at ${shippingProfile} and the ${fb.profile} recompile could not be observed`,
       complete: false,
-      timings,
-    };
+      counts: { lost: lostIds.length, notApplicable, preserved, requested: requested.length, restored: 0, stillLost: lostIds.length, unusable: unusableCount },
+      properties: rows,
+      reason: after.reason,
+      status: 'observed',
+      verdict: 'reject',
+    }));
   }
 
+  irs.after = after.byId ?? new Map();
+  references = after.references ?? null;
   let restored = 0;
   let stillLost = 0;
   const restoredIds = [];
   const stillLostIds = [];
+  // Still lost as far as this run can say, because the reading that would say
+  // otherwise was not made. Kept apart from a reading that said LOST.
+  const unconfirmedAfterIds = [];
+  const whyAfter = [];
   for (const row of rows) {
     if (row.verdict !== 'lost') continue;
-    const entry = after.byId.get(row.id);
-    if (!usable(entry)) {
-      row.after = entry ? entry.finalState : null;
-      row.verdict = 'still-lost';
-      stillLost += 1;
-      stillLostIds.push(row.id);
-      continue;
-    }
-    row.after = entry.finalState;
-    if (entry.finalState === PRESERVED_STATE) {
+    const { is, note } = read(row, 'after', fallbackFlags);
+    if (is === 'held') {
       row.verdict = 'restored';
       restored += 1;
       restoredIds.push(row.id);
-    } else {
-      row.verdict = 'still-lost';
-      stillLost += 1;
+      continue;
+    }
+    row.verdict = 'still-lost';
+    stillLost += 1;
+    if (is === 'lost' || !needsMachine(row.id)) {
       stillLostIds.push(row.id);
+    } else {
+      unconfirmedAfterIds.push(row.id);
+      whyAfter.push(whyUnread(row.id, 'after', note));
     }
   }
 
-  const counts = { lost: lostIds.length, preserved, requested: requested.length, restored, stillLost, unusable: unusableCount };
+  const counts = { lost: lostIds.length, notApplicable, preserved, requested: requested.length, restored, stillLost, unusable: unusableCount };
 
   if (stillLost > 0) {
-    findings.push(lostFinding(stillLostIds, shippingProfile, 'critical',
-      `recompiling the translation unit at ${fb.profile} did not bring ${stillLost === 1 ? 'it' : 'them'} back`));
-    findings.push(makeFinding({
+    if (stillLostIds.length > 0) {
+      findings.push(lost(stillLostIds, 'critical',
+        `recompiling the translation unit at ${fb.profile} did not bring ${stillLostIds.length === 1 ? 'it' : 'them'} back`));
+      findings.push(makeFinding({
+        id: CFG.FALLBACK_DID_NOT_RESTORE,
+        severity: fb.rejectIfStillLost ? 'critical' : 'high',
+        title: 'The security-preserving fallback ran and did not restore the property',
+        detail: `${stillLostIds.join(', ')} ${stillLostIds.length === 1 ? 'is' : 'are'} still not PRESENT after recompiling `
+          + `${unitPath} at ${fb.profile} (granularity: ${GRANULARITY}). rejectIfStillLost is ${fb.rejectIfStillLost}. `
+          + 'No candidate artefact was produced: an artefact that does not preserve the property is not a candidate for anything.',
+        where,
+      }));
+    }
+    if (unconfirmedAfterIds.length > 0) {
+      findings.push(lost(unconfirmedAfterIds, 'critical',
+        `the recompile at ${fb.profile} was not confirmed in the machine code, so nothing says the property came back`));
+      findings.push(makeFinding({
+        id: CFG.FALLBACK_UNSUPPORTED,
+        severity: 'high',
+        title: 'The fallback recompile was not confirmed in the machine code',
+        detail: `In ${unitPath} at ${fb.profile}, ${whyAfter.join('; ')}. `
+          + 'Only a wipe read in the machine code counts as restored, so no candidate artefact was produced.',
+        where,
+      }));
+    }
+    if (restored > 0) {
+      findings.push(lost(restoredIds, 'high',
+        `recompiling at ${fb.profile} does restore ${restored === 1 ? 'it' : 'them'}, but the same recompile did not restore ${stillLost} other propert${stillLost === 1 ? 'y' : 'ies'}, so no candidate was kept`));
+    }
+    const measured = stillLostIds.length > 0;
+    const complete = unusableCount === 0 && unconfirmedAfterIds.length === 0;
+    return done(withObserver({
+      claim: measured
+        ? `${stillLost} of ${lostIds.length} lost must-survive propert${stillLost === 1 ? 'y is' : 'ies are'} still not PRESENT after recompiling at ${fb.profile}; rejected`
+        : `${stillLost} of ${lostIds.length} lost must-survive propert${stillLost === 1 ? 'y was' : 'ies were'} not confirmed in the machine code after recompiling at ${fb.profile}; rejected`,
+      complete,
+      counts,
+      properties: rows,
+      reason: measured ? 'still-lost' : 'machine-code-did-not-confirm',
+      status: 'observed',
+      verdict: 'reject',
+    }));
+  }
+
+  // ---- does the recompile keep what this build has? -------------------------
+  //
+  // The candidate is offered in place of this build, so it has to have every
+  // property and not only the ones that were lost.
+  const alsoLost = [];
+  const alsoUnread = [];
+  for (const row of rows) {
+    if (row.verdict === 'restored' || !inScope(row.id, unit)) continue;
+    const { is, note } = read(row, 'after', fallbackFlags);
+    if (is === 'lost') alsoLost.push(row.id);
+    else if (row.verdict === 'preserved' && is !== 'held') alsoUnread.push(whyUnread(row.id, 'after', note));
+  }
+  if (alsoLost.length > 0 || alsoUnread.length > 0) {
+    const them = restored === 1 ? 'it' : 'them';
+    const but = alsoLost.length > 0
+      ? `loses ${alsoLost.join(', ')}, which was not read as lost in this build`
+      : 'was not confirmed to keep every property this build has';
+    findings.push(lost(restoredIds, 'critical', `recompiling at ${fb.profile} brings ${them} back and ${but}, so no candidate was kept`));
+    findings.push(alsoLost.length > 0 ? makeFinding({
       id: CFG.FALLBACK_DID_NOT_RESTORE,
       severity: fb.rejectIfStillLost ? 'critical' : 'high',
-      title: 'The security-preserving fallback ran and did not restore the property',
-      detail: `${stillLostIds.join(', ')} ${stillLostIds.length === 1 ? 'is' : 'are'} still not PRESENT after recompiling `
-        + `${unitPath} at ${fb.profile} (granularity: ${GRANULARITY}). rejectIfStillLost is ${fb.rejectIfStillLost}. `
-        + 'No candidate artefact was produced: an artefact that does not preserve the property is not a candidate for anything.',
+      title: 'The security-preserving fallback ran and lost another property',
+      detail: `${alsoLost.join(', ')} ${alsoLost.length === 1 ? 'is' : 'are'} not PRESENT after recompiling ${unitPath} at ${fb.profile} (granularity: ${GRANULARITY}). `
+        + `rejectIfStillLost is ${fb.rejectIfStillLost}. No candidate artefact was produced: it would trade one loss for another.`,
+      where,
+    }) : makeFinding({
+      id: CFG.FALLBACK_UNSUPPORTED,
+      severity: 'high',
+      title: 'The fallback recompile was not confirmed to keep what this build has',
+      detail: `In ${unitPath} at ${fb.profile}, ${alsoUnread.join('; ')}. No candidate artefact was produced.`,
       where,
     }));
-    if (restored > 0) {
-      findings.push(lostFinding(restoredIds, shippingProfile, 'high',
-        `recompiling at ${fb.profile} does restore ${restored === 1 ? 'it' : 'them'}, but the same recompile left ${stillLost} other propert${stillLost === 1 ? 'y' : 'ies'} lost, so no candidate was kept`));
-    }
-    return {
-      record: withObserver({
-        claim: `${stillLost} of ${lostIds.length} lost must-survive propert${stillLost === 1 ? 'y is' : 'ies are'} still not PRESENT after recompiling at ${fb.profile}; rejected`,
-        counts,
-        properties: rows,
-        reason: 'still-lost',
-        status: 'observed',
-        verdict: 'reject',
-      }),
-      findings,
-      complete: unusableCount === 0,
-      timings,
-    };
+    const complete = unusableCount === 0 && alsoUnread.length === 0;
+    return done(withObserver({
+      claim: `${restored} must-survive propert${restored === 1 ? 'y' : 'ies'} not PRESENT at ${shippingProfile} came back after recompiling at ${fb.profile}, `
+        + `and the recompile ${but}; rejected`,
+      complete,
+      counts,
+      properties: rows,
+      reason: alsoLost.length > 0 ? 'fallback-loses-another-property' : 'machine-code-did-not-confirm',
+      status: 'observed',
+      verdict: 'reject',
+    }));
   }
 
   // ---- restored: build the candidate the record will name ------------------
+  //
+  // In a directory named after the command line. Under one name for every unit,
+  // each record but the last pointed at another unit's object. The name is the
+  // same on every run, because a debug build writes it into the object.
+  const line = [toRecordPath(cwd, root), ...normalised.argv.map((token) => relativiseToken(token, root))];
+  const candidateDir = join(workDir, createHash('sha256').update(JSON.stringify(line)).digest('hex').slice(0, 16));
+  const candidateArgv = withRoomForFlags(compilerArgv, cwd);
+  // A dependency file or an intermediate the line asks for is the shipped build's to
+  // write. clang takes the last of each of these flags.
+  const besideIt = ['-MF', join(candidateDir, 'candidate.d'),
+    ...(candidateArgv.some((token) => /^--?save-temps(=|$)/.test(token)) ? ['-save-temps=obj'] : [])];
   const cand = runObservation({
-    compiler, argv: compilerArgv, cwd, scratchDir: workDir, extraFlags: [fb.profile], label: 'candidate', env,
+    compiler,
+    argv: candidateArgv,
+    cwd,
+    scratchDir: candidateDir,
+    extraFlags: [...fallbackFlags, NO_WARNINGS, ...besideIt],
+    label: 'candidate',
+    env,
   });
   timings.fallbackCandidateMs = cand.durationMs ?? 0;
   let candidate = null;
@@ -2039,7 +2691,7 @@ export function evaluateFallback({
       sha256: sha256File(cand.outputPath),
     };
   }
-  findings.push(lostFinding(restoredIds, shippingProfile, 'high',
+  findings.push(lost(restoredIds, 'high',
     candidate
       ? `recompiling ${unitPath} at ${fb.profile} restores ${restored === 1 ? 'it' : 'them'}; that candidate artefact is recorded, and the artefact this command line asks for is not it`
       : `recompiling ${unitPath} at ${fb.profile} restores ${restored === 1 ? 'it' : 'them'}, but the candidate artefact could not be built, so there is nothing to point at`));
@@ -2053,30 +2705,27 @@ export function evaluateFallback({
       where,
     }));
   }
-  return {
-    record: withObserver({
-      candidate,
-      claim: `${restored} must-survive propert${restored === 1 ? 'y was' : 'ies were'} not PRESENT at ${shippingProfile} and ${restored === 1 ? 'is' : 'are'} PRESENT after `
-        + `recompiling ${unitPath} at ${fb.profile}; the candidate is recorded and the shipping artefact is unchanged`,
-      complete: unusableCount === 0 && candidate !== null,
-      counts,
-      properties: rows,
-      reason: 'restored',
-      status: 'observed',
-      verdict: 'restored',
-    }),
-    findings,
+  return done(withObserver({
+    candidate,
+    claim: `${restored} must-survive propert${restored === 1 ? 'y was' : 'ies were'} not PRESENT at ${shippingProfile} and ${restored === 1 ? 'is' : 'are'} PRESENT after `
+      + `recompiling ${unitPath} at ${fb.profile}; `
+      + `${candidate ? 'the candidate is recorded' : 'the candidate artefact could not be built, so none is recorded,'} and the shipping artefact is unchanged`,
     complete: unusableCount === 0 && candidate !== null,
-    timings,
-  };
+    counts,
+    properties: rows,
+    reason: 'restored',
+    status: 'observed',
+    verdict: 'restored',
+  }));
 }
 
-function lostFinding(ids, shippingProfile, severity, tail) {
+function lostFinding(ids, shippingProfile, severity, tail, inMachineCode = []) {
   return makeFinding({
     id: CFG.PROPERTY_LOST,
     severity,
     title: 'A must-survive property the policy declares is not present in the build it configured',
     detail: `${ids.join(', ')} ${ids.length === 1 ? 'was' : 'were'} observed as not PRESENT at ${shippingProfile}, and ${tail}. `
+      + (inMachineCode.length > 0 ? `${inMachineCode.join(', ')} was lost in the machine code; the IR reading did not show it. ` : '')
       + `Granularity: ${GRANULARITY} — a function-level recompile is not something a compiler driver can ask for, and this does not pretend to.`,
     where,
   });

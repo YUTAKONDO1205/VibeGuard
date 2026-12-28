@@ -148,15 +148,17 @@ Three PropertyObserver logs are in [test/data/observer/](test/data/observer/).
 The suite reads both (`node --test beyond/test/*.test.mjs`, 28 tests). Nothing
 in it builds anything.
 
-**One measurement that shaped the reader.** The driver marks every link-only
-invocation `/checks/pluginIntegrity/complete: false`, because a link compiles
-nothing and so has no pass pipeline to check. Under a policy with
-`verification.failOnIncomplete: true` the link exits 3, and a `set -e` build
-stops there. The first run of the post-build variant above ended at the link,
-before the append ever ran. The variants were therefore measured with
-`failOnIncomplete: false`. The reader does not overrule a record's policy: a
-record that exited 0 explains its artifacts. It also does not hide what the
-policy let through. Every claim carries `incompleteChecks`, and the explaining
+**One measurement that shaped the reader.** When these runs were made, the driver
+marked every link-only invocation `/checks/pluginIntegrity/complete: false`,
+because a link compiles nothing and so gave it no pass pipeline to check. Under a
+policy with `verification.failOnIncomplete: true` the link exited 3, and a
+`set -e` build stopped there. The first run of the post-build variant above ended
+at the link, before the append ever ran. The variants were therefore measured
+with `failOnIncomplete: false`. Since 2026-12-22 the driver reads the inputs, and
+a link of native objects is complete; a link that holds LLVM bitcode is still
+marked, so the case below still arises. The reader does not overrule a record's
+policy: a record that exited 0 explains its artifacts. It also does not hide what
+the policy let through. Every claim carries `incompleteChecks`, and the explaining
 record's list appears in `explainedBy[].incompleteChecks` in the build layer.
 
 ## What this does not establish

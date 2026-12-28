@@ -59,11 +59,13 @@
 
 /**
  * The level this invocation actually compiles at. Last `-O` wins, as clang does
- * it, and no `-O` at all is `-O0`, as clang does that too.
+ * it, and no `-O` at all is `-O0`, as clang does that too. With a `--config` file
+ * the level can be in the file, which nobody read: `-O?` is a name for that, and it
+ * matches no row of a table and no measured frontier.
  */
 export function shippingOptLevel(normalised) {
   const levels = Array.isArray(normalised?.optLevels) ? normalised.optLevels : [];
-  return levels.length > 0 ? levels[levels.length - 1] : '-O0';
+  return levels.length > 0 ? levels[levels.length - 1] : normalised?.configFile === true ? '-O?' : '-O0';
 }
 
 /**
@@ -97,7 +99,8 @@ export function driverConfigAxes(normalised) {
   // is `lto: "none"`, which is a reading. Any LTO token at all leaves the axis
   // out, because `-flto=thin` cannot be resolved to a prelink/backend cell from
   // the line, and a guess here would pick which measurement gets quoted.
-  if (Array.isArray(n.ltoTokens) && n.ltoTokens.length === 0) axes.lto = 'none';
+  // A config file can hold such a token.
+  if (Array.isArray(n.ltoTokens) && n.ltoTokens.length === 0 && n.configFile !== true) axes.lto = 'none';
 
   return axes;
 }

@@ -221,6 +221,11 @@ test('attribution: a later sweeper is not blamed for a loss an earlier pass took
 
 // ── canonicalisation ────────────────────────────────────────────────────────
 
+test('a member named __proto__ stays in the canonical form, so adding one moves the digest', () => {
+  const c = canonicalise(JSON.parse('{"b":1,"__proto__":{"x":1}}'));
+  assert.equal(JSON.stringify(c), '{"__proto__":{"x":1},"b":1}');
+});
+
 test('canonical: keys sort at every level, array order does not', () => {
   const c = canonicalise({ b: 1, a: [{ z: 1, y: 2 }, { m: 3 }] });
   assert.equal(JSON.stringify(c), '{"a":[{"y":2,"z":1},{"m":3}],"b":1}');

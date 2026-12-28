@@ -11,8 +11,10 @@
 // original argv (minus the driver's own flags) precisely so that normalisation
 // bugs cannot change the emitted bytes; see invoke.mjs.
 
-import { readFileSync } from 'node:fs';
-import { basename, dirname, extname, resolve } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, extname } from 'node:path';
+
+import { pathAt } from './paths.mjs';
 
 // Flags whose value is the *next* token. Getting this list wrong in the
 // permissive direction turns a flag's value into a phantom source file; getting
@@ -20,6 +22,7 @@ import { basename, dirname, extname, resolve } from 'node:path';
 // recorded `sources` list, which is why it is recorded.
 export const SEPARATE_VALUE_FLAGS = new Set([
   '-o', '-I', '-isystem', '-iquote', '-idirafter', '-include', '-imacros',
+  '--include', '--imacros', '-include-pch',
   '-isysroot', '-D', '-U', '-L', '-l', '-MF', '-MT', '-MQ', '-MJ', '-x',
   '-target', '-Xclang', '-Xlinker', '-Xpreprocessor', '-Xassembler', '-Xarch',
   '-z', '-u', '-e', '-T', '-arch', '-mllvm', '-B', '-F', '-framework',
@@ -36,14 +39,35 @@ export const SEPARATE_VALUE_FLAGS = new Set([
 
 // Inputs that are compiled, versus inputs that are only linked. Both are
 // recorded; only the first are `sources`.
+//
+// The first are the names `clang-18 -###` compiles by themselves (measured for
+// each). Left out are `.pch` and `.gch`, which on a real line are the value of
+// `-include-pch`.
 const SOURCE_EXTENSIONS = new Set([
-  '.c', '.i', '.ii', '.m', '.mi', '.mm', '.M', '.cc', '.cp', '.cpp', '.CPP',
-  '.c++', '.cxx', '.cppm', '.C', '.cu', '.hip', '.s', '.S', '.sx', '.ll', '.bc',
-  '.h', '.hh', '.hpp', '.hxx',
+  '.c', '.i', '.ii', '.m', '.mi', '.mii', '.mm', '.M', '.cc', '.CC', '.cp', '.cpp', '.CPP',
+  '.c++', '.C++', '.cxx', '.CXX', '.C', '.cu', '.cui', '.hip', '.hipi', '.cl', '.clcpp', '.hlsl',
+  '.cppm', '.ccm', '.cxxm', '.c++m', '.iim', '.iih', '.pcm',
+  '.s', '.S', '.sx', '.asm', '.ll', '.bc', '.ast',
+  '.h', '.H', '.hh', '.hpp', '.hxx',
 ]);
 const LINK_INPUT_EXTENSIONS = new Set(['.o', '.obj', '.a', '.so', '.lo', '.dylib', '.dll']);
 
 export const OPT_LEVELS = new Set(['-O0', '-O1', '-O2', '-O3', '-Os', '-Oz']);
+
+/**
+ * The level a token asks for, or null when it is no `-O` flag. Every one of them
+ * has to be answered for: a level that is passed over leaves the line at `-O0` or
+ * at an earlier flag, and both are levels it was not compiled at. clang and gcc
+ * take a number above 3 as 3 (measured on clang-18 and gcc-13). What is no level
+ * of OPT_LEVELS keeps its own name, so it equals no level a policy lists or an
+ * envelope measured.
+ */
+export function optLevel(tok) {
+  const given = /^(?:-O|--optimize(?:=|$))(.*)$/s.exec(tok)?.[1];
+  if (given === undefined) return null;
+  if (given === '') return '-O1';
+  return /^\d+$/.test(given) ? `-O${Math.min(Number(given), 3)}` : `-O${given}`;
+}
 
 // Tokens that put link-time optimisation in play. Deliberately wider than the
 // three spellings clang documents (`-flto`, `-flto=<mode>`, `-fno-lto`): any
@@ -71,62 +95,79 @@ const IS_NDEBUG_MACRO = (operand) => /^NDEBUG($|=)/.test(operand);
 // measured row is quoted as the reason for a decision, which is the failure this
 // whole file exists to prevent.
 const MENTIONS_NDEBUG = (tok) => /(^|[^A-Za-z0-9_])[-]?[DU]?NDEBUG($|[^A-Za-z0-9_])/.test(tok) || tok.includes('NDEBUG');
+// A file read before the source can define NDEBUG as well, and config.h often is one.
+const READS_A_FILE_FIRST = (tok) => /^--?(?:include|imacros)/.test(tok);
+const DECIDES_NDEBUG_UNSEEN = (tok) => MENTIONS_NDEBUG(tok) || READS_A_FILE_FIRST(tok);
 const MENTIONS_HOSTEDNESS = (tok) => tok === '-ffreestanding' || tok === '-fhosted';
 
 // `-m32`/`-m64` change the target triple's architecture without a `-target` on
 // the line, so a build carrying one is not the `host` the envelope measured.
 const CHANGES_TRIPLE_SILENTLY = (tok) => tok === '-m32' || tok === '-m64' || tok === '-mx32';
 
+const RESPONSE_SPACE = /[ \t\n\r]/;
+
 /**
- * Tokenise a response file the way llvm::cl::TokenizeGNUCommandLine does:
- * whitespace separates, single quotes group literally, double quotes group with
- * backslash escapes, and a bare backslash escapes the next character.
+ * Tokenise a response file the way llvm::cl::TokenizeGNUCommandLine and
+ * libiberty's buildargv do. A backslash escapes the next character everywhere,
+ * inside single quotes too, which is measured rather than assumed: clang-18
+ * loads the plugin named by `'-fplugin=/p/rogue\.so'`.
  *
- * Documented as an approximation of LLVM's lexer rather than a port of it. It
- * agrees on every form clang's own driver emits; where it could disagree is
- * pathological quoting, and a response file the driver cannot tokenise the same
- * way clang does is reported (see `notes`) rather than assumed harmless.
+ * The two part ways over an empty quoted token. libiberty keeps it and LLVM drops
+ * it, so `-mllvm "" -load=P` in a file given to lld loads P (measured). It is
+ * kept here, and a reader that pairs an option with its value steps over it.
  */
 export function tokenizeResponseFile(text) {
   const tokens = [];
   let cur = '';
   let has = false;
-  let i = 0;
-  const n = text.length;
-  while (i < n) {
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
-    if (/\s/.test(ch)) {
+    if (ch === '\\' && i + 1 < text.length) { cur += text[i + 1]; has = true; i += 1; continue; }
+    if (quote !== null) {
+      if (ch === quote) quote = null; else cur += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; has = true; continue; }
+    if (RESPONSE_SPACE.test(ch)) {
       if (has) { tokens.push(cur); cur = ''; has = false; }
-      i += 1;
-      continue;
-    }
-    if (ch === '\\') {
-      if (i + 1 < n) { cur += text[i + 1]; has = true; i += 2; } else { i += 1; }
-      continue;
-    }
-    if (ch === "'") {
-      i += 1;
-      has = true;
-      while (i < n && text[i] !== "'") { cur += text[i]; i += 1; }
-      i += 1;
-      continue;
-    }
-    if (ch === '"') {
-      i += 1;
-      has = true;
-      while (i < n && text[i] !== '"') {
-        if (text[i] === '\\' && i + 1 < n) { cur += text[i + 1]; i += 2; } else { cur += text[i]; i += 1; }
-      }
-      i += 1;
       continue;
     }
     cur += ch;
     has = true;
-    i += 1;
   }
   if (has) tokens.push(cur);
   return tokens;
 }
+
+/**
+ * The text of a response file. LLVM converts UTF-16 with a byte order mark, so
+ * this does. A pipe is left alone: what is read from one is gone when the
+ * compiler comes to read it. Bytes that are no text in the encoding are an error
+ * and not a replacement character: the tools act on the bytes, and a path with
+ * that character in it is another file.
+ */
+function readResponseText(path) {
+  if (!statSync(path).isFile()) throw Object.assign(new Error('not a regular file'), { code: 'not a regular file' });
+  const buf = readFileSync(path);
+  const mark = buf.length % 2 === 0 ? buf.toString('latin1', 0, 2) : '';
+  const [encoding, bytes] = mark === '\xff\xfe' ? ['utf-16le', buf]
+    : mark === '\xfe\xff' ? ['utf-16le', Buffer.from(buf).swap16()]
+      : ['utf-8', buf];
+  try {
+    return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  } catch {
+    throw Object.assign(new Error('not text'), { code: `not ${encoding.toUpperCase()} text` });
+  }
+}
+
+// A form feed and a vertical tab separate arguments for GNU ld and gold and are
+// part of one for LLVM. No file that a build writes has them.
+const NO_RESPONSE_TEXT = /[\0\f\v]/;
+
+// Names the Darwin loader expands at run time. `-rpath @loader_path/../lib` is
+// not a response file, and every tool leaves it alone because no such file exists.
+const LOADER_NAME = /^@(?:loader_path|executable_path|rpath)(?:\/|$)/;
 
 const MAX_RESPONSE_DEPTH = 16;
 const MAX_RESPONSE_TOKENS = 200000;
@@ -134,13 +175,16 @@ const MAX_RESPONSE_TOKENS = 200000;
 /**
  * Expand `@file` arguments recursively.
  *
+ * The one expansion in this directory: for the driver's own argv, for a file the
+ * linker or `-cc1` reads, and for a file inside the value of an option.
+ *
  * @returns {{argv: string[], expanded: string[], notes: {kind: string, file: string, detail: string}[]}}
  *   `notes` is non-empty when an expansion could not be completed. The caller
  *   turns that into exit 3 — an unread response file is a part of the command
  *   line the policy was never matched against, and calling that clean is the
  *   failure mode this whole directory is about.
  */
-export function expandResponseFiles(argv, { cwd, readFile = (p) => readFileSync(p, 'utf8') } = {}) {
+export function expandResponseFiles(argv, { cwd, readFile = readResponseText } = {}) {
   const out = [];
   const expanded = [];
   const notes = [];
@@ -151,7 +195,7 @@ export function expandResponseFiles(argv, { cwd, readFile = (p) => readFileSync(
         out.push(tok);
         continue;
       }
-      const target = resolve(baseDir, tok.slice(1));
+      const target = pathAt(baseDir, tok.slice(1));
       if (depth >= MAX_RESPONSE_DEPTH) {
         notes.push({ kind: 'too-deep', file: tok, detail: `nesting exceeds ${MAX_RESPONSE_DEPTH}` });
         out.push(tok);
@@ -166,6 +210,7 @@ export function expandResponseFiles(argv, { cwd, readFile = (p) => readFileSync(
       try {
         text = readFile(target);
       } catch (err) {
+        if (err.code === 'ENOENT' && LOADER_NAME.test(tok)) { out.push(tok); continue; }
         // `err.message`, not `err.code`, is where an fs error keeps the
         // absolute path it failed on — and this note ends up in a finding, and
         // findings end up in the record, which may not carry one. The token as
@@ -175,13 +220,23 @@ export function expandResponseFiles(argv, { cwd, readFile = (p) => readFileSync(
         out.push(tok);
         continue;
       }
+      if (NO_RESPONSE_TEXT.test(text)) {
+        notes.push({ kind: 'unreadable', file: tok, detail: 'not a text file' });
+        out.push(tok);
+        continue;
+      }
       expanded.push(tok);
       const inner = tokenizeResponseFile(text);
       if (out.length + inner.length > MAX_RESPONSE_TOKENS) {
         notes.push({ kind: 'too-large', file: tok, detail: `expansion exceeds ${MAX_RESPONSE_TOKENS} tokens` });
+        out.push(tok);
         continue;
       }
-      walk(inner, dirname(target), depth + 1, [...chain, target]);
+      // From the same directory, not from the file's own: clang resolves a
+      // nested @file against the working directory (measured). Resolving it
+      // against `dirname(target)` matched the policy against one file while
+      // clang compiled with another.
+      walk(inner, baseDir, depth + 1, [...chain, target]);
     }
   };
 
@@ -210,6 +265,8 @@ export function normalise(argv, { mode = 'c' } = {}) {
   const sources = [];
   const linkInputs = [];
   const optLevels = [];
+  // The driver puts these behind its own -O, so one of them decides.
+  const cc1OptLevels = [];
   const passPlugins = [];
   const frontendPlugins = [];
   const legacyLoads = [];
@@ -236,6 +293,8 @@ export function normalise(argv, { mode = 'c' } = {}) {
   let ndebugOpaque = false;
   let freestandingOpaque = false;
   let targetOpaque = false;
+  // Options in a config file stand in front of the ones here and are not read.
+  let configFile = false;
   let compileOnly = false;
   let assembleOnly = false;
   let preprocessOnly = false;
@@ -244,6 +303,13 @@ export function normalise(argv, { mode = 'c' } = {}) {
   let sawDashDash = false;
 
   const isFlag = (t) => t.length > 1 && t.startsWith('-') && !sawDashDash;
+  const forCc1 = (value) => {
+    if (DECIDES_NDEBUG_UNSEEN(value)) ndebugOpaque = true;
+    if (MENTIONS_HOSTEDNESS(value)) freestandingOpaque = true;
+    const level = optLevel(value);
+    if (level !== null) cc1OptLevels.push(level);
+    cc1Tokens.push(value);
+  };
 
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i];
@@ -261,8 +327,10 @@ export function normalise(argv, { mode = 'c' } = {}) {
 
     driverTokens.push(tok);
 
-    if (OPT_LEVELS.has(tok)) { optLevels.push(tok); continue; }
-    if (tok === '-O') { optLevels.push('-O1'); continue; } // clang: bare -O is -O1
+    const level = optLevel(tok);
+    if (level !== null) { optLevels.push(level); continue; }
+    if (READS_A_FILE_FIRST(tok)) ndebugOpaque = true; // and its value is read below
+    if (tok === '--config' || tok.startsWith('--config=')) configFile = true;
     if (tok === '-c') { compileOnly = true; continue; }
     if (tok === '-S') { assembleOnly = true; continue; }
     if (tok === '-E') { preprocessOnly = true; continue; }
@@ -290,7 +358,7 @@ export function normalise(argv, { mode = 'c' } = {}) {
     // place in order against the plain `-D`/`-U` tokens around it.
     if (tok.startsWith('-Wp,')) {
       for (const part of splitCommaList(tok.slice(4))) {
-        if (MENTIONS_NDEBUG(part)) ndebugOpaque = true;
+        if (DECIDES_NDEBUG_UNSEEN(part)) ndebugOpaque = true;
         if (MENTIONS_HOSTEDNESS(part)) freestandingOpaque = true;
       }
       continue;
@@ -332,13 +400,11 @@ export function normalise(argv, { mode = 'c' } = {}) {
           // was reported as `ndebug: true` for a build that has it undefined.
           if (value === 'NDEBUG') ndebug = false; break;
         case '-Xpreprocessor':
-          if (MENTIONS_NDEBUG(value)) ndebugOpaque = true;
+          if (DECIDES_NDEBUG_UNSEEN(value)) ndebugOpaque = true;
           if (MENTIONS_HOSTEDNESS(value)) freestandingOpaque = true;
           break;
         case '-Xclang':
-          if (MENTIONS_NDEBUG(value)) ndebugOpaque = true;
-          if (MENTIONS_HOSTEDNESS(value)) freestandingOpaque = true;
-          cc1Tokens.push(value);
+          forCc1(value);
           if (value === '-load') {
             // `-Xclang -load -Xclang <path>` — the legacy plugin mechanism.
             const nextIsXclang = tokens[i + 1] === '-Xclang';
@@ -355,6 +421,7 @@ export function normalise(argv, { mode = 'c' } = {}) {
     }
 
     // Joined forms.
+    if (tok.startsWith('-Xclang=')) { forCc1(tok.slice('-Xclang='.length)); continue; }
     if (tok.startsWith('--target=')) { target = tok.slice('--target='.length); targetForm = 'joined'; continue; }
     if (tok.startsWith('--define-macro=')) { if (IS_NDEBUG_MACRO(tok.slice('--define-macro='.length))) ndebug = true; continue; }
     if (tok.startsWith('--undefine-macro=')) { if (tok.slice('--undefine-macro='.length) === 'NDEBUG') ndebug = false; continue; }
@@ -383,7 +450,8 @@ export function normalise(argv, { mode = 'c' } = {}) {
     matchSpace,
     sources,
     linkInputs,
-    optLevels,
+    optLevels: [...optLevels, ...cc1OptLevels],
+    configFile,
     // Configuration axes recovered from this line. `ltoTokens` is the tokens
     // themselves rather than a mode, because `-flto=thin` does not say whether
     // the envelope's `thin-prelink` or `thin-backend` is the cell to compare
@@ -397,9 +465,9 @@ export function normalise(argv, { mode = 'c' } = {}) {
     // read", which is a different answer from `false`. `driverConfigAxes` drops
     // a null axis rather than matching on it, exactly as it drops `lto` when an
     // LTO token is present.
-    ndebug: ndebugOpaque ? null : ndebug,
-    freestanding: freestandingOpaque ? null : freestanding,
-    targetOpaque,
+    ndebug: ndebugOpaque || configFile ? null : ndebug,
+    freestanding: freestandingOpaque || configFile ? null : freestanding,
+    targetOpaque: targetOpaque || configFile,
     output,
     outputForm,
     xLang,
@@ -428,16 +496,19 @@ export function normalise(argv, { mode = 'c' } = {}) {
  * there. `s/X/Y/`, `xX` and `XX` rewrite or delete arguments, and what they
  * leave behind cannot be known without replaying clang's own edit — so their
  * presence makes the parse **incomplete** rather than clean. The peer plugin
- * check already draws that line; this draws the same one for flags, from the
- * same reading of the same variable.
+ * check reads the variable through this function too.
+ *
+ * `prepend` is in the order the edits leave behind: each `^X` goes in front of
+ * the one before it. A leading `#` only silences clang's note about the edits,
+ * and they still happen (both measured).
  */
 export function parseOverrideEnv(value) {
   const out = { prepend: [], append: [], opaque: false, present: false };
   if (typeof value !== 'string' || value.trim() === '') return out;
   out.present = true;
-  for (const tok of value.trim().split(/\s+/).filter(Boolean)) {
+  for (const tok of value.replace(/^#/, '').split(/\s+/).filter(Boolean)) {
     if (tok.startsWith('+')) { out.append.push(tok.slice(1)); continue; }
-    if (tok.startsWith('^')) { out.prepend.push(tok.slice(1)); continue; }
+    if (tok.startsWith('^')) { out.prepend.unshift(tok.slice(1)); continue; }
     if (tok.startsWith('s/') || tok.startsWith('x') || tok.startsWith('X')) { out.opaque = true; continue; }
     // An unrecognised operator is not a token we can place, and guessing where
     // it lands is how a check goes quietly wrong.

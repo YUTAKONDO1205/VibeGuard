@@ -28,6 +28,13 @@
  * of an envelope it was never measured in, and the envelope is the half of a
  * fragility score that stops it being over-read.
  *
+ * ★ THE READING STOPS AT THE IR. The last checkpoint is the end of the IR
+ *   optimiser, and the backend deletes a dead wipe after it. So a record whose
+ *   extractor the IR does not settle becomes a cell with
+ *   `machine.state: NOT_OBSERVED`, unless the record brings a machine reading of
+ *   its own, and the scorer then takes a wipe seen only in the IR out of the
+ *   denominator instead of counting it as held.
+ *
  * `ndebug`, `lto` and `target` are reported as never recorded. They then show up
  * in the fragility report's `unmeasuredAxes`, which is the correct and honest
  * output: this matrix is a one-axis sweep, not a configuration envelope, and a
@@ -36,6 +43,9 @@
 
 import { readdir, readFile } from 'node:fs/promises';
 import { join, basename } from 'node:path';
+
+import { isEntryPoint } from '../evidence/entry.mjs';
+import { needsMachineReading } from './fragility.mjs';
 
 /** Axes a full envelope would carry that an IrCheckpoints record never states. */
 export const AXES_NOT_RECORDED = Object.freeze(['ndebug', 'lto', 'target']);
@@ -51,6 +61,14 @@ export class AdapterError extends Error {
     this.exitCode = 3;
   }
 }
+
+/** What an IrCheckpoints record says about the machine code. */
+const MACHINE_NOT_READ = Object.freeze({
+  state: 'NOT_OBSERVED',
+  controlHeld: null,
+  method: 'none',
+  reason: 'the record ends at the last IR checkpoint, and the backend can delete a wipe after it',
+});
 
 const path = (o, ...keys) => keys.reduce((acc, k) => (acc == null ? undefined : acc[k]), o);
 
@@ -112,9 +130,15 @@ export function adaptRecord(cellId, record) {
     );
   }
 
+  // A record that names no extractor is passed on as it is: this adapter does
+  // not know what it counted, and says nothing about it.
+  const { extractor } = record;
+  const named = typeof extractor === 'string' && extractor.length > 0;
+
   return {
     cellId,
     propertyId,
+    ...(named ? { extractor } : {}),
     polarity: findingWhenPresent ? 'must-not-appear' : 'must-survive',
     // Only the axis that was actually varied. The three that were not are left
     // absent rather than stated as a default, so the fragility report lists
@@ -123,6 +147,8 @@ export function adaptRecord(cellId, record) {
     state,
     controlHeld,
     completesTheCheck,
+    ...(record.machine !== undefined ? { machine: record.machine }
+      : named && needsMachineReading({ extractor }) ? { machine: { ...MACHINE_NOT_READ } } : {}),
   };
 }
 
@@ -180,7 +206,7 @@ Pipe it to a file and score it with fragility.mjs.
 
 exit codes: 0 converted, 3 nothing convertible (interfaces.md section 7)`;
 
-if (process.argv[1] && /(^|[/\\])adapt-ir-checkpoints\.mjs$/.test(process.argv[1].replace(/\\/g, '/'))) {
+if (isEntryPoint(import.meta.url)) {
   const dir = process.argv[2];
   if (!dir || dir === '-h' || dir === '--help') {
     process.stdout.write(USAGE + '\n');

@@ -132,9 +132,9 @@
 
 import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { sealRecord } from '../evidence/canon.mjs';
+import { isEntryPoint } from '../evidence/entry.mjs';
 import { normalise } from '../driver/lib/cmdline.mjs';
 import { driverConfigAxes } from '../driver/lib/config-axes.mjs';
 import {
@@ -795,5 +795,4 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr } 
   return EXIT_OK;
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (invokedDirectly) process.exit(main(process.argv.slice(2)));
+if (isEntryPoint(import.meta.url)) process.exit(main(process.argv.slice(2)));

@@ -97,8 +97,14 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "functions": { "type": "array", "items": { "type": "string" } },
-              "files": { "type": "array", "items": { "type": "string" } }
+              "functions": {
+                "description": "The functions the property is about, by their name in the source. Without it every function of the sources in scope is meant. A name that no source defines is not noticed.",
+                "type": "array", "items": { "type": "string" }
+              },
+              "files": {
+                "description": "Paths relative to this policy file. An entry is a file, a directory and everything below it, a glob (*, ?, **, [ab], {a,b}), or a name without a slash, which is that name in any directory. A source is in scope when an entry names it or a file it includes, by the compiler's own -MM list; headers of a system include directory are not in that list. Without it every source is in scope. An entry that matches no file is not noticed.",
+                "type": "array", "items": { "type": "string" }
+              }
             }
           },
           "observeAt": {
@@ -243,7 +249,7 @@
           "enum": ["-O0", "-O1", "auto"]
         },
         "profileTable": {
-          "description": "Path to a `vgc.fallback-table/1` document, relative to this policy file. Read only when `profile` is \"auto\", and ignored otherwise. Each of its rows says which weaker configuration was measured to still hold one property that a stated configuration lost. Four things stop the run separately rather than being folded into one message, because they call for different work: the table cannot be read, the table was derived from an envelope that is no longer the one on disk, the table has no row for this build's configuration, and the table has a row that records no safe target. The level a row names is still only a level to try — the property is observed again after the recompile, and a property that does not come back is rejected as it was before.",
+          "description": "Path to a `vibeguard.fallback-table/1` document, relative to this policy file. Read only when `profile` is \"auto\", and ignored otherwise. Each of its rows says which weaker configuration was measured to still hold one property that a stated configuration lost. Four things stop the run separately rather than being folded into one message, because they call for different work: the table cannot be read, the table was derived from an envelope that is no longer the one on disk, the table has no row for this build's configuration, and the table has a row that records no safe target. The last two stop only a build that lost a property. The level a row names is still only a level to try — the property is observed again after the recompile, and a property that does not come back is rejected as it was before.",
           "type": "string"
         },
         "exposureFrontiers": {

@@ -143,6 +143,7 @@
 // The property-state words are fixed in interfaces.md section 3, and fragility.mjs
 // already binds them for this directory. Imported rather than listed a third
 // time: a vocabulary each consumer re-types is one any consumer can widen alone.
+import { isEntryPoint } from '../evidence/entry.mjs';
 import { KNOWN_STATES } from './fragility.mjs';
 
 export const COMPONENT = 'FrontierMatch';
@@ -636,10 +637,7 @@ async function main(argv) {
   return exitCodeFor(cmp.result);
 }
 
-// Matched on the entry path rather than by comparing `import.meta.url` to a file
-// URL: the URL forms disagree across platforms on drive-letter case, and a
-// mismatch there leaves the CLI silently inert instead of loudly broken.
-if (process.argv[1] && /(^|[/\\])frontier-match\.mjs$/.test(process.argv[1].replace(/\\/g, '/'))) {
+if (isEntryPoint(import.meta.url)) {
   main(process.argv)
     .then((code) => {
       process.exitCode = code;
