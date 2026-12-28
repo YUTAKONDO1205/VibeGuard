@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "manifest-v0",
+  "fixtureId": "notappear",
+  "title": "Debug endpoint and test credential reaching the artifact",
+  "role": "artifact-only",
+  "sources": { "target": "target.c", "opaque": "opaque.c", "main": "main.c" },
+  "axes": {
+    "opt": ["-O0", "-O1", "-O2", "-O3"],
+    "mitigation": { "name": "-s", "off": [], "on": ["-s"] },
+    "compiler": ["clang-18"]
+  },
+  "referenceConfig": "clang-18/-O0/mit-off",
+  "artifactMarkers": {
+    "mustNotAppear": [
+      { "markerId": "debug-endpoint", "bytes": "http://internal.debug.invalid/__admin_console" },
+      { "markerId": "test-credential", "bytes": "test-user:REPLACE-BEFORE-SHIPPING" }
+    ],
+    "oracleControl": { "markerId": "product-banner", "bytes": "repro-fixture-banner-v0" }
+  },
+  "properties": []
+}

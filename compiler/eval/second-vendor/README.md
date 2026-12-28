@@ -48,6 +48,10 @@ result here, which is why `classifyCell` checks the control first.
 Run in this order. Nothing here writes to `_results/`; output goes to
 `_results-wave2/second-vendor/`.
 
+`node compiler/eval/repro/run-repro.mjs --work DIR --only second-vendor` runs all
+of them, over fixtures laid out from `../repro/cases`, and compares the result
+with `../repro/expected/second-vendor.json`. One by one, with `LAB` set:
+
 ```sh
 node run-controls.mjs        # must pass before the table means anything -- ENFORCED, see below
 node run-second-vendor.mjs   # the 80-cell envelope + correspondence table
@@ -180,6 +184,24 @@ let anyone write it by accident.
 The probe carries its own controls (`P1`–`P4`), including a **P3 no-loss control**
 run on a cell the main table scored `PRESERVED`, which must report no
 disappearance — otherwise the probe could be a detector that always finds one.
+
+## Run again from tracked files, 2026-12-22
+
+Same machine and compilers as the recorded run of 2026-08-16, through
+`../repro/run-repro.mjs`, with the fixtures from `../repro/cases`. **No
+difference in any compared field**, against that run and against its recheck:
+
+- the ten control blocks pass, with the same witness configurations;
+- the 80 cells have the same states: clang-18 `PRESERVED` 23 and `LOST` 17,
+  gcc-13 `PRESERVED` 19 and `LOST` 21;
+- the 40 clang/gcc pairs fall the same way: `both-preserved` 19, `both-lost` 17,
+  `clang-preserved-gcc-lost` 4, `clang-lost-gcc-preserved` 0;
+- the 26 dump probes name the same last-present and first-absent dumps.
+
+The cross-check needed a first oracle to agree with, and its answers were an
+older result file that is not tracked. `../repro/first-oracle.mjs` computes them
+from the assembly with the shared predicate. Its 80 states equal the ones in
+that file, and the two oracles agree in 80 of 80 cells, as before.
 
 ## Limitations, stated as such
 

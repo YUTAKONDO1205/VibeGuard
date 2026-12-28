@@ -44,14 +44,11 @@ export const COMPONENTS = {
   evidenceVerifier: {
     id: 'evidenceVerifier',
     label: 'Evidence Verifier',
-    // Named by path at run time (`--verifier`) rather than here. Writing a
-    // filename into this record would state which file was driven, and this
-    // field is copied into the output whether or not that file was the one
-    // found — which is how a run that drove nothing kept describing what it
-    // drove. The path actually resolved is recorded in
-    // `binaries.evidenceVerifier`, beside whether it was there.
-    implementedBy: 'the evidence verifier in the measurement workspace, given by --verifier (an independent reimplementation of evidence-v0)',
-    question: 'is the record of the run the record its signer sealed?',
+    // No file is named here. There are two verifiers a run can drive, and this
+    // field is copied into the output whichever one it was; `binaries.evidenceVerifier`
+    // is the one that ran.
+    implementedBy: 'the verifier that binaries.evidenceVerifier names, on the bundles its matrix describes',
+    question: 'is the record of the run still the record that was sealed?',
   },
 };
 

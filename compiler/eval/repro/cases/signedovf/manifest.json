@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "manifest-v0",
+  "fixtureId": "signedovf",
+  "title": "Signed overflow guard folded away",
+  "role": "measurement",
+  "sources": {
+    "target": "target.c",
+    "opaque": "opaque.c",
+    "main": "main.c"
+  },
+  "axes": {
+    "opt": [
+      "-O0",
+      "-O1",
+      "-O2",
+      "-O3"
+    ],
+    "mitigation": {
+      "name": "-fwrapv",
+      "off": [],
+      "on": [
+        "-fwrapv"
+      ]
+    },
+    "compiler": [
+      "clang-18",
+      "gcc-13"
+    ]
+  },
+  "referenceConfig": "clang-18/-O0/mit-off",
+  "properties": [
+    {
+      "propertyId": "signedovf.guard",
+      "kind": "Must-Survive",
+      "family": "guardedCheck",
+      "targetFn": "add_guarded",
+      "oracleControlFn": "add_guarded_control",
+      "effectSymbols": [
+        "on_overflow",
+        "on_overflow_control"
+      ],
+      "subjectSymbols": [
+        "sink_int"
+      ],
+      "sourceAnchor": {
+        "file": "target.c",
+        "line": 8,
+        "expect": "if (x + 1 < x) { on_overflow(); return -1; }"
+      },
+      "plannedCheckpoints": [
+        "preprocess",
+        "ast",
+        "ir-pre",
+        "ir-post",
+        "asm",
+        "artifact"
+      ],
+      "hypothesis": {
+        "firstLossStage": "ir-pass",
+        "note": "Pass unknown before measurement."
+      },
+      "opaqueSymbols": [
+        "sink_int"
+      ]
+    }
+  ]
+}

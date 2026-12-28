@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "manifest-v0",
+  "fixtureId": "configguard",
+  "title": "Defence excluded by a configuration macro",
+  "role": "measurement",
+  "sources": { "target": "target.c", "opaque": "opaque.c", "main": "main.c" },
+  "axes": {
+    "opt": ["-O0", "-O1", "-O2", "-O3"],
+    "mitigation": { "name": "-DENABLE_AUTH", "off": [], "on": ["-DENABLE_AUTH"] },
+    "compiler": ["clang-18", "gcc-13"]
+  },
+  "referenceConfig": "clang-18/-O0/mit-on",
+  "properties": [
+    {
+      "propertyId": "configguard.ifdef",
+      "kind": "Must-Be-Configured",
+      "family": "callSite",
+      "targetFn": "login",
+      "oracleControlFn": "login_control",
+      "effectSymbols": ["verify_user", "verify_user_control"],
+      "subjectSymbols": ["do_work"],
+      "sourceAnchor": { "file": "target.c", "line": 9, "expect": "verify_user(uid)" },
+      "plannedCheckpoints": ["preprocess", "ast", "ir-pre", "ir-post", "asm", "artifact"],
+      "hypothesis": {
+        "firstLossStage": "preprocess",
+        "note": "The reference configuration for this fixture is mitigation-on, because the defence only exists when the macro is defined."
+      }
+    }
+  ]
+}

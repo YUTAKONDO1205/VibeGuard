@@ -11,17 +11,25 @@
 // another -- see arms.mjs.
 //
 // Usage:
-//   node run-comparison.mjs [--fixtures DIR] [--out DIR] [--repo DIR]
-//                           [--observer SO] [--opt -O0,-O2] [--quick]
-//                           [--alive-tv PATH]
+//   node run-comparison.mjs --observer SO [--fixtures DIR] [--out DIR]
+//                           [--work DIR] [--repo DIR] [--cli FILE]
+//                           [--opt -O0,-O2] [--quick] [--alive-tv PATH]
+//
+// compiler/eval/repro/run-repro.mjs --only comparison builds the plugin, lays
+// the fixtures out from tracked files and runs this.
+//
+// Exit: 0 measured, and every control passed. 3 measured and written, but a
+// control did not pass, or its tool is not here; or there is no compiler. 4 bad
+// arguments, which a file that is not the observer is.
 //
 // Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
 
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync,
 } from 'node:fs';
-import { basename, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -46,11 +54,25 @@ function arg(name, dflt) {
 }
 const FLAG = (name) => process.argv.includes(`--${name}`);
 
+// An argument this file does not read used to be ignored, and the run then
+// measured something other than what was asked for.
+const VALUED = ['fixtures', 'out', 'repo', 'observer', 'work', 'cc', 'opt', 'alive-tv', 'cli'];
+for (let i = 2; i < process.argv.length; i++) {
+  const name = process.argv[i].replace(/^--/, '');
+  if (process.argv[i] === '--quick') continue;
+  if (!process.argv[i].startsWith('--') || !VALUED.includes(name) || process.argv[i + 1] === undefined) {
+    console.error(`run-comparison: ${VALUED.includes(name) ? `${process.argv[i]} needs a value` : `unknown argument: ${process.argv[i]}`}`);
+    process.exit(4);
+  }
+  i++;
+}
+
 // A path the caller did not give comes from LAB, and with neither the run is
-// refused before anything is written (lib/lab.mjs says why).
+// refused before anything is written (lib/lab.mjs says why). Every path is made
+// absolute here, because the compiles run in the directory of their cell.
 function labArg(name, rel) {
   const given = arg(name, null);
-  if (given != null) return given;
+  if (given != null) return resolve(given);
   try {
     return labPath(rel, { flag: name });
   } catch (e) {
@@ -65,21 +87,40 @@ const OUT_DIR = labArg('out', '_results-wave2/comparison');
 // contains, and writing one into a tracked file discloses it exactly as surely
 // as leaking it any other way — see check-disclosure-shape.mjs HOME-DIRECTORY.
 const REPO = arg('repo', fileURLToPath(new URL('../../..', import.meta.url)));
-const OBSERVER_SO = arg('observer', '/root/vg-build/observer-mainverify/libPropertyObserver.so');
+const OBSERVER_SO = arg('observer', null) && resolve(arg('observer', null));
 const WORK = labArg('work', '_work/cmp-run');
 const CC = arg('cc', 'clang-18');
 const OPT_LEVELS = arg('opt', FLAG('quick') ? '-O0,-O2' : '-O0,-O1,-O2,-O3').split(',');
+const badLevel = OPT_LEVELS.find((o) => !/^-O[0-3sz]$/.test(o));
+if (badLevel !== undefined) {
+  console.error(`run-comparison: --opt: ${badLevel || '(empty)'} is not one of -O0, -O1, -O2, -O3, -Os, -Oz`);
+  process.exit(4);
+}
 // Arm 6. A path, or a name looked up on PATH. Not found is TOOL_ABSENT, said
 // in every cell -- never a silently missing column.
 const ALIVE_TV_ARG = arg('alive-tv', 'alive-tv');
 
-const CLI = join(REPO, 'apps/cli/dist/index.js');
+const CLI = resolve(arg('cli', join(REPO, 'apps/cli/dist/index.js')));
 const CHECK_RES = join(REPO, 'compiler/pass-instrumentation/observer/tools/check-subject-resolution.mjs');
 // Arm 9: beyond/'s CLI, the C driver it puts in CC, and the tool that writes
 // the toolchain pin the driver's policy names. All three are in this checkout.
 const BEYOND_CLI = join(REPO, 'beyond/cli/beyond.mjs');
 const DRIVER_C = join(REPO, 'compiler/driver/cli/vgcc');
 const MAKE_PIN = join(REPO, 'compiler/driver/tools/make-pin.mjs');
+
+// Without the plugin arm 8 is NOT_OBSERVED in every cell, and without the CLI
+// arm 1 is: two columns that read like results. Refused before anything is
+// written instead.
+if (OBSERVER_SO === null || !existsSync(OBSERVER_SO)) {
+  console.error(OBSERVER_SO === null
+    ? 'run-comparison: --observer is required: libPropertyObserver.so, built from compiler/pass-instrumentation/observer'
+    : `run-comparison: no observer plugin at ${OBSERVER_SO}`);
+  process.exit(4);
+}
+if (!existsSync(CLI)) {
+  console.error(`run-comparison: no analyser at ${CLI} (npm run build writes it; --cli names another copy)`);
+  process.exit(4);
+}
 
 // ---------------------------------------------------------------------------
 // shelling out. Never conflates "the tool said nothing" with "the tool did not
@@ -223,28 +264,34 @@ function armVibeGuard(cell, cellDir) {
 }
 
 // ---------------------------------------------------------------------------
-// arm 2 -- Clang Static Analyzer
+// arm 2 -- Clang Static Analyzer. The two readers are shared with the controls:
+// this arm reports nothing in any cell, so it has to be shown reporting something.
+
+function analyze(flags, src, cwd) {
+  const r = run(CC, ['--analyze', '-Xclang', '-analyzer-output=text',
+    ...flags, src, '-o', '/dev/null'], { cwd });
+  const diagnostics = (r.stdout + r.stderr).split('\n')
+    .filter((l) => /:\d+:\d+: (warning|error|note):/.test(l))
+    .filter((l) => !/note:/.test(l));
+  return { rc: r.rc, diagnostics };
+}
+
+// scan-build is the driver around the same engine. Recorded so the arm is not
+// open to the objection that it was run in a weaker form than the plan named.
+function scanBuild(argv, cwd) {
+  const r = run('scan-build-18', ['-o', join(cwd, 'scan-build-out'), CC, ...argv], { cwd, timeout: 180000 });
+  const line = (r.stdout + r.stderr).split('\n').find((l) => /bug[s]? found|No bugs found/.test(l));
+  return { rc: r.rc, headline: line ? line.trim() : null };
+}
 
 function armCSA(cell, cellDir) {
   const perTu = {};
   let total = 0;
   for (const src of ['target.c', 'opaque.c', 'main.c']) {
-    const r = run(CC, ['--analyze', '-Xclang', '-analyzer-output=text',
-      ...cell.compileFlags, src, '-o', '/dev/null'], { cwd: cellDir });
-    const diags = (r.stdout + r.stderr).split('\n')
-      .filter((l) => /:\d+:\d+: (warning|error|note):/.test(l))
-      .filter((l) => !/note:/.test(l));
-    perTu[src] = { rc: r.rc, diagnostics: diags };
-    total += diags.length;
+    perTu[src] = analyze(cell.compileFlags, src, cellDir);
+    total += perTu[src].diagnostics.length;
   }
-  // scan-build is the driver around the same engine. Recorded so the arm is
-  // not open to the objection that it was run in a weaker form than the plan
-  // named.
-  const sb = run('scan-build-18', ['-o', join(cellDir, 'scan-build-out'),
-    CC, ...cell.linkFlags, 'target.c', 'opaque.c', 'main.c', '-o', 'app-sb'],
-  { cwd: cellDir, timeout: 180000 });
-  const sbLine = (sb.stdout + sb.stderr).split('\n')
-    .find((l) => /bug[s]? found|No bugs found/.test(l)) ?? null;
+  const sb = scanBuild([...cell.linkFlags, 'target.c', 'opaque.c', 'main.c', '-o', 'app-sb'], cellDir);
 
   const anchors = (cell._properties ?? []).map((p) => p.sourceAnchor).filter(Boolean);
   const anchorHits = anchors.map((a) => ({
@@ -258,23 +305,25 @@ function armCSA(cell, cellDir) {
     diagnosticCount: total,
     perTu,
     anchorHits,
-    scanBuildHeadline: sbLine ? sbLine.trim() : null,
+    scanBuildHeadline: sb.headline,
     scanBuildRc: sb.rc,
   };
 }
 
 // ---------------------------------------------------------------------------
-// arm 3 -- clang warnings
+// arm 3 -- clang warnings. Shared with its control, for the same reason.
+
+function warningsOf(flags, src, cwd) {
+  const r = run(CC, [...flags, '-Wall', '-Wextra', '-c', src, '-o', join(cwd, `${src}.warn.o`)], { cwd });
+  return { rc: r.rc, warnings: r.stderr.split('\n').filter((l) => /: warning:/.test(l)) };
+}
 
 function armWarnings(cell, cellDir) {
   const perTu = {};
   let total = 0;
   for (const src of ['target.c', 'opaque.c', 'main.c']) {
-    const r = run(CC, [...cell.compileFlags, '-Wall', '-Wextra', '-c', src,
-      '-o', join(cellDir, `${src}.warn.o`)], { cwd: cellDir });
-    const warns = (r.stderr).split('\n').filter((l) => /: warning:/.test(l));
-    perTu[src] = { rc: r.rc, warnings: warns };
-    total += warns.length;
+    perTu[src] = warningsOf(cell.compileFlags, src, cellDir);
+    total += perTu[src].warnings.length;
   }
   return {
     armKey: 'clang-warnings', ran: true, rc: 0,
@@ -439,7 +488,7 @@ function armPrePost(cell, cellDir, prop) {
 
 /** alive-tv's path, or null. A name without a slash is looked up on PATH. */
 function resolveAliveTv(given) {
-  if (given.includes('/')) return existsSync(given) ? given : null;
+  if (given.includes('/')) return existsSync(given) ? resolve(given) : null;
   const r = run('sh', ['-c', `command -v ${JSON.stringify(given)} || true`]);
   return r.stdout.trim() || null;
 }
@@ -909,6 +958,34 @@ function harnessControls(fixtures, aliveTool, beyond) {
     });
   }
 
+  // --- positive controls for arms 2 and 3. Both report nothing in every cell
+  // of this matrix, which is also what a compiler that never started reports.
+  {
+    const src = 'known-bug.c';
+    writeFileSync(join(dir, src), 'int deref(void) {\n  int *p = 0;\n  return *p;\n}\nint warned(void) {\n  int never_used;\n  return 0;\n}\n');
+    const a = analyze(['-O2'], src, dir);
+    out.positive.push({
+      id: 'analyzer-reports-a-known-bug',
+      what: 'arm 2: clang --analyze on a function that dereferences a null pointer',
+      expected: 'exit 0 and a diagnostic at line 3',
+      ...a, passed: a.rc === 0 && a.diagnostics.some((d) => d.includes(':3:') && /null/i.test(d)),
+    });
+    const s = scanBuild(['-O2', '-c', src, '-o', 'known-bug.o'], dir);
+    out.positive.push({
+      id: 'scan-build-reports-a-known-bug',
+      what: 'arm 2: scan-build-18 around a compile of the same file',
+      expected: 'exit 0 and a headline that counts at least one bug',
+      ...s, passed: s.rc === 0 && /\b[1-9]\d* bugs? found/.test(s.headline ?? ''),
+    });
+    const w = warningsOf(['-O2'], src, dir);
+    out.positive.push({
+      id: 'warnings-report-a-known-warning',
+      what: 'arm 3: -Wall -Wextra on a function with a variable nothing uses',
+      expected: 'exit 0 and a warning at line 6',
+      ...w, passed: w.rc === 0 && w.warnings.some((l) => l.includes(':6:') && /unused/.test(l)),
+    });
+  }
+
   // --- positive control for arm 7: at -O0 the effect must still be at both
   // endpoints. An endpoint comparator that reported LOST everywhere would look
   // impressive and be worthless.
@@ -1189,6 +1266,25 @@ function harnessControls(fixtures, aliveTool, beyond) {
   return out;
 }
 
+/**
+ * Why --observer is not the observer, or null. Arm 8 is asked one cell whose
+ * answer is known, away from --out and --work, so that a file that exists and is
+ * something else is refused before anything is written.
+ */
+function observerProblem(fixtures) {
+  const erasure = fixtures.find((f) => f.manifest.fixtureId === 'erasure');
+  if (!erasure) return `the controls need the erasure fixture, and ${FIXTURES} does not hold it`;
+  const dir = mkdtempSync(join(tmpdir(), 'comparison-probe-'));
+  try {
+    writeFileSync(join(dir, 'target.c'), readFileSync(join(erasure.dir, 'target.c')));
+    const a = armPassLevel({ compileFlags: ['-O2'] }, dir, erasure.manifest.properties[0]);
+    return a.propertyVerdict === 'LOST' && a.firstLossPass ? null
+      : `${OBSERVER_SO} is not a working observer: on erasure at -O2 it answered ${a.propertyVerdict}. ${a.stderr || a.note || ''}`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // main
 
@@ -1198,6 +1294,15 @@ function harnessControls(fixtures, aliveTool, beyond) {
 function main() {
   const fixtures = loadFixtures();
   const aliveTool = resolveAliveTv(ALIVE_TV_ARG);
+  if (!run(CC, ['--version']).ok) {
+    console.error(`run-comparison: ${CC} does not run here`);
+    process.exit(3);
+  }
+  const problem = observerProblem(fixtures);
+  if (problem) {
+    console.error(`run-comparison: ${problem}`);
+    process.exit(4);
+  }
   rmSync(WORK, { recursive: true, force: true });
   mkdirSync(WORK, { recursive: true });
   mkdirSync(OUT_DIR, { recursive: true });
@@ -1333,4 +1438,9 @@ function main() {
   return report;
 }
 
-main();
+const { controls } = main();
+const unmet = [...controls.positive, ...controls.negative, ...controls.red].filter((c) => !c.passed).map((c) => c.id);
+if (unmet.length > 0) {
+  console.error(`run-comparison: written, but these controls did not pass: ${unmet.join(', ')}`);
+  process.exit(3);
+}

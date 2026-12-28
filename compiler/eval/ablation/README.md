@@ -5,32 +5,40 @@ scored on whether it detected a security property that did not survive
 compilation and whether it could say why.
 
 ```sh
-node compiler/eval/ablation/run-ablation.mjs \
-     --lab $LAB \
-     --out $LAB/_results-wave2/ablation
+node compiler/eval/repro/run-repro.mjs --work DIR --only ablation
 ```
 
-`--lab` is the measurement workspace holding `fixtures/`, `scripts/lib/` and the
-signed evidence bundles. Nothing is built or measured under `compiler/`; nothing
-is written inside `--lab/_results`.
+builds the two plugins, lays the cases and the oracle library out under `DIR`,
+runs this harness and compares the result with `../repro/expected/ablation.json`.
+The harness by itself:
+
+```sh
+node compiler/eval/ablation/run-ablation.mjs --lab DIR/lab --out DIR/ablation \
+     --observer libPropertyObserver.so --ast-plugin libIntentGate.so
+```
+
+`--lab` holds `fixtures/` and `scripts/lib/`, which are `../repro/cases` and
+`../repro/lib/oracle` in this tree. Nothing is built or measured under
+`compiler/`.
 
 Options: `--fixtures a,b`, `--opts -O0,-O2`, `--compilers clang-18`,
-`--skip-tamper`, `--observer <path.so>`, `--ast-plugin <path.so>`, `--cli <path>`,
-`--pubkey <path>`, `--verifier <path>`.
+`--skip-tamper`, `--cli <path>` (default `apps/cli/dist/index.js`).
 
-`--verifier` and `--pubkey` are the two to get right, because getting them wrong
-is quiet. Component F reports `UNSUPPORTED` — `no verifier at <path>`, or `no
-public key at <path>` — which reads like a tool that is not installed rather than
-like a path that is wrong, and the other eight configurations still produce their
-numbers, so the run looks complete. Neither the workspace's verifier nor its key
-is named for anything this tree may write down, so the defaults here are guesses
-that cannot be checked against the things they name. Both resolved paths, and
-whether each was found, are recorded under `binaries` in the output.
+The two plugins have no default. A path that is missing is exit 4 before
+anything is written, and so is a file that is there and is not the plugin: each
+one is loaded on a small file whose answer is known before the first cell. Until
+2026-12-22 the defaults named one machine's build directory, and a wrong one
+left a column of incomplete readings in a run that otherwise looked complete.
 
-The verifier refuses a key found inside the bundle, which is why the key must be
-supplied from outside it and why its absence stops the matrix rather than
-downgrading it: without an external key every row would come back `UNSIGNED` and
-the matrix would measure nothing.
+Exit 3 means that the numbers were written and do not stand by themselves: a
+harness control did not hold, or none could be run because the selection has no
+clang cell that loses its effect to a named pass, or component F got no answer
+on an alteration.
+
+Component F runs on `compiler/evidence/verify.mjs`, over a bundle made from one
+of the run's own cells (section 8). `--verifier`, `--pubkey` and `--bundles`,
+given together, run the older matrix in `lib/tamper.mjs` instead, on a verifier
+and signed bundles that are not in this repository.
 
 ---
 
@@ -47,7 +55,7 @@ disagreed with in one place.
 | Pre/Post IR | `compiler/llvm-pass` | the `ir-pre` and `ir-post` checkpoints through the shared predicate |
 | Pass-Level Tracking | `compiler/pass-instrumentation/observer` | `libPropertyObserver.so`, `OBS_*`, standard mode |
 | Object/Link Integrity | `compiler/elf-verifier` + `compiler/link-wrapper` | **not these** — see §5 |
-| Evidence Verifier | the workspace verifier given by `--verifier` | the tamper matrix in `lib/tamper.mjs` |
+| Evidence Verifier | `compiler/evidence/verify.mjs`; for the 2026-08-17 numbers in section 3, a verifier outside this repository | the tamper matrix in `lib/tamper-tracked.mjs`; for those numbers, `lib/tamper.mjs` |
 
 Configurations, verbatim from §24: `A`=Source, `B`=AST, `C`=Pre/Post IR,
 `D`=Pass tracking, `E`=Object/Link, `F`=Evidence Verifier, `G`=A+C, `H`=A+C+D,
@@ -289,5 +297,74 @@ results with their reasons and evidence, the nine configuration results, the
 per-component and per-configuration tallies, the harness controls, the tamper
 matrix and `notMeasured`.
 
-Files under `--lab/_results` are not read for anything except the evidence
-bundles, which are copied before being altered, and are never written to.
+Bundles given with `--bundles` are copied before being altered and are never
+written to.
+
+## 8. Run again from tracked files, 2026-12-22
+
+Same machine and compilers as section 3, through `../repro/run-repro.mjs`, with
+the cases, the oracle library and both plugins taken or built from this tree.
+
+**Components A to E and all nine configurations: no difference.** All 88 cells
+have the same ground truth, the same five checkpoint verdicts and the same
+result for every component, the eight named passes are the same eight, the nine
+rows of the table in section 3 are the same numbers, and all twelve harness
+controls held. This was compared with the four result files that were kept from
+2026-08-16 and 2026-08-17.
+
+The recall column in section 3 does not have the same denominator in every row,
+because a cell in `excl` is not counted against the component: it is 38 losses
+for A, G, H and I, 17 for C and D, 29 for E and 3 for B. That is stated there,
+and it still makes the column easy to misread, so here is the same table over
+all 38 losses:
+
+| | A | B | C | D | E | F | G | H | I |
+|---|---|---|---|---|---|---|---|---|---|
+| detected, of 38 losses | 17 | 0 | 8 | 8 | 29 | 0 | 23 | 23 | 38 |
+| | 0.447 | 0.000 | 0.211 | 0.211 | 0.763 | 0.000 | 0.605 | 0.605 | 1.000 |
+
+For E this is the number that counts the nine `erasure` cells it refused, and
+for C and D the one that counts the `gcc-13` cells they cannot be loaded into.
+`summary.txt` prints both columns.
+
+The missing toolchain digest named in section 6 is filled in when
+`run-repro.mjs` starts the run: it is the sha256 of the versions and banners it
+read, not of the compilers' bytes.
+
+**Component F: a new measurement, not a repeat.** The table in section 3 was
+made with a verifier that is not in this repository, on bundles that carry a
+file list and a detached signature. The bundles made here, in the format the
+tracked verifier reads (`evidence-bundle-v0`), carry neither. The same ten
+alterations, written in the form these bundles have, and what the verifier in
+this tree answered on 2026-12-23:
+
+| alteration | verdict | finding |
+|---|---|---|
+| *(nothing)* | `VERIFIED_CLEAN` | |
+| one byte of the binary flipped | `FINDINGS_PRESENT` | `VG-ART-061` |
+| ...and its digest recomputed and the record resealed | **`VERIFIED_CLEAN`** | |
+| a value inside `evidence.json` rewritten | `FINDINGS_PRESENT` | `VG-ART-050` |
+| ...and the record resealed | **`VERIFIED_CLEAN`** | |
+| a file added that nothing names | `FINDINGS_PRESENT` | `VG-ART-086` |
+| the artefact deleted | `FINDINGS_PRESENT` | `VG-ART-060` |
+| the signature deleted | not applicable: there is no signature | |
+| another bundle's signature substituted | not applicable: there is no signature | |
+| `evidence.json` replaced by a symlink out of the bundle | `FINDINGS_PRESENT` | `VG-ART-063` |
+| a duplicate `evidenceDigest` key in the manifest | `EVIDENCE_MISMATCH` | refused before anything is read from it, exit 4 |
+
+Six of the eight that apply are detected and two are missed. Those two are what
+a digest without a key can do: it says that the record belongs to the artefact,
+and anybody who can write one can write the other. On 2026-12-22 the count was
+four: the added file and the duplicate key came back `VERIFIED_CLEAN`, and the
+verifier was changed to refuse both. None of the 2026-08-17 count, ten of ten,
+carries over to the verifier in this tree.
+
+The eight stay eight when the verifier gives no answer on one of them, for
+instance because it crashes: that row is named as NO ANSWER and the run is exit
+3. Counted out, it would make the verifier look better for failing.
+`test/tamper-tracked.test.mjs` runs the verifier of this tree over the same
+alterations and compares the rows with `../repro/expected/ablation.json`.
+
+F also stays outside the scored cells, as before: it checks a record, and a
+compiled property that did not survive is not a fault in the record. Its column
+in the tables above is a fact about the question, not about the verifier.

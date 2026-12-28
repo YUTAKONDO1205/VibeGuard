@@ -207,6 +207,9 @@ export function runTamperMatrix({ run, verifier, bundle, donor, pubkey, workDir 
   const control = rows.find((r) => r.id === 'none');
   const controlHeld = Boolean(control && control.verdict === 'VERIFIED_CLEAN');
   const measured = rows.filter((r) => r.id !== 'none' && r.status === 'RAN');
+  // In the total, as in tamper-tracked.mjs: an alteration that could not be
+  // applied, or that got no answer, does not make the matrix smaller.
+  const undecided = rows.filter((r) => r.id !== 'none' && r.status !== 'RAN').map((r) => r.id);
   return {
     status: controlHeld ? 'RAN' : 'VOID',
     reason: controlHeld
@@ -216,7 +219,8 @@ export function runTamperMatrix({ run, verifier, bundle, donor, pubkey, workDir 
         'in this matrix is evidence of anything',
     negativeControl: control || null,
     detected: controlHeld ? measured.filter((r) => r.detected).length : null,
-    ofMutations: controlHeld ? measured.length : null,
+    undecided,
+    ofMutations: controlHeld ? measured.length + undecided.length : null,
     classesDetected: controlHeld ? [...new Set(measured.filter((r) => r.detected).map((r) => r.class))].sort() : [],
     classesMissed: controlHeld ? [...new Set(measured.filter((r) => !r.detected).map((r) => r.class))].sort() : [],
     rows,

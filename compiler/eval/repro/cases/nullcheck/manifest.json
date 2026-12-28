@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "manifest-v0",
+  "fixtureId": "nullcheck",
+  "title": "Null check deleted after an earlier dereference",
+  "role": "measurement",
+  "sources": {
+    "target": "target.c",
+    "opaque": "opaque.c",
+    "main": "main.c"
+  },
+  "axes": {
+    "opt": [
+      "-O0",
+      "-O1",
+      "-O2",
+      "-O3"
+    ],
+    "mitigation": {
+      "name": "-fno-delete-null-pointer-checks",
+      "off": [],
+      "on": [
+        "-fno-delete-null-pointer-checks"
+      ]
+    },
+    "compiler": [
+      "clang-18",
+      "gcc-13"
+    ]
+  },
+  "referenceConfig": "clang-18/-O0/mit-off",
+  "properties": [
+    {
+      "propertyId": "nullcheck.guard",
+      "kind": "Must-Survive",
+      "family": "guardedCheck",
+      "targetFn": "process",
+      "oracleControlFn": "process_control",
+      "effectSymbols": [
+        "on_null",
+        "on_null_control"
+      ],
+      "subjectSymbols": [
+        "sink_int"
+      ],
+      "sourceAnchor": {
+        "file": "target.c",
+        "line": 12,
+        "expect": "if (!n) { on_null(); return -1; }"
+      },
+      "plannedCheckpoints": [
+        "preprocess",
+        "ast",
+        "ir-pre",
+        "ir-post",
+        "asm",
+        "artifact"
+      ],
+      "hypothesis": {
+        "firstLossStage": "ir-pass",
+        "note": "Pass unknown before measurement. Undefined-behaviour-driven removal may take two steps (inference then branch folding), in which case the first loss is whichever pass first makes the reporter call unreachable."
+      },
+      "opaqueSymbols": [
+        "sink_int"
+      ]
+    }
+  ]
+}

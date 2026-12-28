@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "manifest-v0",
+  "fixtureId": "erasure",
+  "title": "Secret wipe removed as a dead store",
+  "role": "measurement",
+  "sources": { "target": "target.c", "opaque": "opaque.c", "main": "main.c" },
+  "axes": {
+    "opt": ["-O0", "-O1", "-O2", "-O3"],
+    "mitigation": { "name": "-fno-builtin-memset", "off": [], "on": ["-fno-builtin-memset"] },
+    "compiler": ["clang-18", "gcc-13"]
+  },
+  "referenceConfig": "clang-18/-O0/mit-off",
+  "properties": [
+    {
+      "propertyId": "erasure.wipe",
+      "kind": "Must-Survive",
+      "family": "erasure",
+      "targetFn": "handle_request",
+      "oracleControlFn": "wipe_kept",
+      "_note_handle_request_bzero":
+        "target.c also defines handle_request_bzero, the recommended fix. It is not a measured control here — the fix is exercised by the closure stage, which applies the remediation below and follows the result to the linked binary. Declaring it as a control would have claimed a measurement that nothing performs.",
+      "effectSymbols": ["llvm.memset", "memset", "explicit_bzero", "bzero", "__memset_chk"],
+      "opaqueSymbols": ["get_secret", "consume"],
+      "subjectSymbols": ["get_secret", "consume"],
+      "sourceAnchor": { "file": "target.c", "line": 13, "expect": "memset(secret, 0, sizeof secret)" },
+      "remediation": {
+        "ruleId": "VG-MEM-006",
+        "file": "target.c",
+        "line": 13,
+        "from": "memset(secret, 0, sizeof secret);",
+        "to": "explicit_bzero(secret, sizeof secret);"
+      },
+      "plannedCheckpoints": ["preprocess", "ast", "ir-pre", "ir-post", "asm", "artifact"],
+      "hypothesis": {
+        "firstLossStage": "ir-pass",
+        "note": "Recorded earlier as DSEPass. A mismatch is a result to report, not a bug to fix by moving the predicate."
+      }
+    }
+  ]
+}
