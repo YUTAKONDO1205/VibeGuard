@@ -289,12 +289,13 @@ test('an unreadable response file is exit 3, not a build checked against half a 
 });
 
 test('failOnIncomplete turns an incomplete check into exit 3 rather than 0', { skip }, (t) => {
-  // The plugin component reports complete:false when it cannot capture the
-  // pipeline. -fsyntax-only gives it nothing to capture.
+  // The plugin component reports complete:false when it cannot read what the line
+  // hands on. clang does not open this file for a line that stops at -c, so the
+  // build itself goes through.
   const fx = makeFixture('e2e-incomplete', { flags: { optLevels: ['-O0', '-O2'] } });
   t.after(fx.cleanup);
-  const r = runDriver(['-fsyntax-only', 'hello.c'], { cwd: fx.src });
-  assert.notEqual(r.status, 0, 'an unfinished check must not report clean');
+  const r = runDriver(['-O2', '-c', 'hello.c', '-o', 'out.o', '-Wl,@absent.rsp'], { cwd: fx.src });
+  assert.equal(r.status, 3, `an unfinished check must not report clean: ${r.stderr}`);
   const rec = evidenceRecords(fx.evidence)[0];
   assert.equal(rec.record.checks.pluginIntegrity.complete, false);
 });

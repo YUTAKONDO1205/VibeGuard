@@ -45,9 +45,10 @@ const toPosix = (p) => p.split(sep).join('/');
  * invocation is the record's policy's decision (`verification.failOnIncomplete`)
  * and is already in its exit code. These are carried beside any explanation
  * the record gives, so that a policy which let them through does not make them
- * disappear. Measured: the driver marks every link-only invocation
- * `/checks/pluginIntegrity/complete: false`, because a link compiles nothing and
- * so has no pass pipeline to check.
+ * disappear. The recorded link in compiler/driver/test/recorded/ is one: until
+ * 2026-12-22 the driver marked every link-only invocation
+ * `/checks/pluginIntegrity/complete: false`. It now marks a link only when it
+ * holds LLVM bitcode or an input the driver cannot read.
  */
 export function incompleteIn(checks, pointer = '/checks', out = []) {
   if (checks && typeof checks === 'object') {

@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { packageOwning, packageVersion } from '../lib/toolchain.mjs';
 
 function parseArgs(argv) {
   const out = { out: null, root: '/', cc: 'clang-18', cxx: 'clang++-18', also: [] };
@@ -41,16 +42,6 @@ function sha256(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
-function dpkgVersion(path) {
-  try {
-    const pkg = execFileSync('dpkg', ['-S', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .split(':')[0].trim();
-    return execFileSync('dpkg-query', ['-W', '-f=${Version}', pkg], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
-  } catch {
-    return null;
-  }
-}
-
 const args = parseArgs(process.argv.slice(2));
 const root = resolve(args.root);
 const names = [args.cc, args.cxx, ...args.also];
@@ -59,11 +50,16 @@ const packages = [];
 for (const name of names) {
   const abs = which(name);
   const rel = relative(root, abs).split('\\').join('/');
+  // The owning package is written down next to the version, because the driver
+  // has to ask for that version again and the binary's name is not the
+  // package's name.
+  const owner = packageOwning(abs);
   packages.push({
     name: name.split('/').pop(),
+    ...(owner ? { package: owner } : {}),
     path: rel,
     sha256: sha256(abs),
-    version: dpkgVersion(abs),
+    version: owner ? packageVersion(owner) : null,
   });
 }
 

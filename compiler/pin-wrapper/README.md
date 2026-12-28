@@ -53,7 +53,8 @@ measurement (below).
 ## Installing and calling
 
 The tracked file's executable bit is not relied on (a checkout on some
-machines does not keep it; `../driver/cli/` has the same property), so install
+machines does not keep it; the shims in `../driver/cli/` are tracked as
+executable since 2026-12-22 and run from a checkout that does), so install
 a copy:
 
 ```sh

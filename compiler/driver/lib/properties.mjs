@@ -324,7 +324,8 @@ export function checkProperties(policyProperties, catalogue) {
   } else {
     verdict = 'all-requested-reachable';
     claim = `all ${checked} requested propert${checked === 1 ? 'y is' : 'ies are'} defined by the catalogue and have `
-      + 'an implemented extractor at a requested checkpoint';
+      + 'an implemented extractor at a requested checkpoint. That an extractor exists is not an observation of this '
+      + 'build: what was read from it is in checks.propertyObservation';
   }
 
   return {

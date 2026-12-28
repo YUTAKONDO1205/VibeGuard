@@ -12,6 +12,15 @@
 import { createHash } from 'node:crypto';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
+/**
+ * The path the system opens for `p` in the directory `dir`, for a file whose
+ * content decides something. Not `resolve`, which cuts `x/..` out of the text:
+ * where `x` is a symlink or is not there, that names another file.
+ */
+export function pathAt(dir, p) {
+  return isAbsolute(p) ? p : `${dir}/${p}`;
+}
+
 /** Make `p` relative to `root`, in POSIX form. Returns null if p is not a path-ish string. */
 export function toRecordPath(p, root) {
   if (typeof p !== 'string' || p.length === 0) return p;
@@ -22,10 +31,57 @@ export function toRecordPath(p, root) {
   return rel === '' ? '.' : rel.split(sep).join('/');
 }
 
+// ---------------------------------------------------------------------------
+// Where an absolute path begins inside a string
+// ---------------------------------------------------------------------------
+//
+// One description for the two users of it: `relativiseToken` replaces what it
+// finds, and the gate over the finished record refuses what it finds. So a token
+// that was rewritten is never the reason a record is refused.
+//
+// By what stands in front of it and not by a list of top-level directories: a
+// build in /workspace or /builds names its own just as one in /home does.
+
+// What separates one thing from the next in a flag, a list or a sentence.
+const SEPARATOR = String.raw`[\s:=,;"'\x60@!|&<>({\[]`;
+const NAME = String.raw`[^\s:=,;"'\x60@!|&<>(){}\[\]\\/]`;
+const DRIVE = String.raw`[A-Za-z]:[\\/]`;
+// Behind a separator, `/` alone is a string and `://` belongs to a URL.
+const BEHIND = String.raw`(?:~\/|(?:\/|(?<!:)\/{2,})(?=${NAME}))`;
+
+const BEGINS = [
+  String.raw`^(?:~?\/|\\\\|${DRIVE})`,
+  String.raw`(?<=${SEPARATOR})${BEHIND}`,
+  String.raw`(?<![A-Za-z0-9_])${DRIVE}`,
+  String.raw`(?<=\bfile:\/\/)\/`,
+  // The evidence module refuses these behind any character that is not part of a
+  // plain name, as in `${DESTDIR}/home/x`.
+  String.raw`(?<![A-Za-z0-9_.-])\/(?=(?:root|home|Users|mnt|media|srv|tmp|var\/folders|private\/var)(?:\/|$))`,
+];
+
+// The flags that take a path without `=` or a space. What stands behind the name
+// of one is its value, so `-I/abs` holds an absolute path and `-Iinc/sub` does
+// not. Behind any other flag, the first `/` begins one.
+const JOINED = String.raw`-{1,2}(?:[BFILTo]|M[FJQT]|include|imacros|iquote|idirafter|iprefix|isysroot|iwithprefix(?:before)?|iwithsysroot|iframework(?:withsysroot)?|ivfsoverlay|(?:cxx-|stdlib\+\+-)?isystem(?:-after)?)`;
+const BEGINS_IN_TOKEN = [
+  ...BEGINS,
+  String.raw`(?<=(?:^|${SEPARATOR})${JOINED})(?:~?\/|${DRIVE})`,
+  String.raw`(?<=^(?!${JOINED})-{1,2}[A-Za-z0-9_+?-]+)\/`,
+];
+
+// It ends at a quote that closes, and where the next one begins: names hold spaces,
+// commas and colons, and half of a directory name must not stay behind.
+const ENDS = String.raw`"|'(?=$|${SEPARATOR})|${SEPARATOR}+(?:${JOINED})?(?:${BEHIND}|${DRIVE})`;
+
+const PATH_IN_RECORD = new RegExp(BEGINS.join('|'));
+const STARTS_APART = new RegExp(`^${SEPARATOR}`);
+const PATHS_IN_TOKEN = new RegExp(`(?:${BEGINS_IN_TOKEN.join('|')})(?:(?!${ENDS})[^])*`, 'g');
+
 /**
- * Rewrite a command-line token so that any absolute path inside it becomes
- * relative to `root`. Handles bare paths and the joined forms clang accepts
- * (`-I/abs`, `-o/abs`, `--sysroot=/abs`).
+ * Rewrite a command-line token so that every absolute path inside it becomes
+ * relative to `root`: a bare path, one that a flag carries (`-I/abs`,
+ * `--sysroot=/abs`), each of a list (`-Wl,-rpath,/a:/b`), and one in quotes
+ * (`-DLOCALEDIR="/usr/share/locale"`, which every configure script writes).
  *
  * A path that resolves outside `root` cannot be written relatively without
  * leaking the shape of the machine above the root, so it is replaced by a
@@ -33,40 +89,24 @@ export function toRecordPath(p, root) {
  * machine, meaningless off it, and — the point — not an absolute path.
  */
 export function relativiseToken(token, root) {
-  if (typeof token !== 'string' || token.length === 0) return token;
+  if (typeof token !== 'string') return token;
 
-  const rewriteOne = (p) => {
-    const abs = resolve(p);
-    const rel = relative(root, abs);
-    if (rel === '' ) return '.';
-    if (!rel.startsWith('..')) return rel.split(sep).join('/');
+  // The parts of `-Wl,a,b` are arguments of their own.
+  const list = /^-W[alp],/.exec(token);
+  if (list) return list[0] + token.slice(4).split(',').map((part) => relativiseToken(part, root)).join(',');
+
+  return token.replace(PATHS_IN_TOKEN, (p, at) => {
+    // `-ffile-prefix-map=/root=.`: the root itself ends where its name does.
+    const behind = p.startsWith(root) ? p.slice(root.length) : '';
+    if (STARTS_APART.test(behind)) return `.${relativiseToken(behind, root)}`;
+    // A path of another system, such as C:\x on Linux, is relative to nothing here.
+    const abs = isAbsolute(p) ? resolve(p) : p;
+    const rel = isAbsolute(p) ? relative(root, abs).split(sep).join('/') : p;
+    if (rel === '') return '.';
+    // Behind `file://`, a bare name would be the name of a host.
+    if (rel !== '..' && !rel.startsWith('../') && !PATH_IN_RECORD.test(rel)) return token[at - 1] === '/' ? `./${rel}` : rel;
     return `<outside:${createHash('sha256').update(abs).digest('hex').slice(0, 12)}>`;
-  };
-
-  if (looksAbsolute(token)) return rewriteOne(token);
-
-  // Joined forms: a leading flag, then something absolute.
-  //
-  // The split cannot be done with one greedy match. `-IC:\x` is a joined flag
-  // carrying a Windows path, and a flag class that accepts letters swallows the
-  // DRIVE LETTER along with the flag: the halves come out as `-IC` and `:\x`,
-  // the second of which is not absolute, so the token passed through unrewritten
-  // and an absolute path reached the record — the one thing interfaces.md §5
-  // forbids. It only ever showed on a host with drive letters, which is why a
-  // suite that is green on Linux did not say so.
-  //
-  // So every split point is tried, longest flag first, and the first one whose
-  // tail is genuinely absolute wins. `-IC:\x` falls through `-IC` (tail `:\x`,
-  // not absolute) to `-I` (tail `C:\x`, absolute).
-  const FLAG = /^-{1,2}[A-Za-z0-9_+-]*=?$/;
-  for (let i = token.length - 1; i >= 1; i -= 1) {
-    const head = token.slice(0, i);
-    if (!FLAG.test(head)) continue;
-    const tail = token.slice(i);
-    if (looksAbsolute(tail)) return head + rewriteOne(tail);
-  }
-
-  return token;
+  });
 }
 
 export function looksAbsolute(s) {
@@ -77,25 +117,15 @@ export function looksAbsolute(s) {
   return false;
 }
 
-// Strings that contain an absolute path somewhere inside them rather than at
-// the start. Deliberately conservative — a false hit costs a loud exit 3 and a
-// one-line fix, a missed one costs a record that is wrong on another machine
-// and nobody notices until it is quoted in a paper.
-const EMBEDDED = [
-  /\/mnt\/[a-z]\//,
-  /(^|[\s:="'(,[])\/(?:home|root|usr|opt|var|etc|tmp|proc|sys|bin|sbin|lib|lib64|srv|dev|Users)\//,
-  /(^|[\s:="'(,[])[A-Za-z]:[\\/]/,
-];
-
 /**
  * Walk a finished record and return JSON-pointer locations of every string that
- * still holds an absolute path.
+ * still holds an absolute path. A false hit costs a loud exit 3; a missed one
+ * costs a record that is wrong on another machine and nobody notices until it is
+ * quoted in a paper.
  */
 export function findAbsolutePaths(value, pointer = '', out = []) {
   if (typeof value === 'string') {
-    if (looksAbsolute(value) || EMBEDDED.some((re) => re.test(value))) {
-      out.push({ pointer: pointer || '(root)', value });
-    }
+    if (PATH_IN_RECORD.test(value)) out.push({ pointer: pointer || '(root)', value });
     return out;
   }
   if (Array.isArray(value)) {

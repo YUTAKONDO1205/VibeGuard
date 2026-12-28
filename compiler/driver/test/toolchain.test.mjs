@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-  locateExecutable, loadPin, pinnedSet, reconcileCompiler, resolveCompiler, verifyPin,
+  locateExecutable, loadPin, packageOwning, pinnedSet, reconcileCompiler, resolveCompiler, verifyPin,
 } from '../lib/toolchain.mjs';
 import {
-  CLANG, evidenceRecords, liveBuildSkipReason, makePin, makeScratch, makeSyntheticPin,
-  posixFakeCompilerSkipReason, runDriver, sha256File, writeFakeCompiler,
+  CLANG, DRIVER_DIR, evidenceRecords, liveBuildSkipReason, makeFixture, makePin, makeScratch, makeSyntheticPin,
+  posixFakeCompilerSkipReason, runDriver, sha256File, whichOrNull, writeFakeCompiler,
 } from './helpers.mjs';
 
 function writePin(pin) {
@@ -247,6 +248,69 @@ test('a pinned version nobody could read is unobserved, and unobserved is not a 
   assert.equal(v.unobserved.length, 1);
   assert.equal(v.unobserved[0].kind, 'package-version-unobserved');
   assert.equal(v.versions[0].verdict, 'unobserved');
+});
+
+// The documented way to make a pin, checked by the documented reader. The other
+// tests in this file write their own pins, with no version or with an injected
+// observer, so none of them could see that the tool and the reader looked the
+// package up differently and every build with a generated pin was refused.
+function generatedPinSkipReason() {
+  const live = liveBuildSkipReason();
+  if (live) return live;
+  if (!whichOrNull('dpkg')) return 'needs dpkg, which is what make-pin reads versions from';
+  if (!packageOwning(CLANG)) return 'clang-18 was not installed from a package';
+  return undefined;
+}
+
+function generatedPin(out) {
+  const r = spawnSync('node', [join(DRIVER_DIR, 'tools', 'make-pin.mjs'), '--out', out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(readFileSync(out, 'utf8'));
+}
+
+test('a pin written by make-pin.mjs verifies on the machine that wrote it', { skip: generatedPinSkipReason() }, () => {
+  const pin = generatedPin(join(makeScratch('made-pin'), 'toolchain.pin.json'));
+  assert.deepEqual(pin.packages.map((p) => p.name), ['clang-18', 'clang++-18']);
+  for (const p of pin.packages) assert.ok(p.version, `${p.name} was pinned with no version, so this test would prove nothing`);
+
+  const v = verifyPin(pin, { ccPath: CLANG });
+  assert.equal(v.status, 'match', JSON.stringify(v.mismatches));
+  assert.deepEqual(v.unobserved, []);
+  assert.deepEqual(v.versions.map((x) => x.verdict), ['match', 'match']);
+
+  // A pin from before the owning package was written down.
+  const older = { ...pin, packages: pin.packages.map(({ package: _owner, ...rest }) => rest) };
+  const w = verifyPin(older, { ccPath: CLANG });
+  assert.deepEqual(w.unobserved, []);
+  assert.deepEqual(w.versions.map((x) => x.method), ['dpkg-owner', 'dpkg-owner']);
+
+  // The comparison still compares.
+  const wrong = structuredClone(pin);
+  wrong.packages[1].version = '0:0.0.0-0';
+  assert.equal(verifyPin(wrong, { ccPath: CLANG }).status, 'mismatch');
+});
+
+test('a build under a pin written by make-pin.mjs is not stopped by the pin', { skip: generatedPinSkipReason() }, (t) => {
+  const fx = makeFixture('made-pin-e2e');
+  t.after(fx.cleanup);
+  generatedPin(join(fx.src, 'toolchain.pin.json'));
+  const r = runDriver(['-c', 'hello.c', '-O2', '-o', 'out.o'], { cwd: fx.src });
+  assert.equal(r.status, 0, r.stderr);
+  const rec = evidenceRecords(fx.evidence)[0].record;
+  assert.deepEqual(rec.findings, []);
+  assert.equal(rec.checks.toolchainPin.unobservedCount, 0);
+});
+
+test('both shims are tracked as executable, so CC=<path>/vgcc works from a fresh checkout', () => {
+  for (const name of ['vgcc', 'vg++']) {
+    const git = spawnSync('git', ['ls-files', '-s', '--', `cli/${name}`], { cwd: DRIVER_DIR, encoding: 'utf8' });
+    if (!git.error && git.status === 0 && git.stdout.trim() !== '') {
+      assert.equal(git.stdout.split(' ')[0], '100755', `${name} is tracked without its executable bit`);
+    } else if (process.platform !== 'win32') {
+      // An exported tree has no index; the mode the export wrote is the answer.
+      accessSync(join(DRIVER_DIR, 'cli', name), constants.X_OK);
+    }
+  }
 });
 
 test('a pin that states no version states nothing, and says so', () => {

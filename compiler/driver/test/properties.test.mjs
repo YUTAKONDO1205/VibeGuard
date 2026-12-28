@@ -318,9 +318,9 @@ test('a property with no extractor of its own is still refused, now by property 
 });
 
 test('asking for an implemented property at a checkpoint it is not implemented at is a finding', () => {
-  // `survive.secure-wipe` is implemented at the IR checkpoints and nowhere
-  // else. Asking for it at `object` is asking a question nothing answers.
-  const r = checkProperties([{ id: 'survive.secure-wipe', kind: 'must-survive', observeAt: ['object'] }], CATALOGUE);
+  // `survive.secure-wipe` is implemented at the IR checkpoints and at `object`.
+  // Asking for it at `ast` is asking a question nothing answers.
+  const r = checkProperties([{ id: 'survive.secure-wipe', kind: 'must-survive', observeAt: ['ast'] }], CATALOGUE);
   assert.equal(r.complete, false);
   assert.equal(r.entries[0].verdict, 'no-reachable-checkpoint');
   assert.match(r.findings[0].detail, /pre-opt-ir/);
@@ -567,17 +567,17 @@ test('a checkpoint the policy names and nothing answers is a finding, even when 
   const e = CATALOGUE.byId.get('survive.secure-wipe');
   // the shape of the catalogue this rests on, asserted rather than assumed
   const impl = e.checkpoints.filter((c) => c.status === 'implemented' && c.extractor);
-  assert.deepEqual(impl.map((c) => c.checkpoint), ['pre-opt-ir', 'after-pass']);
-  assert.ok(e.checkpoints.some((c) => c.checkpoint === 'object' && c.status !== 'implemented'));
+  assert.deepEqual(impl.map((c) => c.checkpoint), ['pre-opt-ir', 'after-pass', 'object']);
+  assert.ok(e.checkpoints.some((c) => c.checkpoint === 'ast' && c.status !== 'implemented'));
 
-  const r = checkProperties([{ id: e.id, kind: e.kind, observeAt: ['pre-opt-ir', 'object'] }], CATALOGUE);
+  const r = checkProperties([{ id: e.id, kind: e.kind, observeAt: ['pre-opt-ir', 'ast'] }], CATALOGUE);
   assert.equal(r.entries[0].verdict, 'some-requested-checkpoints-unreachable');
   assert.equal(r.complete, false);
   assert.equal(r.usable, 0);
   assert.equal(r.findings[0].id, 'VG-CFG-018');
   // the record has to carry BOTH numbers: what was answered and what was not
   assert.deepEqual(r.entries[0].reachableCheckpoints, ['pre-opt-ir']);
-  assert.deepEqual(r.entries[0].unansweredCheckpoints, ['object']);
+  assert.deepEqual(r.entries[0].unansweredCheckpoints, ['ast']);
   assert.match(r.findings[0].detail, /is not answering the policy/);
 });
 
@@ -595,9 +595,9 @@ test('the same holds for `process`, which is the path the enum widening opened',
 });
 
 test('naming only checkpoints that ARE answered is still complete, and naming none still means all', () => {
-  // The refusal must not have become universal. Both implemented checkpoints,
+  // The refusal must not have become universal. The implemented checkpoints,
   // and each alone, still pass; so does omitting observeAt entirely.
-  for (const observeAt of [['pre-opt-ir'], ['after-pass'], ['pre-opt-ir', 'after-pass']]) {
+  for (const observeAt of [['pre-opt-ir'], ['after-pass'], ['object'], ['pre-opt-ir', 'after-pass', 'object']]) {
     const r = checkProperties([{ id: 'survive.secure-wipe', kind: 'must-survive', observeAt }], CATALOGUE);
     assert.equal(r.entries[0].verdict, 'reachable', JSON.stringify(observeAt));
     assert.equal(r.complete, true, JSON.stringify(observeAt));
@@ -613,10 +613,10 @@ test('naming no answerable checkpoint at all is still the older, narrower word',
   // different facts and must stay different words: nothing was answered, versus
   // some of it was.
   const r = checkProperties(
-    [{ id: 'survive.secure-wipe', kind: 'must-survive', observeAt: ['object', 'ast'] }], CATALOGUE);
+    [{ id: 'survive.secure-wipe', kind: 'must-survive', observeAt: ['process', 'ast'] }], CATALOGUE);
   assert.equal(r.entries[0].verdict, 'no-reachable-checkpoint');
   assert.deepEqual(r.entries[0].reachableCheckpoints, []);
-  assert.deepEqual(r.entries[0].unansweredCheckpoints, ['object', 'ast']);
+  assert.deepEqual(r.entries[0].unansweredCheckpoints, ['process', 'ast']);
 });
 
 test('the widening still cannot turn a refusal into a pass, measured over every catalogue entry', () => {

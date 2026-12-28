@@ -311,7 +311,9 @@ jobs:
       - name: Install clang-18 and a second rung
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18 clang-17
+          # lld-18: half of the plugin-load spellings the driver suite refuses are
+          # lld's. binutils brings the other two linkers.
+          sudo apt-get install -y clang-18 clang-17 lld-18 binutils
 
       # The glob is unquoted so the SHELL expands it, not node. Passing the
       # directory is what the component's README says, and it throws
@@ -319,6 +321,10 @@ jobs:
       # matching, which older ones cannot. Shell expansion is the form that works
       # on both, and it fails loudly if the directory is ever empty.
       - name: Driver
+        env:
+          # linker-plugins-e2e skips the rows of a linker it cannot find. With this
+          # set, a missing linker fails instead.
+          VG_LINKER_PLUGINS_NO_SKIP: '1'
         run: node --test compiler/driver/test/*.test.mjs
 
       # A suite that skipped itself reports the same green as a suite that
@@ -674,7 +680,7 @@ jobs:
       - name: Build the IR observer (llvm-pass)
         run: |
           set -u
-          cmake -S compiler/llvm-pass -B "$RUNNER_TEMP/build/llvm-pass" -G Ninja -DLLVM_DIR="$(llvm-config-18 --cmakedir)"
+          cmake -S compiler/llvm-pass -B "$RUNNER_TEMP/build/llvm-pass" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR="$(llvm-config-18 --cmakedir)"
           ninja -C "$RUNNER_TEMP/build/llvm-pass"
 
       # Added 2026-12-07 with ir.required-callee and ir.dominating-call. The
@@ -690,6 +696,18 @@ jobs:
           IRCK_PLUGIN="$RUNNER_TEMP/build/llvm-pass/libIrCheckpoints.so" \
             bash compiler/llvm-pass/scripts/run-properties.sh
           python3 compiler/llvm-pass/scripts/check-properties.py --lab "$RUNNER_TEMP/lab/llvm-pass-properties"
+
+      # The matrix ran in no CI job until 2026-12-22, and one of its extractor's
+      # rules had been counting an unrelated `int x = 0` as the wipe. Every
+      # expectation is written in check-matrix.py (0 all agree, 2 a cell
+      # disagreed, 3 a record was missing).
+      - name: Optimisation matrix (llvm-pass)
+        run: |
+          set -eu
+          export IRCK_LAB="$RUNNER_TEMP/lab/llvm-pass"
+          export IRCK_PLUGIN="$RUNNER_TEMP/build/llvm-pass/libIrCheckpoints.so"
+          bash compiler/llvm-pass/scripts/run-matrix.sh
+          python3 compiler/llvm-pass/scripts/check-matrix.py
 
       # Added 2026-12-11 with the observer's reading of lld's ThinLTO backend at
       # -O0, the one envelope pipeline with no extension point: both checkpoints
