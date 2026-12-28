@@ -14,6 +14,13 @@ representation; it is never the verdict on whether a wipe reached the object
 file. That is decided by re-running the stock observation with the plugin
 loaded.
 
+Nor is it an account of the source. A strict caller (`../pin-wrapper/vgpin-cc`)
+that exits 0 on a record has read that every wipe in a form the writer *reads* was
+repaired, or needed nothing. A wipe in another form is in no field below; each
+writer's README lists the forms that were found (*Not counted* in
+`../llvm-repair/README.md` and `../gcc-repair/README.md`). Whether each wipe that a record lists as
+repaired is in the object is what `../pin-wrapper/vgpin-confirm` reads (§14.12).
+
 Everything below is taken from the two plugins' sources
 (`../llvm-repair/src/WipePin.cpp`, `../llvm-repair/src/PinSelector.cpp`,
 `../gcc-repair/src/WipePinGcc.cpp`, `../gcc-repair/src/Config.cpp`), their
@@ -222,9 +229,13 @@ A zero-fill memset site is:
 
 - WipePin: a `MemSetInst` (`llvm.memset`) whose value operand is a
   `ConstantInt` equal to zero. The element-wise atomic memset is not one (§10).
+  Nor is one in a function that the module's own `memset` calls, since 2026-12-24
+  (§14.3, `libcallMemset`).
 - WipePinGcc: a call for which `gimple_call_builtin_p(call, BUILT_IN_MEMSET)`
-  holds and whose value argument is the constant zero (`integer_zerop`), as the
-  body stands directly after `cfg`. A `memset` through glibc's fortifying
+  holds and whose value argument is a constant that is zero once `memset` has
+  converted it to `unsigned char`, as the body stands directly after `cfg`
+  (until 2026-12-23 only the constant 0 itself, so that a fill of 256 was
+  counted in `nonZeroFill`). A `memset` through glibc's fortifying
   `gnu_inline` wrapper is still `BUILT_IN_MEMSET` there. `= {0}` is not a site
   on GCC (it is the aggregate assignment `key = {}`), where clang lowers it to a
   zero-fill `llvm.memset`, which is.
@@ -238,6 +249,19 @@ A zero-fill memset site is:
 | `alreadyVolatile` | boolean | §9 |
 | `followedByUse` | boolean or `null` | §8 |
 | `line` | integer ≥ 0 or `null` | the site's source line. WipePin reads it from debug info and writes `null` without `-g`. WipePinGcc reads the statement's location, which GCC keeps with or without `-g`, and writes `null` only when the location is unknown. |
+
+**What a WipePin pin did not hold, and what the record does not count** (measured on
+2026-12-24, clang 15 to 20). A volatile `llvm.memset` followed by a copy onto the same
+address was still shortened: MemCpyOpt cuts the memset to the bytes the copy does
+not write, does not look at the volatile flag, writes the shorter memset without it,
+and DSE deletes that one. The record said `pinnedCount` 1 and most of the key stayed
+in memory. Since that date WipePin puts the barrier of §14.4 directly after such a
+memset, when this plugin pinned it, in a function pass that runs after each
+InstCombine, and so after inlining. The record is written at pipeline start and
+**counts none of these barriers**: they are in no block of it, and an earlier
+build's record of the same source is the same. A memset that is volatile in the
+source gets none, nor does anything at `-O0`, in a dry run or at an LTO link
+(`../llvm-repair/README.md`, *What it does*).
 
 ## 7. `destKind`
 
@@ -339,7 +363,9 @@ site is listed in `pinned[]`, left alone, and not counted in `pinnedCount` or
 `wouldPinCount`.
 
 - WipePin: `MemSetInst::isVolatile()` — the `llvm.memset`'s volatile operand is
-  already `true`.
+  already `true`. Since 2026-12-24 an empty asm is put after such a site too when it
+  writes anything but a buffer of its function, so that a call of the function is not
+  deleted (`../llvm-repair/README.md`, *What it does*). It is in no count.
 - WipePinGcc: the next non-debug statement in the site's basic block is an asm
   that is volatile, has a `"memory"` clobber, **and** has an input operand that
   is the memset's destination — the same pointer value (`operand_equal_p`), or
@@ -381,7 +407,7 @@ only. Each counts a memset-shaped operation the plugin leaves alone, so that
 |---|---|---|
 | `libcallMemset` | a direct call to a non-intrinsic function named `memset` (e.g. under `-fno-builtin`) | a call to a function whose `DECL_NAME` is `memset` that is not `BUILT_IN_MEMSET` |
 | `memsetChk` | a direct call to `__memset_chk` | `BUILT_IN_MEMSET_CHK`, or a call to a function named `__memset_chk` |
-| `nonZeroFill` | a `MemSetInst` whose value is not a zero `ConstantInt` | a `BUILT_IN_MEMSET` whose value is not the constant zero |
+| `nonZeroFill` | a `MemSetInst` whose value is not a zero `ConstantInt` | a `BUILT_IN_MEMSET` that is not a site of §6 for its value |
 | `atomicMemset` | `llvm.memset.element.unordered.atomic` | always `0`: GCC has no such operation |
 | `inlineWrapperMemset` | a direct call to a non-intrinsic `memset.<suffix>`, the name clang gives glibc's fortifying `gnu_inline` wrapper | always `0`: GCC keeps the wrapper's call a `BUILT_IN_MEMSET`, which is a site |
 
@@ -541,7 +567,7 @@ re-derived with `wpin_gcc_record.py`'s serialiser, which agree.
 | configuration | 4 variables (§12) | 7: plus `WPIN_BARRIER_CALLS`, `WPIN_ZERO_COPY`, `WPIN_BUFFER_BARRIER`, each off by default (§14.2) |
 | refusals | §12 | §12, plus a new variable that is neither `0` nor `1`, `WPIN_BUFFER_BARRIER=1` in a build that does not implement it, and on WipePin the version handshake: a module whose producer's major version is not the one the plugin was built against, a module whose intrinsic numbering differs from the build's, or a host whose own intrinsic table differs from the build's (§14.7) |
 | `pinnedCount`, `wouldPinCount` | the `pinned[]` sites | unchanged. A barrier after a call or a copy is counted in its own block, never here |
-| "something was repaired" | `pinnedCount > 0` | the sum of `pinnedCount`, `barrierCalls.barrierCount`, `zeroCopy.repairedCount` and `bufferBarriers.count` is positive (§14.8) |
+| "something was repaired" | `pinnedCount > 0` | the sum of `pinnedCount`, `barrierCalls.barrierCount`, `zeroCopy.repairedCount` and `bufferBarriers.count`, less `barrierCalls.variableFill.inSites`, is positive (§14.8) |
 | `evidenceDigest` | §2 | §2, unchanged; it covers the four new blocks (§14.8) |
 | unchanged | | `component`, `module`, `toolchain`, `optLevel`, `scope`, `requested`, `resolution`, `dryRun`, `pinned[]`, `seen`, `context` |
 
@@ -561,6 +587,13 @@ tracked repair-loop rows, re-recorded on 2026-11-10, equal the v2 rows once
 the four new keys are removed (§14.10). It is not measured on C++, on LTO, or
 at levels other than `-O2` beyond the r2 rows.
 
+Since 2026-12-24 WipePin departs from it in two places, on purpose: the barrier
+after a pinned memset that a copy onto the same address follows (§6), and a zero
+fill it no longer pins in a function that the module's own `memset` calls (§14.3).
+In a unit with neither, the requirement stands. WipePinGcc departs from it for a
+fill like 256, which it pins since 2026-12-23, and, since 2026-12-24, for a zero fill
+that it no longer pins because no barrier may follow it (§14.4).
+
 ### 14.2 Configuration
 
 Three more variables, read by the same logic as `WPIN_DRY_RUN` (§12), after it
@@ -568,8 +601,8 @@ and in this order. The first one that fails is the refusal.
 
 | variable | unset, empty or `0` | `1` | anything else: the refusal reason |
 |---|---|---|---|
-| `WPIN_BARRIER_CALLS` | off | zero-fill calls get a barrier (§14.4) | `WPIN_BARRIER_CALLS='<value>' is neither 0 nor 1` |
-| `WPIN_ZERO_COPY` | off | copies from an all-zero constant are repaired (§14.5) | `WPIN_ZERO_COPY='<value>' is neither 0 nor 1` |
+| `WPIN_BARRIER_CALLS` | off | zero-fill calls get a barrier (§14.4), and so does a memset whose fill is not a constant and so may be zero (on WipePinGcc since 2026-12-23) | `WPIN_BARRIER_CALLS='<value>' is neither 0 nor 1` |
+| `WPIN_ZERO_COPY` | off | copies from an all-zero constant are repaired, and since 2026-12-23 assignments of zeros too (§14.5) | `WPIN_ZERO_COPY='<value>' is neither 0 nor 1` |
 | `WPIN_BUFFER_BARRIER` | off | a barrier at the end of the lifetime of each stack buffer a zero fill writes and that is not only initialised (§14.6). Both writers in this tree implement it; a build that does not refuses with `WPIN_BUFFER_BARRIER=1 is not implemented by this build` | `WPIN_BUFFER_BARRIER='<value>' is neither 0 nor 1` |
 
 The refusal is §12's: `<component>: refusing to install: <reason>` on stderr,
@@ -586,7 +619,8 @@ set compares it with `enabled` as it compares `dryRun` (`wrong-compile`).
 
 Exactly nine integer keys on both writers, counted in the functions in scope
 only. The first five mean what §10 says, except that a call or copy a switch
-repairs is no longer left alone and is not counted. A key whose shape a vendor
+repairs is no longer left alone and is not counted, and except where a row
+below says otherwise. A key whose shape a vendor
 cannot produce is written as `0` on every record of that vendor, and the
 readers refuse anything else, as v2 does for `atomicMemset` and
 `inlineWrapperMemset`. One key set for both vendors rather than one per vendor,
@@ -594,25 +628,99 @@ so that a reader, a tracked row and a table of counters need one list.
 
 | key | WipePin | WipePinGcc |
 |---|---|---|
-| `libcallMemset` | §10. With `WPIN_BARRIER_CALLS=1`, a plain call (not an `invoke`) with at least three arguments whose fill argument is a zero `ConstantInt` gets a barrier and is not counted | §10. `WPIN_BARRIER_CALLS` does not cover it: still counted |
-| `memsetChk` | §10, with the exception `libcallMemset` has | §10. With `WPIN_BARRIER_CALLS=1`, a `BUILT_IN_MEMSET_CHK` whose fill argument is the constant zero (`integer_zerop`) gets a barrier and is not counted; a call to a non-builtin function named `__memset_chk` is still counted |
-| `nonZeroFill` | §10 | §10 |
+| `libcallMemset` | §10, except a call or `invoke` that is *no wipe* (below), which is counted in `nonZeroFill`. With `WPIN_BARRIER_CALLS=1`, a plain call (not an `invoke`) with at least three arguments and a *zero fill* or a *variable fill* gets a barrier and is not counted, unless no barrier may follow it (§14.4). Since 2026-12-24 also a `MemSetInst` with a zero fill that is left alone in a function which the module's own `memset` calls, directly or through functions the module defines: one that is not volatile, not `llvm.memset.inline`, and longer than 64 bytes or of a length that is not a constant. It would become a call of that `memset`. Such a one is in `seen.zeroFillMemsetInModule` and neither in `pinned[]` nor in `zeroFillMemsetInScope` | §10, except a call with a *non-zero fill*, which is counted in `nonZeroFill` (since 2026-12-24). `WPIN_BARRIER_CALLS` does not cover it: still counted, and one with a *variable fill* is in `barrierCalls.variableFill.leftAlone` as well. Since 2026-12-24 also a `BUILT_IN_MEMSET` with a zero fill that no barrier may follow (§14.4), which is in `seen.zeroFillMemsetInModule` and neither in `pinned[]` nor in `zeroFillMemsetInScope` |
+| `memsetChk` | §10, with both exceptions `libcallMemset` has. The `__memset_chk` in the body of the C library header's own wrapper — in a function named `memset.<suffix>`, or (since 2026-12-24) named `memset`, `always_inline`, with `available_externally` linkage and no other call in it, which is what clang makes of the wrapper under `-fno-builtin` and `-fno-builtin-memset`; with that function's first two parameters as its destination and its fill — gets no barrier and is counted here whatever the switch says: each call of the wrapper is a site or a count of its own where it is made | §10. With `WPIN_BARRIER_CALLS=1`, a `BUILT_IN_MEMSET_CHK` with a *zero fill* or a *variable fill* gets a barrier and is not counted, unless no barrier may follow it (§14.4); a call to a non-builtin function named `__memset_chk` is still counted. The memset inside a function itself named `memset` that hands it its own first two parameters (the C library header's wrapper) is no variable fill, as on WipePin |
+| `nonZeroFill` | what is *no wipe*: a `MemSetInst`, or a direct call or `invoke` of the three memset forms of this table (`libcallMemset`, `memsetChk`, `inlineWrapperMemset`), with a *non-zero fill*; and a call or `invoke` of these or of the two bzero forms whose length is the constant 0. Also a `MemSetInst` whose fill is not a constant: with `WPIN_BARRIER_CALLS=1` one with a *variable fill* gets a barrier and is not counted, unless it is volatile or no barrier may follow it. One that is counted here and is not volatile may be a wipe, and is in `barrierCalls.variableFill.leftAlone` as well (§14.4), but for one that the source keeps itself (since 2026-12-24): a memset with a variable fill, as the intrinsic or as a call, whose next effect is a side-effecting inline asm that takes the same address and clobbers memory, such as glibc's `explicit_memset`. It is counted here only, and gets no barrier. A call with a *zero fill* that is kept in this way is, since the same date, neither counted nor listed on WipePin, whichever of the five forms it has, as a volatile copy of zeros is not (`zeroGlobalCopy`) | §10: a `BUILT_IN_MEMSET` with a *non-zero fill* or a *variable fill*; and (since 2026-12-24) a call of another function named `memset` with a non-zero fill. With `WPIN_BARRIER_CALLS=1` a `BUILT_IN_MEMSET` with a variable fill gets a barrier and is not counted, unless its length is the constant 0, it is the wrapper's own, the source has pinned it itself (§9's rule, since 2026-12-24), or no barrier may follow it; one that is counted here for the last reason, or because the switch is off, is in `barrierCalls.variableFill.leftAlone` as well |
 | `atomicMemset` | §10 | always `0` (§10) |
-| `inlineWrapperMemset` | §10, with the exception `libcallMemset` has | always `0` (§10) |
-| `bzeroCall` | a direct call or invoke of a non-intrinsic function named `bzero`. With `WPIN_BARRIER_CALLS=1`, a plain call with at least two arguments gets a barrier and is not counted | a call for which `gimple_call_builtin_p(call, BUILT_IN_BZERO)` holds, or of a function whose `DECL_NAME` is `bzero`. With `WPIN_BARRIER_CALLS=1`, one with at least two arguments gets a barrier and is not counted |
+| `inlineWrapperMemset` | §10, with both exceptions `libcallMemset` has | always `0` (§10) |
+| `bzeroCall` | a direct call or invoke of a non-intrinsic function named `bzero`, unless its length is the constant 0. With `WPIN_BARRIER_CALLS=1`, a plain call with at least two arguments gets a barrier and is not counted, unless no barrier may follow it | a call for which `gimple_call_builtin_p(call, BUILT_IN_BZERO)` holds, or of a function whose `DECL_NAME` is `bzero`. With `WPIN_BARRIER_CALLS=1`, one with at least two arguments gets a barrier and is not counted, unless no barrier may follow it |
 | `inlineWrapperBzero` | a direct call or invoke of a non-intrinsic function named `bzero.<suffix>`, the name clang would give a `gnu_inline` `bzero` wrapper as it gives `memset.inline` to memset's. With `WPIN_BARRIER_CALLS=1`, as `bzeroCall`. The spelling `bzero.inline` is what clang 18.1.3 with glibc 2.39 produced under `-D_FORTIFY_SOURCE=2` and `=3`, read as the barrier site's `callee` on the clang fixture loop's cells `v3-bzero-fort2` and `v3-bzero-fort3` (`../llvm-repair/README.md`); other clang versions and other C libraries were not read | always `0`: a `gnu_inline` `bzero` wrapper keeps the name `bzero` on GCC and is counted in `bzeroCall` |
-| `zeroGlobalCopy` | a non-volatile `llvm.memcpy` whose source is a *zero constant* (below). With `WPIN_ZERO_COPY=1` it is repaired and not counted. A volatile one is already kept, and is neither counted nor listed | the copy as the compiler's own operation: an assignment that is not a clobber, whose left-hand side is not a register and whose right-hand side's base address is a zero constant (what the gimplifier makes of a constant-length `memcpy`); or a call for which `gimple_call_builtin_p(call, BUILT_IN_MEMCPY)` holds, with at least three arguments and a zero constant source. With `WPIN_ZERO_COPY=1` each gets a barrier and is not counted |
-| `zeroGlobalCopyCall` | a direct call or invoke of a non-intrinsic function named `memcpy`, `__memcpy_chk` or `memcpy.<suffix>`, with at least three arguments and a zero constant source. With `WPIN_ZERO_COPY=1` a plain call gets a barrier and is not counted; an invoke stays counted | a call for which `gimple_call_builtin_p(call, BUILT_IN_MEMCPY_CHK)` holds, or of a function named `memcpy` or `__memcpy_chk` that is not the matching builtin, with at least three arguments and a zero constant source. With `WPIN_ZERO_COPY=1` it gets a barrier and is not counted |
+| `zeroGlobalCopy` | a non-volatile `llvm.memcpy` or (since 2026-12-23) `llvm.memmove` whose source is a *zero constant* (below), unless its length is the constant 0: such a copy, the assignment of an empty struct for one, writes nothing and is neither counted nor listed. With `WPIN_ZERO_COPY=1` it is repaired and not counted, but in a function which the module's own `memset` calls (`libcallMemset`, above; a `llvm.memcpy.inline` is repaired there too). A volatile one is already kept, and is neither counted nor listed | the copy as the compiler's own operation: an assignment that is not a clobber, whose left-hand side is not a register and whose right-hand side's base address is a zero constant (what lowering makes of a constant-length `memcpy`); or a call for which `gimple_call_builtin_p(call, …)` holds with `BUILT_IN_MEMCPY`, `BUILT_IN_MEMMOVE`, `BUILT_IN_MEMPCPY` or `BUILT_IN_BCOPY`, with at least three arguments and a zero constant source; also when lowering has made either a store that no longer names the constant (*Copies read early*, below). With `WPIN_ZERO_COPY=1` each gets a barrier and is not counted. Counted whatever the switch says: one that cannot be found again, and since 2026-12-24 one that reads a constant this unit only declares (*Zero constant*, below) and a call that no barrier may follow (§14.4) |
+| `zeroGlobalCopyCall` | a direct call or invoke of a non-intrinsic function named `memcpy`, `memmove`, `mempcpy` or `bcopy` (whose source is argument 0), of the `__*_chk` form of one of the first three, or of `<name>.<suffix>` for one of the four, with at least three arguments and a zero constant source, unless its length is the constant 0 (until 2026-12-23 the `memcpy` names only, and any length). With `WPIN_ZERO_COPY=1` a plain call gets a barrier and is not counted; an invoke, and a call no barrier may follow (§14.4), stay counted | a call for which `gimple_call_builtin_p(call, …)` holds with `BUILT_IN_MEMCPY_CHK`, `BUILT_IN_MEMMOVE_CHK` or `BUILT_IN_MEMPCPY_CHK`, or of a function named `memcpy`, `memmove`, `mempcpy`, `bcopy`, `__memcpy_chk`, `__memmove_chk` or `__mempcpy_chk` that is not the matching builtin, with at least three arguments and a zero constant source; folded or not, as above. With `WPIN_ZERO_COPY=1` it gets a barrier and is not counted, with the exceptions of `zeroGlobalCopy` |
+
+The fill of a memset on WipePin (since 2026-12-22; until then a call whose fill
+was not a zero `ConstantInt` was counted by its form, whatever the fill was, so
+a file with nothing but `memset(p, 0xff, n)` had `inlineWrapperMemset` above 0
+and a strict caller stopped on it):
+
+- *zero fill*: a `ConstantInt` whose low 8 bits are zero. The fill of a
+  call is an `int` and `memset` converts it to `unsigned char`, so
+  `memset(p, 256, n)` is one;
+- *non-zero fill*: any other `ConstantInt`;
+- *variable fill*: a value that is not a constant integer and not `undef` or
+  `poison` — an argument, a load, a constant expression. Nothing at pipeline
+  start says whether it is zero, so it is neither a wipe nor known not to be
+  one. A local that is never initialised is a load too, and becomes `undef` only
+  later: its memset gets a barrier and may still lose its write;
+- `undef` or `poison`: counted by its form (`nonZeroFill` for a `MemSetInst`),
+  never given a barrier. The optimiser may drop such a memset even when the
+  buffer is read afterwards;
+- a call with too few arguments to have a fill or a length: counted by its form.
+
+On WipePinGcc (since 2026-12-23; until then only the constant 0 was a zero fill,
+and every other fill was counted by its form and ignored by a strict caller,
+`memset(p, 256, n)` and a wipe in an inlined helper included) a fill is an
+`INTEGER_CST` whose low 8 bits are zero (*zero fill*), any other `INTEGER_CST`
+(*non-zero fill*), or anything else (*variable fill*). A variable is one even
+when it only ever holds 0: nothing propagates constants before `cfg`.
+
+When a compile has in scope a memset whose fill is not a constant (on WipePin the
+third or the fourth kind, other than a volatile intrinsic; not a call whose
+length is the constant 0, nor the wrapper's own), the record counts them in
+`barrierCalls.variableFill` (§14.4) and the writer prints one line on stderr with
+the same numbers. A call *is no wipe* when its fill is a non-zero fill or its
+length the constant 0.
+
+A function of the program that has one of the names of this table and other
+parameters, `double memset(double, int, int)` for one, is none of these on WipePin
+(since 2026-12-24): the destination and the source must be pointers that are not
+passed by value, and the length an integer.
 
 A *zero constant* source:
 
 - WipePin: `getUnderlyingObject(source)` is a `GlobalVariable` that is
   constant (`isConstant()`), has a definitive initializer
-  (`hasDefinitiveInitializer()`), and whose initializer is the null value.
+  (`hasDefinitiveInitializer()`), and whose initializer is the null value. Since
+  2026-12-23 also when the source is a pointer reloaded from a stack slot every
+  store into which points into that one global (`const void *z = zeros;
+  memcpy(key, z, n);`), the rule §14.6 has for a buffer. A parameter that is
+  given such a pointer is not followed.
 - WipePinGcc: a `VAR_DECL` that is `TREE_STATIC` and `TREE_READONLY`, not
   `DECL_EXTERNAL`, not `DECL_COMMON`, not `TREE_THIS_VOLATILE`, and whose
-  `DECL_INITIAL` is absent or `initializer_zerop`. For a call, the declaration
-  whose address the source argument is.
+  `DECL_INITIAL` is absent or `initializer_zerop`; or, for a call, a
+  `STRING_CST` that is `initializer_zerop`; or a
+  `TREE_READONLY` variable, not `TREE_THIS_VOLATILE`, whose `DECL_INITIAL` is
+  present and `initializer_zerop` (a constant a C++ class declares in itself; until
+  2026-12-24 for an assignment only). When that last one is `DECL_EXTERNAL`, this unit
+  does not define it and perhaps no other does. A repair keeps the copy and its
+  reference to the constant, and a program that links without the plugin would not
+  link. A copy that reads one is therefore not repaired, and counted.
+  For a call, the declaration or literal whose address the source argument is,
+  through conversions, offsets and SSA temporaries, and since 2026-12-23 through
+  an automatic pointer variable whose address nothing in the function takes and
+  every assignment to which is such an address, or one of two chosen by a condition,
+  or advances the variable
+  (`const unsigned char *s = zeros; memcpy(key, s, 8);`); a parameter or a pointer
+  set from another variable is not followed. An automatic variable is not a zero
+  constant.
+
+*Copies read early* (WipePinGcc, since 2026-12-23). Before `cfg`,
+lowering folds a copy of 1, 2, 4, 8 or 16 bytes from a constant to a store of a
+temporary holding zero, and gimplification makes `x = zero_struct;` into
+`x = {};`, so at `cfg` these copies are stores of zero that name no constant.
+WipePinGcc reads the calls directly before lowering and the assignments as they
+are gimplified (it wraps the front end's `gimplify_expr` hook), and hands both
+to the pass after `cfg`, which counts or repairs them there as what the source
+wrote: a call is form `builtin` or `call`, an assignment form `aggregate`. The
+hand-over goes by the statement, not by the source position, so two copies
+written in one place are two. An assignment to the function's result or to a
+temporary of the front end is an initialiser and is not read. A copy the pass at
+`cfg` still sees for itself is counted once. Records written by earlier builds
+have 0 for such a copy, and no `sites` entry: a 0 in one of those says nothing
+about copies of those lengths, of string literals, by `memmove`, `mempcpy` or
+`bcopy`, at a variable offset, or by an assignment from a constant with an
+initialiser (`../gcc-repair/README.md`, *Measured, 2026-12-23*). No key, no
+`form` and no reader changed.
 
 The vendor split follows §10's for memset: the compiler's own operation (LLVM's
 intrinsic; GCC's builtin and its aggregate copy) on one side, the checked,
@@ -638,17 +746,27 @@ copy, which its patch neither repaired nor counted.
 | key | type | meaning |
 |---|---|---|
 | `enabled` | boolean | `WPIN_BARRIER_CALLS=1` |
-| `sites` | array of objects | every zero-fill call in scope that gets a barrier (or would, in a dry run); `[]` when not enabled |
+| `sites` | array of objects | every call in scope that gets a barrier (or would, in a dry run); `[]` when not enabled. A site says where a barrier was put. It does not say that the fill is zero: a variable fill (§14.3) gets one because it may be. `variableFill.inSites` says how many of the sites are of that kind; no field says which |
 | `barrierCount` | integer ≥ 0 | barriers inserted; `0` in a dry run and when not enabled |
 | `wouldBarrierCount` | integer ≥ 0 | the length of `sites` |
+| `variableFill` | object, optional | written exactly when a memset in scope has a fill that is not a constant (§14.3), whether or not the switch is on: `inSites`, how many of `sites` are after one (0 when not enabled), and `leftAlone`, how many got no barrier and are counted in `unhandled`. Integers ≥ 0, not both 0 |
+
+`variableFill` was added on 2026-12-22, and on WipePinGcc on 2026-12-23, without
+a new `schemaVersion`. A record of a compile without such a memset has no such
+key and is the record an earlier build wrote. A reader from before that date that checks the exact keys
+(`pin-record.mjs`, the fixture-loop checker) refuses a record that has it; the
+wrapper `../pin-wrapper/vgpin-cc` of before accepts it and does not know what
+`leftAlone` means, so plugin and wrapper are to be taken from one tree. Records
+of builds of before say nothing about such fills: those calls are in the counter
+of their form, those intrinsics in `nonZeroFill`.
 
 The calls (when not enabled, the same calls are counted in `unhandled`,
 §14.3):
 
 | | WipePin | WipePinGcc |
 |---|---|---|
-| memset family | a plain call of `memset`, `__memset_chk` or `memset.<suffix>` with at least three arguments and a zero `ConstantInt` fill | a `BUILT_IN_MEMSET_CHK` with a zero fill |
-| bzero family | a plain call of `bzero` or `bzero.<suffix>` with at least two arguments | a `BUILT_IN_BZERO`, or a call of a function named `bzero`, with at least two arguments |
+| memset family | a plain call of `memset`, `__memset_chk` or `memset.<suffix>` with at least three arguments and a zero or variable fill (§14.3), and a non-volatile `llvm.memset` with a variable fill; not a call whose length is the constant 0, not the wrapper's own (§14.3, `memsetChk`), and not one no barrier may follow (below) | a `BUILT_IN_MEMSET_CHK` with a zero or variable fill, and a `BUILT_IN_MEMSET` with a variable fill, with the same exceptions |
+| bzero family | a plain call of `bzero` or `bzero.<suffix>` with at least two arguments, with the same exceptions for its length and its place | a `BUILT_IN_BZERO`, or a call of a function named `bzero`, with at least two arguments, and not one no barrier may follow |
 
 The barrier goes directly after the call and takes the destination (argument
 0); the call itself is left as it is, so the check inside a fortify wrapper
@@ -656,13 +774,34 @@ stays. WipePin: `call void asm sideeffect "", "r,~{memory}"(ptr <dest>)` with
 the call's debug location. WipePinGcc: the pin of §9,
 `__asm__ __volatile__("" : : "g"(dest) : "memory")`.
 
+*No barrier may follow* a call that must stay the last thing its function does
+(WipePin since 2026-12-22, WipePinGcc since 2026-12-23): on WipePin a `musttail`
+call, after which only a `ret` is valid (until then the barrier went in, and the
+verifier refused the IR); and on both a call from which direct calls, through
+functions this module defines, lead back to the function it is in — a unit that defines `memset` itself as a recursion,
+which would need a frame per step with a barrier in the way. For an
+`llvm.memset` that is asked of the module's own `memset`, if it defines one, and
+since 2026-12-24 for a `BUILT_IN_MEMSET` with a zero fill too, whatever the switches. An
+indirect call is not followed. Such a call is left as it is and counted.
+
+Since 2026-12-24, on WipePinGcc, no barrier follows *any* call or assignment in a function
+that the unit's own `memset`, `memcpy` or `memmove` calls, directly or through functions the
+unit defines, if that function has an array or a structure of its own (a local, or a
+parameter passed by value). GCC writes a long clear or copy as a call of `memset` or
+`memcpy`, whatever the source wrote; one into such a local that stock deletes and a barrier
+keeps calls the function it is in, without end. The barrier may read all memory, so it
+keeps the others in the function too. A function of another unit that `memset` calls is
+not seen. WipePin has the rule for the zero fills and the
+copies of zeros that it would keep itself (§14.3, §14.5).
+(No front end of gcc-10 to gcc-14 marks a call `musttail`.)
+
 `sites[]`, in the order of `pinned[]` (§6: functions in the order of §5,
 statement order within a function):
 
 | key | type | meaning |
 |---|---|---|
 | `function` | string | as in `requested` |
-| `callee` | string | WipePin: the called function's name, one of `memset`, `__memset_chk`, `bzero`, or a name beginning `memset.` or `bzero.`. WipePinGcc: the `DECL_NAME` of the called function (spellings not enumerated: not measured) |
+| `callee` | string | WipePin: the called function's name, one of `memset`, `__memset_chk`, `bzero`, or a name beginning `memset.` or `bzero.`; or `llvm.memset` for the intrinsic with a variable fill. WipePinGcc: the `DECL_NAME` of the called function (spellings not enumerated: not measured); an unchecked builtin, `memset` or `__builtin_memset`, is one with a variable fill |
 | `lengthBytes` | integer ≥ 0 or `null` | the length argument (argument 2 of the memset family, argument 1 of the bzero family) under §6's rule for a constant length |
 | `line` | integer ≥ 0 or `null` | as `pinned[].line` (§6) |
 
@@ -679,23 +818,78 @@ readers refuse, as §11 rule 1 does for a pin.
 | key | type | meaning |
 |---|---|---|
 | `enabled` | boolean | `WPIN_ZERO_COPY=1` |
-| `sites` | array of objects | every copy from a zero constant in scope that is repaired (or would be, in a dry run); `[]` when not enabled |
+| `sites` | array of objects | every copy from a zero constant, and every assignment of zeros (below), in scope that is repaired (or would be, in a dry run); `[]` when not enabled |
 | `repairedCount` | integer ≥ 0 | repairs made; `0` in a dry run and when not enabled |
 | `wouldRepairCount` | integer ≥ 0 | the length of `sites` |
+| `zeroAssign` | object, optional | written exactly when one of its three counts is above 0, whether or not the switch is on: `inSites`, how many of `sites` are assignments of zeros (0 when not enabled); `leftAlone`, how many got no repair and read as wipes; `mayInitialise`, how many got none and may be the first value of their object. Integers ≥ 0 |
+
+**Assignments of zeros** (`zeroAssign`, both writers, since 2026-12-23).
+`k = (struct T){0};` in C and `k = T{};` in C++ are wipes that name no constant,
+and stock deletes them like any other dead store. They are in no counter of
+`unhandled`, because `struct T k; k = (struct T){0};` before the first use is
+written the same way. With `WPIN_ZERO_COPY=1` they are repaired, but for the few
+no barrier can follow and those each writer leaves alone (below): a repair of an initialiser costs what the pin of `= {0}`
+costs. With it off a strict caller stops on `leftAlone` and not on
+`mayInitialise`. A record without the key has none, or is of a build before that
+date, which says nothing of them; no `schemaVersion` was added, as for
+`variableFill` (§14.4), and with the same consequence for readers of before and
+for taking plugin and wrapper from one tree.
+
+- WipePin reads a copy, in any form of §14.3, that is not from a zero constant
+  and is either from a local of the function to which every write is one of
+  zeros (a store of zero, a zero fill, a copy from a zero constant) and whose
+  every use is one it knows, or of bytes that a zero fill or a copy of zeros
+  wrote earlier in the same block, with nothing but zeros written to memory
+  since: the two addresses have one base and constant offsets, and the bytes
+  read are among those filled (up to 64 writes back; until 2026-12-24 only the
+  write directly before, of the same address, and at most its length).
+  This is what clang makes of the assignment (a temporary, and a copy of it),
+  and also `m = k = zeros;`, `d.b = zeros; d.a = d.b;` and
+  `memset(k, 0, n); memcpy(m, k, n);`. A copy whose source is a pointer the
+  function was given is neither, whatever its caller passes. A copy of
+  the first kind from an `llvm.memcpy` or `llvm.memmove` is replaced like one
+  from a constant, unless one of those writes is a call by name; every other
+  gets the barrier. `leftAlone`: the destination is a local, some path to the copy
+  uses it for more than writing zeros, no path from the copy uses it again in the
+  same lifetime (§8's walk), and its address is not stored where that walk does not
+  follow it. A called function may have kept or returned the address, which the
+  writer does not know, so a copy that is no wipe can be counted here. Left alone
+  with the switch on as well (since 2026-12-24): one that is not `leftAlone`, needs
+  a barrier, and is in a function that calls itself, where the barrier would cost
+  the loop clang makes of that call; and one in a function which the module's own
+  `memset` calls (§14.3).
+- WipePinGcc reads the assignment itself as it is gimplified, one whose value
+  clears the whole object before it sets a field included
+  (`(struct T){.n = 1}`), and gives it the barrier; in C++, for a class with padding at
+  its end, a value that is zero in part is cleared in a temporary, and the barrier follows
+  the copy out of it. It does not read a copy of an
+  automatic variable that holds zeros. `leftAlone`: the left-hand side is a local, or a
+  parameter passed by value,
+  that nothing but a store into it uses afterwards, or the writer could not find
+  the assignment again; with the switch on too. Left alone with the switch on as well
+  (since 2026-12-24), and counted in `leftAlone` or `mayInitialise` by the same rule: an
+  assignment into a register variable, which has no address to give a barrier; one that is
+  not `leftAlone`, in a function that calls itself, directly or through functions the unit
+  defines, as the last thing it does, where the barrier would cost the loop GCC makes of
+  that call; and one in a function that no barrier goes into (§14.4). With the switch on
+  the last two from a *zero constant* are counted here too, and not in `zeroGlobalCopy`.
+  One from a zero constant into a register variable never is in `zeroGlobalCopy`: it is
+  counted here when the constant has an initialiser, and otherwise nowhere.
 
 The repair, by `form`:
 
 | `form` | writer | the copy | the repair |
 |---|---|---|---|
-| `intrinsic` | WipePin | `llvm.memcpy` or `llvm.memcpy.inline` | replaced by a volatile `llvm.memset` of the same destination, length and destination alignment, with the copy's debug location; an `llvm.memcpy.inline` (`__builtin_memcpy_inline`) by a volatile `llvm.memset.inline` of the same operands, which, like the copy it replaces, is never lowered to a library call (measured: the clang fixture cell `v3-zcopy-inline`, `-ffreestanding`). `callee` is `"llvm.memcpy"` for both (§14.9 C7) |
-| `call` | WipePin | a plain call of `memcpy`, `__memcpy_chk`, `memcpy.<suffix>` | the barrier of §14.4 after it |
-| `aggregate` | WipePinGcc | the aggregate assignment of §14.3 | the barrier of §9 after it, taking the address of the left-hand side |
-| `builtin` | WipePinGcc | a `BUILT_IN_MEMCPY` call | the barrier of §9 after it (argument 0) |
-| `call` | WipePinGcc | a `BUILT_IN_MEMCPY_CHK` call, or a call of a non-builtin `memcpy` / `__memcpy_chk` | the barrier of §9 after it (argument 0) |
+| `intrinsic` | WipePin | `llvm.memcpy`, `llvm.memcpy.inline` or `llvm.memmove` | replaced by a volatile `llvm.memset` of the same destination, length and destination alignment, with the copy's debug location (an assignment of zeros whose source is not a local that only ever holds zeros: the barrier of §14.4 after it instead); an `llvm.memcpy.inline` (`__builtin_memcpy_inline`) by a volatile `llvm.memset.inline` of the same operands, which, like the copy it replaces, is never lowered to a library call (measured: the clang fixture cell `v3-zcopy-inline`, `-ffreestanding`). `callee` is `"llvm.memcpy"` for both of these (§14.9 C7) |
+| `call` | WipePin | a plain call `zeroGlobalCopyCall` names (§14.3) | the barrier of §14.4 after it, taking the destination (argument 0, `bcopy`'s argument 1) |
+| `aggregate` | WipePinGcc | the aggregate assignment of §14.3, or the last of the stores one was made into | the barrier of §9 after it, taking the address of the left-hand side |
+| `builtin` | WipePinGcc | a call of one of the builtins `zeroGlobalCopy` names, or the store lowering made of it | the barrier of §9 after it, taking the destination (argument 0, `bcopy`'s argument 1, or the address of the left-hand side) |
+| `call` | WipePinGcc | a call `zeroGlobalCopyCall` names, or the store lowering made of it | as `builtin` |
 
 When not enabled, a site of form `call` is counted in
 `unhandled.zeroGlobalCopyCall` and one of any other form in
-`unhandled.zeroGlobalCopy`, on both vendors. The volatile `llvm.memset` that
+`unhandled.zeroGlobalCopy`, on both vendors; an assignment of zeros in
+`zeroAssign` and in neither. The volatile `llvm.memset` that
 replaces a copy is made after the census: it is not in `pinned[]`, `seen`,
 `pinnedCount` or `wouldPinCount`.
 
@@ -705,10 +899,10 @@ replaces a copy is made after the census: it is not in `pinned[]`, `seen`,
 |---|---|---|
 | `function` | string | as in `requested` |
 | `form` | string | WipePin: `intrinsic` or `call`. WipePinGcc: `aggregate`, `builtin` or `call` |
-| `callee` | string or `null` | WipePin: `"llvm.memcpy"` exactly when `form` is `intrinsic`, otherwise the called function's name (`memcpy`, `__memcpy_chk`, or a name beginning `memcpy.`). WipePinGcc: `null` exactly when `form` is `aggregate`, otherwise the `DECL_NAME` of the called function |
-| `source` | string | the zero constant: WipePin the `GlobalVariable`'s IR name, WipePinGcc the `VAR_DECL`'s `DECL_NAME`; `""` when it has none |
-| `destKind` | string | one of the four words of §7, for the destination: WipePin as §7 reads a memset's; WipePinGcc §7 applied to argument 0 of a call, or to the left-hand side of an aggregate assignment |
-| `lengthBytes` | integer ≥ 0 or `null` | WipePin and a WipePinGcc call: the length argument under §6's rule. WipePinGcc `aggregate`: the size in bytes of the left-hand side's type when it is a constant within that rule |
+| `callee` | string or `null` | WipePin: `"llvm.memcpy"` or `"llvm.memmove"` exactly when `form` is `intrinsic`, otherwise the called function's name, one of those §14.3 lists for `zeroGlobalCopyCall`. WipePinGcc: `null` exactly when `form` is `aggregate`, otherwise the `DECL_NAME` of the function the source called (`memcpy`, `memmove`, `mempcpy`, `bcopy`, or a checked form of one; readers do not hold it to a list) |
+| `source` | string | the zero constant: WipePin the `GlobalVariable`'s IR name, WipePinGcc the `VAR_DECL`'s `DECL_NAME`; `""` when it has none, as a string literal has (WipePinGcc), and for an assignment of zeros |
+| `destKind` | string | one of the four words of §7, for the destination: WipePin as §7 reads a memset's; WipePinGcc §7 applied to the destination argument of a call, or to the left-hand side of an assignment |
+| `lengthBytes` | integer ≥ 0 or `null` | WipePin and a WipePinGcc call: the length argument under §6's rule. WipePinGcc `aggregate`: the size in bytes of the left-hand side's type when it is a constant within that rule, of the whole assignment when it was made into several stores |
 | `line` | integer ≥ 0 or `null` | as `pinned[].line` (§6) |
 
 On GCC the census must not change the body: `destKind` and `lengthBytes` are
@@ -770,19 +964,21 @@ destination of
 - a zero-fill memset or memset-family call: the zero-fill `llvm.memset` /
   `__builtin_memset`, and the calls of §14.4 (`memset`, `__memset_chk`,
   `memset.<suffix>`, `bzero`, `bzero.<suffix>`; on GCC `BUILT_IN_MEMSET_CHK`
-  and a function named `bzero`), whether or not a switch repairs them;
+  and a function named `bzero`), whether or not a switch repairs them. A zero
+  fill is §14.3's: a fill of 256 is one, a variable fill is not,
+  and neither is a call whose length is the constant 0;
 - a store of the constant zero inside a loop, into an aggregate object (an
   array or a struct; on WipePin also a variable-length `alloca`). "Inside a
   loop" is LoopInfo on WipePin and a basic block on a cycle of the CFG on
   WipePinGcc. A volatile store is not counted;
-- a copy from a zero constant (§14.3);
+- a copy from a zero constant (§14.3), or an assignment of zeros (§14.5);
 
 and that is not only initialised: some zero fill of it is not followed by a
 later use of it (`reason`, below). A buffer whose every zero fill is followed
 by one gets no barrier (*Buffers that get none*, below).
 
-On GCC, `T b = {0};` is an empty-constructor assignment and is not a zero
-write here. A zero fill whose destination is not such a buffer (an argument, a
+On GCC, the initialiser `T b = {0};` is an empty-constructor assignment and is
+not a zero write here. A zero fill whose destination is not such a buffer (an argument, a
 global, the heap, a pointer the writer does not follow) gets no barrier, and
 the writer counts those on stderr: `<component>: buffer barrier: N zero
 fill(s) in scope write memory that is not a stack buffer of the function (an
@@ -812,10 +1008,10 @@ order.
 | `function` | string | as in `requested` |
 | `buffer` | string or `null` | the buffer's source name when the writer can tell it (WipePin: the variable a debug declaration names for the `alloca` — `dbg.declare`, the debug-record declare from LLVM 19, or the `dbg.assign` markers linked to the `alloca` under assignment tracking — else the `alloca`'s IR name if it has one; WipePinGcc: the `VAR_DECL`'s `DECL_NAME`), `null` otherwise. A release clang discards IR value names, so on WipePin it is `null` without `-g` |
 | `bytes` | integer ≥ 0 or `null` | the buffer's size when it is a constant, under §6's rule; `null` otherwise |
-| `reason` | string | the kind of the zero write the barrier is for: the first zero write into the buffer, in statement order, that no later use of the buffer follows (the wipe). `memset` (a zero-fill memset or memset-family call, as listed above), `loop-store` (a store of the constant zero inside a loop), `zero-copy` (a copy from a zero constant, §14.5). A write has a later use only when two walks from it both find one: §8's walk (WipePin: `laterUseOf`'s, through clang's cleanup dispatch; WipePinGcc: §8's, except that a statement that only computes an address of the buffer into a pointer, as each loop iteration does, is not a use), and a walk that stops each path where the buffer's lifetime ends or starts again (WipePin: its `llvm.lifetime.end` or `llvm.lifetime.start`, or the re-execution of a variable-length array's `alloca`, and neither a store that only advances a pointer kept in a stack slot nor a comparison of the buffer's address is a use there; WipePinGcc: its `{CLOBBER}`). Both walks over-approximate the paths, so on the paths the rule errs towards "a later use", that is, towards leaving a buffer out; not on the uses: an address stored anywhere but a pointer slot (a field of a local struct) is not followed, so an initialiser used afterwards only through such a copy reads as a wipe and gets a barrier (measured on one probe, both writers). Both walks read the IR (GIMPLE) the writer runs on, so a use the optimiser removes later still counts |
+| `reason` | string | the kind of the zero write the barrier is for: the first zero write into the buffer, in statement order, that no later use of the buffer follows (the wipe). `memset` (a zero-fill memset or memset-family call, as listed above), `loop-store` (a store of the constant zero inside a loop), `zero-copy` (a copy from a zero constant, or an assignment of zeros, §14.5). A write has a later use only when two walks from it both find one: §8's walk (WipePin: `laterUseOf`'s, through clang's cleanup dispatch; WipePinGcc: §8's, except that a statement that only computes an address of the buffer into a pointer, as each loop iteration does, is not a use), and a walk that stops each path where the buffer's lifetime ends or starts again (WipePin: its `llvm.lifetime.end` or `llvm.lifetime.start`, or the re-execution of a variable-length array's `alloca`, and neither a store that only advances a pointer kept in a stack slot nor a comparison of the buffer's address is a use there; WipePinGcc: its `{CLOBBER}`). Both walks over-approximate the paths, so on the paths the rule errs towards "a later use", that is, towards leaving a buffer out; not on the uses: an address stored anywhere but a pointer slot (a field of a local struct) is not followed, so an initialiser used afterwards only through such a copy reads as a wipe and gets a barrier (measured on one probe, both writers). Both walks read the IR (GIMPLE) the writer runs on, so a use the optimiser removes later still counts |
 | `anchor` | string | where the barrier goes. WipePin: `lifetime-end` (directly before a reachable `llvm.lifetime.end` of the buffer that a wipe reaches) or `ret` (before a reachable `ret` a wipe of the buffer reaches before its lifetime ends, or before the musttail call that `ret` follows). WipePinGcc: `clobber` (directly before the buffer's `{CLOBBER}`) or `ret` |
 
-**Buffers that get none.** Two kinds of buffer that a zero fill writes get no
+**Buffers that get none.** These kinds of buffer that a zero fill writes get no
 barrier and no `sites` entry; the keys above are fixed, so the writer counts
 each kind in one stderr line:
 
@@ -841,7 +1037,14 @@ each kind in one stderr line:
   `unreachable`, or that has no place at all: `WipePin: buffer barrier: N buffer(s)
   not barriered: the buffer does not dominate a return its wipe reaches, or
   there is no place (an alloca or variable-length array inside a branch or
-  loop, or a function that does not return)`.
+  loop, or a function that does not return)`;
+- on WipePinGcc, since 2026-12-24, a private copy in the body of an OpenMP construct,
+  which becomes a function of its own after the writer has run, and a buffer of a function
+  that no barrier goes into (§14.4): `WipePinGcc: buffer barrier: N buffer(s) not
+  barriered: they belong to the body of an OpenMP construct, which becomes a function of
+  its own later, or to a function that the unit's own memset or memcpy calls, which a kept
+  fill or copy could call again`. A variable the source ties to a register is no buffer,
+  and is not counted.
 
 Until 2026-11-10 the two lines read `… later use (initialiser-like, not a
 wipe)` and `… the buffer does not dominate a return (an alloca …)`. Builds
@@ -854,7 +1057,7 @@ pin is placed, and only the buffer barrier is withheld.
 
 What was measured with these writers, and what was not, is in
 `../llvm-repair/README.md` and `../gcc-repair/README.md` (*The buffer
-barrier* and *Measured*). In short, with the builds of the current source: on
+barrier* and *Measured*). In short, with the builds of 2026-11-10: on
 the fixture loops (clang-18, gcc-13) a loop wipe that stock deletes at `-O2`
 is kept with the switch on, a dry run compiles to the stock bytes, and on
 clang the IR left in each placement cell passes LLVM's verifier, and in the
@@ -999,7 +1202,13 @@ cover key order inside arrays of objects, `null`, string escaping and
 non-ASCII text). `toolchain` and its digest are unchanged.
 
 A compile *made a repair* when `pinnedCount + barrierCalls.barrierCount +
-zeroCopy.repairedCount + bufferBarriers.count` is positive. That sum, not
+zeroCopy.repairedCount + bufferBarriers.count` is positive, where the barriers
+after a memset with a variable fill do not count: outside a dry run
+`barrierCalls.variableFill.inSites` is subtracted (since 2026-12-22). Such a
+barrier may stand after no wipe at all, `memset(out, c, n)`, and a caller that
+asks whether the wipe was repaired must not get its answer from one. The repair
+of an assignment of zeros does count, an initialiser's too, as the pin of
+`= {0}` does. That sum, not
 `pinnedCount` alone, is what `pin.sh` and `pin-gcc.sh` test for their exit
 status 4 ("a record was written and nothing was repaired"): with
 `WPIN_BARRIER_CALLS=1`, a fortified wipe is repaired by a barrier while
@@ -1016,11 +1225,13 @@ which any of these fails. Structure first (refused as `missing-field`,
   is `"wipe-pin-v3"`;
 - **S2** `unhandled` has exactly the nine keys of §14.3, each an integer ≥ 0;
 - **S3** `barrierCalls` has exactly `enabled` (boolean), `sites` (array),
-  `barrierCount`, `wouldBarrierCount` (integers ≥ 0); each site exactly
+  `barrierCount`, `wouldBarrierCount` (integers ≥ 0), and optionally
+  `variableFill` with exactly `inSites`, `leftAlone` (integers ≥ 0); each site exactly
   `function`, `callee` (non-empty strings), `lengthBytes`, `line` (integer ≥ 0
   or `null`);
 - **S4** `zeroCopy` has exactly `enabled`, `sites`, `repairedCount`,
-  `wouldRepairCount`; each site exactly `function` (non-empty string), `form`
+  `wouldRepairCount`, and optionally `zeroAssign` with exactly `inSites`,
+  `leftAlone`, `mayInitialise` (integers ≥ 0); each site exactly `function` (non-empty string), `form`
   (string), `callee` (non-empty string or `null`), `source` (string),
   `destKind` (one of the four words of §7), `lengthBytes`, `line` (integer ≥ 0
   or `null`);
@@ -1034,7 +1245,9 @@ which any of these fails. Structure first (refused as `missing-field`,
 
 Then consistency (refused as `inconsistent`, or the problem named):
 
-- **C1** a block whose `enabled` is `false` has `sites: []` and every count 0;
+- **C1** a block whose `enabled` is `false` has `sites: []` and every count 0
+  (`variableFill.leftAlone`, `zeroAssign.leftAlone` and `mayInitialise` are not of
+  them: they count what was left alone);
 - **C2** `barrierCalls` enabled: `wouldBarrierCount` is the length of `sites`;
   in a dry run `barrierCount` is 0, otherwise it equals `wouldBarrierCount`;
 - **C3** `zeroCopy` enabled: the same with `repairedCount` and
@@ -1050,16 +1263,25 @@ Then consistency (refused as `inconsistent`, or the problem named):
   `builtMajor` is the integer before the first `.` of the record's
   `toolchain.clang` or `toolchain.gcc`;
 - **C7** per vendor. WipePin: every `zeroCopy` site's `form` is `intrinsic` or
-  `call`, its `callee` is `"llvm.memcpy"` exactly when the form is
-  `intrinsic` and otherwise `memcpy`, `__memcpy_chk` or a name beginning
-  `memcpy.`; every `barrierCalls` site's `callee` is `memset`, `__memset_chk`,
-  `bzero` or a name beginning `memset.` or `bzero.`; every `bufferBarriers`
-  anchor is `lifetime-end` or `ret`. WipePinGcc: `unhandled.atomicMemset`,
+  `call`, its `callee` is `"llvm.memcpy"` or `"llvm.memmove"` exactly when the
+  form is `intrinsic` and otherwise `memcpy`, `memmove`, `mempcpy`, the
+  `__*_chk` form of one of these, `bcopy`, or a name beginning with one of the
+  four and `.`; every `barrierCalls` site's `callee` is `memset`, `__memset_chk`,
+  `bzero`, `llvm.memset` or a name beginning `memset.` or `bzero.`; every
+  `bufferBarriers` anchor is `lifetime-end` or `ret`. WipePinGcc: `unhandled.atomicMemset`,
   `inlineWrapperMemset` and `inlineWrapperBzero` are 0; every `zeroCopy`
   site's `form` is `aggregate`, `builtin` or `call`, with `callee` `null`
   exactly when the form is `aggregate`; every `bufferBarriers` anchor is
   `clobber` or `ret`; `host.checked` is `true`, `host.ident` is not `null`,
-  and `host.intrinsicsCompared` is `null`.
+  and `host.intrinsicsCompared` is `null`;
+- **C8** with an absent `variableFill` read as two zeros: a
+  `variableFill` that is there is not two zeros; `inSites` is at most the length
+  of `sites` and at least the number of sites whose `callee` is `llvm.memset`
+  (WipePin), or `memset` or `__builtin_memset` (WipePinGcc);
+  `leftAlone` is at most `unhandled.libcallMemset + memsetChk +
+  inlineWrapperMemset + nonZeroFill`;
+- **C9** a `zeroAssign` that is there is not three zeros, and its `inSites` is at
+  most the number of `zeroCopy` sites whose `source` is `""`.
 
 And the compile (refused as `wrong-compile`):
 
@@ -1092,7 +1314,7 @@ of the 6,810 carries a `schemaVersion` or an `evidenceDigest`: they are what
 the runner kept of each record (counts, `seen`, `unhandled`, unresolved and
 non-exact names), not records. Every accepted summary's `unhandled` has
 exactly the nine keys of §14.3: the rows were re-recorded on 2026-11-10 with
-the v3 plugins built from this tree (clang-18 `7c9d11f2…`, gcc-13
+the v3 plugins built from the tree of that day (clang-18 `7c9d11f2…`, gcc-13
 `ea3e8c7e…`), every switch off, and every row equals the v2 row it replaced
 once the four new keys are removed
 (`../eval/repair-loop/data/r2-v3-rerecord.json`).
@@ -1131,3 +1353,41 @@ changed, so every done-count is 0 and every would-count is the list's length:
 ```json
 {"schemaVersion":"wipe-pin-v3","component":"WipePinGcc","module":"session.c","toolchain":{"gcc":"13.3.0","packages":[{"name":"gcc","version":"13.3.0"}],"digest":"59918b2e94592419773ed8982734ac2d9ed571a328feec4d8430d158995291e0"},"optLevel":{"speedup":2,"size":0},"scope":"module","requested":[],"resolution":[],"dryRun":true,"pinned":[{"function":"close_session","index":0,"lengthBytes":32,"destKind":"alloca","alreadyVolatile":false,"followedByUse":false,"line":55}],"pinnedCount":0,"wouldPinCount":1,"seen":{"zeroFillMemsetInScope":1,"zeroFillMemsetInModule":1},"unhandled":{"libcallMemset":1,"memsetChk":0,"nonZeroFill":0,"atomicMemset":0,"inlineWrapperMemset":0,"bzeroCall":0,"inlineWrapperBzero":0,"zeroGlobalCopy":0,"zeroGlobalCopyCall":0},"barrierCalls":{"enabled":true,"sites":[{"function":"close_session","callee":"bzero","lengthBytes":16,"line":56}],"barrierCount":0,"wouldBarrierCount":1},"zeroCopy":{"enabled":true,"sites":[{"function":"close_session","form":"aggregate","callee":null,"source":"zero_block","destKind":"alloca","lengthBytes":64,"line":58}],"repairedCount":0,"wouldRepairCount":1},"bufferBarriers":{"enabled":false,"count":0,"sites":[]},"host":{"ident":"13.3.0","identMajor":13,"builtMajor":13,"checked":true,"intrinsicsCompared":null},"evidenceDigest":"3904af95abe913d30dc707fa10a9e7f51737f6d56bc95a21c15b2f4fe145c77e","context":{"timeSource":"SOURCE_DATE_EPOCH","sourceDateEpoch":1762300800,"generatedAt":1762300800}}
 ```
+
+### 14.12 `wipe-knockout-v1`, which is not a repair record
+
+`libWipeKnockout.so` and `libWipeKnockoutGcc.so` are the repair plugins built from
+the same source to take one repaired wipe out again, for
+`../pin-wrapper/vgpin-confirm`. They write what §3 and §14 describe, with these
+differences:
+
+| field | |
+|---|---|
+| `schemaVersion` | `"wipe-knockout-v1"` |
+| `component` | `"WipeKnockout"` or `"WipeKnockoutGcc"` |
+| `knockout.site` | `WPIN_KNOCKOUT` as given: `none`, `where`, or `<list>:<n>:<function>`, the `n`-th entry, from 0, that `pinned`, `barrierCalls.sites`, `zeroCopy.sites` or `bufferBarriers.sites` has for that function. The function comes last and may hold colons |
+| `knockout.matched` | how many entries were taken out: 1, or 0 for `none`, for `where`, and for an entry that is not there |
+| `knockout.removed` | what was taken out, one `{site, function, lengthBytes, line}` for each statement or instruction: for a buffer barrier the zero fills it protects, for a copy that became several stores all of them. `site` is the name of the entry it belongs to. The other three are read from the statement itself before it goes, not from the entry, so that a reader can compare the two; `lengthBytes` and `line` are `null` when it does not have them |
+| `knockout.fill` | `"zero"`, `"variable"` when the fill is not a constant (§14.4), or `null` when nothing matched |
+| `knockout.marks` | with `where`, one `{site, writes, marked}` for every entry of the four lists, in the order the plugin found them: how many statements or instructions write its zeros, and how many of these got a mark. `[]` otherwise |
+
+With `where` nothing is taken out. Behind every write of every entry stands a `nop`,
+and for a store in a loop that goes through a buffer one `nop` where the loop is
+entered. The object has a section `.wpin.where` (not allocated) that says where
+each of them ended up, one after the other:
+
+| bytes | |
+|---|---|
+| 8 | the address of the `nop`, as a relocation |
+| 4 | which entry: its index in `knockout.marks`, little-endian |
+| up to a 0 byte | the length, as the assembler was given it: `$32`, or a register when it is not a constant there; `loop:32` for a loop, which clears that many bytes at most (every element of the array it goes through, or the buffer), and `loop:` when that has no known size |
+
+A mark is copied when its function is inlined, and gone where no way leads to it, so
+the section lists the functions of the object that have a copy of each write. That
+object is not the repaired one: a mark is an instruction, and what the compiler makes
+of the code around it can differ.
+
+Every list and count is what the repair plugin writes for the same compile, the
+entry taken out included, but for a function that only the removed call used: gcc
+drops its body, and what it holds, before the plugin reads it. **No reader of this document accepts one** (§14.10):
+the object it belongs to has a wipe missing, or marks that the build did not ask for.

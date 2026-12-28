@@ -16,7 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,6 +144,84 @@ test('a record of another shape is refused by name, not read', () => {
     const r = readRecords(d, ROOT, ROOT);
     assert.equal(r.accepted.length, 0);
     assert.deepEqual(r.rejected.map((x) => x.record), ['a.json', 'b.json', 'c.json']);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('a detached signature beside a record is not a record that failed', () => {
+  // Signing the record directory used to add one BEYOND-BLD-004 per record.
+  const d = scratch();
+  try {
+    for (const n of readdirSync(RECORDS).filter((x) => x.endsWith('.json'))) {
+      copyFileSync(join(RECORDS, n), join(d, n));
+      writeFileSync(join(d, n.replace(/\.json$/, '.sig.json')), JSON.stringify({ sigVersion: 'detached-sig-v0' }));
+    }
+    const r = readRecords(d, ROOT, ROOT);
+    assert.equal(r.accepted.length, 3);
+    assert.deepEqual(r.rejected, []);
+    // A signature by its content and with its record there. Anything else is reported:
+    // another file under that name, a signature whose record was taken away.
+    writeFileSync(join(d, 'sig.json'), '{}');
+    writeFileSync(join(d, 'other.sig.json'), '{"component":"driver"}');
+    rmSync(join(d, readdirSync(RECORDS).filter((x) => x.endsWith('.json')).sort()[0]));
+    const after = readRecords(d, ROOT, ROOT);
+    assert.equal(after.accepted.length, 2);
+    assert.deepEqual(after.rejected.map((x) => x.record).sort(), ['driver-a06199bc3789f959.sig.json', 'other.sig.json', 'sig.json']);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('an artifact in a directory whose name starts with two dots is inside the tree', () => {
+  const d = scratch();
+  try {
+    const n = readdirSync(RECORDS).filter((x) => x.endsWith('.json')).sort()[0];
+    const at = (path) => {
+      const rec = JSON.parse(readFileSync(join(RECORDS, n), 'utf8'));
+      rec.build.artifacts[0].path = path;
+      delete rec.evidenceDigest;
+      writeFileSync(join(d, 'r.json'), JSON.stringify({ ...rec, evidenceDigest: evidenceDigest(rec) }));
+      return [...readRecords(d, ROOT, ROOT).byPath.keys()];
+    };
+    assert.deepEqual(at('..build/main.o'), ['..build/main.o']);
+    assert.deepEqual(at('../build/main.o'), []);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('a record that is not UTF-8 explains nothing', () => {
+  // Read as text, every byte that is none becomes U+FFFD, so a record sealed over
+  // that character was accepted from files with other bytes in it.
+  const d = scratch();
+  try {
+    const n = readdirSync(RECORDS).filter((x) => x.endsWith('.json')).sort()[0];
+    const rec = JSON.parse(readFileSync(join(RECORDS, n), 'utf8'));
+    delete rec.evidenceDigest;
+    rec.invocation.argv.push('-DX=\ufffd');
+    const bytes = Buffer.from(JSON.stringify({ ...rec, evidenceDigest: evidenceDigest(rec) }));
+    const i = bytes.indexOf('\ufffd');
+    writeFileSync(join(d, 'as-sealed.json'), bytes);
+    writeFileSync(join(d, 'other-bytes.json'), Buffer.concat([bytes.subarray(0, i), Buffer.from([0xff]), bytes.subarray(i + 3)]));
+    const r = readRecords(d, ROOT, ROOT);
+    assert.deepEqual(r.accepted.map((x) => x.record), ['as-sealed.json']);
+    assert.deepEqual(r.rejected.map((x) => x.record), ['other-bytes.json']);
+    assert.match(r.rejected[0].reason, /not UTF-8/);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('a record whose text gives one name twice explains nothing', () => {
+  // The digest covers the last one. The first is what a person reads.
+  const d = scratch();
+  try {
+    const n = readdirSync(RECORDS).filter((x) => x.endsWith('.json')).sort()[0];
+    writeFileSync(join(d, n), readFileSync(join(RECORDS, n), 'utf8').replace('{', '{ "exitCode": 2,'));
+    const r = readRecords(d, ROOT, ROOT);
+    assert.equal(r.accepted.length, 0);
+    assert.match(r.rejected[0].reason, /"exitCode" twice in one object/);
   } finally {
     rmSync(d, { recursive: true, force: true });
   }
@@ -423,6 +501,32 @@ test('the CLI observes, packages, deploys and unifies, and its exit codes follow
     const ob2 = run(['observe', '--root', tree, '--records', ev, '--out', join(d, 'build2.json'), '--', process.execPath, '-e', tamper], d);
     assert.equal(ob2.status, 4);
     assert.equal(JSON.parse(readFileSync(join(d, 'build2.json'), 'utf8')).artifacts[0].explanationState, 'CHANGED_AFTER_BUILD');
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('a record directory whose name starts with two dots is still left out of the snapshot', () => {
+  const d = scratch();
+  try {
+    mkdirSync(join(d, '..records'));
+    const write = "require('fs').writeFileSync('..records/driver-0.log', 'x')";
+    const r = run(['observe', '--root', d, '--records', join(d, '..records'), '--', process.execPath, '-e', write], d);
+    assert.equal(JSON.parse(r.stdout).counts.otherFilesTouched, 0);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('the CLI acts when it is started through a linked directory', () => {
+  // It compared the typed path with its own as text, so through a link it did
+  // nothing and exited 0.
+  const d = scratch();
+  try {
+    const link = join(d, 'cli');
+    symlinkSync(dirname(CLI), link, process.platform === 'win32' ? 'junction' : 'dir');
+    const r = spawnSync(process.execPath, [join(link, 'beyond.mjs'), 'nonsense'], { cwd: d, encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stderr);
   } finally {
     rmSync(d, { recursive: true, force: true });
   }

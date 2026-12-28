@@ -106,6 +106,9 @@ export function signRecord({ record, privateKey, publicKey, subjectFile = null }
   };
 }
 
+/** Base64 as `Buffer` writes it. The decoder skips every other character, so a text put between them passed. */
+const isBase64 = (s) => Buffer.from(s, 'base64').toString('base64') === s;
+
 /** Shape check on an envelope read off disk, before any crypto is attempted. */
 export function envelopeProblems(env) {
   const problems = [];
@@ -120,9 +123,13 @@ export function envelopeProblems(env) {
   }
   if (typeof env.signature !== 'string' || env.signature.length === 0) {
     problems.push('signature is missing');
+  } else if (!isBase64(env.signature)) {
+    problems.push('signature is not base64 as it was written');
   }
   if (typeof env.publicKey !== 'string' || env.publicKey.length === 0) {
     problems.push('publicKey is missing');
+  } else if (!isBase64(env.publicKey)) {
+    problems.push('publicKey is not base64 as it was written');
   }
   if (!/^[0-9a-f]{64}$/.test(env.keyId ?? '')) {
     problems.push('keyId is not 64 lowercase hex characters');
@@ -134,6 +141,40 @@ export function envelopeProblems(env) {
     problems.push(`payload.kind is ${JSON.stringify(env.payload?.kind)}, expected ${PAYLOAD_KIND}`);
   }
   return problems;
+}
+
+/**
+ * What an envelope whose signature verified says about the record beside it.
+ *
+ * None of it is signed, so anybody can edit it and the signature still verifies.
+ * What can be held against the record is (`wrong`), and the rest is named
+ * (`unsigned`): a word added to a file with a valid signature in it reads as if
+ * the holder of the key had written it. Another file name is in the second list,
+ * because a record that was renamed is still the record that was signed.
+ *
+ * `subject.evidenceDigest` is held against the signed bytes and not against the
+ * record's own copy, which is outside them. For a bundle manifest that is
+ * `binds.evidenceDigest`, if it has one; for every other record it is the digest
+ * that was signed.
+ *
+ * @param {{record: object, envelope: object, signedBytes: number, file: string|null}} args
+ * @returns {{wrong: string[], unsigned: string[]}}
+ */
+export function envelopeClaims({ record, envelope, signedBytes, file }) {
+  const wrong = [];
+  const { payload, subject } = envelope;
+  if (payload.bytes !== signedBytes) wrong.push(`payload.bytes is ${JSON.stringify(payload.bytes)}, and the signed text has ${signedBytes}`);
+  const named = subject?.evidenceDigest ?? null;
+  const signed = record?.schemaVersion === 'evidence-bundle-v0' ? record.binds?.evidenceDigest : envelope.canonicalDigest;
+  if (named !== null && signed !== undefined && named !== signed) wrong.push(`subject.evidenceDigest is ${JSON.stringify(named)}, and what was signed says ${signed}`);
+  const others = (o, known, prefix = '') => Object.keys(o ?? {}).filter((k) => !known.includes(k)).map((k) => `${prefix}${k}`);
+  const unsigned = [
+    ...others(envelope, ['algorithm', 'canonicalDigest', 'keyId', 'payload', 'publicKey', 'sigVersion', 'signature', 'subject']),
+    ...others(payload, ['bytes', 'kind'], 'payload.'),
+    ...others(subject, ['evidenceDigest', 'file'], 'subject.'),
+  ];
+  if (file !== null && subject?.file !== file) unsigned.push(`subject.file (${JSON.stringify(subject?.file ?? null)})`);
+  return { wrong, unsigned };
 }
 
 /**

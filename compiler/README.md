@@ -17,7 +17,7 @@ was never built. Keeping that true is the point of the rules below.
 | No workspace declares a dependency on it | same reason, arriving through `file:`/`link:` instead of through a glob | invariant 7b |
 | No shipped source imports from here | a user installing an editor extension has not agreed to install a compiler | invariant 7c (source) and 3b (the built bundles) |
 | Build products are never committed | they are machine-specific and large, and history here is not rewritten — a force-push would break every installed consumer | `.gitignore` + invariant 7d |
-| Measurement inputs and outputs stay out | they carry absolute paths and per-machine toolchain digests | invariant 7d |
+| Measurement inputs and outputs stay out, except what `eval/repro` carries | they carry absolute paths and per-machine toolchain digests; the cases and the normalised `expected/` files under `eval/repro` hold no path, user or host name, and `eval/repro/test/expected.test.mjs` checks that | invariant 7d |
 | No network | the toolchain reads and writes local files, nothing else | invariant 7d (source-level tripwire) |
 
 Two things the invariants do **not** cover, recorded so they are decisions
@@ -72,13 +72,34 @@ to 14 were built and measured, `gcc-repair/README.md`). Pin the toolchain rather
 version: two builds of "the same version" are not necessarily the same bytes,
 which is why the pin records package versions *and* per-package digests.
 
-`pin-wrapper/` is not built at all: `vgpin-cc` is one Python 3 file meant to
-stand in for `CC` in a build. It loads a WipePin or WipePinGcc plugin whose
+`pin-wrapper/` is not built at all: `vgpin-cc` is a Python 3 file meant to
+stand in for `CC` in a build, and `vgpin-confirm` beside it decides in the object
+file whether each repaired wipe is there. It compiles the unit again with the
+knockout build of the same plugin (`libWipeKnockout.so`, `libWipeKnockoutGcc.so`),
+which takes one wipe out, and compares the objects. One more compile marks where
+each wipe has to be, so that one in a helper is asked for in every function the
+helper was inlined into. `vgpin-cc` loads a WipePin or WipePinGcc plugin whose
 path, sha256 and compiler major version come from a pins file, refuses to run a
 compiler whose `--version` does not match the pin, and withholds the output
 (exit 3) when the plugin's record does not show the repair installed. Unlike
 `driver/`, it changes the compile on purpose; its README says what it refuses
 and what was measured.
+
+`fallback-observer/` is not built either: it is the program to pass to the
+driver as `--vg-observer` when a policy has a `fallback` block. It runs the
+`llvm-pass` plugin over the IR the driver produced and, for a wipe, reads the
+code generated from it. It needs a binding file that says which function and
+which calls, by line and text, carry the property.
+
+## Running the evaluation again
+
+`eval/repro/run-repro.mjs` measures four of the experiments under `eval/` from
+tracked inputs (the ablation, the comparison, the second-vendor cross-check and
+the negative controls), without the network, and compares every verdict with
+what is recorded in `eval/repro/expected/`. `eval/oss` observes one translation
+unit from each of eleven open-source projects, in source you fetch yourself at
+the commit it names. What each needs installed is in its README, and so is what
+it does not reproduce.
 
 ## This directory is inside the scanner's own severity gate
 

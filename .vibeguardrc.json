@@ -34,6 +34,11 @@
       "paths": ["compiler/claude-code/test/cases/**"],
       "rules": ["VG-MEM-006"],
       "reason": "Inputs of the Claude Code hook's tests (compiler/claude-code/README.md). Several of them clear a key with a plain memset on purpose — the hook exists to report that -O2 deleted such a memset; the tests assert that it reports the deleted ones, says nothing about the one under a false #ifdef, and reports the broken file — so VG-MEM-006 is right about each finding (medium, five findings, measured 2026-11-23). Named rather than wildcarded and limited to that one directory, so the same memset anywhere else, the hook's own sources included, still reports."
+    },
+    {
+      "paths": ["compiler/eval/repro/cases/**"],
+      "rules": ["VG-AUTH-008", "VG-EMB-010", "VG-MEM-006"],
+      "reason": "The six programs the reproduction package builds (compiler/eval/repro/README.md). Each one contains the defect it is there to measure: an authorization check inside assert(), a plain memset over a secret, a debug string in the binary. The findings are right (one high, three medium, measured 2026-12-23) and two of the experiments count on them, at these line numbers, so a pragma inside the files is not possible. Rule IDs are named rather than wildcarded, and only for that one directory."
     }
   ]
 }

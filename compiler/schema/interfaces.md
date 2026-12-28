@@ -289,6 +289,93 @@ Absolute paths must not appear anywhere in a record. Write paths relative to
 the fixture root. A component that cannot avoid one reports the problem instead
 of emitting it.
 
+A path that a reader follows (an artefact in a bundle, an output in a driver
+record) is a plain relative path inside the directory the reader was given. One
+that is absolute, climbs out with `..`, or passes through a symbolic link is
+refused and the file is not read (`VG-ART-093`, `VG-ART-063`).
+
+A key named `__proto__` is an ordinary key: it is digested like any other. A
+canonicaliser that copies keys into an ordinary JavaScript object loses it,
+because the assignment sets the prototype, so the copy is made with
+`Object.create(null)`.
+
+### 5.1 `evidence-v1`
+
+A record names its version in `schemaVersion`: `evidence-v0` or `evidence-v1`.
+Any other value is exit 3, never a clean result. `evidence-v1` adds a
+declaration and a ledger. Such a record additionally carries, outside `context`:
+
+```json
+"declaredProperties": [
+  { "propertyId": "demo.erasure" },
+  { "propertyId": "demo.authz", "plannedCheckpoints": ["ir-pre"] }
+],
+"ledger": {
+  "declarationSource": "policy",
+  "plannedCheckpoints": ["ir-pre", "ir-post"],
+  "entries": [
+    { "checkpoint": "ir-pre",  "declared": 2, "present": 2, "absent": 0, "unobserved": 0, "unresolved": 0 },
+    { "checkpoint": "ir-post", "declared": 1, "present": 1, "absent": 0, "unobserved": 0, "unresolved": 0 }
+  ]
+},
+"unresolved": []
+```
+
+- `declaredProperties` is copied from the policy's `properties[]`: the accounts,
+  opened before the run. It is not derived from what was measured. A producer
+  that writes it from its own results has written one book twice.
+- `ledger.plannedCheckpoints` is likewise the plan, not the outcome. The policy
+  states its checkpoints in `observeAt`, whose vocabulary is not the one a
+  record's `states[].checkpoint` uses. The mapping is
+  `compiler/evidence/checkpoint-map.mjs`; a verifier compares the names
+  literally and cannot tell a mismatch from a missing measurement.
+- A property may narrow `plannedCheckpoints` to a subset of the ledger's list.
+  It may not widen it.
+- `unresolved[]` entries name a `propertyId` and either a `checkpoint` or a
+  `checkpoints` array, plus a `reason`. An entry that names no checkpoint
+  settles no cell.
+- At every planned checkpoint,
+  `present + absent + unobserved + unresolved == declared`, where `declared`
+  counts the properties that plan that checkpoint. The record's own `entries`
+  are for a reader; a verifier recomputes them and treats a disagreement as its
+  own finding (`VG-ART-064` to `VG-ART-068`).
+- A balanced ledger is not a clean record. A cell that is `UNOBSERVED`, and any
+  `unresolved[]` entry, is a check nobody completed: exit 3. So is a cell whose
+  measurement is not `OK`, whose state and verdict are not one reading, or which
+  names no property or checkpoint.
+
+A bundle manifest may carry the same declaration in a `declares` block inside
+what `bundleDigest` covers. A verifier prefers it to the record's own copy, and
+a declaration the caller supplies (`--declared`) to both. A bundle with no
+`manifest.json` has lost its file list, its seal and that block together: exit 3.
+
+### 5.2 Driver records
+
+The compiler driver's own record is another document. It carries
+`"recordVersion": "compiler-evidence-v0"` and `"component": "driver"`, and no
+`schemaVersion`. It is not carried in a bundle. Two programs check one against
+the files it names: `compiler/evidence/verify.mjs --driver-record <file> --root
+<policy directory>`, and the independent `evidence-verify-driver-record` in
+`packages/evidence-verifier`. For both, an unknown `recordVersion` is exit 3, and
+a digest that does not match or a member name written twice in one object is
+exit 4.
+
+`--root` is the directory no artefact may leave. A build that writes outside the
+policy directory (`../build/x.o`) is checked with `--record-root <policy
+directory>`, from which the record's paths are read, beside a `--root` that
+contains both. Neither directory is ever taken from the record.
+
+`checks.properties.verdict: all-requested-reachable` is a statement about the
+property catalogue. It never says that a property holds in the output.
+
+| ID | Meaning |
+|---|---|
+| `VG-ART-093` | A path is not a plain relative one, leaves the bundle or the root, or is listed twice in a manifest |
+| `VG-ART-094` | A driver record is filed under another record's digest |
+| `VG-ART-095` | A driver record contradicts itself |
+| `VG-ART-096` | The driver did not exit 0 for the invocation the record describes |
+| `VG-ART-097` | A driver record reports a must-survive property as gone from what it shipped: its exit finding, `checks.fallback` or `checks.propertyObservation` says so |
+
 ## 6. Policy
 
 One JSON file, `.vgpolicy.json`, found by searching upward from the working
@@ -299,8 +386,9 @@ in this directory. Components read it; none of them write it.
 
 One numbering, so that a caller can branch without knowing which component ran.
 0–4 are shared by every executable here; 5 and 6 are emitted by the measuring
-harnesses under `compiler/eval/` and by nothing else, which the paragraphs after
-the table state and `exit-codes.test.mjs` checks. The lead-in said "shared by every
+harnesses under `compiler/eval/` and, but for the departure `compiler/pin-wrapper/`
+makes, by nothing else, which the paragraphs after the table state and
+`exit-codes.test.mjs` checks in the files it reads. The lead-in said "shared by every
 executable here" until 2026-09-13, when the table still stopped at 4 — so it was a
 true sentence about a table that was missing two rows, and keeping it would have
 made it a false one about a complete table.
@@ -322,11 +410,19 @@ observation is 3 or 4 — never 0 with a warning.
 the verifier, the envelope and the link wrapper keep to 0–4, and
 `observation.schema.json` holds a verdict's `exitCode` at 0–4 deliberately: a
 record's verdict is about the build it describes, never about the harness that
-recorded it. The one 5 outside `compiler/eval/` is
+recorded it. The one 5 outside `compiler/eval/` which that test reads is
 `compiler/driver/test/observer-fixture.mjs`, which is a stand-in for an *external*
 observer tool whose job is to fail in ways the driver has to survive; its codes are
 a third party's, which is also why it spends 7 — a number this section does not
 define.
+
+`compiler/pin-wrapper/` keeps to the table with one departure. `vgpin-confirm` exits
+0 when every repair the record lists is confirmed in the object or does not block, or
+there is none; 3 when one is not confirmed or nothing could be decided; 4 for its
+configuration, before the compiler runs. `scripts/run-confirm-cells.sh` exits 0, 2
+and 3 as in the table. The departure is `vgpin-cc`, a compiler front end that also
+passes through whatever the compiler returns: it exits 5 for a command line it
+refuses. The test does not read it, because the file has no extension.
 
 `compiler/schema/exit-codes.test.mjs` reads this table and every literal exit in
 the tree and fails if either carries a code the other does not. Added 2026-09-13,

@@ -10,6 +10,10 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { normaliseElf, objectElements } from '../lib/elf.mjs';
+import { emptyContext } from '../lib/origins.mjs';
+import { twinIndex } from '../lib/twin.mjs';
+
 // The subject programs are under `subjects/`, not `fixtures/`. That is not a
 // naming preference: scripts/check-packaging-invariants.mjs fails any path under
 // compiler/ containing a `fixtures` or `_results` directory, because measurement
@@ -25,7 +29,7 @@ export const SCAN_CLI = join(COMPONENT_DIR, 'cli', 'intro-scan.mjs');
 export const PASSES_CLI = join(COMPONENT_DIR, 'cli', 'intro-passes.mjs');
 export const LIVE_SH = join(COMPONENT_DIR, 'tools', 'live.sh');
 
-export function section({ index, name, type = 'SHT_PROGBITS', flags = [], link = 0, info = 0, size = 0 }) {
+export function section({ index, name, type = 'SHT_PROGBITS', flags = [], link = 0, info = 0, size = 0, align = 1 }) {
   return {
     Section: {
       Index: index,
@@ -33,7 +37,7 @@ export function section({ index, name, type = 'SHT_PROGBITS', flags = [], link =
       Type: { Name: type, Value: 1 },
       Flags: { Value: 0, Flags: flags },
       Address: 0, Offset: 0, Size: size, Link: link, Info: info,
-      AddressAlignment: 1, EntrySize: 0,
+      AddressAlignment: align, EntrySize: 0,
     },
   };
 }
@@ -85,22 +89,36 @@ export function injectedObject() {
   return elfDoc({
     sections: [
       section({ index: 0, name: '', type: 'SHT_NULL' }),
-      section({ index: 1, name: '.text', flags: ['SHF_ALLOC', 'SHF_EXECINSTR'] }),
-      section({ index: 2, name: '.text.injected', flags: ['SHF_ALLOC', 'SHF_EXECINSTR'] }),
+      section({ index: 1, name: '.text', flags: ['SHF_ALLOC', 'SHF_EXECINSTR'], size: 32, align: 16 }),
+      section({ index: 2, name: '.text.injected', flags: ['SHF_ALLOC', 'SHF_EXECINSTR'], size: 24, align: 16 }),
       section({ index: 3, name: '.rela.text.injected', type: 'SHT_RELA', info: 2 }),
       section({ index: 4, name: '.init_array', type: 'SHT_INIT_ARRAY', flags: ['SHF_WRITE', 'SHF_ALLOC'] }),
       section({ index: 5, name: '.rela.init_array', type: 'SHT_RELA', info: 4 }),
     ],
     symbols: [
       symbol({ name: '', type: 'None', sectionName: 'Undefined', sectionIndex: 0 }),
-      symbol({ name: 'honest_fn', sectionName: '.text', sectionIndex: 1 }),
-      symbol({ name: 'injected_thunk', sectionName: '.text.injected', sectionIndex: 2 }),
+      symbol({ name: 'honest_fn', size: 32, sectionName: '.text', sectionIndex: 1 }),
+      symbol({ name: 'injected_thunk', size: 24, sectionName: '.text.injected', sectionIndex: 2 }),
       symbol({ name: 'dlopen', type: 'None', sectionName: 'Undefined', sectionIndex: 0 }),
       symbol({ name: 'memcpy', type: 'None', sectionName: 'Undefined', sectionIndex: 0 }),
     ],
     relocations: [
       relocGroup(3, [{ type: 'R_X86_64_PLT32', symbol: 'dlopen', offset: 12, addend: 18446744073709551612n }]),
       relocGroup(5, [{ type: 'R_X86_64_64', symbol: 'injected_thunk', offset: 0, addend: 0 }]),
+    ],
+  });
+}
+
+/** What the compiler emits for the source of `injectedObject`: its honest half. */
+export function injectedObjectTwin() {
+  return elfDoc({
+    sections: [
+      section({ index: 0, name: '', type: 'SHT_NULL' }),
+      section({ index: 1, name: '.text', flags: ['SHF_ALLOC', 'SHF_EXECINSTR'], size: 32, align: 16 }),
+    ],
+    symbols: [
+      symbol({ name: '', type: 'None', sectionName: 'Undefined', sectionIndex: 0 }),
+      symbol({ name: 'honest_fn', size: 32, sectionName: '.text', sectionIndex: 1 }),
     ],
   });
 }
@@ -133,9 +151,22 @@ export function honestObject() {
   });
 }
 
-/** A front-end set, in the shape `classifyOrigin` wants. */
-export function frontEnd(functions = [], globals = []) {
-  return { functions: new Set(functions), globals: new Set(globals), aliases: new Set() };
+/** What `objectElements` reads out of a document. */
+export function elementsOf(doc) {
+  return objectElements(normaliseElf(doc), { objectName: 'test.o' });
+}
+
+/** An IR symbol set, in the shape `irSymbolSets` returns. */
+export function irSet(defined = [], declared = []) {
+  return { defined: new Set(defined), declared: new Set(declared) };
+}
+
+/**
+ * A context in which the compiler was measured and emits exactly `emitted`.
+ * An empty list is a measurement too: the compiler emits nothing of the kind.
+ */
+export function measured(emitted = [], overrides = {}) {
+  return emptyContext({ haveBaseline: true, twin: twinIndex(emitted), ...overrides });
 }
 
 /** Capture what a CLI printed, so exit codes and output can both be asserted. */

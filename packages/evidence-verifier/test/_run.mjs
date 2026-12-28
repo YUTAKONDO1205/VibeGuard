@@ -24,8 +24,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** Measured 2026-08-07. Raise it when test files are added. */
-const TEST_FILE_FLOOR = 8;
+/** Measured 2026-12-23. Raise it when test files are added. */
+const TEST_FILE_FLOOR = 19;
 
 const files = readdirSync(HERE)
   .filter((f) => f.endsWith('.test.mjs'))

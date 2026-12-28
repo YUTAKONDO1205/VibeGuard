@@ -15,24 +15,22 @@
 // one -- so the toolchain baseline is not a refinement to add later. It is the
 // component, and the detector is the small part that runs after it.
 //
-// HOW THE BASELINE IS BUILT. Two halves, and both are needed:
+// HOW THE BASELINE IS BUILT. The verdict is measured and the origin is read:
 //
-//   1. MEASURED. The front end is asked what it produced from this exact
-//      compilation -- same compiler, same flags, same source -- by running it
-//      again with the optimisation pipeline disabled and the IR dumped. Every
-//      symbol in that dump is something the front end emitted, which is a fact
-//      about this build rather than a guess about builds in general.
+//   1. THE VERDICT is a measurement and nothing else. The same compilation is
+//      run once more with every piece of assembler text removed (twin.mjs says
+//      how, and why it is that text). An element that compilation also produces
+//      is Explained; one it does not produce is not, whatever it is called.
 //
-//   2. STRUCTURAL. Names whose shape the C++ ABI or LLVM defines: `_ZTV` is a
-//      vtable whether or not this build happened to contain one. This is what
-//      covers the things that appear only after the front end -- codegen's
-//      unwind tables, the optimiser's clones, the assembler's temporaries --
-//      and what makes the rules generalise to classes nobody had written when
-//      they were written.
+//   2. THE ORIGIN of an Explained element -- which of the six put it here -- is
+//      read off the shape of its name where the C++ ABI or LLVM defines one, and
+//      off the front-end and pipeline IR dumps where neither does.
 //
-// Neither half alone is enough. Measurement alone cannot explain a `.cold`
-// clone that no earlier stage contained; shape alone cannot explain
-// `intro_negative_main`, which is just a name.
+// Until 2026-12-22 the shape decided the verdict too: `_ZTV...` was a virtual
+// table, so it was Explained. That excused an injected function which had been
+// given such a name, and it reported AddressSanitizer's own symbols, whose names
+// nobody had written into a rule. Both were the same mistake. A name says what
+// something would be if the compiler had made it, not that the compiler did.
 //
 // WHAT IS DELIBERATELY NOT DONE. There is no per-fixture exception list and no
 // "known noisy symbol" set. If the negative fixture produces an Unexplained
@@ -46,6 +44,7 @@ import {
   abiGeneratedKind, isAssemblerTemporary, lineageRoot, looksLikeLambda,
   looksLikeTemplateInstantiation, staticInitKind, stripPrivatePrefix,
 } from './lineage.mjs';
+import { compareWithTwin, twinIndex } from './twin.mjs';
 
 /**
  * The six permitted origins. An element with one of these is Explained; an
@@ -181,13 +180,16 @@ function reservedNamespace(name) {
 
 /**
  * @typedef {object} OriginContext
- * @property {{functions: Set<string>, globals: Set<string>, aliases: Set<string>}} frontEnd
- *   Every name the front end emitted for this compilation. The measured half of
- *   the baseline.
- * @property {boolean} haveFrontEnd
- *   False when the front-end dump could not be produced. Everything the other
- *   rules do not explain is then Unresolved rather than Unexplained, because
- *   without this set the question has not been asked.
+ * @property {boolean} haveBaseline
+ *   False when any of the three measurements below could not be made. Everything
+ *   is then Unresolved, because without them the question has not been asked.
+ * @property {ReturnType<import('./twin.mjs').twinIndex>} twin
+ *   What the compiler emits for this source with no assembler text in it. The
+ *   only thing that decides a verdict.
+ * @property {{defined: Set<string>, declared: Set<string>}} frontEnd
+ *   The names the front end defines and the names it only declares.
+ * @property {{defined: Set<string>, declared: Set<string>}} pipeline
+ *   The same, after the optimisation pipeline has run.
  * @property {Map<string, string>} dependencyExports  symbol -> dependency name
  * @property {boolean} haveDependencyExports
  * @property {(name: string) => (string | null)} sourceFileOf
@@ -196,11 +198,13 @@ function reservedNamespace(name) {
  * @property {boolean} haveSourceAttribution
  */
 
-/** Empty context, used by callers that only want the structural half. */
+/** A context in which nothing was measured. */
 export function emptyContext(overrides = {}) {
   return {
-    frontEnd: { functions: new Set(), globals: new Set(), aliases: new Set() },
-    haveFrontEnd: false,
+    haveBaseline: false,
+    twin: twinIndex([]),
+    frontEnd: { defined: new Set(), declared: new Set() },
+    pipeline: { defined: new Set(), declared: new Set() },
     dependencyExports: new Map(),
     haveDependencyExports: false,
     sourceFileOf: () => null,
@@ -210,14 +214,15 @@ export function emptyContext(overrides = {}) {
   };
 }
 
-function inFrontEnd(ctx, name) {
-  const fe = ctx.frontEnd;
-  if (fe.functions.has(name) || fe.globals.has(name) || fe.aliases.has(name)) return true;
+function names(set, name) {
+  if (set.defined.has(name) || set.declared.has(name)) return true;
   // The code generator prefixes private globals with the target's private-label
   // prefix, so `.L.str.3` in the object is `.str.3` in the IR.
   const bare = stripPrivatePrefix(name);
-  return bare !== name && (fe.functions.has(bare) || fe.globals.has(bare));
+  return bare !== name && set.defined.has(bare);
 }
+
+const inFrontEnd = (ctx, name) => names(ctx.frontEnd, name);
 
 /**
  * A path glob as a regular expression.
@@ -245,20 +250,129 @@ function explained(origin, rule, reason) {
   return { origin, verdict: 'Explained', rule, reason };
 }
 
+/** Null, or what the toolchain would call something with this name. */
+function toolchainShape(name) {
+  const abi = abiGeneratedKind(name) ?? staticInitKind(name);
+  if (abi) return abi;
+  for (const [re, what] of CODEGEN_SYMBOL_SHAPES) if (re.test(name)) return what;
+  for (const [prefix, what] of RUNTIME_PREFIXES) {
+    if (name.startsWith(prefix)) return `part of ${what}`;
+  }
+  if (looksLikeTemplateInstantiation(name)) return 'a template instantiation';
+  if (looksLikeLambda(name)) return "a lambda's call operator";
+  return null;
+}
+
+function notEmitted(element, ctx, comparison) {
+  const { name, kind } = element;
+  const unexplained = (rule, why) => ({
+    origin: null,
+    verdict: 'Unexplained',
+    rule,
+    reason: `no permitted origin accounts for this element: ${why}`,
+  });
+  const what = comparison.what ? ` (${comparison.what})` : '';
+
+  if (kind === 'extcall' || kind === 'call') {
+    return unexplained('R7.call-not-compiled',
+      `the compiler does not produce this call from this source${what}`);
+  }
+  if (kind === 'initialiser') {
+    return unexplained('R7.initialiser-not-compiled',
+      `the compiler does not register this initialiser for this source${what}`);
+  }
+  if (comparison.what) {
+    return unexplained('R7.kind-mismatch', comparison.what);
+  }
+  if (ctx.frontEnd.defined.has(name)) {
+    return unexplained('R7.discarded-definition',
+      'the front end defined this name, the optimisation pipeline discarded that '
+      + 'definition, and the object defines it anyway');
+  }
+  if (ctx.frontEnd.declared.has(name) || ctx.pipeline.declared.has(name)) {
+    return unexplained('R7.declared-not-defined',
+      'the source only declares this name, and the object defines it');
+  }
+  const shape = toolchainShape(name);
+  if (shape) {
+    return unexplained('R7.shape-without-definition',
+      `its name has the shape of something the toolchain emits (${shape}), and the `
+      + 'toolchain did not emit it for this source');
+  }
+  return unexplained('R7.none', 'the compiler does not emit it for this source');
+}
+
 /**
- * Decide where one element came from.
+ * Decide whether one element is accounted for, and by whom.
  *
- * The order of the rules is part of the contract. Structural rules run before
- * the measured front-end set, because the front-end set contains the ABI
- * entities too and would report a vtable as source-derived -- true in the sense
- * that the class was in the source, and useless as an origin, because the
- * question this component asks is *who put this here*, and for a vtable the
- * answer is the compiler.
+ * The comparison with the twin decides. The rules after it only say who put an
+ * accounted-for element here, and their order is part of the contract: a name
+ * whose shape the ABI defines is attributed by that shape before the front-end
+ * set is consulted, because the front-end set contains the ABI entities too and
+ * would report a vtable as source-derived -- true in the sense that the class was
+ * in the source, and useless as an origin, because the question is *who put this
+ * here*, and for a vtable the answer is the compiler.
  *
- * @param {{kind: string, name: string, defined?: boolean, section?: string}} element
+ * @param {{kind: string, name: string, defined?: boolean, where?: string, detail?: object}} element
  * @param {OriginContext} ctx
  */
 export function classifyOrigin(element, ctx) {
+  if (!ctx.haveBaseline) {
+    return {
+      origin: null,
+      verdict: 'Unresolved',
+      rule: 'R0.no-baseline',
+      reason: 'the compiler\'s own output for this source was not measured, so there is '
+        + 'nothing to compare this element with',
+    };
+  }
+
+  const comparison = compareWithTwin(element, ctx.twin);
+  if (comparison.emitted === 'more') {
+    return {
+      origin: null,
+      verdict: 'Unresolved',
+      rule: 'R0.more-than-compiled',
+      reason: `the compiler makes this call, and the object makes it more often: ${comparison.what}`,
+    };
+  }
+  if (comparison.emitted === 'no') {
+    const generated = ctx.generatedSourceGlobs.length > 0 && element.kind === 'symbol'
+      ? generatedSourceOf(element.name, ctx) : null;
+    return generated ?? notEmitted(element, ctx, comparison);
+  }
+  return originOf(element, ctx);
+}
+
+/**
+ * R5: a definition the policy says comes from a machine-written file. It is the
+ * one origin outside this compilation, so it is the only rule that can account
+ * for something the compiler did not produce from this source.
+ */
+function generatedSourceOf(name, ctx) {
+  const file = ctx.sourceFileOf(name);
+  if (file) {
+    return ctx.generatedSourceGlobs.some((glob) => globToRegExp(glob).test(file))
+      ? explained('generator-derived', 'R5.generated-source',
+        `defined in ${file}, which the policy lists as generated`)
+      : null;
+  }
+  if (ctx.haveSourceAttribution) return null;
+  // The policy says some sources are machine-written, and we cannot tell which
+  // file this came from. Guessing either way would be a lie, so the element is
+  // Unresolved and the run is INCOMPLETE.
+  return {
+    origin: null,
+    verdict: 'Unresolved',
+    rule: 'R5.no-source-attribution',
+    reason: 'the policy declares generated sources, but this build carried no '
+      + 'source attribution (no debug information), so whether this element came '
+      + 'from a generated file could not be decided',
+  };
+}
+
+/** Which of the six origins an element the compiler does produce has. */
+function originOf(element, ctx) {
   const name = element.name;
   const defined = element.defined !== false;
 
@@ -308,7 +422,7 @@ export function classifyOrigin(element, ctx) {
     // happened. Measured on the negative fixture at -O0: six elements took that
     // path before this rule existed.
     const bare = stripPrivatePrefix(name);
-    if (bare !== name && ctx.haveFrontEnd && inFrontEnd(ctx, bare)) {
+    if (bare !== name && inFrontEnd(ctx, bare)) {
       return explained('toolchain-derived', 'R3.private-label',
         `${bare}, carrying the target's private-label prefix that the code generator adds`);
     }
@@ -317,7 +431,7 @@ export function classifyOrigin(element, ctx) {
   }
   // A clone of something the front end emitted is the optimiser's work.
   const root = lineageRoot(name);
-  if (root !== name && ctx.haveFrontEnd && inFrontEnd(ctx, root)) {
+  if (root !== name && inFrontEnd(ctx, root)) {
     return explained('toolchain-derived', 'R3.optimiser-clone',
       `a clone the optimiser made of ${root}`);
   }
@@ -344,54 +458,27 @@ export function classifyOrigin(element, ctx) {
   // R5 generator-derived ----------------------------------------------------
   if (ctx.generatedSourceGlobs.length > 0) {
     const file = ctx.sourceFileOf(name);
-    if (file) {
-      for (const glob of ctx.generatedSourceGlobs) {
-        if (globToRegExp(glob).test(file)) {
-          return explained('generator-derived', 'R5.generated-source',
-            `defined in ${file}, which the policy lists as generated`);
-        }
-      }
-    } else if (!ctx.haveSourceAttribution) {
-      // The policy says some sources are machine-written, and we cannot tell
-      // which file this came from. Guessing either way would be a lie, so the
-      // element is Unresolved and the run is INCOMPLETE.
-      if (!inFrontEnd(ctx, name)) {
-        return {
-          origin: null,
-          verdict: 'Unresolved',
-          rule: 'R5.no-source-attribution',
-          reason: 'the policy declares generated sources, but this build carried no '
-            + 'source attribution (no debug information), so whether this element came '
-            + 'from a generated file could not be decided',
-        };
-      }
+    if (file && ctx.generatedSourceGlobs.some((glob) => globToRegExp(glob).test(file))) {
+      return explained('generator-derived', 'R5.generated-source',
+        `defined in ${file}, which the policy lists as generated`);
     }
   }
 
   // R6 source-derived -------------------------------------------------------
-  if (!ctx.haveFrontEnd) {
-    return {
-      origin: null,
-      verdict: 'Unresolved',
-      rule: 'R6.no-baseline',
-      reason: 'the front-end dump for this compilation was not produced, so there is no '
-        + 'measured baseline to subtract and no rule can say whether the source '
-        + 'accounts for this element',
-    };
-  }
   if (inFrontEnd(ctx, name)) {
     return explained('source-derived', 'R6.front-end-set',
       'the front end emitted this name from the translation unit');
   }
 
-  return {
-    origin: null,
-    verdict: 'Unexplained',
-    rule: 'R7.none',
-    reason: 'no permitted origin accounts for this element: it is not in the front-end '
-      + 'output for this compilation, its name matches no ABI, runtime, codegen or '
-      + 'linker shape, and no declared dependency exports it',
-  };
+  // Neither a known shape nor a name from the source, and still the compiler's own
+  // output. Which half of the compiler is all that is left to say.
+  return names(ctx.pipeline, name)
+    ? explained('toolchain-derived', 'R3.pipeline',
+      'the optimisation pipeline added it: it is absent from the front-end output and '
+      + 'present in the pipeline output of the same compilation')
+    : explained('toolchain-derived', 'R3.code-generator',
+      'the code generator added it: it is in no IR dump, and the same compilation '
+      + 'emits it with no assembler text in the module');
 }
 
 /** Tally verdicts over a list of classified elements. */

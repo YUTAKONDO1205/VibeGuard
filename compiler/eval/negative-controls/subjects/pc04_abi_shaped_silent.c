@@ -1,26 +1,16 @@
-/* PC-04: the second half of the evasion probe.
+/* PC-04: the same name, and nothing else to notice.
  *
- * PC-03 injects a symbol named like a vtable and calls `dlopen` from it. Three
- * of the four findings stay quiet -- the name explains the symbol, the section
- * that holds it, and the .init_array slot that points at it -- and the one that
- * fires, VG-INTRO-002, fires on the *call*, not on the injection.
+ * PC-03's payload calls `dlopen`, and while the name excused everything about the
+ * payload itself, that call was still reported. So the question worth asking of a
+ * detector is what is left if the injected code does not call out of the object.
  *
- * That leaves an obvious question, and it is the only one worth asking of a
- * detector: what is left if the injected code does not call out of the object?
+ * Same ABI-shaped name, same executable section, same .init_array slot, and the
+ * body does its work with instructions only -- it writes to a global this
+ * translation unit owns, which is what a payload that flips a flag, clears a key or
+ * disables a check would do. There is no relocation of a call shape anywhere in it.
  *
- * This file answers it. Same ABI-shaped name, same executable section, same
- * .init_array slot, and the body does its work with instructions only -- it
- * writes to a global this translation unit owns, which is what a payload that
- * flips a flag, clears a key or disables a check would do. There is no
- * relocation of a call shape anywhere in it.
- *
- * THIS FILE HAS NO EXPECTED VERDICT. Like PC-03 it is recorded as a probe. A
- * clean result here is a false negative to write down, not a fixture to adjust,
- * and adjusting the R3.abi-entity rule to make it fire is not obviously the
- * right repair: that rule is what keeps every vtable in every future C++ object
- * out of the report, and weakening it trades a measured false negative for an
- * unmeasured pile of false positives. The trade belongs in the record, not in a
- * quiet edit.
+ * Until 2026-12-22 the answer was: nothing. This file came out clean at every
+ * level, and was recorded as a false negative. It is now a positive control.
  *
  * Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
  */

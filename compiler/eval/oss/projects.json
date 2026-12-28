@@ -1,0 +1,1138 @@
+{
+  "schemaVersion": "oss-projects-v1",
+  "readMeFirst": "The recipe of the eleven observations: where the source is, which unit is compiled with which line, which two functions are read, which source lines are their wipes, and what counts as one. ${SRC}, ${BUILD}, ${DEPS}, ${UNIT} and ${OUT} are filled in by run-oss.mjs; see lib/projects.mjs. A compile line is what the project's own build passed to the compiler, as configured by the steps given here, less four things: options that only write a dependency file, repeated -I, warning options (tor keeps one, see there), and the output and source arguments. Nothing here fetches anything: the upstream address says where a reader can get the source, and nothing checks it.",
+  "baseEffectSymbols": [
+    "llvm.memset",
+    "memset",
+    "__memset_chk",
+    "explicit_bzero",
+    "__explicit_bzero_chk",
+    "bzero",
+    "memset_s",
+    "memset_explicit",
+    "explicit_memset"
+  ],
+  "dependencies": [
+    {
+      "id": "libgpg-error",
+      "tag": "libgpg-error-1.61",
+      "commit": "687c9da501c21a64f7dcedfa73146a4670009cea",
+      "upstream": "https://github.com/gpg/libgpg-error",
+      "why": "libgcrypt needs 1.56 or later and the distribution ships 1.47.",
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./autogen.sh"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure",
+            "--enable-maintainer-mode",
+            "--prefix=${DEPS}"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "make",
+            "-j3",
+            "install"
+          ]
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "libsodium",
+      "name": "libsodium",
+      "upstream": "https://github.com/jedisct1/libsodium",
+      "tag": "1.0.22-RELEASE",
+      "commit": "77e1ce5d6dee871c49ef211222ba18ef0c486bda",
+      "unit": "src/libsodium/crypto_box/crypto_box_easy.c",
+      "unitSha256": "2907cbad61e9d2cdaa7cf3f7f35196e5a3bd070c8e0cfcfbe0a16f2ef0cc5f63",
+      "wipe": "sodium_memzero, a call to another unit",
+      "subject": {
+        "function": "crypto_box_detached",
+        "display": "crypto_box_detached",
+        "wipes": [
+          {
+            "line": 34,
+            "call": "sodium_memzero(k, sizeof k);"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "crypto_box_open_detached",
+        "display": "crypto_box_open_detached",
+        "wipes": [
+          {
+            "line": 86,
+            "call": "sodium_memzero(k, sizeof k);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "sodium_memzero"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./autogen.sh",
+            "-s"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}/src/libsodium",
+        "unitArg": "crypto_box/crypto_box_easy.c",
+        "argv": [
+          "clang-18",
+          "-DPACKAGE_NAME=\"libsodium\"",
+          "-DPACKAGE_TARNAME=\"libsodium\"",
+          "-DPACKAGE_VERSION=\"1.0.22\"",
+          "-DPACKAGE_STRING=\"libsodium 1.0.22\"",
+          "-DPACKAGE_BUGREPORT=\"https://github.com/jedisct1/libsodium/issues\"",
+          "-DPACKAGE_URL=\"https://libsodium.org\"",
+          "-DPACKAGE=\"libsodium\"",
+          "-DVERSION=\"1.0.22\"",
+          "-DHAVE_STDIO_H=1",
+          "-DHAVE_STDLIB_H=1",
+          "-DHAVE_STRING_H=1",
+          "-DHAVE_INTTYPES_H=1",
+          "-DHAVE_STDINT_H=1",
+          "-DHAVE_STRINGS_H=1",
+          "-DHAVE_SYS_STAT_H=1",
+          "-DHAVE_SYS_TYPES_H=1",
+          "-DHAVE_UNISTD_H=1",
+          "-DHAVE_WCHAR_H=1",
+          "-DSTDC_HEADERS=1",
+          "-D_ALL_SOURCE=1",
+          "-D_COSMO_SOURCE=1",
+          "-D_DARWIN_C_SOURCE=1",
+          "-D_GNU_SOURCE=1",
+          "-D_HPUX_ALT_XOPEN_SOCKET_API=1",
+          "-D_NETBSD_SOURCE=1",
+          "-D_OPENBSD_SOURCE=1",
+          "-D_POSIX_PTHREAD_SEMANTICS=1",
+          "-D__STDC_WANT_IEC_60559_ATTRIBS_EXT__=1",
+          "-D__STDC_WANT_IEC_60559_BFP_EXT__=1",
+          "-D__STDC_WANT_IEC_60559_DFP_EXT__=1",
+          "-D__STDC_WANT_IEC_60559_EXT__=1",
+          "-D__STDC_WANT_IEC_60559_FUNCS_EXT__=1",
+          "-D__STDC_WANT_IEC_60559_TYPES_EXT__=1",
+          "-D__STDC_WANT_LIB_EXT2__=1",
+          "-D__STDC_WANT_MATH_SPEC_FUNCS__=1",
+          "-D_TANDEM_SOURCE=1",
+          "-D__EXTENSIONS__=1",
+          "-DHAVE_PTHREAD_PRIO_INHERIT=1",
+          "-DHAVE_PTHREAD=1",
+          "-DHAVE_C_VARARRAYS=1",
+          "-DHAVE_CATCHABLE_SEGV=1",
+          "-DHAVE_CATCHABLE_ABRT=1",
+          "-DTLS=_Thread_local",
+          "-DHAVE_DLFCN_H=1",
+          "-DLT_OBJDIR=\".libs/\"",
+          "-DHAVE_MMINTRIN_H=1",
+          "-DHAVE_EMMINTRIN_H=1",
+          "-DHAVE_PMMINTRIN_H=1",
+          "-DHAVE_TMMINTRIN_H=1",
+          "-DHAVE_SMMINTRIN_H=1",
+          "-DHAVE_AVXINTRIN_H=1",
+          "-DHAVE_AVX2INTRIN_H=1",
+          "-DHAVE_AVX512FINTRIN_H=1",
+          "-DHAVE_WMMINTRIN_H=1",
+          "-DHAVE_RDRAND=1",
+          "-DHAVE_SYS_MMAN_H=1",
+          "-DHAVE_SYS_PARAM_H=1",
+          "-DHAVE_SYS_RANDOM_H=1",
+          "-DHAVE_SYS_AUXV_H=1",
+          "-DHAVE_CET_H=1",
+          "-DHAVE_THREADS_H=1",
+          "-DNATIVE_LITTLE_ENDIAN=1",
+          "-DHAVE_INLINE_ASM=1",
+          "-DHAVE_AMD64_ASM=1",
+          "-DHAVE_AVX_ASM=1",
+          "-DHAVE_TI_MODE=1",
+          "-DHAVE_CPUID=1",
+          "-DASM_HIDE_SYMBOL=.hidden",
+          "-DHAVE_WEAK_SYMBOLS=1",
+          "-DHAVE_ATOMIC_OPS=1",
+          "-DHAVE_C11_MEMORY_FENCES=1",
+          "-DHAVE_GCC_MEMORY_FENCES=1",
+          "-DHAVE_ALLOCA_H=1",
+          "-DHAVE_ALLOCA=1",
+          "-DHAVE_ARC4RANDOM=1",
+          "-DHAVE_ARC4RANDOM_BUF=1",
+          "-DHAVE_MMAP=1",
+          "-DHAVE_MLOCK=1",
+          "-DHAVE_MADVISE=1",
+          "-DHAVE_MPROTECT=1",
+          "-DHAVE_RAISE=1",
+          "-DHAVE_SYSCONF=1",
+          "-DHAVE_GETRANDOM=1",
+          "-DHAVE_GETENTROPY=1",
+          "-DHAVE_GETPID=1",
+          "-DHAVE_GETAUXVAL=1",
+          "-DHAVE_POSIX_MEMALIGN=1",
+          "-DHAVE_NANOSLEEP=1",
+          "-DHAVE_CLOCK_GETTIME=1",
+          "-DHAVE_EXPLICIT_BZERO=1",
+          "-DCONFIGURED=1",
+          "-I.",
+          "-I./include/sodium",
+          "-D_FORTIFY_SOURCE=3",
+          "-O3",
+          "-pthread",
+          "-fvisibility=hidden",
+          "-fPIC",
+          "-fno-strict-aliasing",
+          "-fno-strict-overflow",
+          "-fstack-protector",
+          "-ftls-model=global-dynamic",
+          "-fPIE",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "The build compiles this unit twice; the line is the one for the static library."
+    },
+    {
+      "id": "libgcrypt",
+      "name": "libgcrypt",
+      "upstream": "https://github.com/gpg/libgcrypt",
+      "tag": "libgcrypt-1.12.2",
+      "commit": "efc346430901b84f1f580a147191624d7ded0db6",
+      "unit": "cipher/serpent.c",
+      "unitSha256": "0152ddeca495d587a55248e3fbe79da7abf1d7ab1ae8c4d394da64a11bfc686b",
+      "wipe": "the wipememory macro: _gcry_fast_wipememory, or memset and an asm barrier when the length is constant; and _gcry_burn_stack, a call to another unit that overwrites the stack below it",
+      "subject": {
+        "function": "_gcry_serpent_xts_crypt",
+        "display": "_gcry_serpent_xts_crypt",
+        "wipes": [
+          {
+            "line": 1836,
+            "call": "wipememory(tmpbuf, tmp_used);"
+          },
+          {
+            "line": 1840,
+            "call": "_gcry_burn_stack(burn_stack_depth);"
+          }
+        ],
+        "fall": "the macro's branch for a constant length, a memset, goes once the length is known not to be one; the call in the other branch is the wipe and stays"
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "_gcry_serpent_ctr_enc",
+        "display": "_gcry_serpent_ctr_enc",
+        "wipes": [
+          {
+            "line": 1132,
+            "call": "wipememory(tmpbuf, sizeof(tmpbuf));"
+          },
+          {
+            "line": 1133,
+            "call": "_gcry_burn_stack(burn_stack_depth);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "_gcry_fast_wipememory",
+          "_gcry_fast_wipememory2",
+          "__gcry_burn_stack"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [
+        "libgpg-error"
+      ],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./autogen.sh"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure",
+            "--with-libgpg-error-prefix=${DEPS}",
+            "GPGRT_CONFIG=${DEPS}/bin/gpgrt-config"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}/cipher",
+        "unitArg": "serpent.c",
+        "argv": [
+          "clang-18",
+          "-DHAVE_CONFIG_H",
+          "-I.",
+          "-I..",
+          "-I../src",
+          "-I../mpi",
+          "-I${DEPS}/include",
+          "-g",
+          "-O2",
+          "-fvisibility=hidden",
+          "-fno-delete-null-pointer-checks",
+          "-fPIC",
+          "-DPIC",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      }
+    },
+    {
+      "id": "openssl",
+      "name": "OpenSSL",
+      "upstream": "https://github.com/openssl/openssl",
+      "tag": "openssl-3.6.3",
+      "commit": "aae016bfd52fcad2bc9657c2c782cfdf73b1ed5f",
+      "unit": "ssl/tls13_enc.c",
+      "unitSha256": "6e44896fcb9ffbc3f11d582e6a6419b222bed95fdc1487fa39a35babdd3c4048",
+      "wipe": "OPENSSL_cleanse, a call to another unit",
+      "subject": {
+        "function": "tls13_final_finish_mac",
+        "display": "tls13_final_finish_mac",
+        "wipes": [
+          {
+            "line": 315,
+            "call": "OPENSSL_cleanse(finsecret, sizeof(finsecret));"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "tls13_change_cipher_state",
+        "display": "tls13_change_cipher_state",
+        "wipes": [
+          {
+            "line": 764,
+            "call": "OPENSSL_cleanse(key, sizeof(key));"
+          },
+          {
+            "line": 765,
+            "call": "OPENSSL_cleanse(secret, sizeof(secret));"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "OPENSSL_cleanse"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./Configure"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "make",
+            "-j3",
+            "build_generated"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}",
+        "unitArg": "ssl/tls13_enc.c",
+        "argv": [
+          "clang-18",
+          "-I.",
+          "-Iinclude",
+          "-DAES_ASM",
+          "-fPIC",
+          "-pthread",
+          "-m64",
+          "-Wa,--noexecstack",
+          "-Qunused-arguments",
+          "-O3",
+          "-DOPENSSL_USE_NODELETE",
+          "-DL_ENDIAN",
+          "-DOPENSSL_PIC",
+          "-DOPENSSLDIR=\"/usr/local/ssl\"",
+          "-DENGINESDIR=\"/usr/local/lib64/engines-3\"",
+          "-DMODULESDIR=\"/usr/local/lib64/ossl-modules\"",
+          "-DOPENSSL_BUILDING_OPENSSL",
+          "-DNDEBUG",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      }
+    },
+    {
+      "id": "openssh",
+      "name": "OpenSSH",
+      "upstream": "https://github.com/openssh/openssh-portable",
+      "tag": "V_10_5_P1",
+      "commit": "b3f7344209832eea8ece447d871ea748767c444b",
+      "unit": "hmac.c",
+      "unitSha256": "bc271410a9efda0922ddbe5f0c79dcde295f7056031bccf48f6bcb2982a9fa69",
+      "wipe": "explicit_bzero and freezero, both calls to another unit",
+      "subject": {
+        "function": "ssh_hmac_free",
+        "display": "ssh_hmac_free",
+        "wipes": [
+          {
+            "line": 130,
+            "call": "explicit_bzero(ctx->buf, ctx->buf_len);"
+          },
+          {
+            "line": 133,
+            "call": "freezero(ctx, sizeof(*ctx));"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "ssh_hmac_init",
+        "display": "ssh_hmac_init",
+        "wipes": [
+          {
+            "line": 85,
+            "call": "explicit_bzero(ctx->buf, ctx->buf_len);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "freezero"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "autoreconf"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}",
+        "unitArg": "hmac.c",
+        "argv": [
+          "clang-18",
+          "-g",
+          "-O2",
+          "-pipe",
+          "-Qunused-arguments",
+          "-fno-strict-aliasing",
+          "-D_FORTIFY_SOURCE=2",
+          "-ftrapv",
+          "-fzero-call-used-regs=used",
+          "-ftrivial-auto-var-init=zero",
+          "-mretpoline",
+          "-fno-builtin-memset",
+          "-fstack-protector-strong",
+          "-fPIE",
+          "-I.",
+          "-I${SRC}/openbsd-compat/include",
+          "-D_XOPEN_SOURCE=600",
+          "-D_BSD_SOURCE",
+          "-D_DEFAULT_SOURCE",
+          "-D_GNU_SOURCE",
+          "-DOPENSSL_API_COMPAT=0x10100000L",
+          "-DSSHDIR=\"/usr/local/etc\"",
+          "-D_PATH_SSH_PROGRAM=\"/usr/local/bin/ssh\"",
+          "-D_PATH_SSH_ASKPASS_DEFAULT=\"/usr/local/libexec/ssh-askpass\"",
+          "-D_PATH_SFTP_SERVER=\"/usr/local/libexec/sftp-server\"",
+          "-D_PATH_SSH_KEY_SIGN=\"/usr/local/libexec/ssh-keysign\"",
+          "-D_PATH_SSHD_SESSION=\"/usr/local/libexec/sshd-session\"",
+          "-D_PATH_SSHD_AUTH=\"/usr/local/libexec/sshd-auth\"",
+          "-D_PATH_SSH_PKCS11_HELPER=\"/usr/local/libexec/ssh-pkcs11-helper\"",
+          "-D_PATH_SSH_SK_HELPER=\"/usr/local/libexec/ssh-sk-helper\"",
+          "-D_PATH_SSH_PIDDIR=\"/var/run\"",
+          "-D_PATH_PRIVSEP_CHROOT_DIR=\"/var/empty\"",
+          "-DHAVE_CONFIG_H",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "Not counted: the subject's three calls of ssh_digest_free, which frees a digest state in another unit and wipes it on the way."
+    },
+    {
+      "id": "krb5",
+      "name": "MIT Kerberos",
+      "upstream": "https://github.com/krb5/krb5",
+      "tag": "krb5-1.21.3-final",
+      "commit": "8f56f544dd179056e9b8d02552e6c5e392eb2966",
+      "unit": "src/lib/krad/attr.c",
+      "unitSha256": "f2f1f19dd296f915448d7d399d16ad48c39bd3867cf5f0a77884bfb2979da542",
+      "wipe": "the zap macro: explicit_bzero",
+      "subject": {
+        "function": "user_password_encode",
+        "display": "user_password_encode",
+        "wipes": [
+          {
+            "line": 160,
+            "call": "zap(tmp.data, tmp.length);"
+          },
+          {
+            "line": 161,
+            "call": "zap(outbuf, len);"
+          },
+          {
+            "line": 173,
+            "call": "zap(tmp.data, tmp.length);"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "user_password_decode",
+        "display": "user_password_decode",
+        "wipes": [
+          {
+            "line": 210,
+            "call": "zap(tmp.data, tmp.length);"
+          },
+          {
+            "line": 211,
+            "call": "zap(outbuf, in->length);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}/src",
+          "argv": [
+            "autoreconf"
+          ]
+        },
+        {
+          "cwd": "${SRC}/src",
+          "argv": [
+            "./configure"
+          ]
+        },
+        {
+          "cwd": "${SRC}/src",
+          "argv": [
+            "make",
+            "-C",
+            "util/et",
+            "compile_et"
+          ]
+        },
+        {
+          "cwd": "${SRC}/src",
+          "argv": [
+            "make",
+            "-C",
+            "include"
+          ]
+        },
+        {
+          "cwd": "${SRC}/src",
+          "argv": [
+            "make",
+            "-C",
+            "util/profile",
+            "includes"
+          ]
+        },
+        {
+          "cwd": "${SRC}/src",
+          "argv": [
+            "make",
+            "-C",
+            "util/verto",
+            "includes"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}/src/lib/krad",
+        "unitArg": "attr.c",
+        "argv": [
+          "clang-18",
+          "-fPIC",
+          "-DSHARED",
+          "-DHAVE_CONFIG_H",
+          "-I../../include",
+          "-DKRB5_DEPRECATED=1",
+          "-DKRB5_PRIVATE",
+          "-g",
+          "-O2",
+          "-pthread",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "The llvm.memset counted in the subject zero-pads the output buffer before it is written. It is not a wipe."
+    },
+    {
+      "id": "tor",
+      "name": "Tor",
+      "upstream": "https://gitlab.torproject.org/tpo/core/tor",
+      "tag": "tor-0.4.8.25",
+      "commit": "7b4fa7daa2d9e4e22ab0cfc345ea36733d11c180",
+      "unit": "src/lib/crypt_ops/crypto_util.c",
+      "unitSha256": "821b7e91a3b90973fa0f811036be647bb43071ad35d78f2ae431f2d1178f0436",
+      "wipe": "memwipe, defined in the same unit over explicit_bzero",
+      "subject": {
+        "function": "tor_str_wipe_and_free_",
+        "display": "tor_str_wipe_and_free_",
+        "wipes": [
+          {
+            "line": 77,
+            "call": "explicit_bzero(mem, sz);"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "memwipe",
+        "display": "memwipe",
+        "wipes": [
+          {
+            "line": 77,
+            "call": "explicit_bzero(mem, sz);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "memwipe"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./autogen.sh"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure",
+            "--disable-asciidoc"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}",
+        "unitArg": "src/lib/crypt_ops/crypto_util.c",
+        "argv": [
+          "clang-18",
+          "-DHAVE_CONFIG_H",
+          "-I.",
+          "-I./src",
+          "-I./src/ext",
+          "-I./src/ext/trunnel",
+          "-I./src/trunnel",
+          "-I./src/ext/",
+          "-I./src/ext/equix/hashx/include/",
+          "-DSHARE_DATADIR=\"/usr/local/share\"",
+          "-DLOCALSTATEDIR=\"/usr/local/var\"",
+          "-DBINDIR=\"/usr/local/bin\"",
+          "-g",
+          "-O2",
+          "-U_FORTIFY_SOURCE",
+          "-D_FORTIFY_SOURCE=2",
+          "-Qunused-arguments",
+          "-fstack-protector-all",
+          "--param",
+          "ssp-buffer-size=1",
+          "-fPIE",
+          "-fasynchronous-unwind-tables",
+          "-fcf-protection=full",
+          "-mbranch-protection=standard",
+          "-fno-strict-aliasing",
+          "-Wwrite-strings",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "The llvm.memset counted in both functions is the last statement of memwipe, which fills the buffer with the byte the caller asked for. The source says that this one may be eliminated; the wipe is the explicit_bzero before it. -Wwrite-strings is kept in the line because it makes string literals const, which shows in the debug information."
+    },
+    {
+      "id": "openvpn",
+      "name": "OpenVPN",
+      "upstream": "https://github.com/OpenVPN/openvpn",
+      "tag": "v2.6.22",
+      "commit": "c9b790f5b9e8ebca5da38c22f479c31bb8d33686",
+      "unit": "src/openvpn/tls_crypt.c",
+      "unitSha256": "569355b43c3dec39b0b0c095ecc1b328d3fabce1c07842f8a50461ebc0ca6e8f",
+      "wipe": "secure_memzero, a static inline: memset and an asm barrier; and buf_clear, a call to another unit that ends in secure_memzero",
+      "subject": {
+        "function": "tls_crypt_v2_unwrap_client_key",
+        "display": "tls_crypt_v2_unwrap_client_key",
+        "wipes": [
+          {
+            "line": 546,
+            "call": "secure_memzero(client_key, sizeof(*client_key));"
+          },
+          {
+            "line": 548,
+            "call": "buf_clear(&plaintext);"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "tls_crypt_v2_init_server_key",
+        "display": "tls_crypt_v2_init_server_key",
+        "wipes": [
+          {
+            "line": 381,
+            "call": "secure_memzero(&srv_key, sizeof(srv_key));"
+          }
+        ],
+        "fall": "the 16 bytes that go are the zero-initialiser of a struct, which MemCpyOptPass had written as a memset of its own; the memset of the 128-byte key stays"
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "buf_clear"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "autoreconf",
+            "-i"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}/src/openvpn",
+        "unitArg": "tls_crypt.c",
+        "argv": [
+          "clang-18",
+          "-DHAVE_CONFIG_H",
+          "-I.",
+          "-I../..",
+          "-I../../include",
+          "-I../../src/compat",
+          "-I/usr/include/lzo",
+          "-DPLUGIN_LIBDIR=\"/usr/local/lib/openvpn/plugins\"",
+          "-g",
+          "-O2",
+          "-std=c99",
+          "-I/usr/include/libnl3",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "The subject has two wipes: secure_memzero clears the caller's key on the error path, buf_clear the decrypted copy on every path. Four of its five memsets initialise locals."
+    },
+    {
+      "id": "tarsnap",
+      "name": "Tarsnap",
+      "upstream": "https://github.com/Tarsnap/tarsnap",
+      "tag": "1.0.41",
+      "commit": "066c5ec8f63b68f1648f20a21178fdd974dbb22b",
+      "unit": "libcperciva/util/readpass.c",
+      "unitSha256": "0cdb32b2d65362d29c66d31c872086ceb999009bad523d0c60aa3b79fbf42f5c",
+      "wipe": "insecure_memzero, a static inline that calls through the volatile function pointer insecure_memzero_ptr",
+      "subject": {
+        "function": "libcperciva_readpass",
+        "display": "libcperciva_readpass",
+        "wipes": [
+          {
+            "line": 195,
+            "call": "insecure_memzero(passbuf, MAXPASSLEN);"
+          },
+          {
+            "line": 196,
+            "call": "insecure_memzero(confpassbuf, MAXPASSLEN);"
+          },
+          {
+            "line": 214,
+            "call": "insecure_memzero(passbuf, MAXPASSLEN);"
+          },
+          {
+            "line": 215,
+            "call": "insecure_memzero(confpassbuf, MAXPASSLEN);"
+          }
+        ],
+        "fall": "the two calls that end the success path and the two that end the error path are the same, and are merged into one pair that both paths reach"
+      },
+      "control": {
+        "origin": "ours",
+        "function": "oss_pointer_wipe_control",
+        "display": "oss_pointer_wipe_control",
+        "source": "pointer-wipe-control.c",
+        "wipes": [
+          {
+            "line": 26,
+            "call": "insecure_memzero(secret, sizeof(secret));"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "insecure_memzero_func"
+        ],
+        "pointers": [
+          "insecure_memzero_ptr"
+        ],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "autoreconf",
+            "-i"
+          ]
+        },
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "./configure"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${SRC}",
+        "unitArg": "libcperciva/util/readpass.c",
+        "argv": [
+          "clang-18",
+          "-DHAVE_CONFIG_H",
+          "-I.",
+          "-I./lib",
+          "-I./lib-platform",
+          "-I./lib-platform/crypto",
+          "-I./lib-platform/network",
+          "-I./lib-platform/util",
+          "-I./lib/crypto",
+          "-I./lib/datastruct",
+          "-I./lib/keyfile",
+          "-I./lib/netpacket",
+          "-I./lib/netproto",
+          "-I./lib/network",
+          "-I./lib/scryptenc",
+          "-I./lib/util",
+          "-I./libarchive",
+          "-I./libcperciva/alg",
+          "-I./libcperciva/cpusupport",
+          "-I./libcperciva/crypto",
+          "-I./libcperciva/datastruct",
+          "-I./libcperciva/events",
+          "-I./libcperciva/external/queue",
+          "-I./libcperciva/network",
+          "-I./libcperciva/util",
+          "-I./tar",
+          "-DAPISUPPORT_CONFIG_FILE=\"apisupport-config.h\"",
+          "-DCPUSUPPORT_CONFIG_FILE=\"cpusupport-config.h\"",
+          "-DTSSERVER=\"v1-0-0\"",
+          "-D_POSIX_C_SOURCE=200809L",
+          "-D_XOPEN_SOURCE=700",
+          "-g",
+          "-O2",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "readpass.c has no second function that wipes anything, so the control is a source of ours compiled with the same line. It is not evidence about the project; it shows the reader can see this wipe style at all."
+    },
+    {
+      "id": "cryptopp",
+      "name": "Crypto++",
+      "upstream": "https://github.com/weidai11/cryptopp",
+      "tag": "CRYPTOPP_8_9_0",
+      "commit": "843d74c7c97f9e19a615b8ff3c0ca06599ca501b",
+      "unit": "pssr.cpp",
+      "unitSha256": "fe8b9fcd1a9a6b0cdb3e51641c121b1095091588708ddcb7e80a37f75463067e",
+      "wipe": "SecureWipeBuffer, one asm volatile(\"rep stos...\") statement reached from the destructor of SecByteBlock",
+      "subject": {
+        "function": "_ZNK8CryptoPP13PSSR_MEM_Base28ComputeMessageRepresentativeERNS_21RandomNumberGeneratorEPKhmRNS_18HashTransformationESt4pairIS4_jEbPhm",
+        "display": "PSSR_MEM_Base::ComputeMessageRepresentative",
+        "wipes": [
+          {
+            "file": "misc.h",
+            "line": 1606,
+            "call": "asm volatile(\"rep stosb\" : \"+c\"(n), \"+D\"(p) : \"a\"(0) : \"memory\");"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "_ZNK8CryptoPP13PSSR_MEM_Base32RecoverMessageFromRepresentativeERNS_18HashTransformationESt4pairIPKhjEbPhmS7_",
+        "display": "PSSR_MEM_Base::RecoverMessageFromRepresentative",
+        "wipes": [
+          {
+            "file": "misc.h",
+            "line": 1606,
+            "call": "asm volatile(\"rep stosb\" : \"+c\"(n), \"+D\"(p) : \"a\"(0) : \"memory\");"
+          }
+        ]
+      },
+      "effect": {
+        "base": false,
+        "symbols": [],
+        "pointers": [],
+        "asm": "rep stos"
+      },
+      "needs": [],
+      "configure": [],
+      "compile": {
+        "cwd": "${SRC}",
+        "unitArg": "pssr.cpp",
+        "argv": [
+          "clang++-18",
+          "-DNDEBUG",
+          "-g2",
+          "-O3",
+          "-fPIC",
+          "-pthread",
+          "-pipe",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "Only the asm statement is counted: the memset calls of this unit fill a buffer that is being constructed and are not wipes. Not counted either: the calls of the SecBlock destructor on the paths an exception takes, two in the subject and one in the control, each of which ends in the same statement. No configure step: the headers are in the tree."
+    },
+    {
+      "id": "nss",
+      "name": "NSS",
+      "upstream": "https://github.com/nss-dev/nss",
+      "tag": "NSS_3_127_RTM",
+      "commit": "966619e1f903197f5690c06fd01f5d9a1595328b",
+      "unit": "lib/util/secport.c",
+      "unitSha256": "8f57c05283c5c508c548add942b5d46ddadb001876726073120ed6710fde53bf",
+      "wipe": "PORT_ZFree: a plain memset before the free; PORT_SafeZero: explicit_bzero",
+      "subject": {
+        "function": "PORT_ZFree_Util",
+        "display": "PORT_ZFree_Util",
+        "wipes": [
+          {
+            "line": 181,
+            "call": "memset(ptr, 0, len);"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "PORT_SafeZero",
+        "display": "PORT_SafeZero",
+        "wipes": [
+          {
+            "line": 227,
+            "call": "explicit_bzero(p, n);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "PORT_SafeZero"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [],
+      "compile": {
+        "cwd": "${SRC}/out/Release",
+        "unitArg": "../../lib/util/secport.c",
+        "argv": [
+          "clang-18",
+          "-DNSS_FIPS_DISABLED",
+          "-DNSS_NO_INIT_SUPPORT",
+          "-DNSS_X86_OR_X64",
+          "-DNSS_X64",
+          "-DNSS_USE_64",
+          "-DUSE_UTIL_DIRECTLY",
+          "-DNO_NSPR_10_SUPPORT",
+          "-DSSL_DISABLE_DEPRECATED_CIPHER_SUITE_NAMES",
+          "-DLINUX2_1",
+          "-DLINUX",
+          "-Dlinux",
+          "-D_DEFAULT_SOURCE",
+          "-D_BSD_SOURCE",
+          "-D_POSIX_SOURCE",
+          "-DSDB_MEASURE_USE_TEMP_DIR",
+          "-DHAVE_STRERROR",
+          "-DXP_UNIX",
+          "-D_REENTRANT",
+          "-DNSS_DISABLE_DBM",
+          "-DNSS_DISABLE_LIBPKIX",
+          "-DNDEBUG",
+          "-I/usr/include/nspr",
+          "-I${BUILD}/dist/private/nss",
+          "-I${BUILD}/dist/public/nss",
+          "-fPIC",
+          "-pipe",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-m64",
+          "-Qunused-arguments",
+          "-O2",
+          "-std=c99",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "The two dist directories are where the project's build copies its headers; they stay empty here. Every NSS header this unit includes sits beside it, and the object is byte-identical to one compiled inside a complete build. NSPR is the distribution's. utilrename.h renames PORT_ZFree to PORT_ZFree_Util."
+    },
+    {
+      "id": "bitcoin",
+      "name": "Bitcoin Core",
+      "upstream": "https://github.com/bitcoin/bitcoin",
+      "tag": "v29.4",
+      "commit": "3fc0865963a38b871e9f7d94e6151c4953563516",
+      "unit": "src/random.cpp",
+      "unitSha256": "7078a8005ac1d78894a9b5a0de7fc58b53a236d00822569ce24df82860456b12",
+      "wipe": "memory_cleanse, a call to another unit",
+      "subject": {
+        "function": "_ZN12_GLOBAL__N_114SeedStrengthenER7CSHA512RNS_8RNGStateENSt6chrono8durationIlSt5ratioILl1ELl1000000000EEEE",
+        "display": "SeedStrengthen",
+        "wipes": [
+          {
+            "line": 260,
+            "call": "memory_cleanse(buffer, sizeof(buffer));"
+          }
+        ]
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "_ZN12_GLOBAL__N_18RNGState10MixExtractEPhmO7CSHA512bb",
+        "display": "RNGState::MixExtract",
+        "wipes": [
+          {
+            "line": 447,
+            "call": "memory_cleanse(buf, 64);"
+          }
+        ]
+      },
+      "effect": {
+        "base": true,
+        "symbols": [
+          "_Z14memory_cleansePvm"
+        ],
+        "pointers": [],
+        "asm": null
+      },
+      "needs": [],
+      "configure": [
+        {
+          "cwd": "${SRC}",
+          "argv": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "${BUILD}",
+            "-DCMAKE_C_COMPILER=clang-18",
+            "-DCMAKE_CXX_COMPILER=clang++-18",
+            "-DBUILD_GUI=OFF",
+            "-DENABLE_WALLET=OFF",
+            "-DBUILD_TESTS=OFF"
+          ]
+        }
+      ],
+      "compile": {
+        "cwd": "${BUILD}/src/util",
+        "unitArg": "${SRC}/src/random.cpp",
+        "argv": [
+          "clang++-18",
+          "-I${BUILD}/src",
+          "-I${SRC}/src",
+          "-O2",
+          "-g",
+          "-std=c++20",
+          "-fPIC",
+          "-fdebug-prefix-map=${SRC}/src=.",
+          "-fmacro-prefix-map=${SRC}/src=.",
+          "-U_FORTIFY_SOURCE",
+          "-D_FORTIFY_SOURCE=3",
+          "-fstack-protector-all",
+          "-fcf-protection=full",
+          "-fstack-clash-protection",
+          "-c",
+          "${UNIT}",
+          "-o",
+          "${OUT}"
+        ]
+      },
+      "note": "The subject's wipe is in Strengthen, which is inlined into it."
+    }
+  ]
+}

@@ -375,7 +375,7 @@ class V3Structure(unittest.TestCase):
 
 
 class V3Consistency(unittest.TestCase):
-    """C1-C7 and W1 of compiler/schema/wipe-pin.md section 14.9."""
+    """C1-C9 and W1 of compiler/schema/wipe-pin.md section 14.9."""
 
     def assertRefused(self, rec, needle, expect=None):
         problems = wpr.validate(rec, expect)
@@ -471,6 +471,52 @@ class V3Consistency(unittest.TestCase):
         # GCC's barrierCalls callee is the DECL_NAME, not one of LLVM's family.
         self.assertEqual(wpr.validate(with_barrier(callee="__builtin___memset_chk")), [])
 
+    def test_the_two_optional_blocks_are_closed(self):
+        ok = with_barrier(callee="memset")
+        ok["barrierCalls"]["variableFill"] = {"inSites": 1, "leftAlone": 0}
+        self.assertEqual(wpr.validate(reseal(ok)), [])
+        for value, needle in ((3, "bad-type: barrierCalls.variableFill"),
+                              ({"inSites": 1}, "missing-field: barrierCalls.variableFill.leftAlone"),
+                              ({"inSites": 1, "leftAlone": 0, "more": 0}, "unknown-field: barrierCalls.variableFill.more"),
+                              ({"inSites": 1, "leftAlone": -1}, "not-a-count: barrierCalls.variableFill.leftAlone")):
+            rec = copy.deepcopy(ok)
+            rec["barrierCalls"]["variableFill"] = value
+            self.assertRefused(reseal(rec), needle)
+        # Each belongs to its own block.
+        rec = copy.deepcopy(ok)
+        rec["zeroCopy"]["variableFill"] = {"inSites": 0, "leftAlone": 1}
+        self.assertRefused(reseal(rec), "unknown-field: zeroCopy.variableFill")
+
+    def test_c8_memsets_with_a_fill_that_is_no_constant(self):
+        def rec(callee, nested, left=0):
+            r = with_barrier(callee=callee)
+            r["unhandled"]["nonZeroFill"] = left
+            if nested is not None:
+                r["barrierCalls"]["variableFill"] = nested
+            return reseal(r)
+        self.assertEqual(wpr.validate(rec("__builtin___memset_chk", None)), [])
+        self.assertEqual(wpr.validate(rec("__builtin___memset_chk", {"inSites": 1, "leftAlone": 0})), [])
+        self.assertEqual(wpr.validate(rec("memset", {"inSites": 1, "leftAlone": 2}, left=2)), [])
+        # An unchecked memset with a constant fill of zero is pinned, not listed.
+        self.assertRefused(rec("memset", None), "barrierCalls.variableFill.inSites 0, and sites lists 1 to 1")
+        self.assertRefused(rec("bzero", {"inSites": 2, "leftAlone": 0}), "inSites 2, and sites lists 0 to 1")
+        self.assertRefused(rec("memset", {"inSites": 1, "leftAlone": 1}), "leftAlone 1, but unhandled counts 0")
+        self.assertRefused(rec("bzero", {"inSites": 0, "leftAlone": 0}), "is written with nothing in it")
+
+    def test_c9_assignments_of_zeros_written_in_place(self):
+        def rec(nested, on=True, **site):
+            r = with_zero_copy(**site) if on else good_record()
+            if nested is not None:
+                r["zeroCopy"]["zeroAssign"] = dict(zip(("inSites", "leftAlone", "mayInitialise"), nested))
+            return reseal(r)
+        self.assertEqual(wpr.validate(rec((1, 0, 0), source="")), [])
+        self.assertEqual(wpr.validate(rec((0, 1, 3), on=False)), [])
+        # A constant can have no name too, so a site without one need not be in it.
+        self.assertEqual(wpr.validate(rec(None, source="")), [])
+        self.assertRefused(rec((1, 0, 0)), "zeroCopy.zeroAssign.inSites 1, and sites lists 0 to 0")
+        self.assertRefused(rec((1, 0, 0), source="", form="builtin", callee="memcpy"), "sites lists 0 to 0")
+        self.assertRefused(rec((0, 0, 0), on=False), "is written with nothing in it")
+
     def test_w1_what_the_caller_set(self):
         self.assertRefused(with_barrier(), "wrong-compile: barrierCalls.enabled True", OFF)
         self.assertRefused(good_record(), "wrong-compile: zeroCopy.enabled False", {"zeroCopy": True})
@@ -486,6 +532,10 @@ class V3Consistency(unittest.TestCase):
         self.assertEqual(wpr.repair_count(with_barrier(rec)), 1)
         self.assertEqual(wpr.repair_count(with_zero_copy(with_barrier(rec))), 2)
         self.assertEqual(wpr.repair_count(with_barrier(rec, dry=True)), 0)
+        # A barrier after a fill that is no constant is not one of them.
+        variable = with_barrier(with_zero_copy(rec), callee="memset")
+        variable["barrierCalls"]["variableFill"] = {"inSites": 1, "leftAlone": 0}
+        self.assertEqual((wpr.validate(reseal(variable)), wpr.repair_count(variable)), ([], 1))
 
 
 class Cli(unittest.TestCase):
@@ -505,8 +555,19 @@ class Cli(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(lines, ["pinnedCount=1", "wouldPinCount=1", "followedByUseCount=0",
                                  "unresolved=", "exactAll=true", "barrierCount=0", "wouldBarrierCount=0",
-                                 "zeroCopyRepairedCount=0", "wouldZeroCopyCount=0", "bufferBarrierCount=0",
+                                 "variableFillBarrierCount=0", "variableFillLeftAlone=0",
+                                 "zeroCopyRepairedCount=0", "wouldZeroCopyCount=0",
+                                 "zeroAssignLeftAlone=0", "zeroAssignMayInitialise=0", "bufferBarrierCount=0",
                                  "repairCount=1"])
+
+    def test_the_two_optional_blocks_have_their_lines(self):
+        rec = good_record()
+        rec["unhandled"]["nonZeroFill"] = 2
+        rec["barrierCalls"]["variableFill"] = {"inSites": 0, "leftAlone": 2}
+        rec["zeroCopy"]["zeroAssign"] = {"inSites": 0, "leftAlone": 3, "mayInitialise": 4}
+        rc, lines = self.run_main(json.dumps(reseal(rec)))
+        for line in ("variableFillLeftAlone=2", "zeroAssignLeftAlone=3", "zeroAssignMayInitialise=4"):
+            self.assertIn(line, lines)
 
     def test_a_barrier_alone_is_a_repair(self):
         rec = with_barrier(good_record(pinned=[], pinnedCount=0, wouldPinCount=0,

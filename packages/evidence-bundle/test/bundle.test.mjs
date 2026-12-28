@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -11,6 +11,7 @@ import {
   EVIDENCE_FILE,
   MANIFEST_FILE,
   contextDigestOf,
+  sealRecord,
   writeBundle,
 } from '../src/bundle.mjs';
 import { canonicalTextRaw, digestExcludingSelf, evidenceDigest } from '../src/canon.mjs';
@@ -39,6 +40,13 @@ test('the record seals itself and names the artefact it describes', () => {
   } finally {
     built.scratch.dispose();
   }
+});
+
+test('sealing keeps every member of the record, one called __proto__ included', () => {
+  const record = JSON.parse(JSON.stringify(demoRecord()).replace('{', '{"__proto__":{"note":1},'));
+  const sealed = JSON.parse(JSON.stringify(sealRecord(record, { context: FIXED_CONTEXT })));
+  assert.deepEqual(Object.keys(sealed), Object.keys(record));
+  assert.equal(sealed.evidenceDigest, evidenceDigest(sealed));
 });
 
 test('the manifest covers every file in the bundle except itself', () => {
@@ -152,5 +160,147 @@ test('extra files land in the manifest too', () => {
     );
   } finally {
     scratch.dispose();
+  }
+});
+
+// ── What is refused before a bundle exists ──────────────────────────────────
+
+/** Try to write a bundle in a fresh directory; report the error and what it left. */
+function attempt(args) {
+  const scratch = scratchDir('eca-refuse-');
+  const dir = join(scratch.dir, 'out', 'bundle');
+  try {
+    writeBundle(dir, {
+      record: demoRecord(),
+      artifact: { name: 'wipe.o', bytes: ARTIFACT_BYTES },
+      context: FIXED_CONTEXT,
+      ...args,
+    });
+    return { error: null, sealed: existsSync(join(dir, MANIFEST_FILE)), outside: [] };
+  } catch (error) {
+    const beside = [scratch.dir, join(scratch.dir, 'out')].filter(existsSync).flatMap((d) => readdirSync(d));
+    return {
+      error,
+      sealed: existsSync(join(dir, MANIFEST_FILE)),
+      made: existsSync(dir),
+      outside: beside.filter((n) => n !== 'out' && n !== 'bundle'),
+    };
+  } finally {
+    scratch.dispose();
+  }
+}
+
+test('an extra file that would land outside the bundle is refused, and nothing is written there', () => {
+  const bytes = Buffer.from('x');
+  for (const path of [
+    '../escape.txt', 'logs/../../escape.txt', '../../escape.txt', '/escape.txt', 'C:/escape.txt', 'C:escape.txt',
+    'logs\\..\\..\\escape.txt', '\\\\server\\share\\x', '~/x', 'a//b', './a', 'a/', '', 'a\0b', '...', 'a/. /b', ' /b', undefined,
+  ]) {
+    const { error, sealed, outside } = attempt({ extraFiles: [{ path, bytes }] });
+    assert.ok(error instanceof BundleError, `${JSON.stringify(path)}: ${error}`);
+    assert.equal(sealed, false);
+    assert.deepEqual(outside, [], JSON.stringify(path));
+  }
+  assert.equal(attempt({ extraFiles: [{ path: 'logs/..x/a b.txt', bytes }] }).error, null, 'an odd name is a name');
+});
+
+test('an extra file may not take the place of a file the bundle already has', () => {
+  const bytes = Buffer.from('x');
+  for (const paths of [['evidence.json'], ['manifest.json'], ['Evidence.json'], ['artifact/wipe.o'], ['a.txt', 'A.txt']]) {
+    const { error } = attempt({ extraFiles: paths.map((path) => ({ path, bytes })) });
+    assert.match(String(error), /would replace another file/, paths.join());
+  }
+});
+
+test('an artefact name or a record path that leaves the bundle is refused', () => {
+  for (const name of ['..', '.', '', '../x', 'a\\b']) {
+    const { error, made } = attempt({ artifact: { name, bytes: ARTIFACT_BYTES } });
+    assert.ok(error instanceof BundleError, name);
+    assert.equal(made, false, `${name}: refused before the bundle directory exists`);
+  }
+  const record = demoRecord();
+  record.artifact.path = '../elsewhere/wipe.o';
+  assert.match(String(attempt({ record, artifact: null }).error), /artifact\.path/);
+});
+
+test('a link already in the bundle directory is neither written through nor sealed', () => {
+  // A junction on Windows, which needs no privilege, so this runs everywhere.
+  const kind = process.platform === 'win32' ? 'junction' : 'dir';
+  for (const extraFiles of [[{ path: 'logs/x.txt', bytes: Buffer.from('x') }], []]) {
+    const scratch = scratchDir('eca-link-');
+    try {
+      const dir = join(scratch.dir, 'bundle');
+      const outside = join(scratch.dir, 'outside');
+      mkdirSync(dir);
+      mkdirSync(outside);
+      symlinkSync(outside, join(dir, 'logs'), kind);
+      assert.throws(
+        () => writeBundle(dir, { record: demoRecord(), artifact: { name: 'wipe.o', bytes: ARTIFACT_BYTES }, extraFiles, context: FIXED_CONTEXT }),
+        BundleError,
+      );
+      assert.deepEqual(readdirSync(outside), []);
+      assert.ok(!existsSync(join(dir, MANIFEST_FILE)));
+    } finally {
+      scratch.dispose();
+    }
+  }
+});
+
+test('a record version nobody can verify is refused before anything is written', () => {
+  for (const [record, why] of [
+    [demoRecord({ schemaVersion: 'evidence-v2' }), /evidence-v2/],
+    [demoRecord({ schemaVersion: undefined }), /undefined/],
+    [{ ...demoRecord({ schemaVersion: undefined }), recordVersion: 'compiler-evidence-v0', component: 'driver' }, /cannot carry it unchanged/],
+    [demoRecord({ recordVersion: 'compiler-evidence-v0' }), /cannot carry it unchanged/],
+  ]) {
+    const { error } = attempt({ record });
+    assert.ok(error instanceof BundleError, String(error));
+    assert.match(error.message, why);
+    assert.throws(() => sealRecord(record, { context: FIXED_CONTEXT }), BundleError);
+  }
+  assert.equal(attempt({ record: demoRecord({ schemaVersion: 'evidence-v1' }) }).error, null);
+});
+
+// ── The declaration ─────────────────────────────────────────────────────────
+
+const DECLARATION = Object.freeze({
+  schemaVersion: 'evidence-declaration-v1',
+  plannedCheckpoints: ['ir-pre', 'ir-post'],
+  properties: [{ propertyId: 'demo.erasure' }, { propertyId: 'demo.authz' }],
+});
+
+test('a declaration goes into the manifest, inside bundleDigest', () => {
+  const scratch = scratchDir('eca-declares-');
+  try {
+    const dir = join(scratch.dir, 'bundle');
+    writeBundle(dir, {
+      record: demoRecord({ schemaVersion: 'evidence-v1' }),
+      artifact: { name: 'wipe.o', bytes: ARTIFACT_BYTES },
+      context: FIXED_CONTEXT,
+      declares: DECLARATION,
+    });
+    const manifest = JSON.parse(readFileSync(join(dir, MANIFEST_FILE), 'utf8'));
+    assert.deepEqual(manifest.declares, DECLARATION);
+    const shrunk = { ...manifest, declares: { ...DECLARATION, properties: DECLARATION.properties.slice(1) } };
+    assert.notEqual(digestExcludingSelf(shrunk, 'bundleDigest'), manifest.bundleDigest);
+  } finally {
+    scratch.dispose();
+  }
+});
+
+test('without a declaration the manifest has no `declares` key at all', () => {
+  const built = buildFixtureBundle();
+  try {
+    assert.ok(!('declares' in JSON.parse(readFileSync(join(built.bundleDir, MANIFEST_FILE), 'utf8'))));
+  } finally {
+    built.scratch.dispose();
+  }
+});
+
+test('a declaration nothing could be held against is refused', () => {
+  const v1 = demoRecord({ schemaVersion: 'evidence-v1' });
+  assert.match(String(attempt({ declares: DECLARATION }).error), /only evidence-v1 has a ledger/);
+  for (const declares of [null, {}, { ...DECLARATION, properties: [] }, { ...DECLARATION, plannedCheckpoints: [] }]) {
+    assert.match(String(attempt({ record: v1, declares }).error), /neither may be empty/, JSON.stringify(declares));
   }
 });

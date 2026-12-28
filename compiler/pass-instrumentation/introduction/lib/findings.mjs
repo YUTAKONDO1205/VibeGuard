@@ -24,7 +24,7 @@ export const FINDING_META = {
   },
   'VG-INTRO-002': {
     severity: 'high',
-    title: 'A call leaves this object to a target the policy does not approve',
+    title: 'A call whose target no permitted origin explains, or the policy does not approve',
   },
   'VG-INTRO-003': {
     severity: 'critical',
@@ -96,14 +96,15 @@ export function findingFor(element, { policy, path }) {
     };
   }
 
-  if (element.kind === 'extcall' && policy.externalCalls.approved.includes(element.name)) {
+  const isCall = element.kind === 'extcall' || element.kind === 'call';
+  if (isCall && policy.externalCalls.approved.includes(element.name)) {
     return null;
   }
   if (element.kind === 'section' && policy.sections.approvedExecutable.includes(element.name)) {
     return null;
   }
 
-  const site = element.kind === 'extcall'
+  const site = isCall
     ? `${element.detail?.callSites ?? '?'} call site(s) in ${element.where}`
     : `in ${element.where}`;
 

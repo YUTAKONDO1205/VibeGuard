@@ -51,11 +51,15 @@
 //   - WPIN_BARRIER_CALLS=1: a zero-fill memset or bzero that reaches pipeline
 //     start as a call (the -D_FORTIFY_SOURCE wrapper memset.inline,
 //     __memset_chk, a libcall memset, bzero) gets an empty asm barrier that
-//     reads its destination, right after the call (BarrierSite, below);
-//   - WPIN_ZERO_COPY=1: a copy from an all-zero constant global is repaired --
-//     llvm.memcpy replaced by a volatile llvm.memset (llvm.memcpy.inline by a
-//     volatile llvm.memset.inline), a memcpy call given the same barrier
-//     (ZeroCopySite, below);
+//     reads its destination, right after the call (BarrierSite, below). So does
+//     a memset, call or intrinsic, whose fill is not a constant: it may be a
+//     zero fill, and nothing at pipeline start can say (FillValue, below);
+//   - WPIN_ZERO_COPY=1: a copy of zeros is repaired, in every form copyArgsOf
+//     reads (below). From an all-zero constant global: llvm.memcpy and
+//     llvm.memmove are replaced by a volatile llvm.memset (llvm.memcpy.inline
+//     by a volatile llvm.memset.inline), and a call is given the same barrier.
+//     A copy of zeros no constant names, which is what `k = (struct T){0}` and
+//     `m = k = zeros` are, gets one of the two as well (ZeroAssign, below);
 //   - WPIN_BUFFER_BARRIER=1: a stack buffer that some zero fill writes -- a
 //     memset, a loop of zero stores, a copy from an all-zero constant -- and
 //     that is not only initialised gets an empty asm barrier that reads it
@@ -73,6 +77,14 @@
 
 #include "PinSelector.h"
 #include "Record.h"
+
+// For libWipeKnockout.so, the build of this file that vgpin-confirm compares the
+// repaired object with (Knockout.h). In libWipePin.so it is nothing.
+#ifdef WPIN_KNOCKOUT_BUILD
+#define WPIN_KNOCKOUT(...) __VA_ARGS__
+#else
+#define WPIN_KNOCKOUT(...)
+#endif
 
 #include "llvm/ADT/Any.h"
 #include "llvm/ADT/DenseMap.h"
@@ -107,6 +119,9 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/raw_ostream.h"
+#ifdef WPIN_KNOCKOUT_BUILD
+#include "llvm/Transforms/Utils/BasicBlockUtils.h"
+#endif
 
 #include <atomic>
 #include <cstdint>
@@ -117,6 +132,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -175,6 +191,31 @@ const char *destKindOf(const Value *Dest) {
 bool isZeroFill(const MemSetInst &MS) {
   const auto *CI = dyn_cast<ConstantInt>(MS.getValue());
   return CI && CI->isZero();
+}
+
+/// What the fill argument of a memset says, at pipeline start, about the bytes
+/// written.
+///
+/// Only the low byte counts: the argument of a call is an int, and memset
+/// converts it to unsigned char, so `memset(p, 256, n)` is a zero fill. Reading
+/// the whole int as "not zero" would file a wipe under "not a wipe".
+///
+/// Variable is anything that is not a ConstantInt: an argument, a load, a
+/// constant expression. It may be zero -- a helper `fill(p, c, n)` called with
+/// 0 is one, and so is a local `int c = 0` before SROA -- so it is neither a
+/// wipe nor known not to be one.
+/// Undef is undef or poison: the optimiser may drop a memset of undef even when
+/// something reads the buffer afterwards, so a barrier would promise what it
+/// cannot keep. (A variable that is never initialised is a load here, and
+/// becomes undef only later: its memset gets a barrier and may still lose its
+/// write.)
+enum class FillValue { Zero, NonZero, Variable, Undef };
+
+FillValue fillValueOf(const Value *V) {
+  if (const auto *CI = dyn_cast<ConstantInt>(V))
+    return CI->getValue().zextOrTrunc(8).isZero() ? FillValue::Zero
+                                                  : FillValue::NonZero;
+  return isa<UndefValue>(V) ? FillValue::Undef : FillValue::Variable;
 }
 
 /// `S` begins with `P`. Spelled out so that one source builds against LLVM 15
@@ -490,6 +531,28 @@ bool useWithinLifetime(const Instruction &Site, const AllocaInst &AI,
   return false;
 }
 
+/// The question the other way round: whether some instruction in `Uses` can run
+/// before `Site` in the same lifetime of the object. The blocks are walked
+/// backwards; the start of the lifetime ends a path, as its end does above.
+bool usedEarlierInLifetime(const Instruction &Site, const AllocaInst &AI,
+                           const SmallPtrSetImpl<const Instruction *> &Uses) {
+  SmallPtrSet<const BasicBlock *, 32> Visited;
+  SmallVector<const Instruction *, 32> Work{&Site}; // walk back from before these
+  while (!Work.empty()) {
+    const Instruction *From = Work.pop_back_val();
+    const Instruction *I = From->getPrevNode();
+    for (; I && !endsLifetimeOf(*I, AI); I = I->getPrevNode())
+      if (Uses.count(I)) return true;
+    if (I) continue;
+    for (const BasicBlock *P : predecessors(From->getParent()))
+      if (Visited.insert(P).second) {
+        if (Uses.count(P->getTerminator())) return true;
+        if (!endsLifetimeOf(*P->getTerminator(), AI)) Work.push_back(P->getTerminator());
+      }
+  }
+  return false;
+}
+
 /// "Is this zero fill followed by a later use of the buffer?", as the buffer
 /// barrier asks it: yes only when laterUseFrom says yes AND useWithinLifetime
 /// does. Both over-approximate the paths (each follows CFG paths no execution
@@ -592,8 +655,16 @@ struct Site {
 };
 
 struct Unhandled {
+  /// A call or invoke of `memset` by name, and an llvm.memset that would become
+  /// one inside the module's own memset (the census).
   int64_t LibcallMemset = 0;
   int64_t MemsetChk = 0;
+  /// Not a wipe: a memset, as the intrinsic or as any of the three call forms,
+  /// whose fill is a constant that is not zero, and a call whose length is the
+  /// constant 0 (it writes nothing, whatever its fill). And an llvm.memset whose
+  /// fill is not a constant and that got no barrier: that one may be a wipe, so
+  /// VariableFill::LeftAlone counts it as well. Any other call whose fill is not
+  /// a constant stays in its form's counter.
   int64_t NonZeroFill = 0;
   int64_t AtomicMemset = 0;
   /// A call to `memset.inline` (or any `memset.<suffix>` that is not the
@@ -610,9 +681,11 @@ struct Unhandled {
   int64_t BzeroCall = 0;
   int64_t InlineWrapperBzero = 0;
   /// A copy from an all-zero constant global, left alone because
-  /// WPIN_ZERO_COPY is off: as a non-volatile llvm.memcpy, and as a call or
-  /// invoke of memcpy, __memcpy_chk or memcpy.<suffix> (an invoke stays here
-  /// with the switch on: only a plain call gets the barrier).
+  /// WPIN_ZERO_COPY is off: as a non-volatile llvm.memcpy or llvm.memmove, and
+  /// as a call or invoke of one of the names copyArgsOf knows (an invoke stays
+  /// here with the switch on: only a plain call gets the barrier). A copy whose
+  /// length is the constant 0 -- the assignment of an empty struct -- writes
+  /// nothing and is not counted.
   int64_t ZeroGlobalCopy = 0;
   int64_t ZeroGlobalCopyCall = 0;
 };
@@ -630,6 +703,20 @@ struct Unhandled {
 /// and clobbers memory (the Linux kernel's barrier_data). The optimiser must
 /// assume the asm reads the buffer, so the stores before it are not dead. The
 /// call itself is left as it is, so the fortify check in the wrapper stays.
+///
+/// A memset whose fill is not a constant (FillValue::Variable) gets the same
+/// barrier, as a call or as the intrinsic (Callee "llvm.memset"): the write
+/// stays if the value turns out to be zero, and if it turns out to be another
+/// one (not if it turns out to be undef, FillValue). A site therefore says
+/// where a barrier was put, not that the fill is zero, and VariableFill says
+/// how many of them are of this kind.
+///
+/// The barrier reads all memory reachable from the pointer, so the object the
+/// memset writes into must be in memory there, all of it. When the memset
+/// covers only a part -- the padding of a struct whose other fields are a key
+/// -- a build that kept those fields in registers now stores them on the stack,
+/// and nothing clears them (README, "What it does"; measured, the fixture
+/// loop's v3-varfill-part cell). True of the zero fills above as well.
 struct BarrierSite {
   std::string Function;
   std::string Callee;
@@ -639,13 +726,138 @@ struct BarrierSite {
   int64_t Line = 0;
 };
 
-bool isZeroValue(const Value *V) {
-  const auto *CI = dyn_cast<ConstantInt>(V);
-  return CI && CI->isZero();
+BarrierSite barrierSite(const Function &F, StringRef Callee, const Value *Len,
+                        const DebugLoc &DL) {
+  BarrierSite B;
+  B.Function = F.getName().str();
+  B.Callee = Callee.str();
+  if (const auto *L = dyn_cast<ConstantInt>(Len)) {
+    if (L->getValue().getActiveBits() <= 63) {
+      B.HaveLength = true;
+      B.LengthBytes = static_cast<int64_t>(L->getZExtValue());
+    }
+  }
+  if (DL) {
+    B.HaveLine = true;
+    B.Line = static_cast<int64_t>(DL.getLine());
+  }
+  return B;
 }
 
-void insertBarrierAfter(CallInst &Call) {
-  Value *Dest = Call.getArgOperand(0);
+/// The memsets in scope whose fill is not a constant number, in the record's
+/// barrierCalls.variableFill (section 14.4): how many of BarrierSites are after
+/// one, and how many got no barrier. The record counts the first apart because
+/// a barrier after `memset(out, c, n)` is no evidence that a wipe was repaired,
+/// and the second because one of the counters they are in, nonZeroFill, is
+/// otherwise about memsets that are not wipes, and another, memsetChk, is one
+/// callers ignore.
+struct VariableFill {
+  int64_t InSites = 0;
+  int64_t LeftAlone = 0;
+};
+
+/// Whether a call of `Callee` comes back into `F`. Direct calls are followed
+/// through the functions this module defines; an indirect call is not.
+bool leadsBackTo(const Function &F, const Function *Callee) {
+  SmallVector<const Function *, 8> Work{Callee};
+  SmallPtrSet<const Function *, 8> Seen;
+  while (!Work.empty()) {
+    const Function *G = Work.pop_back_val();
+    if (!G || !Seen.insert(G).second) continue;
+    if (G == &F) return true;
+    for (const Instruction &I : instructions(*G))
+      if (const auto *CB = dyn_cast<CallBase>(&I))
+        Work.push_back(CB->getCalledFunction());
+  }
+  return false;
+}
+
+/// Whether a call in `F` comes back into `F`, as leadsBackTo reads it.
+bool callsItself(const Function &F) {
+  for (const Instruction &I : instructions(F))
+    if (const auto *CB = dyn_cast<CallBase>(&I))
+      if (leadsBackTo(F, CB->getCalledFunction())) return true;
+  return false;
+}
+
+/// Whether a barrier may be put directly after `Call`, which writes memory for
+/// the function it is in. With one there, the call is no longer the last thing
+/// its function does, and two kinds of program need it to be:
+///
+///   - a `musttail` call: nothing may stand between it and its ret (invalid IR,
+///     and the backend stops with a fatal error), and dropping the marker
+///     instead gives up the guarantee the source asked for;
+///   - a call that comes back into its own function: a unit that defines memset
+///     or bzero itself and writes it as a recursion. Stock turns that tail call
+///     into a jump or a loop; as a real call it needs a frame per step
+///     (measured: a memset of 64 MiB that way ran out of stack).
+///
+/// An llvm.memset is lowered to a call of memset, so there it is the module's
+/// own memset that is followed, if it has one; llvm.memcpy and llvm.memmove
+/// likewise.
+bool barrierMayFollow(const CallInst &Call) {
+  if (Call.isMustTailCall()) return false;
+  const Function *F = Call.getFunction();
+  const Function *Callee = Call.getCalledFunction();
+  if (Callee->isIntrinsic())
+    Callee = F->getParent()->getFunction(isa<MemMoveInst>(Call)  ? "memmove"
+                                         : isa<MemCpyInst>(Call) ? "memcpy"
+                                                                 : "memset");
+  return !leadsBackTo(*F, Callee);
+}
+
+/// The parameter a value is at pipeline start: the argument itself or the load
+/// of the slot the front end spilled it to, through one cast (`(char)c`).
+const Argument *parameterBehind(const Value *V) {
+  if (const auto *Cast = dyn_cast<CastInst>(V)) V = Cast->getOperand(0);
+  if (const auto *A = dyn_cast<Argument>(V)) return A;
+  const auto *LI = dyn_cast<LoadInst>(V);
+  return LI ? spilledArgument(*LI) : nullptr;
+}
+
+/// Whether `F` is the C library header's memset wrapper as clang leaves it under
+/// -fno-builtin-memset or -fno-builtin, where it keeps the plain name: an
+/// always_inline copy that is never emitted, and whose one call is the checked
+/// memset. A unit's own memset is neither, and a fill in it is one to look at.
+bool isPlainlyNamedWrapper(const Function &F) {
+  if (F.getName() != "memset" || !F.hasAvailableExternallyLinkage() ||
+      !F.hasFnAttribute(Attribute::AlwaysInline))
+    return false;
+  unsigned Calls = 0;
+  for (const Instruction &I : instructions(F)) {
+    const auto *CB = dyn_cast<CallBase>(&I);
+    if (!CB || isa<IntrinsicInst>(CB)) continue;
+    const Function *Callee = CB->getCalledFunction();
+    if (!Callee || Callee->getName() != "__memset_chk") return false;
+    Calls++;
+  }
+  return Calls == 1;
+}
+
+/// Whether `CB`, a memset in some form, is the one inside a memset wrapper: the
+/// C library header's, which clang names memset.inline (or leaves its name,
+/// isPlainlyNamedWrapper). In a function `memset.<suffix>`, its destination and
+/// its fill are the function's own first two parameters. Every call of such a
+/// function is judged where it is made, by its name, and a barrier in here would
+/// follow every memset of the unit once the wrapper is inlined, the non-zero ones
+/// included. So it is counted by its form and is not a fill nobody has looked at.
+/// The name alone is not enough: an asm label can give it to a function that
+/// wipes a buffer of its own.
+bool isWrappersOwn(const CallBase &CB) {
+  const Function &F = *CB.getFunction();
+  if (!hasPrefix(F.getName(), "memset.") && !isPlainlyNamedWrapper(F)) return false;
+  const Argument *Dest = parameterBehind(CB.getArgOperand(0));
+  const Argument *Fill = parameterBehind(CB.getArgOperand(1));
+  return Dest && Fill && Dest->getArgNo() == 0 && Fill->getArgNo() == 1;
+}
+
+/// On each llvm.memset this pass makes volatile, for KeepWholePass. An attribute
+/// of the call, which a pass that merges or clones the call keeps; metadata it
+/// may drop.
+constexpr const char PinMark[] = "wpin-pin";
+
+void insertBarrierAfter(CallInst &Call, unsigned DestArg = 0) {
+  Value *Dest = Call.getArgOperand(DestArg);
   LLVMContext &Ctx = Call.getContext();
   FunctionType *FT =
       FunctionType::get(Type::getVoidTy(Ctx), {Dest->getType()}, false);
@@ -653,6 +865,132 @@ void insertBarrierAfter(CallInst &Call) {
   IRBuilder<> B(Call.getNextNode());
   CallInst *Bar = B.CreateCall(FT, IA, {Dest});
   Bar->setDebugLoc(Call.getDebugLoc());
+}
+
+/// LLVM infers that a function whose only effect is a memset or a copy through its
+/// argument does nothing else, and does not count a volatile flag against it. DSE
+/// then deletes a call of that function on a buffer nothing reads afterwards, or
+/// that is freed next, and the wipe goes with the call: a helper that is not
+/// inlined, because it is large or `noinline`, pinned or not (measured, clang
+/// 18.1.3; the fixture loop's v3-run-call cells). This asm makes no code and only
+/// claims memory the program cannot name, so the function is no longer described
+/// that way, and nothing around it is compiled for a memory clobber.
+void keepCallsWith(MemIntrinsic &MI) {
+  LLVMContext &Ctx = MI.getContext();
+  FunctionType *FT = FunctionType::get(Type::getVoidTy(Ctx), false);
+  IRBuilder<> B(MI.getNextNode());
+  CallInst *Asm = B.CreateCall(FT, InlineAsm::get(FT, "", "", /*hasSideEffects=*/true));
+  Asm->setOnlyAccessesInaccessibleMemory();
+  Asm->setDoesNotThrow();
+  Asm->addFnAttr(Attribute::WillReturn);
+  Asm->setDebugLoc(MI.getDebugLoc());
+}
+
+/// Whether `I` may write memory. LLVM says so of a lifetime marker as well.
+bool writesMemory(const Instruction &I) {
+  const auto *II = dyn_cast<IntrinsicInst>(&I);
+  return I.mayWriteToMemory() && !(II && II->isLifetimeStartOrEnd());
+}
+
+/// Whether a stack slot is only ever stored into and loaded from, so that what
+/// it holds is what those stores put there.
+bool isPlainSlot(const AllocaInst &Slot) {
+  for (const User *U : Slot.users()) {
+    if (isa<LoadInst>(U)) continue;
+    const auto *SI = dyn_cast<StoreInst>(U);
+    if (SI && SI->getValueOperand() != &Slot &&
+        SI->getPointerOperand()->stripPointerCasts() == &Slot)
+      continue;
+    const auto *II = dyn_cast<IntrinsicInst>(U);
+    if (II && (II->isLifetimeStartOrEnd() || isa<DbgInfoIntrinsic>(II))) continue;
+    return false;
+  }
+  return true;
+}
+
+/// Whether two values are the same: one value, or one variable read twice in a
+/// block with nothing in between that may write it. `Fill` is known not to.
+bool sameValue(const Value *X, const Value *Y, const Instruction *Fill) {
+  if (X == Y) return true;
+  const auto *A = dyn_cast<LoadInst>(X);
+  const auto *B = dyn_cast<LoadInst>(Y);
+  if (!A || !B || A->isVolatile() || B->isVolatile() ||
+      A->getType() != B->getType() || A->getParent() != B->getParent() ||
+      A->getPointerOperand() != B->getPointerOperand())
+    return false;
+  if (B->comesBefore(A)) std::swap(A, B);
+  const auto *Slot =
+      dyn_cast<AllocaInst>(A->getPointerOperand()->stripPointerCasts());
+  const bool Plain = Slot && isPlainSlot(*Slot);
+  for (const Instruction *I = A; I != B; I = I->getNextNode()) {
+    const auto *SI = dyn_cast<StoreInst>(I);
+    if (Plain ? SI && SI->getPointerOperand()->stripPointerCasts() == Slot
+              : I != Fill && writesMemory(*I))
+      return false;
+  }
+  return true;
+}
+
+/// The next instruction that is more than the evaluation of an operand.
+const Instruction *nextEffect(const Instruction &I) {
+  const Instruction *N = I.getNextNode();
+  while (N && (isa<LoadInst>(N) || isa<CastInst>(N) || isa<DbgInfoIntrinsic>(N)))
+    N = N->getNextNode();
+  return N;
+}
+
+/// Whether the source itself keeps what `Call` writes at `Dest`: the next thing
+/// it does is the barrier insertBarrierAfter would add (glibc's explicit_memset
+/// in one line: `memset(p, c, n); __asm__ volatile ("" : : "r" (p) :
+/// "memory");`). The asm must take the address: the clobber alone does not make
+/// a local's bytes observable.
+bool keptBySource(const CallBase &Call, const Value *Dest) {
+  const auto *Asm = dyn_cast_or_null<CallInst>(nextEffect(Call));
+  const auto *IA = Asm ? dyn_cast<InlineAsm>(Asm->getCalledOperand()) : nullptr;
+  if (!IA || !IA->hasSideEffects() ||
+      StringRef(IA->getConstraintString()).find("~{memory}") == StringRef::npos)
+    return false;
+  for (const Value *Arg : Asm->args())
+    if (sameValue(Arg->stripPointerCasts(), Dest->stripPointerCasts(), &Call))
+      return true;
+  return false;
+}
+
+/// The object a pointer points into: the underlying object of `P`, or -- for a
+/// pointer reloaded from a stack slot, the pre-SROA shape of `unsigned char *p
+/// = buf; ... p[i] = 0;` -- the one object every pointer stored into that slot
+/// points into. A store into the slot of the slot's own value, reloaded and
+/// advanced (`*p++ = 0`: the reload, a GEP of it, stored back), keeps the slot
+/// pointing into the same object and is allowed. Any other user of the slot
+/// (its address taken, a store of something else) and the answer is "none".
+const Value *objectBehind(const Value *P) {
+  const Value *UO = getUnderlyingObject(P);
+  const auto *Reload = dyn_cast<LoadInst>(UO);
+  if (!Reload) return UO;
+  const auto *Slot =
+      dyn_cast<AllocaInst>(Reload->getPointerOperand()->stripPointerCasts());
+  if (!Slot || !isPlainSlot(*Slot)) return nullptr;
+  const Value *Found = nullptr;
+  for (const User *U : Slot->users()) {
+    const auto *SI = dyn_cast<StoreInst>(U);
+    if (!SI) continue;
+    const Value *Stored = getUnderlyingObject(SI->getValueOperand());
+    if (const auto *Back = dyn_cast<LoadInst>(Stored))
+      if (Back->getPointerOperand()->stripPointerCasts() == Slot) continue;
+    if (Stored == Slot || (Found && Found != Stored)) return nullptr;
+    Found = Stored;
+  }
+  return Found;
+}
+
+/// The stack buffer of this function a pointer points into, or none.
+const AllocaInst *bufferAllocaOf(const Value *P) {
+  return dyn_cast_or_null<AllocaInst>(objectBehind(P));
+}
+
+bool isZeroConstant(const Value *V) {
+  const auto *K = dyn_cast<Constant>(V);
+  return K && K->isNullValue();
 }
 
 /// WPIN_ZERO_COPY. A wipe written as a copy from an all-zero constant:
@@ -666,21 +1004,89 @@ void insertBarrierAfter(CallInst &Call) {
 /// reached one step later, and with no memset at pipeline start for the pin to
 /// mark.
 ///
-/// The source counts only when its underlying object is a GlobalVariable that
-/// is constant, whose initializer is definitive (not replaceable at link time)
-/// and is the null value. A writable global that happens to hold zeros, or a
-/// constant that is not all zero, is not this shape and is not touched.
+/// The source counts only when the object it points into (objectBehind) is a
+/// GlobalVariable that is constant, whose initializer is definitive (not
+/// replaceable at link time) and is the null value. A writable global that
+/// happens to hold zeros, or a constant that is not all zero, is not this shape
+/// and is not touched.
 const GlobalVariable *zeroConstantSource(const Value *Src) {
-  const auto *GV = dyn_cast<GlobalVariable>(getUnderlyingObject(Src));
+  const auto *GV = dyn_cast_or_null<GlobalVariable>(objectBehind(Src));
   if (!GV || !GV->isConstant() || !GV->hasDefinitiveInitializer()) return nullptr;
   return GV->getInitializer()->isNullValue() ? GV : nullptr;
 }
 
+/// The arguments of a copy, in any form one reaches pipeline start in: the
+/// intrinsics llvm.memcpy (a struct assignment and mempcpy arrive as it) and
+/// llvm.memmove (memmove, bcopy), or a call by name of memcpy, memmove, mempcpy
+/// or bcopy, of a __*_chk form, or of a -D_FORTIFY_SOURCE wrapper (memmove.inline).
+struct CopyArgs {
+  const char *Form = nullptr; // the record's `form`; nullptr: not a copy
+  StringRef Callee;           // the record's `callee`
+  unsigned DestArg = 0;       // 1 for bcopy(src, dest, n)
+  const Value *Dest = nullptr;
+  const Value *Src = nullptr;
+  const Value *Len = nullptr;
+};
+
+CopyArgs copyArgsOf(const Instruction &I) {
+  CopyArgs A;
+  const auto *CB = dyn_cast<CallBase>(&I);
+  const Function *Callee = CB ? CB->getCalledFunction() : nullptr;
+  if (!Callee || CB->arg_size() < 3) return A;
+  if (isa<MemTransferInst>(CB)) {
+    A.Form = "intrinsic";
+    A.Callee = isa<MemMoveInst>(CB) ? "llvm.memmove" : "llvm.memcpy";
+  } else if (!Callee->isIntrinsic()) {
+    const StringRef Name = Callee->getName();
+    if (Name == "bcopy" || hasPrefix(Name, "bcopy.")) {
+      A.Form = "call";
+      A.DestArg = 1;
+    }
+    for (const std::string B : {"memcpy", "memmove", "mempcpy"})
+      if (Name == B || Name == "__" + B + "_chk" || hasPrefix(Name, B + "."))
+        A.Form = "call";
+    A.Callee = Name;
+  }
+  A.Dest = CB->getArgOperand(A.DestArg);
+  A.Src = CB->getArgOperand(1 - A.DestArg);
+  A.Len = CB->getArgOperand(2);
+  // A function of the program that only shares the name.
+  if (!A.Dest->getType()->isPointerTy() || !A.Src->getType()->isPointerTy() ||
+      !A.Len->getType()->isIntegerTy() || CB->isByValArgument(0) ||
+      CB->isByValArgument(1))
+    A.Form = nullptr;
+  return A;
+}
+
+/// Whether `I` fills memory with zeros as an llvm.memset or as a call by name of
+/// memset, bzero or a wrapper of theirs, and what it fills.
+bool zeroFillOf(const Instruction &I, const Value *&Dest, const Value *&Len) {
+  if (const auto *MS = dyn_cast<MemSetInst>(&I)) {
+    Dest = MS->getDest();
+    Len = MS->getLength();
+    return isZeroFill(*MS);
+  }
+  const auto *Call = dyn_cast<CallInst>(&I);
+  const Function *Callee = Call ? Call->getCalledFunction() : nullptr;
+  if (!Callee || Callee->isIntrinsic()) return false;
+  const StringRef Name = Callee->getName();
+  const bool IsBzero = Name == "bzero" || hasPrefix(Name, "bzero.");
+  if (!IsBzero && Name != "memset" && Name != "__memset_chk" &&
+      !hasPrefix(Name, "memset."))
+    return false;
+  const unsigned LenArg = IsBzero ? 1 : 2;
+  if (Call->arg_size() <= LenArg) return false;
+  Dest = Call->getArgOperand(0);
+  Len = Call->getArgOperand(LenArg);
+  return Dest->getType()->isPointerTy() && !isZeroConstant(Len) &&
+         (IsBzero || fillValueOf(Call->getArgOperand(1)) == FillValue::Zero);
+}
+
 struct ZeroCopySite {
   std::string Function;
-  std::string Form;   // "intrinsic" (llvm.memcpy) or "call"
-  std::string Callee; // "llvm.memcpy", or the called function's name
-  std::string Source; // the constant global copied from
+  std::string Form;   // "intrinsic" or "call" (CopyArgs)
+  std::string Callee; // "llvm.memcpy", "llvm.memmove" or the called function's name
+  std::string Source; // the constant global copied from; "" when none (ZeroAssign)
   std::string DestKind;
   bool HaveLength = false;
   int64_t LengthBytes = 0;
@@ -688,16 +1094,15 @@ struct ZeroCopySite {
   int64_t Line = 0;
 };
 
-ZeroCopySite zeroCopySite(const Function &F, StringRef Form, StringRef Callee,
-                          const GlobalVariable &GV, const Value *Dest,
-                          const Value *Len, const DebugLoc &DL) {
+ZeroCopySite zeroCopySite(const Function &F, const CopyArgs &A,
+                          const GlobalVariable *GV, const DebugLoc &DL) {
   ZeroCopySite S;
   S.Function = F.getName().str();
-  S.Form = Form.str();
-  S.Callee = Callee.str();
-  S.Source = GV.getName().str();
-  S.DestKind = destKindOf(Dest);
-  if (const auto *L = dyn_cast<ConstantInt>(Len)) {
+  S.Form = A.Form;
+  S.Callee = A.Callee.str();
+  if (GV) S.Source = GV->getName().str();
+  S.DestKind = destKindOf(A.Dest);
+  if (const auto *L = dyn_cast<ConstantInt>(A.Len)) {
     if (L->getValue().getActiveBits() <= 63) {
       S.HaveLength = true;
       S.LengthBytes = static_cast<int64_t>(L->getZExtValue());
@@ -721,7 +1126,7 @@ ZeroCopySite zeroCopySite(const Function &F, StringRef Form, StringRef Callee,
 /// becomes llvm.memset.inline, which promises the same; the plain form could
 /// be lowered to a call of memset. Its length is a constant, as memset.inline
 /// requires. The record's callee stays "llvm.memcpy" (section 14.9 C7).
-void replaceWithVolatileMemset(MemCpyInst &MC) {
+void replaceWithVolatileMemset(MemTransferInst &MC) {
   IRBuilder<> B(&MC);
   CallInst *MS =
       isa<MemCpyInlineInst>(&MC)
@@ -730,7 +1135,154 @@ void replaceWithVolatileMemset(MemCpyInst &MC) {
           : B.CreateMemSet(MC.getRawDest(), B.getInt8(0), MC.getLength(),
                            MC.getDestAlign(), /*isVolatile=*/true);
   MS->setDebugLoc(MC.getDebugLoc());
+  MS->addFnAttr(Attribute::get(MC.getContext(), PinMark));
   MC.eraseFromParent();
+}
+
+// --- a copy of zeros that no constant names ---------------------------------
+//
+// `k = (struct T){0};`, and `k = T{};` in C++, is no memset of k at pipeline
+// start: clang fills a temporary with zeros and copies it to k. The pin keeps
+// the temporary's memset, if there is one, and the copy, the wipe itself, is
+// dead. Whether it was lost depended on luck: MemCpyOpt makes the copy a memset
+// of k, and where that took over the pinned one k was wiped; of a struct of at
+// most 16 bytes, in a loop or through a helper it was not (measured, clang
+// 18.1.3; the fixture loop's v3-lit cells). `m = k = zeros;` is a copy of the
+// same kind, of the k just written.
+//
+// Two readings find them: holdsOnlyZeros and justZeroed. An assignment of zeros
+// can also be the first thing done to an object, so these copies are counted
+// apart from those of a constant.
+
+/// The record's zeroCopy.zeroAssign (section 14.5).
+struct ZeroAssign {
+  int64_t InSites = 0;
+  int64_t LeftAlone = 0;     // isLastWord: read as a wipe the optimiser may delete
+  int64_t MayInitialise = 0; // left alone as well, and not read as a wipe
+};
+
+/// Whether `Src` points into a local that holds zeros or nothing: every
+/// instruction that uses its address is known, one at least writes to it, and
+/// all that do write zeros. `Exact` is left true when no call was believed by
+/// its name for that; the local is then as good as an all-zero constant, a byte
+/// never written included (of a union, `{0}` writes the first member only), and
+/// the copy may be replaced as one from a constant is.
+bool holdsOnlyZeros(const Value *Src, bool &Exact) {
+  const auto *AI = dyn_cast<AllocaInst>(getUnderlyingObject(Src));
+  if (!AI) return false;
+  bool Written = false;
+  SmallVector<const Value *, 8> Work;
+  SmallPtrSet<const Value *, 8> Seen;
+  Work.push_back(AI);
+  while (!Work.empty()) {
+    for (const Use &U : Work.pop_back_val()->uses()) {
+      const auto *I = dyn_cast<Instruction>(U.getUser());
+      if (!I) return false;
+      if (isa<GetElementPtrInst>(I) || isa<BitCastInst>(I) ||
+          isa<AddrSpaceCastInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I)) {
+        if (Seen.insert(I).second) Work.push_back(I);
+        continue;
+      }
+      if (isa<LoadInst>(I) || isa<ICmpInst>(I)) continue;
+      if (const auto *II = dyn_cast<IntrinsicInst>(I))
+        if (II->isLifetimeStartOrEnd() || isa<DbgInfoIntrinsic>(II)) continue;
+      const Value *Dest = nullptr;
+      const Value *Len = nullptr;
+      const CopyArgs A = copyArgsOf(*I);
+      if (A.Form && U.getOperandNo() == 1 - A.DestArg) {
+        // Read here, and only read.
+      } else if (const auto *SI = dyn_cast<StoreInst>(I)) {
+        if (!isZeroConstant(SI->getValueOperand())) return false;
+        Written = true;
+      } else if (A.Form ? zeroConstantSource(A.Src) != nullptr
+                        : zeroFillOf(*I, Dest, Len)) {
+        Written = true;
+      } else {
+        return false;
+      }
+      if (isa<CallBase>(I) && !isa<MemIntrinsic>(I)) Exact = false;
+    }
+  }
+  return Written;
+}
+
+/// Whether what the copy `At` reads was filled with zeros earlier in its block and
+/// nothing but zeros was written since: every write to memory from the fill to the
+/// copy is a memset or bzero of zeros or one of `ZeroCopies`, and one of them
+/// covers what the copy reads. Two addresses are compared by their base and
+/// constant offset (`d.b = zeros; d.a = d.b;`); one with a variable index in it,
+/// computed twice, is two bases. Such a copy gets the barrier and never a memset
+/// in its place: a barrier changes no byte the program writes, so nothing rests
+/// on a call being what its name says.
+bool justZeroed(const CopyArgs &A, const Instruction &At,
+                const SmallPtrSetImpl<const Instruction *> &ZeroCopies) {
+  const DataLayout &DL = At.getModule()->getDataLayout();
+  int64_t From = 0;
+  const Value *Src = GetPointerBaseWithConstantOffset(A.Src, From, DL);
+  const auto *Read = dyn_cast<ConstantInt>(A.Len);
+  // The bound keeps a long run of such copies from being read once per copy.
+  unsigned Fills = 0;
+  for (const Instruction *W = At.getPrevNode(); W && Fills < 64;
+       W = W->getPrevNode()) {
+    if (!writesMemory(*W)) continue;
+    Fills++;
+    const Value *Dest = nullptr;
+    const Value *Len = nullptr;
+    if (ZeroCopies.count(W)) {
+      const CopyArgs B = copyArgsOf(*W);
+      Dest = B.Dest;
+      Len = B.Len;
+    } else if (!zeroFillOf(*W, Dest, Len)) {
+      return false;
+    }
+    int64_t Start = 0;
+    const Value *Base = GetPointerBaseWithConstantOffset(Dest, Start, DL);
+    if (From < Start || !sameValue(Base, Src, W)) continue;
+    const auto *Filled = dyn_cast<ConstantInt>(Len);
+    if (Filled && Read
+            ? static_cast<uint64_t>(From - Start) + Read->getLimitedValue(INT64_MAX) <=
+                  Filled->getLimitedValue(INT64_MAX)
+            : From == Start && sameValue(Len, A.Len, W))
+      return true;
+  }
+  return false;
+}
+
+/// Whether an assignment of zeros reads as the last thing done to its object: the
+/// object is a local, some path to the assignment uses it for more than writing
+/// zeros, and none from there uses it, in the same lifetime. It does not when the
+/// object's address was put anywhere but a plain slot, the one place collectUses
+/// follows it from (a field, the heap, a global, an integer): the object can be
+/// read from there. A called function may keep or return an address it was given,
+/// and the object may be read through that. Whether the optimiser sees such a
+/// read is not known here, so this still says "last", as followedByUse does: a
+/// strict build stops on it, and with WPIN_ZERO_COPY=1 it gets its barrier.
+bool isLastWord(const Instruction &Copy, const Value *Dest,
+                const SmallPtrSetImpl<const Instruction *> &ZeroCopies,
+                const DominatorTree &DT, const LoopInfo &LI, const CleanupDispatch &CD) {
+  const AllocaInst *AI = bufferAllocaOf(Dest);
+  if (!AI || bufferLaterUse(Copy, *AI, DT, LI, CD) != LaterUse::No) return false;
+  const Value *Len = nullptr;
+  SmallPtrSet<const Instruction *, 16> Uses;
+  collectUses(*AI, Copy, Uses);
+  for (const Instruction *I : Uses) {
+    if (isa<PtrToIntInst>(I)) return false;
+    // A store of a pointer into the object itself is a use like any other.
+    const auto *SI = dyn_cast<StoreInst>(I);
+    if (!SI || !SI->getValueOperand()->getType()->isPointerTy() ||
+        isa<Constant>(SI->getValueOperand()) ||
+        getUnderlyingObject(SI->getPointerOperand()) == AI)
+      continue;
+    const auto *Slot =
+        dyn_cast<AllocaInst>(SI->getPointerOperand()->stripPointerCasts());
+    if (!Slot || !isPlainSlot(*Slot)) return false;
+  }
+  // Zeros written before leave nothing to wipe.
+  SmallVector<const Instruction *, 8> Zeros;
+  for (const Instruction *I : Uses)
+    if (ZeroCopies.count(I) || zeroFillOf(*I, Dest, Len)) Zeros.push_back(I);
+  for (const Instruction *I : Zeros) Uses.erase(I);
+  return usedEarlierInLifetime(Copy, *AI, Uses);
 }
 
 // --- the buffer barrier (WPIN_BUFFER_BARRIER, ../schema/wipe-pin.md 14.6) ---
@@ -773,53 +1325,12 @@ void replaceWithVolatileMemset(MemCpyInst &MC) {
 // visitLIFETIME_END) a store directly followed by the end of its object's
 // lifetime is dropped.
 
-/// The stack buffer of this function a pointer points into: the AllocaInst
-/// under `P`, or -- for a pointer reloaded from a stack slot, the pre-SROA
-/// shape of `unsigned char *p = buf; ... p[i] = 0;` -- the one alloca every
-/// pointer stored into that slot points into. A store into the slot of the
-/// slot's own value, reloaded and advanced (`*p++ = 0`: the reload, a GEP of
-/// it, stored back), keeps the slot pointing into the same alloca and is
-/// allowed. Any other user of the slot (its address taken, a store of
-/// something else) and the answer is "none".
-const AllocaInst *bufferAllocaOf(const Value *P) {
-  const Value *UO = getUnderlyingObject(P);
-  if (const auto *AI = dyn_cast<AllocaInst>(UO)) return AI;
-  const auto *Reload = dyn_cast<LoadInst>(UO);
-  if (!Reload) return nullptr;
-  const auto *Slot =
-      dyn_cast<AllocaInst>(Reload->getPointerOperand()->stripPointerCasts());
-  if (!Slot) return nullptr;
-  const AllocaInst *Found = nullptr;
-  for (const User *U : Slot->users()) {
-    if (const auto *SI = dyn_cast<StoreInst>(U)) {
-      if (SI->getPointerOperand()->stripPointerCasts() != Slot) return nullptr;
-      const Value *Stored = getUnderlyingObject(SI->getValueOperand());
-      if (const auto *Back = dyn_cast<LoadInst>(Stored))
-        if (Back->getPointerOperand()->stripPointerCasts() == Slot) continue;
-      const auto *A = dyn_cast<AllocaInst>(Stored);
-      if (!A || A == Slot || (Found && Found != A)) return nullptr;
-      Found = A;
-      continue;
-    }
-    if (isa<LoadInst>(U)) continue;
-    if (const auto *II = dyn_cast<IntrinsicInst>(U))
-      if (II->isLifetimeStartOrEnd() || isa<DbgInfoIntrinsic>(II)) continue;
-    return nullptr;
-  }
-  return Found;
-}
-
 /// A buffer a zero store in a loop may be the wipe of: an array or struct, or
 /// a variable-length alloca. A scalar local zeroed in a loop is a loop counter
 /// or a flag far more often than a secret, and a barrier on it would keep it
 /// out of a register for nothing.
 bool isAggregateBuffer(const AllocaInst &AI) {
   return AI.isArrayAllocation() || AI.getAllocatedType()->isAggregateType();
-}
-
-bool isZeroConstant(const Value *V) {
-  const auto *K = dyn_cast<Constant>(V);
-  return K && K->isNullValue();
 }
 
 enum class FillReason { Memset, LoopStore, ZeroCopy };
@@ -953,15 +1464,17 @@ struct IntrinsicEntry {
 };
 
 /// The intrinsics this pass's own matching depends on: MemSetInst (memset,
-/// memset.inline), AtomicMemSetInst, MemCpyInst (memcpy, memcpy.inline),
-/// isLifetimeStartOrEnd, DbgInfoIntrinsic. Each exists in LLVM 15 to 20.
+/// memset.inline), AtomicMemSetInst, MemTransferInst (memcpy, memcpy.inline,
+/// memmove), isLifetimeStartOrEnd, DbgInfoIntrinsic. Each exists in LLVM 15 to
+/// 20.
 ///
 /// A name is matched to the longest entry it extends (tableEntryFor), so every
 /// intrinsic whose name is an entry's name plus "." plus more than type
 /// suffixes must be an entry itself, or it would be read as the shorter one and
 /// refused: in LLVM 15 to 20 those are memset.inline,
-/// memset.element.unordered.atomic, memcpy.inline and
-/// memcpy.element.unordered.atomic. The last is here for that reason only.
+/// memset.element.unordered.atomic, memcpy.inline,
+/// memcpy.element.unordered.atomic and memmove.element.unordered.atomic. The
+/// last two are here for that reason only.
 const IntrinsicEntry IntrinsicTable[] = {
     {"memset", Intrinsic::memset},
     {"memset.inline", Intrinsic::memset_inline},
@@ -969,6 +1482,8 @@ const IntrinsicEntry IntrinsicTable[] = {
     {"memcpy", Intrinsic::memcpy},
     {"memcpy.inline", Intrinsic::memcpy_inline},
     {"memcpy.element.unordered.atomic", Intrinsic::memcpy_element_unordered_atomic},
+    {"memmove", Intrinsic::memmove},
+    {"memmove.element.unordered.atomic", Intrinsic::memmove_element_unordered_atomic},
     {"lifetime.start", Intrinsic::lifetime_start},
     {"lifetime.end", Intrinsic::lifetime_end},
     {"dbg.declare", Intrinsic::dbg_declare},
@@ -1216,6 +1731,10 @@ void sayIfNoPipelineStart() {
   errs() << noPipelineStartLine(RemovedAtLoad.load());
 }
 
+#ifdef WPIN_KNOCKOUT_BUILD
+#include "Knockout.h"
+#endif
+
 } // namespace
 
 class WipePinPass : public PassInfoMixin<WipePinPass> {
@@ -1309,9 +1828,13 @@ public:
     std::vector<MemSetInst *> ToPin;
     std::vector<BarrierSite> BarrierSites;
     std::vector<CallInst *> ToBarrier;
+    VariableFill Var;
     std::vector<ZeroCopySite> ZeroCopySites;
-    std::vector<MemCpyInst *> ToZeroCopyIntrinsic;  // -> volatile memset
-    std::vector<CallInst *> ToZeroCopyCall;         // -> barrier after
+    std::vector<MemTransferInst *> ToZeroCopyMemset;  // -> volatile memset
+    std::vector<std::pair<CallInst *, unsigned>> ToZeroCopyBarrier;  // after; DestArg
+    SmallPtrSet<const Instruction *, 16> ZeroCopies;  // those, and all left alone
+    SmallPtrSet<const Instruction *, 4> ComeBack;     // left alone: InOwnMemset
+    ZeroAssign Assign;
     Unhandled U;
     int64_t ZeroFillInScope = 0;
     int64_t WouldPin = 0;
@@ -1326,6 +1849,13 @@ public:
       const DominatorTree DT(*F);
       const LoopInfo LI(DT);
       const CleanupDispatch CD(*F);
+      // Whether the module's own memset, if it has one, calls F. A wipe that
+      // stock deletes there and a repair keeps, as a memset or as a copy that
+      // clang makes one, is then a call that comes back here without end. So
+      // both are left alone and counted, but for a memset of at most 64 bytes,
+      // which the backend writes out in stores, and the .inline forms.
+      const bool InOwnMemset = leadsBackTo(*F, M.getFunction("memset"));
+      DenseMap<const Value *, std::pair<bool, bool>> OnlyZeros;
       for (BasicBlock &BB : *F) {
         for (Instruction &I : BB) {
           // The atomic element-wise memset is a different intrinsic with a
@@ -1337,14 +1867,37 @@ public:
           }
           if (auto *MS = dyn_cast<MemSetInst>(&I)) {
             if (!isZeroFill(*MS)) {
+              const FillValue Fill = fillValueOf(MS->getValue());
+              // A volatile one is kept already, as is one the source keeps.
+              if (Fill != FillValue::NonZero && !MS->isVolatile() &&
+                  !isWrappersOwn(*MS) && !keptBySource(*MS, MS->getDest())) {
+                if (C.BarrierCalls && Fill == FillValue::Variable &&
+                    barrierMayFollow(*MS)) {
+                  BarrierSites.push_back(barrierSite(*F, "llvm.memset",
+                                                     MS->getLength(),
+                                                     MS->getDebugLoc()));
+                  ToBarrier.push_back(MS);
+                  WPIN_KNOCKOUT(Knock.note("barrierCalls", *F, {MS});)
+                  Var.InSites++;
+                  continue;
+                }
+                Var.LeftAlone++;
+              }
               U.NonZeroFill++;
+              continue;
+            }
+            const auto *Len = dyn_cast<ConstantInt>(MS->getLength());
+            if (InOwnMemset && !MS->isVolatile() && !isa<MemSetInlineInst>(MS) &&
+                !(Len && Len->getValue().ule(64))) {
+              U.LibcallMemset++;
+              ComeBack.insert(MS);
               continue;
             }
             ZeroFillInScope++;
             Site S;
             S.Function = F->getName().str();
             S.Index = Ordinal++;
-            if (const auto *Len = dyn_cast<ConstantInt>(MS->getLength())) {
+            if (Len) {
               if (Len->getValue().getActiveBits() <= 63) {
                 S.HaveLength = true;
                 S.LengthBytes = static_cast<int64_t>(Len->getZExtValue());
@@ -1363,23 +1916,62 @@ public:
               ToPin.push_back(MS);
             }
             Sites.push_back(std::move(S));
+            WPIN_KNOCKOUT(Knock.note("pinned", *F, {MS});)
             continue;
           }
-          // A copy from an all-zero constant global. Repaired with
-          // WPIN_ZERO_COPY=1, counted otherwise. A volatile copy is already
-          // kept, and is neither counted nor listed.
-          if (auto *MC = dyn_cast<MemCpyInst>(&I)) {
-            const GlobalVariable *GV = zeroConstantSource(MC->getRawSource());
-            if (!GV || MC->isVolatile()) continue;
-            if (!C.ZeroCopy) {
-              U.ZeroGlobalCopy++;
-              continue;
+          // A copy of zeros: from an all-zero constant global, or from memory
+          // that holds zeros where it is read. Repaired with WPIN_ZERO_COPY=1, counted
+          // otherwise. Neither when there is nothing to repair: a volatile copy
+          // is kept already, and one of length 0 writes nothing.
+          //
+          // A call stays (and with it the fortify check); the barrier after it
+          // keeps the bytes it wrote. A call or an invoke counts; only a plain
+          // call is repaired (one a barrier may follow), and an invoke stays
+          // counted with the switch on (section 14.3).
+          if (const CopyArgs A = copyArgsOf(I); A.Form) {
+            const GlobalVariable *GV = zeroConstantSource(A.Src);
+            bool Exact = true;
+            bool Local = false;
+            if (!GV) {
+              // Read once per local: a function may copy one many times.
+              const auto Known = OnlyZeros.try_emplace(getUnderlyingObject(A.Src));
+              if (Known.second) {
+                Local = holdsOnlyZeros(A.Src, Exact);
+                Known.first->second = {Local, Exact};
+              }
+              std::tie(Local, Exact) = Known.first->second;
             }
-            ZeroCopySites.push_back(zeroCopySite(*F, "intrinsic", "llvm.memcpy",
-                                                 *GV, MC->getRawDest(),
-                                                 MC->getLength(),
-                                                 MC->getDebugLoc()));
-            ToZeroCopyIntrinsic.push_back(MC);
+            if (isZeroConstant(A.Len) ||
+                !(GV || Local || justZeroed(A, I, ZeroCopies)))
+              continue;
+            ZeroCopies.insert(&I);
+            auto *MT = dyn_cast<MemTransferInst>(&I);
+            if (MT && MT->isVolatile()) continue;
+            const bool Replace = MT && (GV || (Local && Exact));
+            auto *Call = dyn_cast<CallInst>(&I);
+            const bool Last = !GV && isLastWord(I, A.Dest, ZeroCopies, DT, LI, CD);
+            // A barrier hands the object's address to an asm, and a function
+            // with such a local has no tail call: clang no longer turns its
+            // recursion into a loop. A first value is not worth that.
+            const auto Keeps = [&] {
+              return Replace || (barrierMayFollow(*Call) &&
+                                 (GV || Last || !callsItself(*F)));
+            };
+            const bool Back = InOwnMemset && MT && !isa<MemCpyInlineInst>(MT);
+            if (Back) ComeBack.insert(&I);
+            if (C.ZeroCopy && Call && !Back && Keeps()) {
+              ZeroCopySites.push_back(zeroCopySite(*F, A, GV, I.getDebugLoc()));
+              WPIN_KNOCKOUT(Knock.note("zeroCopy", *F, {&I});)
+              if (Replace)
+                ToZeroCopyMemset.push_back(MT);
+              else
+                ToZeroCopyBarrier.emplace_back(Call, A.DestArg);
+              if (!GV) Assign.InSites++;
+            } else if (GV) {
+              (MT ? U.ZeroGlobalCopy : U.ZeroGlobalCopyCall)++;
+            } else {
+              (Last ? Assign.LeftAlone : Assign.MayInitialise)++;
+            }
             continue;
           }
           // Wipes this pass does not touch, counted so that "nothing was
@@ -1393,56 +1985,56 @@ public:
             const bool IsWrap = hasPrefix(Name, "memset.");
             const bool IsBz = Name == "bzero";
             const bool IsBzWrap = hasPrefix(Name, "bzero.");
-            // memcpy as a call -- the -D_FORTIFY_SOURCE wrapper memcpy.inline,
-            // __memcpy_chk, or a libcall -- from an all-zero constant global.
-            // The call stays (and with it the fortify check); the barrier
-            // after it keeps the bytes it wrote. A call or an invoke counts;
-            // only a plain call is repaired, and an invoke stays counted with
-            // the switch on (section 14.3).
-            if (Name == "memcpy" || Name == "__memcpy_chk" ||
-                hasPrefix(Name, "memcpy.")) {
-              const GlobalVariable *GV =
-                  CB->arg_size() >= 3 ? zeroConstantSource(CB->getArgOperand(1))
-                                      : nullptr;
-              if (!GV) continue;
-              auto *CpyCall = dyn_cast<CallInst>(CB);
-              if (!C.ZeroCopy || !CpyCall) {
-                U.ZeroGlobalCopyCall++;
-                continue;
-              }
-              ZeroCopySites.push_back(zeroCopySite(
-                  *F, "call", Name, *GV, CpyCall->getArgOperand(0),
-                  CpyCall->getArgOperand(2), CpyCall->getDebugLoc()));
-              ToZeroCopyCall.push_back(CpyCall);
-              continue;
-            }
             if (!IsLib && !IsChk && !IsWrap && !IsBz && !IsBzWrap) continue;
-            // WPIN_BARRIER_CALLS: a plain call (not an invoke) whose fill
-            // argument is the constant zero is repaired, and so is no longer
-            // "left alone"; anything else is counted exactly as before.
-            auto *Call = dyn_cast<CallInst>(CB);
             // bzero(dest, len) has no fill argument (it is always zero), and
             // its length is argument 1.
             const bool IsBzAny = IsBz || IsBzWrap;
-            const bool ZeroFillCall = Call && (IsBzAny ? Call->arg_size() >= 2
-                                                      : (Call->arg_size() >= 3 && isZeroValue(Call->getArgOperand(1))));
-            if (C.BarrierCalls && ZeroFillCall) {
-              BarrierSite B;
-              B.Function = F->getName().str();
-              B.Callee = Name.str();
-              if (const auto *Len = dyn_cast<ConstantInt>(Call->getArgOperand(IsBzAny ? 1 : 2))) {
-                if (Len->getValue().getActiveBits() <= 63) {
-                  B.HaveLength = true;
-                  B.LengthBytes = static_cast<int64_t>(Len->getZExtValue());
+            const unsigned LenArg = IsBzAny ? 1 : 2;
+            // A call with fewer arguments says nothing about its fill, and is
+            // counted by its form below.
+            if (CB->arg_size() > LenArg) {
+              // A function of the program that only shares the name.
+              if (!CB->getArgOperand(0)->getType()->isPointerTy() ||
+                  !CB->getArgOperand(LenArg)->getType()->isIntegerTy() ||
+                  CB->isByValArgument(0))
+                continue;
+              const FillValue Fill = IsBzAny ? FillValue::Zero
+                                             : fillValueOf(CB->getArgOperand(1));
+              const Value *Len = CB->getArgOperand(LenArg);
+              // Not a wipe: a constant fill that is not zero, in a call as in
+              // the intrinsic, or a length of 0. Counted with the calls below
+              // it would stop a strict build that has nothing left to repair,
+              // and a barrier after a call that writes nothing would be
+              // counted as a repair.
+              if (Fill == FillValue::NonZero || isZeroConstant(Len)) {
+                U.NonZeroFill++;
+                continue;
+              }
+              // Kept by the source itself: a zero fill is neither counted nor
+              // listed, as a volatile copy of zeros is; one that may be a zero
+              // fill is counted with the intrinsics that are.
+              if ((Fill == FillValue::Zero || Fill == FillValue::Variable) &&
+                  keptBySource(*CB, CB->getArgOperand(0))) {
+                if (Fill == FillValue::Variable) U.NonZeroFill++;
+                continue;
+              }
+              if (IsBzAny || !isWrappersOwn(*CB)) {
+                // WPIN_BARRIER_CALLS: a plain call (not an invoke) whose fill
+                // is zero, or may be, gets the barrier where one may stand, and
+                // so is no longer "left alone"; anything else is counted by its
+                // form.
+                auto *Call = dyn_cast<CallInst>(CB);
+                const bool Repairable =
+                    Fill == FillValue::Zero || Fill == FillValue::Variable;
+                if (C.BarrierCalls && Call && Repairable && barrierMayFollow(*Call)) {
+                  BarrierSites.push_back(barrierSite(*F, Name, Len, Call->getDebugLoc()));
+                  ToBarrier.push_back(Call);
+                  WPIN_KNOCKOUT(Knock.note("barrierCalls", *F, {Call});)
+                  if (Fill == FillValue::Variable) Var.InSites++;
+                  continue;
                 }
+                if (Fill != FillValue::Zero) Var.LeftAlone++;
               }
-              if (const DebugLoc &DL = Call->getDebugLoc()) {
-                B.HaveLine = true;
-                B.Line = static_cast<int64_t>(DL.getLine());
-              }
-              BarrierSites.push_back(std::move(B));
-              ToBarrier.push_back(Call);
-              continue;
             }
             if (IsLib) U.LibcallMemset++;
             else if (IsChk) U.MemsetChk++;
@@ -1493,13 +2085,15 @@ public:
         };
         for (BasicBlock &BB : *F) {
           for (Instruction &I : BB) {
-            if (auto *MS = dyn_cast<MemSetInst>(&I)) {
-              if (isZeroFill(*MS)) Note(MS->getDest(), I, FillReason::Memset, false);
+            const Value *Dest = nullptr;
+            const Value *Len = nullptr;
+            if (zeroFillOf(I, Dest, Len)) {
+              Note(Dest, I, FillReason::Memset, false);
               continue;
             }
-            if (auto *MC = dyn_cast<MemCpyInst>(&I)) {
-              if (zeroConstantSource(MC->getRawSource()))
-                Note(MC->getRawDest(), I, FillReason::ZeroCopy, false);
+            if (const CopyArgs A = copyArgsOf(I); A.Form) {
+              if (isa<CallInst>(I) && ZeroCopies.count(&I))
+                Note(A.Dest, I, FillReason::ZeroCopy, false);
               continue;
             }
             if (auto *SI = dyn_cast<StoreInst>(&I)) {
@@ -1507,24 +2101,6 @@ public:
               if (!SI->isVolatile() && isZeroConstant(SI->getValueOperand()) &&
                   LI.getLoopFor(&BB))
                 Note(SI->getPointerOperand(), I, FillReason::LoopStore, true);
-              continue;
-            }
-            auto *Call = dyn_cast<CallInst>(&I);
-            if (!Call) continue;
-            const Function *Callee = Call->getCalledFunction();
-            if (!Callee || Callee->isIntrinsic()) continue;
-            const StringRef Name = Callee->getName();
-            if (Name == "bzero" || hasPrefix(Name, "bzero.")) {
-              if (Call->arg_size() >= 2)
-                Note(Call->getArgOperand(0), I, FillReason::Memset, false);
-            } else if (Name == "memset" || Name == "__memset_chk" ||
-                       hasPrefix(Name, "memset.")) {
-              if (Call->arg_size() >= 3 && isZeroValue(Call->getArgOperand(1)))
-                Note(Call->getArgOperand(0), I, FillReason::Memset, false);
-            } else if (Name == "memcpy" || Name == "__memcpy_chk" ||
-                       hasPrefix(Name, "memcpy.")) {
-              if (Call->arg_size() >= 3 && zeroConstantSource(Call->getArgOperand(1)))
-                Note(Call->getArgOperand(0), I, FillReason::ZeroCopy, false);
             }
           }
         }
@@ -1548,6 +2124,10 @@ public:
             BufInitialiserOnly++;
             continue;
           }
+          // A barrier would keep a fill that must not be kept, and that the
+          // first census has counted.
+          if (any_of(V, [&](const Fill &Fl) { return ComeBack.count(Fl.I) > 0; }))
+            continue;
           // The places, in instruction order: every point where a wipe's path
           // leaves the buffer's lifetime, found by walking from each wipe
           // (useWithinLifetime). Such a point is a reachable lifetime end of
@@ -1624,6 +2204,7 @@ public:
           for (auto &Pl : Places) {
             S.Anchor = Pl.second;
             BufSites.push_back(S);
+            WPIN_KNOCKOUT(Knock.note("bufferBarriers", *F, Wipes, S.HaveBytes ? S.Bytes : -1);)
             ToBufferBarrier.emplace_back(Pl.first, AI);
           }
         }
@@ -1635,6 +2216,7 @@ public:
     if (!C.DryRun) {
       for (MemSetInst *MS : ToPin) {
         MS->setVolatile(ConstantInt::getTrue(Ctx));
+        MS->addFnAttr(Attribute::get(Ctx, PinMark));
         Pinned++;
       }
       for (CallInst *Call : ToBarrier) {
@@ -1644,12 +2226,14 @@ public:
     }
     int64_t ZeroCopied = 0;
     if (!C.DryRun) {
-      for (MemCpyInst *MC : ToZeroCopyIntrinsic) {
+      for (MemTransferInst *MC : ToZeroCopyMemset) {
+        WPIN_KNOCKOUT(const Instruction *Next = MC->getNextNode();)
         replaceWithVolatileMemset(*MC);
+        WPIN_KNOCKOUT(Knock.replaced(MC, Next->getPrevNode());)
         ZeroCopied++;
       }
-      for (CallInst *Call : ToZeroCopyCall) {
-        insertBarrierAfter(*Call);
+      for (const auto &P : ToZeroCopyBarrier) {
+        insertBarrierAfter(*P.first, P.second);
         ZeroCopied++;
       }
     }
@@ -1660,6 +2244,22 @@ public:
         BufBarriered++;
       }
     }
+    // Of a volatile write of the source's own as well: it is lost the same way.
+    // Not where the buffer is this function's: no caller's call is about it.
+    bool CallsKept = false;
+    if (!C.DryRun)
+      for (Function *F : InScope) {
+        SmallVector<MemIntrinsic *, 8> Through;
+        for (Instruction &I : instructions(*F)) {
+          auto *MI = dyn_cast<MemIntrinsic>(&I);
+          if (MI && MI->isVolatile() && !bufferAllocaOf(MI->getDest()) &&
+              !keptBySource(*MI, MI->getDest()))
+            Through.push_back(MI);
+        }
+        for (MemIntrinsic *MI : Through) keepCallsWith(*MI);
+        CallsKept |= !Through.empty();
+      }
+    WPIN_KNOCKOUT(if (!C.DryRun) Knock.run();)
 
     const std::string UnhandledText =
         "libcallMemset=" + std::to_string(U.LibcallMemset) +
@@ -1684,17 +2284,44 @@ public:
       errs() << "WipePin: dry run: " << WouldPin
              << " zero-fill llvm.memset site(s) would be pinned; none was "
                 "changed\n";
-    if (C.DryRun && !ToBarrier.empty())
-      errs() << "WipePin: dry run: " << ToBarrier.size()
+    const int64_t ZeroBarriers =
+        static_cast<int64_t>(ToBarrier.size()) - Var.InSites;
+    if (C.DryRun && ZeroBarriers > 0)
+      errs() << "WipePin: dry run: " << ZeroBarriers
              << " zero-fill memset or bzero call(s) would get a barrier; none "
                 "was changed\n";
-    if (C.DryRun && !ZeroCopySites.empty())
-      errs() << "WipePin: dry run: " << ZeroCopySites.size()
+    const int64_t ConstantCopies =
+        static_cast<int64_t>(ZeroCopySites.size()) - Assign.InSites;
+    if (C.DryRun && ConstantCopies > 0)
+      errs() << "WipePin: dry run: " << ConstantCopies
              << " copy(ies) from an all-zero constant would be repaired; none "
                 "was changed\n";
     if (C.DryRun && !BufSites.empty())
       errs() << "WipePin: dry run: " << BufSites.size()
              << " buffer barrier(s) would be placed; none was changed\n";
+    // Fills whose value is not known here, with a barrier or without: the
+    // record's barrierCalls.variableFill, for a reader of the build log.
+    if (Var.InSites + Var.LeftAlone > 0)
+      errs() << "WipePin: variable fill: " << (Var.InSites + Var.LeftAlone)
+             << " memset(s) in scope have a fill that is not a constant, so each "
+                "may be a zero fill: "
+             << Var.InSites
+             << (C.DryRun ? " would get a barrier (dry run), "
+                          : " got a barrier, ")
+             << Var.LeftAlone << " left alone and counted in unhandled\n";
+    // Copies of zeros no constant names, the record's zeroCopy.zeroAssign.
+    if (Assign.InSites + Assign.LeftAlone + Assign.MayInitialise > 0)
+      errs() << "WipePin: zero assignment: "
+             << (Assign.InSites + Assign.LeftAlone + Assign.MayInitialise)
+             << " copy(ies) in scope of zeros that no constant names (x = (struct "
+                "T){0}, y = x = zeros): "
+             << Assign.InSites
+             << (C.DryRun ? " would be repaired (dry run), " : " repaired, ")
+             << Assign.LeftAlone
+             << " left alone though nothing uses the object afterwards (a wipe the "
+                "optimiser may delete), "
+             << Assign.MayInitialise
+             << " left alone that may be initialisers\n";
     // A zero fill the buffer barrier cannot cover: its destination is not a
     // stack buffer of the function, so there is no lifetime end here to stand
     // at. Counted on stderr; section 14.6 fixes the record's keys.
@@ -1746,10 +2373,10 @@ public:
              << UnhandledText << "\n";
 
     emit(ModuleName, RequestedJ, ResolutionJ, Sites, Pinned, WouldPin,
-         ZeroFillInScope, ZeroFillInModule, U, BarrierSites, Barriered,
-         ZeroCopySites, ZeroCopied, BufSites, BufBarriered, H);
+         ZeroFillInScope, ZeroFillInModule, U, BarrierSites, Barriered, Var,
+         ZeroCopySites, ZeroCopied, Assign, BufSites, BufBarriered, H);
 
-    return (Pinned > 0 || Barriered > 0 || ZeroCopied > 0 || BufBarriered > 0)
+    return (Pinned > 0 || Barriered > 0 || ZeroCopied > 0 || BufBarriered > 0 || CallsKept)
                ? PreservedAnalyses::none()
                : PreservedAnalyses::all();
   }
@@ -1759,8 +2386,10 @@ private:
             const std::vector<Site> &Sites, int64_t Pinned, int64_t WouldPin,
             int64_t ZeroFillInScope, int64_t ZeroFillInModule,
             const Unhandled &U, const std::vector<BarrierSite> &BarrierSites,
-            int64_t Barriered, const std::vector<ZeroCopySite> &ZeroCopySites,
-            int64_t ZeroCopied, const std::vector<BufferSite> &BufSites,
+            int64_t Barriered, const VariableFill &Var,
+            const std::vector<ZeroCopySite> &ZeroCopySites,
+            int64_t ZeroCopied, const ZeroAssign &Assign,
+            const std::vector<BufferSite> &BufSites,
             int64_t BufBarriered, const HostInfo &H) const {
     const Config &C = *Cfg;
     Json R = Json::object();
@@ -1821,13 +2450,19 @@ private:
                   .set("lengthBytes",
                        S.HaveLength ? Json::integer(S.LengthBytes) : Json::null())
                   .set("line", S.HaveLine ? Json::integer(S.Line) : Json::null()));
-    R.set("barrierCalls",
-          Json::object()
-              .set("enabled", Json::boolean(C.BarrierCalls))
-              .set("sites", std::move(BS))
-              .set("barrierCount", Json::integer(Barriered))
-              .set("wouldBarrierCount",
-                   Json::integer(static_cast<int64_t>(BarrierSites.size()))));
+    Json BC = Json::object();
+    BC.set("enabled", Json::boolean(C.BarrierCalls))
+        .set("sites", std::move(BS))
+        .set("barrierCount", Json::integer(Barriered))
+        .set("wouldBarrierCount",
+             Json::integer(static_cast<int64_t>(BarrierSites.size())));
+    // Written only when there is one, so that every other record is the one an
+    // earlier build wrote (section 14.4).
+    if (Var.InSites + Var.LeftAlone > 0)
+      BC.set("variableFill", Json::object()
+                                 .set("inSites", Json::integer(Var.InSites))
+                                 .set("leftAlone", Json::integer(Var.LeftAlone)));
+    R.set("barrierCalls", std::move(BC));
     Json ZS = Json::array();
     for (const ZeroCopySite &S : ZeroCopySites)
       ZS.push(Json::object()
@@ -1839,13 +2474,20 @@ private:
                   .set("lengthBytes",
                        S.HaveLength ? Json::integer(S.LengthBytes) : Json::null())
                   .set("line", S.HaveLine ? Json::integer(S.Line) : Json::null()));
-    R.set("zeroCopy",
-          Json::object()
-              .set("enabled", Json::boolean(C.ZeroCopy))
-              .set("sites", std::move(ZS))
-              .set("repairedCount", Json::integer(ZeroCopied))
-              .set("wouldRepairCount",
-                   Json::integer(static_cast<int64_t>(ZeroCopySites.size()))));
+    Json ZC = Json::object();
+    ZC.set("enabled", Json::boolean(C.ZeroCopy))
+        .set("sites", std::move(ZS))
+        .set("repairedCount", Json::integer(ZeroCopied))
+        .set("wouldRepairCount",
+             Json::integer(static_cast<int64_t>(ZeroCopySites.size())));
+    // Written only when there is one, as variableFill is.
+    if (Assign.InSites + Assign.LeftAlone + Assign.MayInitialise > 0)
+      ZC.set("zeroAssign",
+             Json::object()
+                 .set("inSites", Json::integer(Assign.InSites))
+                 .set("leftAlone", Json::integer(Assign.LeftAlone))
+                 .set("mayInitialise", Json::integer(Assign.MayInitialise)));
+    R.set("zeroCopy", std::move(ZC));
     // Section 14.6. `count` is the barriers placed (0 in a dry run); `sites`
     // has one entry per barrier placed, or that would have been placed in a
     // dry run. With the switch off the census put nothing in BufSites, and the
@@ -1870,6 +2512,7 @@ private:
               .set("checked", Json::boolean(H.HaveMajor))
               .set("intrinsicsCompared", Json::integer(H.IntrinsicsCompared)));
 
+    WPIN_KNOCKOUT(Knock.sign(R);)
     // interfaces.md section 5, as IrCheckpoints applies it: the digest covers
     // everything but `context`, and `context` holds the one thing a re-run
     // cannot reproduce.
@@ -1901,6 +2544,82 @@ private:
 
   std::shared_ptr<const Config> Cfg;
   OptimizationLevel Level;
+};
+
+/// clang's MemCpyOpt shortens `memset(p, 0, n)` followed by `memcpy(p, q, m)` to
+/// the bytes the copy does not write. It does not look at the volatile flag and
+/// writes the shorter memset without it, and DSE then deletes that one (measured,
+/// clang 18.1.3; the fixture loop's v3-keep cells). With a barrier directly after
+/// the pinned memset there is nothing to shorten: the copy then follows the asm.
+///
+/// Placed here and not at pipeline start, where the helper that wipes is not yet
+/// inlined into the function that copies, and only where that copy is, so that
+/// every other pinned memset compiles as it did: the memset is one this pass
+/// pinned (PinMark), and a copy to the same address is dominated by it. The
+/// record is written before this runs and does not count these barriers.
+///
+/// At -O1 MemCpyOpt runs directly after the loop passes, and no plugin pass runs
+/// between LoopIdiom making a copy of a loop and MemCpyOpt reading it. So there a
+/// store in a loop, into the object the memset clears, counts as that copy.
+class KeepWholePass : public PassInfoMixin<KeepWholePass> {
+public:
+  explicit KeepWholePass(bool Loops) : Loops(Loops) {}
+  static StringRef name() { return "WipePinKeepWholePass"; }
+
+  PreservedAnalyses run(Function &F, FunctionAnalysisManager &AM) {
+    SmallVector<MemSetInst *, 8> Pinned;
+    SmallVector<const MemTransferInst *, 8> Copies;
+    SmallVector<const StoreInst *, 8> Stores;
+    for (Instruction &I : instructions(F)) {
+      auto *MS = dyn_cast<MemSetInst>(&I);
+      if (MS && MS->isVolatile() && MS->hasFnAttr(PinMark)) Pinned.push_back(MS);
+      const auto *MT = dyn_cast<MemTransferInst>(&I);
+      if (MT && !MT->isVolatile()) Copies.push_back(MT);
+      const auto *SI = Loops ? dyn_cast<StoreInst>(&I) : nullptr;
+      if (SI && SI->isSimple()) Stores.push_back(SI);
+    }
+    if (Pinned.empty() || (Copies.empty() && Stores.empty()))
+      return PreservedAnalyses::all();
+    const DataLayout &DL = F.getParent()->getDataLayout();
+    const DominatorTree &DT = AM.getResult<DominatorTreeAnalysis>(F);
+    if (!Stores.empty()) {
+      const LoopInfo &LI = AM.getResult<LoopAnalysis>(F);
+      erase_if(Stores, [&](const StoreInst *SI) {
+        return !LI.getLoopFor(SI->getParent());
+      });
+    }
+    bool Changed = false;
+    for (MemSetInst *MS : Pinned) {
+      if (keptBySource(*MS, MS->getDest())) continue; // the barrier is there
+      int64_t At = 0;
+      const Value *Base = GetPointerBaseWithConstantOffset(MS->getDest(), At, DL);
+      bool Whole = false;
+      for (const MemTransferInst *MT : Copies) {
+        int64_t To = 0;
+        if (GetPointerBaseWithConstantOffset(MT->getDest(), To, DL) != Base ||
+            To != At || !DT.dominates(MS, MT))
+          continue;
+        Whole = true;
+        break;
+      }
+      for (const StoreInst *SI : Stores) {
+        if (Whole) break;
+        Whole = getUnderlyingObject(SI->getPointerOperand()) ==
+                    getUnderlyingObject(MS->getDest()) &&
+                DT.dominates(MS, SI);
+      }
+      if (!Whole) continue;
+      insertBarrierAfter(*MS);
+      Changed = true;
+    }
+    if (!Changed) return PreservedAnalyses::all();
+    PreservedAnalyses PA;
+    PA.preserveSet<CFGAnalyses>();
+    return PA;
+  }
+
+private:
+  bool Loops;
 };
 
 } // namespace wpin
@@ -1939,6 +2658,16 @@ llvmGetPassPluginInfo() {
               return;
             }
             for (const std::string &N : Cfg.Notes) errs() << N << "\n";
+            WPIN_KNOCKOUT(if (!wpin::readKnockoutRequest(wpin::Knock.Request, Why)) {
+              errs() << "WipeKnockout: refusing to install: " << Why << "\n";
+              return;
+            })
+
+            // `auto &&...`: LLVM 20 gives the callback the LTO phase as well.
+            WPIN_KNOCKOUT(if (wpin::Knock.Request.Where)
+              PB.registerOptimizerLastEPCallback([](ModulePassManager &MPM, auto &&...) {
+                MPM.addPass(wpin::WriteMarksPass());
+              });)
 
             auto Shared = std::make_shared<const wpin::Config>(std::move(Cfg));
             PB.registerPipelineStartEPCallback(
@@ -1946,6 +2675,13 @@ llvmGetPassPluginInfo() {
                   wpin::PipelineStartBuilt.store(true);
                   MPM.addPass(wpin::WipePinPass(Shared, L));
                 });
+            // After each InstCombine, so before MemCpyOpt. Never at -O0, where
+            // neither runs.
+            if (!Shared->DryRun)
+              PB.registerPeepholeEPCallback(
+                  [](FunctionPassManager &FPM, OptimizationLevel L) {
+                    FPM.addPass(wpin::KeepWholePass(L == OptimizationLevel::O1));
+                  });
             // Read-only: the callback gets the pass's name and IR unit and
             // looks at neither.
             if (PassInstrumentationCallbacks *PIC =

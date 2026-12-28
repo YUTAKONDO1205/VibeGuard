@@ -12,20 +12,21 @@ here" below.
 ```
 <bundle>/
   artifact/<name>     the bytes that were produced
-  evidence.json       the sealed evidence-v0 record
+  evidence.json       the sealed evidence-v0 or evidence-v1 record
   manifest.json       what is in this bundle, and its digest
 ```
 
 ```sh
 node bin/seal-bundle.mjs --out out/ --records records/
+node bin/seal-bundle.mjs --out out/ --record r.json --artifact app --declared plan.json
 node bin/calibrate.mjs                 # reproduce every digest vector
 npm test -w @vibeguard/evidence-bundle
 ```
 
 ## Keeping the schema
 
-The record is `evidence-v0` and the five canonicalisation rules are the ones
-`schema/interfaces.md` section 5 fixes. Nothing here changes them:
+The record is `evidence-v0` or `evidence-v1`, and the five canonicalisation rules
+are the ones `schema/interfaces.md` section 5 fixes. Nothing here changes them:
 
 1. `context` and `evidenceDigest` are removed from the **top level** before
    digesting, `context` as a whole subtree. Nothing else is removed, at any
@@ -94,6 +95,7 @@ that is a belt, and the content pin is the braces.
 | `manifest.bundleDigest` | the manifest's own canonical meaning |
 | `manifest.contextDigest` | the `context` subtree that rule 1 excludes |
 | `manifest.binds.evidenceDigest` | the record |
+| `manifest.declares`, when a declaration was given | which properties were planned, and at which checkpoints |
 
 `manifest.evidenceDigest` is carried twice on purpose. Rule 1 excludes the
 top-level key from every digest, so a top-level copy alone would be editable
@@ -113,12 +115,50 @@ surprise anyone later.
 `sealRecord` gates before it digests, so a record that should not exist is never
 digested and never referenced:
 
+- **the version.** `evidence-v0` and `evidence-v1` can be sealed. Anything else
+  is refused, because the verifier could not check the bundle that came out. The
+  record a compiler driver writes (`recordVersion`, no `schemaVersion`) is
+  refused too: sealing sets `context` and `artifact`, and that would change the
+  digest it is named and signed by. The verifier checks it where it lies, with
+  `verify-driver-record`;
+- **names.** A record whose text gives a name twice in one object is refused
+  (`src/json-text.mjs`): `JSON.parse` would keep one of the two values, and the
+  digest would cover that one only. The same in the `--declared` file is exit 3.
+  Bytes that are not UTF-8 are refused in both, since several files would decode
+  to the text that was sealed. A member called `__proto__` is digested like any
+  other. Until 2026-12-23 it was dropped, so adding one did not change the digest;
 - **absolute paths** (`src/paths.mjs`). A record carrying a per-user home
   directory publishes an account name the moment it is committed, and a record
   that only resolves on one machine is not reproducible. Relative paths, URLs
   and ordinary strings are left alone — a gate that reddens on ordinary content
   is a gate someone turns off.
 - **the state vocabulary and the oracle rule** (`src/states.mjs`).
+
+`writeBundle` also refuses to write outside the bundle. An artefact name, an
+`artifact.path` or an extra file has to be a plain relative path: no `..`, no
+segment of only dots and spaces, no backslash, no drive letter, not absolute. An
+extra file may not take the name of another file of the bundle, whatever the case
+of the letters. A link already in the output directory is neither written through
+nor sealed. All of the paths and the version are checked before the bundle
+directory is made.
+
+The gate is not the verifier. A record can be sealed that says a cell was not
+observed, or whose `state` and `verdict` disagree, and `verify-bundle` then
+answers exit 3 for the bundle.
+
+## The declaration
+
+An `evidence-v1` record carries a ledger, and a ledger is worth as much as the
+list it is held against. `--declared <file>` (`declares` in the API) puts an
+`evidence-declaration-v1` document into the manifest, inside `bundleDigest`. It
+has to come from the plan. Read out of the record it would be the record's own
+claim, twice.
+
+It is refused for an `evidence-v0` record, which has no ledger, and when it
+declares no properties or no checkpoints. A bundle sealed without one has the
+same manifest as before. An argument `seal-bundle` does not know stops it with
+exit 3: `--declared=plan.json`, with the equals sign, used to seal the bundle
+without the declaration and exit 0.
 
 ## Property states and the oracle rule
 

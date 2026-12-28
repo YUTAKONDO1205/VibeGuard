@@ -395,7 +395,7 @@ with WipePin `wipe-pin-v2` sha256 `e89e07fd…cbad6` (the build before the
 link-time line), whose records the v2 reader of that commit read; the reader
 `label-check.mjs` imports, `../repair-loop/lib/pin-record.mjs`, now accepts
 `wipe-pin-v3` only (`../../schema/wipe-pin.md` §14.10), so a re-run needs a v3
-build. v3 builds exist since 2026-11-09 (for clang-18, WipePin `7c9d11f2…` is the build of the sources in this tree), and
+build. v3 builds exist since 2026-11-09 (for clang-18, WipePin `7c9d11f2…` is the build of the sources of 2026-11-10), and
 `label-check.mjs` has not been re-run with one. `followedByUse` at `-O0` is the same in every v2 build: a
 re-run with `db3298cf…73a4c8`, the build the repair loop's results quote, gave
 the same counts and the same disagreement. Only a span that is an `llvm.memset` in

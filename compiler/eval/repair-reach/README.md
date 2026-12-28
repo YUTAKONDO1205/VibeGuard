@@ -4,9 +4,9 @@ The repair plugins' READMEs measure them at `-O2`, in C, without LTO, on the
 files the corpora already held, and list what they did not measure. This file
 records a day of measurement aimed at that list, and two additions of
 2026-11-23 (the census of the model-written files, summarised in full, and
-the libsodium build). It changes no plugin:
+the libsodium build). It changed no plugin: on those days
 `../../llvm-repair/src/WipePin.cpp` and `../../gcc-repair/src/WipePinGcc.cpp`
-are the sources of `7c9d11f2…` (clang 18) and `ea3e8c7e…` (gcc 13), the builds
+were the sources of `7c9d11f2…` (clang 18) and `ea3e8c7e…` (gcc 13), the builds
 named in `../../llvm-repair/README.md` and `../../gcc-repair/README.md`
 (*2026-11-10, later*), and every number below was taken with those builds or
 with the other versions' builds listed there.
@@ -402,6 +402,87 @@ counts what the wrapper does to a project, not repairs.
   with them on, strict builds the library and passes 101/101.
 
 Not measured: why the clang wrapper arms are 80 and 2,380 bytes larger.
+
+### Strict again, 2026-12-22: a memset that is not a wipe, and one that may be
+
+**clang.** WipePin now files a memset call whose fill is a constant that is not
+zero under `nonZeroFill`, and with `WPIN_BARRIER_CALLS=1` puts a barrier after
+one whose fill is not a constant (`../../llvm-repair/README.md`, the section of
+this date). The clang rows of the table above were built again, the same way
+(the same source, `77e1ce5d…`, version 1.0.22, unpacked with `git
+archive`; `./configure --disable-shared`, `make -k -j3`, `make -k -j3 check`,
+which chose `-O3` and `-D_FORTIFY_SOURCE=3`), with the plugin before the change
+(*old*, `libWipePin.so` `7c9d11f2…`) and after it (*new*, `8c34882a…`, source
+`c5dc6448…`):
+
+| arm | builds | `make check` | `libsodium.a` `.text` | stopped |
+|---|---|---|---|---|
+| stock | yes | 101/101 | 478,108 | — |
+| *old* wrap, strict | no | — | — | 79 (40 library, 39 test) |
+| *new* wrap, strict | no | — | — | 64 (37 library, 27 test) |
+| *old* all, strict | no | — | — | 33 (8 library, 25 test) |
+| *new* all, strict | **yes** | **101/101** | 480,472 | **0** |
+| *old* wrap, warn | yes | 101/101 | 478,188 | 0 |
+| *new* wrap, warn | yes | 101/101 | 478,188 | 0 |
+| *old* all, warn | yes | 101/101 | 480,488 | 0 |
+
+A file counts once; `make check` compiles the stopped library files again. The
+*old* rows give the numbers of the table above.
+
+- **What the 33 were**, read from the two records of each file: 26 hold only
+  calls with a constant that is not zero, 6 only a fill that is not a constant,
+  and one (`chacha20.c`, a test) both. In calls: 84 and 8. The bullet above
+  counted 28 and 4 by comparing numbers and left one file unread. That file,
+  `aead_aes256gcm_aesni.c`, is one of the 26 (its two are `memset(mac, 0xd0, …)`
+  and `memset(m, 0xd0, …)`), and `stream.c`, `sodium_utils2.c` and `chacha20.c`
+  belong with the variable fills (`memset(output, i, 64)` and the like).
+- **What the 64 still stopped with the switches off are**: 223 calls of
+  `memset.inline`, 215 with a zero fill and 8 with one that is not a constant.
+  With the switches on the same 223 are the barrier sites of the build that
+  passes. The 215 are clears of padding, blocks and test buffers as well as
+  anything that is a wipe. The plugin does not tell those apart, and with its
+  switch off it repairs none of them, so strict stops. (One of the 64,
+  `core_keccak1600.c`, is also stopped by `zeroGlobalCopyCall`.) The 8 are also
+  in `barrierCalls.variableFill.leftAlone`, all in files that
+  `inlineWrapperMemset` stops as well.
+- **What changed in the code.** Switches off, *old* and *new* give the same
+  bytes: 242 of 242 objects (141 of the library, the rest tests) and the same
+  `libsodium.a`. Switches on, 237 of 242 are the same. The five that differ are
+  the four `argon2-fill-block-*` files and the test `sodium_utils2.c`, each with
+  a variable fill; the two other tests with one came out the same.
+
+Strict on this project therefore needs the switches on; with them, it no longer
+needs `warn`. Built once per arm, on one machine, with clang 18 only.
+
+**QuickJS, clang 18: strict with the switches off now stops on one file.** The
+paragraph that begins this chapter says no wrapper invocation was refused. With
+the *new* plugin and wrapper that holds with the switches on (every compile
+passes, one barrier) and no longer with them off:
+`quickjs.c`, `variableFill=1`. The call is `memset(p->u.array.u.uint8_ptr + k,
+v64, final - k)` in `js_typed_array_fill`, the fill of a script's typed array,
+not a wipe. The build has no `_FORTIFY_SOURCE`, so the memset is the intrinsic,
+which was counted in `nonZeroFill` alone and ignored. A pin that keeps the
+switches off can name `variableFill` in `unhandledIgnore`
+(`../../pin-wrapper/README.md`). Measured on the `qjs` target of the same
+archive (`2e9d63da…`), `CONFIG_CLANG=y` and `CONFIG_LTO` empty: *old* off and on
+and *new* on build it, each `.text` 745,730 bytes and the four test scripts run
+(`test_closure`, `test_language`, `test_builtin`, `test_loop`) exit 0; *new* off
+stops there. `make test`, `warn` and gcc were not run again.
+
+**C++.** Two of the four `fill` shapes that *C++* above lists as kept by no arm
+are kept by this build with `WPIN_BARRIER_CALLS=1`: `std::array::fill`, and
+`std::fill` on `unsigned char` with an `unsigned char` value, one barrier each,
+with `_FORTIFY_SOURCE` undefined, 2 and 3 (`clang++` 18, `-O2`, six one-unit
+sources written for this, through the wrapper; the zeros read in the function's
+`-S`). With the switches off strict stops on both, and on a
+`std::vector<unsigned char>::assign`. `std::fill` and `std::fill_n` with an
+`int` 0 are still deleted by every arm, and the record still says there is
+nothing to pin.
+
+Not measured again with this build: the C++ table, the time tables below, and
+the census. Its count of stops with the switches off (348 of 4,030, clang,
+`_FORTIFY_SOURCE=2`) is the *old* plugin's. The *new* one's will differ, by the
+non-zero fills it no longer stops on and the variable ones it now does.
 
 ### Build time and run time, measured 2026-12-11
 

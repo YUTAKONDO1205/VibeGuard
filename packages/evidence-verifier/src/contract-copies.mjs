@@ -43,10 +43,24 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseJsonText } from './json-text.mjs';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** The filename that identifies a copy of the contract. */
 export const CONTRACT_BASENAME = 'digest-vectors.json';
+
+/**
+ * Every contract two or more readers in this repository were written against
+ * separately. Each is compared on its own: a floor over the total would let
+ * three copies of one hide the missing second copy of another.
+ */
+export const CONTRACT_BASENAMES = Object.freeze([
+  'bundle-vectors.json',
+  CONTRACT_BASENAME,
+  'driver-record-vectors.json',
+  'ledger-vectors.json',
+]);
 
 /** Fewer than this many copies means nothing was compared. */
 export const COPY_FLOOR = 2;
@@ -118,7 +132,7 @@ export function committablePaths(repoRoot) {
 
 /** Formatting-independent fingerprint of one copy. */
 export function fingerprintFile(abs) {
-  const parsed = JSON.parse(readFileSync(abs, 'utf8'));
+  const parsed = parseJsonText(readFileSync(abs));
   return createHash('sha256').update(JSON.stringify(parsed), 'utf8').digest('hex');
 }
 
@@ -156,7 +170,7 @@ export function compareContractCopies(opts = {}) {
     try {
       copies.push({ path: rel, fingerprint: fingerprintFile(abs) });
     } catch (e) {
-      skippedNames.push(`${rel} (does not parse: ${e.message})`);
+      skippedNames.push(`${rel} (does not parse to one value: ${e.message})`);
     }
   }
 

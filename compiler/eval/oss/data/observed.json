@@ -1,0 +1,802 @@
+{
+  "schemaVersion": "oss-observed-v2",
+  "date": "2026-12-23",
+  "whatThisIs": "One translation unit, one subject and one control function per project, compiled with clang-18 and the project's own flags. A state is the number of wipe calls the observer counted in one function at the end of the IR pipeline. It is not a statement about the rest of the project, about other flags, or about the linked program.",
+  "toolchain": {
+    "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1), Target: x86_64-pc-linux-gnu",
+    "libc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.13) 2.39",
+    "observerSha256": "1421153990735ebf1adf831df2950cb7637e50c5c7549465c3341b4f3a6d242e"
+  },
+  "recipe": {
+    "projects": "e7a5c1102dcac0076a7493f791f059b6f479dd0e7a0d50fa3365e26b6d4df99b",
+    "controls": {
+      "dead-wipe-asm.c": "bc90d2aabdababe4b9b4d99b49138d418fdd8ff0aef0f087c4556148d857148e",
+      "dead-wipe-call.c": "3693acdfe5e236d9a9661c9315bf11442bdfc132b6983a22482bbd0570baff57",
+      "dead-wipe-pointer.c": "edbeb8d376f0a6effd0024509e58ca5a2e1cc43713f6136a930f6dc1e0e074d7",
+      "pointer-wipe-control.c": "d8795a13a8691f3c947529dbac5a83b1eb695953f759f7fe1b7db2ad19225b7c"
+    }
+  },
+  "counts": {
+    "projects": 11,
+    "subjectPresent": 11,
+    "subjectLost": 0,
+    "subjectWipeLeft": 11,
+    "controlPresent": 11,
+    "controlOurs": 1,
+    "deadWipeLost": 11,
+    "objectIdentical": 11,
+    "absentAtFirst": 6,
+    "presentWithoutWipes": 4,
+    "fell": 3
+  },
+  "projects": [
+    {
+      "id": "libsodium",
+      "commit": "77e1ce5d6dee871c49ef211222ba18ef0c486bda",
+      "unit": "src/libsodium/crypto_box/crypto_box_easy.c",
+      "unitSha256": "2907cbad61e9d2cdaa7cf3f7f35196e5a3bd070c8e0cfcfbe0a16f2ef0cc5f63",
+      "subject": {
+        "function": "crypto_box_detached",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "sodium_memzero": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "crypto_box_open_detached",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "sodium_memzero": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "libgcrypt",
+      "commit": "efc346430901b84f1f580a147191624d7ded0db6",
+      "unit": "cipher/serpent.c",
+      "unitSha256": "0152ddeca495d587a55248e3fbe79da7abf1d7ab1ae8c4d394da64a11bfc686b",
+      "subject": {
+        "function": "_gcry_serpent_xts_crypt",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 3 PRESENT",
+          "after LowerConstantIntrinsicsPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "__gcry_burn_stack": 1,
+          "_gcry_fast_wipememory": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "_gcry_serpent_ctr_enc",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "__gcry_burn_stack": 1,
+          "llvm.memset": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "openssl",
+      "commit": "aae016bfd52fcad2bc9657c2c782cfdf73b1ed5f",
+      "unit": "ssl/tls13_enc.c",
+      "unitSha256": "6e44896fcb9ffbc3f11d582e6a6419b222bed95fdc1487fa39a35babdd3c4048",
+      "subject": {
+        "function": "tls13_final_finish_mac",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "OPENSSL_cleanse": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "tls13_change_cipher_state",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "OPENSSL_cleanse": 2
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "openssh",
+      "commit": "b3f7344209832eea8ece447d871ea748767c444b",
+      "unit": "hmac.c",
+      "unitSha256": "bc271410a9efda0922ddbe5f0c79dcde295f7056031bccf48f6bcb2982a9fa69",
+      "subject": {
+        "function": "ssh_hmac_free",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "__explicit_bzero_chk": 1,
+          "freezero": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "ssh_hmac_init",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "__explicit_bzero_chk": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "krb5",
+      "commit": "8f56f544dd179056e9b8d02552e6c5e392eb2966",
+      "unit": "src/lib/krad/attr.c",
+      "unitSha256": "f2f1f19dd296f915448d7d399d16ad48c39bd3867cf5f0a77884bfb2979da542",
+      "subject": {
+        "function": "user_password_encode",
+        "state": "PRESENT",
+        "count": 4,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 4 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "explicit_bzero": 3,
+          "llvm.memset": 1
+        },
+        "without": {
+          "state": "PRESENT",
+          "count": 1,
+          "history": [
+            "before Annotation2MetadataPass: 1 PRESENT"
+          ],
+          "counted": {
+            "llvm.memset": 1
+          },
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "user_password_decode",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "explicit_bzero": 2
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "tor",
+      "commit": "7b4fa7daa2d9e4e22ab0cfc345ea36733d11c180",
+      "unit": "src/lib/crypt_ops/crypto_util.c",
+      "unitSha256": "821b7e91a3b90973fa0f811036be647bb43071ad35d78f2ae431f2d1178f0436",
+      "subject": {
+        "function": "tor_str_wipe_and_free_",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT",
+          "after InlinerPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "__explicit_bzero_chk": 1,
+          "llvm.memset": 1
+        },
+        "without": {
+          "state": "PRESENT",
+          "count": 1,
+          "history": [
+            "before Annotation2MetadataPass: 1 PRESENT"
+          ],
+          "counted": {
+            "llvm.memset": 1
+          },
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "memwipe",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "__explicit_bzero_chk": 1,
+          "llvm.memset": 1
+        },
+        "without": {
+          "state": "PRESENT",
+          "count": 1,
+          "history": [
+            "before Annotation2MetadataPass: 1 PRESENT"
+          ],
+          "counted": {
+            "llvm.memset": 1
+          },
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "openvpn",
+      "commit": "c9b790f5b9e8ebca5da38c22f479c31bb8d33686",
+      "unit": "src/openvpn/tls_crypt.c",
+      "unitSha256": "569355b43c3dec39b0b0c095ecc1b328d3fabce1c07842f8a50461ebc0ca6e8f",
+      "subject": {
+        "function": "tls_crypt_v2_unwrap_client_key",
+        "state": "PRESENT",
+        "count": 6,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 4 PRESENT",
+          "after InlinerPass: 5 PRESENT",
+          "after MemCpyOptPass: 6 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "buf_clear": 1,
+          "llvm.memset": 5
+        },
+        "without": {
+          "state": "PRESENT",
+          "count": 4,
+          "history": [
+            "before Annotation2MetadataPass: 3 PRESENT",
+            "after MemCpyOptPass: 4 PRESENT"
+          ],
+          "counted": {
+            "llvm.memset": 4
+          },
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "tls_crypt_v2_init_server_key",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 0 ABSENT",
+          "after InlinerPass: 1 PRESENT",
+          "after MemCpyOptPass: 2 PRESENT",
+          "after DSEPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "llvm.memset": 1
+        },
+        "without": {
+          "state": "LOST",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT",
+            "after MemCpyOptPass: 1 PRESENT",
+            "after DSEPass: 0 LOST"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "tarsnap",
+      "commit": "066c5ec8f63b68f1648f20a21178fdd974dbb22b",
+      "unit": "libcperciva/util/readpass.c",
+      "unitSha256": "0cdb32b2d65362d29c66d31c872086ceb999009bad523d0c60aa3b79fbf42f5c",
+      "subject": {
+        "function": "libcperciva_readpass",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 0 ABSENT",
+          "after InlinerPass: 4 PRESENT",
+          "after SimplifyCFGPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "*insecure_memzero_ptr": 2
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "ours",
+        "function": "oss_pointer_wipe_control",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 0 ABSENT",
+          "after InlinerPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "*insecure_memzero_ptr": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "pointer",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "IPSCCPPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "cryptopp",
+      "commit": "843d74c7c97f9e19a615b8ff3c0ca06599ca501b",
+      "unit": "pssr.cpp",
+      "unitSha256": "fe8b9fcd1a9a6b0cdb3e51641c121b1095091588708ddcb7e80a37f75463067e",
+      "subject": {
+        "function": "_ZNK8CryptoPP13PSSR_MEM_Base28ComputeMessageRepresentativeERNS_21RandomNumberGeneratorEPKhmRNS_18HashTransformationESt4pairIS4_jEbPhm",
+        "state": "PRESENT",
+        "count": 2,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 0 ABSENT",
+          "after InlinerPass: 2 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "asm rep stos": 2
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "_ZNK8CryptoPP13PSSR_MEM_Base32RecoverMessageFromRepresentativeERNS_18HashTransformationESt4pairIPKhjEbPhmS7_",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 0 ABSENT",
+          "after InlinerPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "asm rep stos": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "asm",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "IPSCCPPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "nss",
+      "commit": "966619e1f903197f5690c06fd01f5d9a1595328b",
+      "unit": "lib/util/secport.c",
+      "unitSha256": "8f57c05283c5c508c548add942b5d46ddadb001876726073120ed6710fde53bf",
+      "subject": {
+        "function": "PORT_ZFree_Util",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "llvm.memset": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "PORT_SafeZero",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "explicit_bzero": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    },
+    {
+      "id": "bitcoin",
+      "commit": "3fc0865963a38b871e9f7d94e6151c4953563516",
+      "unit": "src/random.cpp",
+      "unitSha256": "7078a8005ac1d78894a9b5a0de7fc58b53a236d00822569ce24df82860456b12",
+      "subject": {
+        "function": "_ZN12_GLOBAL__N_114SeedStrengthenER7CSHA512RNS_8RNGStateENSt6chrono8durationIlSt5ratioILl1ELl1000000000EEEE",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 0 ABSENT",
+          "after InlinerPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "_Z14memory_cleansePvm": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "control": {
+        "origin": "upstream",
+        "function": "_ZN12_GLOBAL__N_18RNGState10MixExtractEPhmO7CSHA512bb",
+        "state": "PRESENT",
+        "count": 1,
+        "firstLossPass": null,
+        "fate": "LIVE",
+        "history": [
+          "before Annotation2MetadataPass: 1 PRESENT"
+        ],
+        "clones": [],
+        "counted": {
+          "_Z14memory_cleansePvm": 1
+        },
+        "without": {
+          "state": "ABSENT",
+          "count": 0,
+          "history": [
+            "before Annotation2MetadataPass: 0 ABSENT"
+          ],
+          "counted": {},
+          "uncounted": []
+        }
+      },
+      "deadWipe": {
+        "form": "call",
+        "dead": {
+          "state": "LOST",
+          "firstLossPass": "DSEPass"
+        },
+        "kept": {
+          "state": "PRESENT"
+        }
+      },
+      "object": {
+        "identicalWithObserver": true,
+        "changesWithoutPasses": true
+      }
+    }
+  ]
+}

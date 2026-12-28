@@ -265,7 +265,11 @@ the ones worth reading twice:
   it in anything this table recomputes.
 - **a non-zero fill** (`non-zero-fill`) — out of scope on both sides, and
   deliberately: overwriting a secret with `0xAA` is a different act from
-  clearing it.
+  clearing it. A fill that is not a constant may be a wipe. WipePin (since 2026-12-22)
+  and WipePinGcc (since 2026-12-23) count one apart, in `barrierCalls.variableFill`,
+  and put a barrier after it with `WPIN_BARRIER_CALLS=1`; one that is
+  left alone is in `nonZeroFill` too (in WipePin when it is an `llvm.memset`). The corpus has 0 in that counter, so nothing is
+  measured about either here.
 - **the element-wise unordered atomic memset** (`atomic-memset`) — C source
   cannot spell that intrinsic, so there is no source text for a lexical rule to
   match, and the pin is written for the ordinary `llvm.memset`. The corpus holds
@@ -356,8 +360,8 @@ called this shape `not-repairable-in-compiler` by construction (candidate
 `wipe-pin-gcc/buffer-barrier-at-clobber` stand in its place, both `unmeasured`.
 Their `labObservation` is a lab run with the builds of this tree of the
 morning of 2026-11-10 (clang-18 `8f2bd520…`, gcc-13 `10fc7a00…`; the builds of
-the current source, `7c9d11f2…` and `ea3e8c7e…`, which recorded the tracked
-rows that evening, gave the same rows in the same runs) over E3 v2 — 52 machine-made rewrites of another corpus's files,
+that evening's source, `7c9d11f2…` and `ea3e8c7e…`, which recorded the tracked
+rows, gave the same rows in the same runs) over E3 v2 — 52 machine-made rewrites of another corpus's files,
 each wipe rewritten as a loop of zero stores — at `-O2` in three
 `_FORTIFY_SOURCE` settings: stock deleted the wipe in 50 (clang-18) and 51
 (gcc-13) of the 52 in each setting, the other two switches kept none of those,

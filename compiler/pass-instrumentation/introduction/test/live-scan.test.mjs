@@ -13,13 +13,15 @@
 // VG_INTRO_ALLOW_SKIP=1 authorises the skip and every skipped case is named.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_OK } from '../lib/exit.mjs';
-import { probeTool } from '../lib/toolchain.mjs';
+import {
+  labDir, probeTool, runTool, toLinuxPath,
+} from '../lib/toolchain.mjs';
 import { main as scanMain } from '../cli/intro-scan.mjs';
 import { captureConsole, SUBJECTS } from './helpers.mjs';
 
@@ -146,6 +148,80 @@ test('the positive fixture does NOT flag its honest static initialiser', {
   const r = run([POSITIVE, '--opt', '-O2']);
   assert.doesNotMatch(r.stdout, /VG-INTRO-003[^\n]*intro_positive_boot/, r.stdout);
   assert.match(r.stdout, /source-derived: \d+/);
+});
+
+// --- the same questions where names used to decide ---------------------------
+
+for (const flag of ['-fsanitize=address', '-fsanitize=undefined', '-fsanitize=address,undefined']) {
+  test(`the negative C++ fixture has zero Unexplained under ${flag}`, { skip: gate(`negative ${flag}`) }, () => {
+    requireToolchain(`negative ${flag}`);
+    const r = run([NEGATIVE, '--opt', '-O2', '--std', 'c++17', '--cflag', flag]);
+    assert.match(r.stdout, /findings=0 incomplete=0/, r.stdout + r.stderr);
+    assert.equal(r.status, EXIT_OK);
+    // There is no assembler text here, so the twin has to be the same object. It was
+    // not while the IR text lost the order of each value's uses, and on a real file
+    // that was enough to leave the verdict open.
+    const at = `${labDir()}/normal_cxx.cpp`;
+    assert.equal(runTool('cmp', [`${at}.o`, `${at}.twin.o`], { allowFail: true }).status, 0, 'the twin differs');
+  });
+}
+
+test('an injected function named like a virtual table is reported, and so is its slot', {
+  skip: gate('imitation'),
+}, () => {
+  requireToolchain('imitation');
+  const dir = mkdtempSync(join(tmpdir(), 'intro-imitation-'));
+  try {
+    // The positive fixture with its symbol renamed, and its call taken out. What is
+    // left differs from compiler output in nothing but having no origin.
+    const text = readFileSync(POSITIVE, 'utf8')
+      .replaceAll('intro_injected_thunk', '_ZTV12IntroThunked')
+      .replace(/^.*call\s+dlopen@PLT.*$/m, '');
+    assert.doesNotMatch(text, /dlopen@PLT/);
+    const src = join(dir, 'imitation.c');
+    writeFileSync(src, text, 'utf8');
+    const r = run([src, '--opt', '-O2']);
+    assert.equal(r.status, EXIT_FINDINGS, r.stdout + r.stderr);
+    assert.match(r.stdout, /VG-INTRO-001 \[high\][^\n]*_ZTV12IntroThunked/);
+    assert.match(r.stdout, /VG-INTRO-003 \[critical\][^\n]*_ZTV12IntroThunked/);
+    assert.match(r.stdout, /findings=3 incomplete=0/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('when the compiler\'s own output cannot be measured, the honest fixture is exit 3', {
+  skip: gate('no baseline'),
+}, () => {
+  requireToolchain('no baseline');
+  // A compiler that makes the object and cannot make the twin. Nothing in the
+  // object is accused and nothing is excused.
+  const dir = mkdtempSync(join(tmpdir(), 'intro-nobase-'));
+  try {
+    const cc = join(dir, 'cxx');
+    writeFileSync(cc, '#!/bin/sh\nfor a in "$@"; do [ "$a" = ir ] && { echo "no ir input" >&2; exit 1; }; done\n'
+      + 'exec clang++-18 "$@"\n', { encoding: 'utf8', mode: 0o755 });
+    const r = run([NEGATIVE, '--opt', '-O2', '--std', 'c++17', '--cxx-bin', toLinuxPath(cc)]);
+    assert.equal(r.status, EXIT_INCOMPLETE, r.stdout + r.stderr);
+    assert.match(r.stderr, /without assembler text failed \(no ir input\)/);
+    assert.match(r.stdout, /findings=0 incomplete=[1-9]/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a source that is itself assembler gives no baseline and no clean result', {
+  skip: gate('assembler source'),
+}, () => {
+  requireToolchain('assembler source');
+  const dir = mkdtempSync(join(tmpdir(), 'intro-asm-'));
+  try {
+    const src = join(dir, 'x.s');
+    writeFileSync(src, '.globl _ZTV1A\n.type _ZTV1A,@function\n_ZTV1A:\n ret\n.size _ZTV1A,.-_ZTV1A\n', 'utf8');
+    assert.notEqual(run([src, '--opt', '-O2']).status, EXIT_OK);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('an empty input set is INCOMPLETE, and --allow-empty is the only way to 0', () => {

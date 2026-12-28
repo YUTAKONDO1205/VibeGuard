@@ -374,6 +374,91 @@ class TheRecord(Base):
         r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'], extra={'VG_PIN_REQUIRE_REPAIR': '1'})
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def variable(self, done, in_sites, left, counted=None, family='clang', **over):
+        """A record with `done` barriers and barrierCalls.variableFill, the
+        memsets left alone filed in `counted`, and nothing pinned."""
+        rec = record_v3(family, pinned=[], pinnedCount=0, wouldPinCount=0, barrierCalls={
+            'enabled': True, 'sites': [], 'barrierCount': done, 'wouldBarrierCount': done,
+            'variableFill': {'inSites': in_sites, 'leftAlone': left}}, **over)
+        if counted:
+            rec['unhandled'][counted] = left
+        return rec
+
+    def test_a_fill_nobody_knows_left_alone_stops_it_whatever_counter_it_is_in(self):
+        # nonZeroFill and memsetChk are ignored on their own; a memset in them
+        # whose fill is not a constant may be the wipe
+        for family, kw in (('clang', {}), ('gcc', {'cc': 'gcc-13'})):
+            for counted in ('nonZeroFill', 'memsetChk'):
+                for left, code in ((1, 3), (0, 0)):
+                    rec = self.variable(1, 1, left, counted, family)
+                    rec['unhandled'][counted] = 1
+                    self.set_plugin(family, rec)
+                    r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'], **kw)
+                    self.assertEqual(r.returncode, code, r.stderr)
+                    self.assertEqual('left alone: variableFill=1' in r.stderr, left == 1, r.stderr)
+
+    def test_a_barrier_after_a_fill_nobody_knows_is_not_the_repair_asked_for(self):
+        for done, in_sites, code in ((1, 1, 3), (2, 2, 3), (2, 1, 0), (1, 0, 0)):
+            rec = self.variable(done, in_sites, 0)
+            self.set_plugin('clang', rec)
+            self.assertEqual(self.lab.run(['-O2', '-c', 't.c', '-o', 't.o']).returncode, 0)
+            r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'], extra={'VG_PIN_REQUIRE_REPAIR': '1'})
+            self.assertEqual(r.returncode, code, r.stderr)
+            self.assertEqual('may or may not be wipes' in r.stderr, code == 3, r.stderr)
+
+    def test_a_pin_may_accept_the_fills_nobody_knows_by_name(self):
+        self.set_plugin('clang', self.variable(0, 0, 1, 'nonZeroFill'))
+        self.lab.pins([self.lab.pin('clang', 18, self.clang_plugin)],
+                      unhandledIgnore=['memsetChk', 'nonZeroFill', 'variableFill'])
+        self.assertEqual(self.lab.run(['-O2', '-c', 't.c', '-o', 't.o']).returncode, 0)
+
+    def test_a_variable_fill_block_that_cannot_be_read_is_withheld(self):
+        for bad in ([], None, 3, {}, {'inSites': 1}, {'inSites': '1', 'leftAlone': 0}, {'inSites': 0, 'leftAlone': -1}):
+            rec = self.variable(1, 1, 0)
+            rec['barrierCalls']['variableFill'] = bad
+            self.set_plugin('clang', rec)
+            r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'])
+            self.assert_withheld(r)
+            self.assertIn('barrierCalls.variableFill has no usable counts', r.stderr)
+
+    def assigned(self, in_sites, left, may, family='clang'):
+        """A record with zeroCopy.zeroAssign, its sites repaired, and nothing pinned."""
+        return record_v3(family, pinned=[], pinnedCount=0, wouldPinCount=0, zeroCopy={
+            'enabled': in_sites > 0, 'sites': [], 'repairedCount': in_sites, 'wouldRepairCount': in_sites,
+            'zeroAssign': {'inSites': in_sites, 'leftAlone': left, 'mayInitialise': may}})
+
+    def test_an_assignment_of_zeros_left_alone_stops_it_only_when_it_is_no_initialiser(self):
+        for family, kw in (('clang', {}), ('gcc', {'cc': 'gcc-13'})):
+            for left, may, code in ((1, 0, 3), (2, 5, 3), (0, 1, 0), (0, 7, 0)):
+                self.set_plugin(family, self.assigned(0, left, may, family))
+                r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'], **kw)
+                self.assertEqual(r.returncode, code, r.stderr)
+                self.assertEqual(f'left alone: zeroAssign={left}' in r.stderr, code == 3, r.stderr)
+
+    def test_a_repaired_assignment_of_zeros_is_a_repair(self):
+        self.set_plugin('clang', self.assigned(1, 0, 0))
+        r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'], extra={'VG_PIN_REQUIRE_REPAIR': '1'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.set_plugin('clang', self.assigned(0, 0, 1))
+        r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'], extra={'VG_PIN_REQUIRE_REPAIR': '1'})
+        self.assertEqual(r.returncode, 3, r.stderr)
+
+    def test_a_pin_may_accept_the_assignments_of_zeros_by_name(self):
+        self.set_plugin('clang', self.assigned(0, 1, 0))
+        self.lab.pins([self.lab.pin('clang', 18, self.clang_plugin)], unhandledIgnore=['zeroAssign'])
+        self.assertEqual(self.lab.run(['-O2', '-c', 't.c', '-o', 't.o']).returncode, 0)
+
+    def test_a_zero_assign_block_that_cannot_be_read_is_withheld(self):
+        good = {'inSites': 0, 'leftAlone': 0, 'mayInitialise': 1}
+        for bad in ([], None, 3, {}, {'leftAlone': 0}, dict(good, leftAlone='0'), dict(good, mayInitialise=-1),
+                    dict(good, inSites=None)):
+            rec = self.assigned(0, 0, 1)
+            rec['zeroCopy']['zeroAssign'] = bad
+            self.set_plugin('clang', rec)
+            r = self.lab.run(['-O2', '-c', 't.c', '-o', 't.o'])
+            self.assert_withheld(r)
+            self.assertIn('zeroCopy.zeroAssign has no usable counts', r.stderr)
+
     def test_a_host_major_that_disagrees_is_withheld(self):
         for key in ('identMajor', 'builtMajor'):
             rec = record_v3('clang')

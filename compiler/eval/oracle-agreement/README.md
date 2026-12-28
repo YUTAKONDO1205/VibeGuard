@@ -849,7 +849,9 @@ comparing the two files' `OBS_*` key sets, which catches a *new* variable and
 does not catch the checker path moving. Exporting `CHECKER` — and, better, an
 `observerEnv({fn, logPath, symbols})` — would make the fence unnecessary.
 
-### 2. `../comparison/run-comparison.mjs:48` — the hard-coded plugin default
+### 2. `../comparison/run-comparison.mjs:48` — the hard-coded plugin default — APPLIED 2026-12-22
+
+Applied on 2026-12-22: `--observer` is required now and has no default. A missing file, or a file that is not the observer, is exit 4. What follows is the request as it was made.
 
 ```js
 // paraphrased: the literal cannot be quoted here, because this file is scanned

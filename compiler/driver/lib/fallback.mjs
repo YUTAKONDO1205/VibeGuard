@@ -115,6 +115,7 @@ import { SEPARATE_VALUE_FLAGS, expandResponseFiles, optLevel } from './cmdline.m
 import { driverConfigAxes, shippingOptLevel } from './config-axes.mjs';
 import { CFG, makeFinding } from './findings.mjs';
 import { runObservation } from './invoke.mjs';
+import { measuredIdsFor } from './measured-property-ids.mjs';
 import { relativiseToken, toRecordPath } from './paths.mjs';
 import { sha256File } from './toolchain.mjs';
 import { observationArgv, sourceKind } from './wipe-observation.mjs';
@@ -391,15 +392,54 @@ function baseReject(reason, detail, extra = {}) {
   return { ok: false, reason, detail, record: resolutionRecord({ ...extra, error: { detail, reason } }) };
 }
 
-/** The row fields the record quotes as the reason a level was chosen. */
-function rowIdentity(row) {
+/**
+ * The row fields the record quotes as the reason a level was chosen.
+ *
+ * `matchedAs` is written only when the row is filed under another id than the
+ * policy's: it names the policy's ids the row answered for, and `measuredOn` the
+ * programs its evidence is about. A table keyed by the policy's own ids gets the
+ * record it always got, byte for byte.
+ */
+function rowIdentity(row, asked) {
+  const matchedAs = asked
+    .filter((a) => a.measured === row.propertyId && a.requested !== a.measured)
+    .map((a) => a.requested)
+    .sort();
   return {
     from: row.from ?? null,
+    ...(matchedAs.length > 0 ? { matchedAs, measuredOn: [...heldSubjects(row)].sort() } : {}),
     profile: typeof row.profile === 'string' ? row.profile : null,
     propertyId: row.propertyId,
     resolution: row.resolution,
     to: row.to ?? null,
   };
+}
+
+/** The programs this row cites a held reading for, at the level it names. */
+function heldSubjects(row) {
+  return new Set((Array.isArray(row.evidence) ? row.evidence : [])
+    .filter((e) => e && typeof e.subject === 'string'
+      && e.state === PRESERVED_STATE && e.measurement === 'OK' && e.controlHeld === true)
+    .map((e) => e.subject));
+}
+
+/**
+ * Every program the table mentions for a measured id, in any row and in any role.
+ *
+ * One id can be carried by more than one program: `authz.failclosed` is measured
+ * on `authz-live`, which no level loses, and on `authz-folded`, which every level
+ * above -O0 does. A row that quoted only the first would name a level the second
+ * one does not survive.
+ */
+function subjectsOf(rows, propertyId) {
+  const out = new Set();
+  for (const row of rows) {
+    if (!row || row.propertyId !== propertyId) continue;
+    for (const s of Array.isArray(row.lostSubjects) ? row.lostSubjects : []) out.add(s);
+    for (const e of Array.isArray(row.evidence) ? row.evidence : []) if (e) out.add(e.subject);
+    for (const r of Array.isArray(row.rejected) ? row.rejected : []) if (r) out.add(r.subject);
+  }
+  return out;
 }
 
 /**
@@ -500,8 +540,26 @@ export function resolveAutoProfile({ tablePath, requested, normalised, root }) {
     }
   }
 
+  // ---- under which ids does the table answer for the requested ones? -------
+  //
+  // The policy names catalogue ids and the envelope names its own; the map
+  // between them, and why each pair is one, is in `measured-property-ids.mjs`.
+  const tableIds = new Set(table.rows.filter((row) => row && typeof row === 'object').map((row) => row.propertyId));
+  const { asked, unmeasured } = measuredIdsFor(requested, tableIds, ours.ndebug);
+  const named = ({ requested: id, measured }) => (id === measured ? id : `${id} (measured as ${measured})`);
+  if (unmeasured.length > 0) {
+    return autoReject(
+      'fallback-property-not-measured',
+      `the fallback table at ${tableRel} can say nothing about ${unmeasured.join(', ')} in any configuration: the `
+      + 'configuration envelope such tables are derived from has no program that carries the property, so what is missing is a '
+      + 'subject in compiler/llvm-pass/scripts/run-envelope.sh and its cells, not a row. A level measured for another property '
+      + 'is not used in its place; write policy.fallback.profile by hand or measure it',
+      { envelopeCheck, matchedOn: ours, table: tableInfo, uncoveredProperties: unmeasured },
+    );
+  }
+
   // ---- which rows speak about this build? ----------------------------------
-  const wanted = new Set(requested);
+  const wanted = new Set(asked.map((a) => a.measured));
   const axisKeys = new Set();
   for (const row of table.rows) {
     if (row && typeof row.from === 'object' && row.from !== null && !Array.isArray(row.from)) {
@@ -528,16 +586,19 @@ export function resolveAutoProfile({ tablePath, requested, normalised, root }) {
   // table speaks about one of them would resolve on the strength of the one —
   // the same substitution the table itself refuses when it insists that every
   // subject of a property hold at the target, one level up.
-  const uncovered = [...wanted].filter((id) => !matched.some((r) => r.propertyId === id)).sort();
+  const uncovered = asked.filter((a) => !matched.some((r) => r.propertyId === a.measured));
   if (uncovered.length > 0 && matched.length > 0) {
+    const notes = [...new Set(uncovered.map((a) => a.note).filter((n) => n !== null))];
     return autoReject(
       'fallback-property-not-in-table',
-      `the fallback table at ${tableRel} has no row for ${uncovered.join(', ')} at `
-      + `${describeAxes(ours)}, and the rows it does have are about other `
-      + 'must-survive propert'
-      + `${uncovered.length === 1 ? 'ies' : 'ies'}. A level chosen for one property is not a level observed to keep `
-      + 'another, and this policy declares both',
-      { ...common, rows: matched.map(rowIdentity), uncoveredProperties: uncovered },
+      `the fallback table at ${tableRel} has no row for ${uncovered.map(named).sort().join(', ')} at `
+      + `${describeAxes(ours)}, and the rows it does have were measured for something else this policy also needs. A level `
+      + `observed to keep one is not a level observed to keep the other${notes.map((n) => `. ${n}`).join('')}`,
+      {
+        ...common,
+        rows: matched.map((r) => rowIdentity(r, asked)),
+        uncoveredProperties: [...new Set(uncovered.map((a) => a.requested))].sort(),
+      },
     );
   }
 
@@ -545,12 +606,12 @@ export function resolveAutoProfile({ tablePath, requested, normalised, root }) {
     return autoReject(
       'fallback-no-matching-row',
       `the fallback table at ${tableRel} has ${tableInfo.rows} row(s) and none of them is about a must-survive property this `
-      + `policy declares at ${describeAxes(ours)}. A table with nothing to say about this `
-      + 'configuration has not said that nothing was lost in it',
+      + `policy declares at ${describeAxes(ours)} (looked for: ${asked.map(named).sort().join(', ')}). A table with nothing to `
+      + 'say about this configuration has not said that nothing was lost in it',
       common,
     );
   }
-  const rows = matched.map(rowIdentity);
+  const rows = matched.map((r) => rowIdentity(r, asked));
 
   // ---- an axis we could not read has to be one the table actually spans -----
   //
@@ -622,6 +683,29 @@ export function resolveAutoProfile({ tablePath, requested, normalised, root }) {
       + 'level has been observed to keep the property. That is a gap in the sweep, not a level',
       { ...common, rows },
     );
+  }
+
+  // ---- was the level measured on every program that carries the property? ---
+  //
+  // `derive-fallback-table.mjs` writes `fallback` only when every subject held at
+  // the target, so a table it wrote passes here. It is checked on this side
+  // because the row is what gets quoted, and a table edited or derived some other
+  // way could cite the program that keeps the property for the one that loses it.
+  for (const row of matched) {
+    const held = heldSubjects(row);
+    const missing = [...subjectsOf(table.rows, row.propertyId)].filter((s) => !held.has(s)).map(String).sort();
+    if (held.size === 0 || missing.length > 0) {
+      return autoReject(
+        'fallback-row-subject-not-covered',
+        `the fallback table at ${tableRel} has a row for ${clip(row.propertyId, 60)} at ${describeAxes(ours)} that `
+        + (held.size === 0
+          ? 'cites no program observed to keep the property at the level it names'
+          : `cites ${clip([...held].sort().join(', '), 80)} and not ${clip(missing.join(', '), 80)}, which the same table lists `
+            + 'as a program of the same property. The driver cannot tell which of them this build is like, so a level only one of '
+            + 'them was observed to survive is not adopted'),
+        { ...common, rows },
+      );
+    }
   }
 
   // ---- every matching row is a `fallback`; do they agree? ------------------

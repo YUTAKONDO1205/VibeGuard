@@ -163,6 +163,18 @@ const GENERATED_KINDS = new Set([
   'static-init-ctor', 'static-init-dtor', 'static-init-var',
 ]);
 
+/** The ones that are data. The name of one on something that can run is a borrowed name. */
+const GENERATED_DATA = new Set([
+  'vtable', 'vtt', 'typeinfo', 'typeinfo-name', 'construction-vtable',
+  'guard-variable', 'reference-temporary',
+]);
+
+/** Whether a defined symbol has the name of generated data and is code. */
+function dataNameOnCode(item) {
+  if (item.kind !== 'defined-symbol' || !GENERATED_DATA.has(item.nameInfo.kind)) return false;
+  return item.executable === 1 || item.symbolType === 'FUNC' || item.symbolType === 'GNU_IFUNC';
+}
+
 function ruleGeneratorDerived(ctx, item) {
   const info = item.nameInfo;
   if (info.kind === 'static-init-ctor' || info.kind === 'static-init-dtor') {
@@ -170,8 +182,11 @@ function ruleGeneratorDerived(ctx, item) {
     // `_GLOBAL__sub_I_<file>` names the translation unit it initialises.
     // Requiring that file to be one of the declared sources is what keeps a
     // constructor smuggled in from an undeclared unit visible.
-    if (ctx.source.sourceBasenames.has(info.originFile)) {
-      return MATCH('generator-derived', 'static-initialiser-for-declared-source', { unit: info.originFile });
+    // clang writes every character of the name that is not a letter, a digit,
+    // `_` or `.` as `_`, so `my-unit.cc` is `my_unit.cc` in the symbol.
+    const unit = [...ctx.source.sourceBasenames].find((b) => b === info.originFile || b.replace(/[^A-Za-z0-9_.]/g, '_') === info.originFile);
+    if (unit !== undefined) {
+      return MATCH('generator-derived', 'static-initialiser-for-declared-source', { unit });
     }
     return NOMATCH;
   }
@@ -180,6 +195,7 @@ function ruleGeneratorDerived(ctx, item) {
   }
   if (!info.mangled) return NOMATCH;
   if (!GENERATED_KINDS.has(info.kind) && !info.hasClosure && !info.hasTemplateArgs) return NOMATCH;
+  if (dataNameOnCode(item)) return NOMATCH;
   const att = sourceAttributable(ctx, info);
   if (att.ok === null) return UNAVAILABLE('generator-derived', 'no preprocessed source universe');
   if (!att.ok) return NOMATCH;
@@ -202,6 +218,8 @@ function ruleSourceDerived(ctx, item) {
   }
   if (!ctx.source.available) return UNAVAILABLE('source-derived', 'no preprocessed source universe');
   if (info.mangled) {
+    // The source names the class, and nobody writes a vtable by name.
+    if (dataNameOnCode(item)) return NOMATCH;
     const att = sourceAttributable(ctx, info);
     if (att.ok === null) return UNAVAILABLE('source-derived', 'no preprocessed source universe');
     if (att.ok && info.components.length > 0) {
@@ -378,6 +396,7 @@ function definedSymbolItems(elf) {
       bind: bindName(s.bind),
       symbolType: typeName(s.type),
       section: elf.sections[s.st_shndx]?.name ?? (s.st_shndx === SHN.ABS ? 'ABS' : `shndx${s.st_shndx}`),
+      executable: ((elf.sections[s.st_shndx]?.sh_flags ?? 0) & SHF.EXECINSTR) !== 0 ? 1 : 0,
       nameInfo: readName(s.name),
     });
   }

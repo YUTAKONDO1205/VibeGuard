@@ -404,7 +404,9 @@ stdout is the record. A `.mjs`/`.cjs`/`.js` path is run with the node already
 running; anything else is executed directly. A reading is refused, rather than
 quoted, unless `historyComplete` is true **and** the entry's own `control` is
 `PRESENT`: a measurement whose control did not survive has disowned itself.
-`compiler/driver/test/observer-fixture.mjs` is a working one in 90 lines.
+`compiler/driver/test/observer-fixture.mjs` is a working one in 90 lines, and
+[`compiler/fallback-observer`](../fallback-observer/README.md) is the one to use on a
+build: it reads the IR of clang-18 with the LLVM pass, in the functions a file names.
 
 The record names the observer by the sha256 of the one file it was given
 (`observer.sha256`). Whatever that file runs or loads in turn (a plugin, a

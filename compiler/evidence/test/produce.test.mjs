@@ -320,14 +320,17 @@ test('a cell that read nothing and gives no reason is refused rather than writte
 
 /* ------------------------------------------------------- the round trip -- */
 
-test('produce -> verify --record --declared exits 0 with nothing unchecked', () => {
+test('produce -> verify --record --declared: the ledger balances, and the unread cell makes it exit 3', () => {
   const dir = makeScratch('produce-roundtrip');
   try {
     const { declFile, recFile, imbalances } = produceInto(dir);
     assert.deepEqual(imbalances, []);
     const r = run(VERIFY, ['--record', recFile, '--declared', declFile]);
-    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-    assert.doesNotMatch(r.stdout, /^unchecked:/m);
+    // Exit 0 until 2026-12-23. The lane really did leave one cell unread, and the
+    // record says so; that is all that is unchecked.
+    assert.equal(r.status, 3, `${r.stdout}\n${r.stderr}`);
+    const unchecked = /^unchecked: (.*)$/m.exec(r.stdout)[1].split(', ');
+    for (const u of unchecked) assert.match(u, /: not observed$|^unresolved: |^coverage: 1 of 6 /);
     assert.match(r.stdout, /ledger: external declaration, 3 declared properties, 6 planned cell\(s\)/);
     assert.match(r.stdout, /ir-pre present=3 absent=0 unobserved=0 unresolved=0 of 3/);
     assert.match(r.stdout, /ir-post present=1 absent=1 unobserved=1 unresolved=0 of 3/);
@@ -358,8 +361,11 @@ test('the same record verifies through the CLI, out of tree, from files on disk'
     assert.equal(produced.status, 0, `${produced.stdout}\n${produced.stderr}`);
     assert.deepEqual(countingOf(produced), { inputs: 6, checked: 6, skipped: 0 });
 
-    const verified = run(VERIFY, ['--record', recFile, '--declared', declFile]);
-    assert.equal(verified.status, 0, `${verified.stdout}\n${verified.stderr}`);
+    const verified = run(VERIFY, ['--record', recFile, '--declared', declFile, '--json']);
+    assert.equal(verified.status, 3, `${verified.stdout}\n${verified.stderr}`);
+    const report = JSON.parse(verified.stdout);
+    assert.deepEqual(report.findings, []);
+    assert.ok(report.checked.includes('ledger') && report.checked.includes('ledger.declaration'));
   } finally {
     cleanup(dir);
   }

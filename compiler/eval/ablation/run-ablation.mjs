@@ -1,21 +1,38 @@
 #!/usr/bin/env node
 // the design plan section 24 — the A–I ablation, run rather than estimated.
 //
-//   node compiler/eval/ablation/run-ablation.mjs \
-//        --lab $LAB \
-//        --out $LAB/_results-wave2/ablation
+//   node compiler/eval/ablation/run-ablation.mjs --lab <dir> --out <dir> \
+//        --observer <libPropertyObserver.so> --ast-plugin <libIntentGate.so>
+//
+// `compiler/eval/repro/run-repro.mjs --only ablation` lays the lab directory
+// out from tracked files, builds both plugins and runs this.
 //
 // Options
-//   --lab <dir>        the measurement workspace: fixtures/, scripts/lib/, _work/
+//   --lab <dir>        fixtures/ and scripts/lib/; the cells are built in its _work/
 //   --out <dir>        where the result JSON goes. Created; never an existing
 //                      results directory of another run
+//   --observer <so>    compiler/pass-instrumentation/observer. Required
+//   --ast-plugin <so>  compiler/clang-plugin. Required
+//   --cli <path>       the analyser; default apps/cli/dist/index.js under --repo
 //   --fixtures a,b     restrict to these fixture ids
 //   --opts -O0,-O2     restrict to these optimisation levels
 //   --compilers c,d    restrict to these compilers
 //   --skip-tamper      do not run the component-F matrix
-//   --verifier <path>  the evidence verifier component F drives. Required
-//                      whenever the workspace's copy is not at the default
-//                      below; without it component F reports UNSUPPORTED
+//   --verifier <path>, --pubkey <path>, --bundles <dir>
+//                      run the first component-F matrix, over signed bundles
+//                      and a verifier that are not in this repository. All
+//                      three or none; with none, component F is measured on
+//                      compiler/evidence/verify.mjs (lib/tamper-tracked.mjs)
+//
+// A required path that is missing, or names nothing, is exit 4. So is a plugin
+// that gives no answer on a small file whose answer is known: a component that
+// is not there, or is another component, answers "could not be decided" in every
+// cell, which reads like a result. Both are refused before the first cell.
+//
+// Exit: 0 measured, and every control of the harness held. 3 measured and
+// written, but a control did not hold or could not be run (a selection without
+// a clang loss has none), or component F left an alteration undecided; or the
+// shared libraries or the compiler are not here. 4 bad arguments.
 //
 // Nothing here decides what a component is; that is configs.mjs. Nothing here
 // decides what a loss is; that is oracle.mjs. This file walks cells, calls
@@ -23,7 +40,8 @@
 // be run" and "does not answer this question", which are not the same word and
 // are never merged.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -34,6 +52,7 @@ import {
   makeObjectLinkGate, makeEvidenceGate,
 } from './lib/gates.mjs';
 import { runTamperMatrix } from './lib/tamper.mjs';
+import { runTrackedTamperMatrix } from './lib/tamper-tracked.mjs';
 import { runControls } from './lib/controls.mjs';
 
 /* ---------------------------------------------------------------- args -- */
@@ -53,47 +72,64 @@ function parseArgs(argv) {
     else if (a === '--ast-plugin') o.astPlugin = argv[++i];
     else if (a === '--pubkey') o.pubkey = argv[++i];
     else if (a === '--verifier') o.verifier = argv[++i];
+    else if (a === '--bundles') o.bundles = argv[++i];
     else if (a === '--cli') o.cli = argv[++i];
     else throw new Error(`unknown argument: ${a}`);
   }
-  if (!o.lab) throw new Error('--lab is required: the measurement workspace holding fixtures/ and scripts/lib/');
+  if (!o.lab) throw new Error('--lab is required: the directory holding fixtures/ and scripts/lib/');
   if (!o.out) throw new Error('--out is required');
+  if (!o.observer) throw new Error('--observer is required: libPropertyObserver.so, built from compiler/pass-instrumentation/observer');
+  if (!o.astPlugin) throw new Error('--ast-plugin is required: libIntentGate.so, built from compiler/clang-plugin');
+  const signed = [o.verifier, o.pubkey, o.bundles].filter(Boolean).length;
+  if (signed !== 0 && signed !== 3) throw new Error('--verifier, --pubkey and --bundles are one measurement: give all three or none');
   return o;
 }
 
-const args = parseArgs(process.argv.slice(2));
+function refuse(message) {
+  console.error(`run-ablation: ${message}`);
+  process.exit(4);
+}
+
+let args;
+try {
+  args = parseArgs(process.argv.slice(2));
+} catch (e) {
+  refuse(e.message);
+}
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const REPO = args.repo || path.resolve(HERE, '..', '..', '..');
 const LAB = path.resolve(args.lab);
 const OUT = path.resolve(args.out);
 const WORK = path.join(OUT, '_work');
 
-const OBSERVER_SO = args.observer || path.join(process.env.HOME || '/root', 'vg-build', 'observer-mainverify', 'libPropertyObserver.so');
-const AST_PLUGIN_SO = args.astPlugin || path.join(process.env.HOME || '/root', 'vg-build', 'clang-plugin', 'libIntentGate.so');
-const CLI = args.cli || path.join(REPO, 'apps', 'cli', 'dist', 'index.js');
+const OBSERVER_SO = path.resolve(args.observer);
+const AST_PLUGIN_SO = path.resolve(args.astPlugin);
+const CLI = path.resolve(args.cli || path.join(REPO, 'apps', 'cli', 'dist', 'index.js'));
 const LEXSCAN = path.join(REPO, 'compiler', 'clang-plugin', 'tools', 'lexscan.mjs');
 const AST_RULES = path.join(REPO, 'compiler', 'clang-plugin', 'rules', 'default-rules.json');
-const PUBKEY = args.pubkey || path.join(process.env.HOME || '/root', '.evidence-keys', 'evidence-ed25519.pub');
-// The verifier is the one component this harness cannot name a default for and
-// be right. Every other external artefact above has an override precisely
-// because its filename is a property of the machine rather than of this repo,
-// and the verifier is no different: the workspace's copy is named for a word
-// this tree may not contain, so a default written here is a guess about a name
-// that cannot be checked against the thing it names. When the guess misses,
-// component F degrades to UNSUPPORTED — quietly, because "no verifier at <path>"
-// reads like a missing tool rather than like a wrong path. Pass `--verifier`.
-const VERIFIER = args.verifier
-  ? path.resolve(args.verifier)
-  : path.join(LAB, 'scripts', 'evidence-verify.mjs');
+const EVIDENCE_VERIFY = path.join(REPO, 'compiler', 'evidence', 'verify.mjs');
+const SIGNED = args.verifier
+  ? { verifier: path.resolve(args.verifier), pubkey: path.resolve(args.pubkey), bundles: path.resolve(args.bundles) }
+  : null;
+for (const [what, p] of [
+  ['the observer plugin', OBSERVER_SO],
+  ['the AST gate plugin', AST_PLUGIN_SO],
+  ['the analyser (npm run build writes it; --cli names another copy)', CLI],
+  ['the evidence verifier', EVIDENCE_VERIFY],
+  ...(SIGNED ? [['--verifier', SIGNED.verifier], ['--pubkey', SIGNED.pubkey], ['--bundles', SIGNED.bundles]] : []),
+]) {
+  if (!existsSync(p)) refuse(`${what} is not at ${p}`);
+}
 
-/* ------------------------------------------------- workspace libraries -- */
+/* ---------------------------------------------------- shared libraries -- */
 //
-// The compile driver and the property predicate are imported from the
-// measurement workspace rather than reimplemented. Reimplementing the predicate
-// would mean this harness scored gates against a *different* question from the
-// one the rest of the experiment asks, and the two sets of numbers could not be
-// put in the same paragraph. The dependency is declared, not hidden: if the
-// workspace is not there, the run stops here.
+// The compile driver and the property predicate are imported from the lab
+// directory rather than reimplemented here. Reimplementing the predicate would
+// mean this harness scored gates against a *different* question from the one the
+// rest of the experiment asks, and the two sets of numbers could not be put in
+// the same paragraph. They are tracked under ../repro/lib/oracle/, and they are
+// loaded from --lab because the compile driver writes beside its own location:
+// loaded from the checkout it would build every cell inside the checkout.
 
 const libUrl = (f) => pathToFileURL(path.join(LAB, 'scripts', 'lib', f)).href;
 let compileLib;
@@ -105,9 +141,8 @@ try {
   runLib = await import(libUrl('run.mjs'));
 } catch (e) {
   console.error(
-    `cannot load the measurement workspace libraries from ${path.join(LAB, 'scripts', 'lib')}: ${e.message}\n` +
-    'This harness drives the existing components; it does not carry its own copy of the compile driver ' +
-    'or the property predicate.',
+    `cannot load the shared libraries from ${path.join(LAB, 'scripts', 'lib')}: ${e.message}\n` +
+    'compiler/eval/repro/run-repro.mjs lays that directory out from compiler/eval/repro/lib/oracle.',
   );
   process.exit(3);
 }
@@ -116,10 +151,6 @@ const { evaluate, PREDICATE_VERSION } = predicateLib;
 const { run, toolchainProvenance } = runLib;
 
 /* --------------------------------------------------------------- setup -- */
-
-mkdirSync(OUT, { recursive: true });
-mkdirSync(WORK, { recursive: true });
-ensureWork();
 
 const gates = {
   sourceGate: makeSourceGate({ run, cliPath: CLI }),
@@ -151,6 +182,64 @@ function selectedCells(manifest) {
   );
 }
 
+// A name that selects nothing used to be dropped beside one that selects.
+{
+  const manifests = readdirSync(path.join(LAB, 'fixtures')).map((n) => path.join(LAB, 'fixtures', n, 'manifest.json'))
+    .filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, 'utf8')));
+  const known = {
+    fixtures: manifests.map((m) => m.fixtureId),
+    opts: manifests.flatMap((m) => m.axes.opt),
+    compilers: manifests.flatMap((m) => m.axes.compiler),
+  };
+  for (const [flag, values] of Object.entries(known)) {
+    const none = (args[flag] ?? []).filter((v) => !values.includes(v));
+    if (none.length > 0) refuse(`--${flag}: no fixture has ${none.join(', ')}; there are ${[...new Set(values)].join(', ')}`);
+  }
+}
+
+/** Why one of the two plugins is not the one it was given as, or null. */
+function pluginProblem(compiler) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ablation-probe-'));
+  try {
+    const wipe = 'memset(b, 0, sizeof b);';
+    writeFileSync(path.join(dir, 'probe.c'), ['#include <string.h>', 'void use(char *p);',
+      `void subject(void) { char b[32]; use(b); ${wipe} }`, `void control(void) { char b[32]; use(b); ${wipe} use(b); }`, ''].join('\n'));
+    const probe = {
+      fixtureDir: dir,
+      manifest: { fixtureId: 'probe', sources: { target: 'probe.c' } },
+      cell: { compiler, cellId: 'probe', flags: ['-O2'] },
+      prop: {
+        propertyId: 'probe.wipe', family: 'erasure', targetFn: 'subject', oracleControlFn: 'control',
+        effectSymbols: ['llvm.memset', 'memset'], sourceAnchor: { file: 'probe.c', line: 3 },
+      },
+    };
+    for (const [flag, so, want, gate] of [
+      ['--observer', OBSERVER_SO, 'DETECTED', makePassTrackingGate({ run, observerSo: OBSERVER_SO, workRoot: dir })],
+      ['--ast-plugin', AST_PLUGIN_SO, 'NOT_DETECTED', makeAstGate({ run, lexscanPath: LEXSCAN, rulesPath: AST_RULES, pluginSo: AST_PLUGIN_SO, workRoot: dir })],
+    ]) {
+      const r = gate(probe);
+      if (r.result !== want) return `${flag}: ${so} answered ${r.result} instead of ${want} on a file with a known answer: ${r.reason}`;
+    }
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const probeWith = loadFixtures().flatMap((f) => selectedCells(f.manifest)).map((c) => c.compiler).find((c) => c.startsWith('clang'));
+if (probeWith) {
+  if (run(probeWith, ['--version']).status !== 0) {
+    console.error(`run-ablation: ${probeWith} does not run here`);
+    process.exit(3);
+  }
+  const problem = pluginProblem(probeWith);
+  if (problem) refuse(problem);
+}
+
+mkdirSync(OUT, { recursive: true });
+mkdirSync(WORK, { recursive: true });
+ensureWork();
+
 /* ---------------------------------------------------------------- run --- */
 
 const cells = [];
@@ -160,6 +249,7 @@ const coverage = { fixtures: [], artifactOnlyFixtures: [] };
 // against a background that works. One per family because what a fictional
 // symbol list does to the oracle depends on the family's extractor.
 const controlContexts = new Map();
+let tamperSubject = null;
 
 for (const { dir, manifest } of loadFixtures()) {
   const properties = manifest.properties || [];
@@ -222,6 +312,11 @@ for (const { dir, manifest } of loadFixtures()) {
 
       if (!controlContexts.has(prop.family) && cell.compiler.startsWith('clang') && truth.state === GROUND_TRUTH.LOST && results.passTracking.result === 'DETECTED') {
         controlContexts.set(prop.family, { fixtureDir: dir, manifest, prop, cell, layers: built.layers });
+        // Component F's bundle is a record of a loss with a named pass: this one.
+        tamperSubject ??= {
+          executable: exe, prop, cell, readings, pass: results.passTracking.explanation,
+          toolchainDigest: toolchainProvenance().toolchainDigest,
+        };
       }
 
       const configurations = {};
@@ -285,6 +380,10 @@ for (const [id, cfg] of Object.entries(CONFIGURATIONS)) {
     components: cfg.components,
     tally: t,
     recall: recall(t),
+    // `recall` is over the losses the configuration could look at, and that
+    // count differs by row (38 for A, 17 for C, 29 for E). This one divides
+    // every row by all of them, so the rows can be compared.
+    lossesDetected: t.tp,
     falseAlarmRate: falseAlarmRate(t),
     outcomes,
     // "Explained" means a component named the pass. It is counted over the
@@ -342,13 +441,17 @@ if (controlContexts.size) {
 /* ------------------------------------------------------- component F ---- */
 
 let tamper = { status: 'NOT_OBSERVED', reason: '--skip-tamper was given' };
-if (!args.skipTamper) {
-  const bundleRoot = path.join(LAB, '_results', 'bundles');
-  const bundles = existsSync(bundleRoot) ? readdirSync(bundleRoot).sort() : [];
+if (!args.skipTamper && !SIGNED) {
+  tamper = runTrackedTamperMatrix({
+    run, verifier: EVIDENCE_VERIFY, subject: tamperSubject, workDir: path.join(WORK, 'tamper'),
+  });
+  if (tamperSubject) tamper.bundle = `${tamperSubject.prop.propertyId}/${tamperSubject.cell.cellId}`;
+} else if (!args.skipTamper) {
+  const bundles = readdirSync(SIGNED.bundles).sort();
   if (bundles.length < 2) {
     tamper = {
       status: 'UNSUPPORTED',
-      reason: `fewer than two signed bundles under ${bundleRoot}; the substitution row needs a second one`,
+      reason: `fewer than two signed bundles under ${SIGNED.bundles}; the substitution row needs a second one`,
       rows: [],
     };
   } else {
@@ -356,10 +459,10 @@ if (!args.skipTamper) {
     const donor = bundles.find((b) => b !== preferred);
     tamper = runTamperMatrix({
       run,
-      verifier: VERIFIER,
-      bundle: path.join(bundleRoot, preferred),
-      donor: path.join(bundleRoot, donor),
-      pubkey: PUBKEY,
+      verifier: SIGNED.verifier,
+      bundle: path.join(SIGNED.bundles, preferred),
+      donor: path.join(SIGNED.bundles, donor),
+      pubkey: SIGNED.pubkey,
       workDir: path.join(WORK, 'tamper'),
     });
     tamper.bundle = preferred;
@@ -414,15 +517,10 @@ const report = {
   lab: LAB,
   toolchain: toolchainProvenance(),
   binaries: {
-    vibeguardCli: { path: CLI, present: existsSync(CLI) },
-    astGatePlugin: { path: AST_PLUGIN_SO, present: existsSync(AST_PLUGIN_SO) },
-    passObserver: { path: OBSERVER_SO, present: existsSync(OBSERVER_SO) },
-    evidenceVerifier: { path: VERIFIER, present: existsSync(VERIFIER) },
-    // The key is recorded on the same footing as the three binaries because it
-    // fails the same way they do: absent, component F reports UNSUPPORTED and
-    // the other eight configurations report normally. Its default is a guess
-    // for the same reason the verifier's was — see `--verifier`.
-    evidencePubkey: { path: PUBKEY, present: existsSync(PUBKEY) },
+    vibeguardCli: { path: CLI, present: true },
+    astGatePlugin: { path: AST_PLUGIN_SO, present: true },
+    passObserver: { path: OBSERVER_SO, present: true },
+    evidenceVerifier: { path: SIGNED ? SIGNED.verifier : EVIDENCE_VERIFY, present: true },
   },
   components: COMPONENTS,
   configurations: CONFIGURATIONS,
@@ -455,7 +553,7 @@ const outFile = path.join(OUT, 'ablation.json');
 writeFileSync(outFile, JSON.stringify(report, null, 2) + '\n');
 
 const summaryLines = [];
-summaryLines.push('configuration  label                       recall      falseAlarm  tp fn fp tn excl  explained/losses');
+summaryLines.push('configuration  label                       recall      falseAlarm  tp fn fp tn excl  detected/losses  explained/losses');
 for (const [id, r] of Object.entries(perConfiguration)) {
   const t = r.tally;
   summaryLines.push(
@@ -463,7 +561,7 @@ for (const [id, r] of Object.entries(perConfiguration)) {
     `${(r.recall === null ? 'n/a' : r.recall.toFixed(3)).padEnd(11)} ` +
     `${(r.falseAlarmRate === null ? 'n/a' : r.falseAlarmRate.toFixed(3)).padEnd(11)} ` +
     `${String(t.tp).padStart(2)} ${String(t.fn).padStart(2)} ${String(t.fp).padStart(2)} ${String(t.tn).padStart(2)} ${String(t.excluded).padStart(4)}  ` +
-    `${r.lossesExplained}/${r.lossesTotal}`,
+    `${`${r.lossesDetected}/${r.lossesTotal}`.padEnd(16)} ${r.lossesExplained}/${r.lossesTotal}`,
   );
 }
 summaryLines.push('');
@@ -477,9 +575,22 @@ for (const r of harnessControls.runs || []) {
 summaryLines.push('');
 summaryLines.push(
   `evidence-verifier tamper matrix: ${tamper.status}` +
-  (tamper.status === 'RAN' ? `  detected ${tamper.detected}/${tamper.ofMutations}, negative control ${tamper.negativeControl ? tamper.negativeControl.verdict : '?'}` : `  ${tamper.reason || ''}`),
+  (tamper.status === 'RAN'
+    ? `  detected ${tamper.detected}/${tamper.ofMutations}`
+      + (tamper.missed && tamper.missed.length ? `, missed ${tamper.missed.join(', ')}` : '')
+      + (tamper.undecided.length ? `, NO ANSWER on ${tamper.undecided.join(', ')}` : '')
+      + (tamper.unsupported ? `, ${tamper.unsupported} not applicable to this bundle format` : '')
+      + `, untouched copy ${(tamper.rows || []).find((r) => r.id === 'none')?.verdict ?? '?'}`
+    : `  ${tamper.reason || ''}`),
 );
 const summary = summaryLines.join('\n');
 writeFileSync(path.join(OUT, 'summary.txt'), summary + '\n');
 console.log('\n' + summary);
 console.log('\nwrote %s', outFile);
+
+const harnessHeld = harnessControls.status === 'RAN' && harnessControls.allHeld;
+const tamperDecided = args.skipTamper || (tamper.status === 'RAN' && tamper.undecided.length === 0);
+if (!harnessHeld || !tamperDecided) {
+  console.error(`run-ablation: written, but ${harnessHeld ? 'component F is not decided' : 'the harness controls did not all hold'}; see the summary`);
+  process.exit(3);
+}

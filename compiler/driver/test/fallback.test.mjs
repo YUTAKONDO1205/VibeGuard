@@ -1532,7 +1532,8 @@ test('a table that still sends the wipe to -O1 cannot make a passing build', (t)
     schemaVersion: 'vibeguard.fallback-table/1',
     source: { cells: 0, path: 'envelope.json', schemaVersion: null, sha256: createHash('sha256').update(envelope).digest('hex') },
     rows: [{
-      propertyId: WIPE, from: config, lostSubjects: ['erasure'], resolution: 'fallback', to: { ...config, opt: '-O1' }, profile: '-O1', evidence: [], rejected: [],
+      propertyId: WIPE, from: config, lostSubjects: ['erasure'], resolution: 'fallback', to: { ...config, opt: '-O1' }, profile: '-O1', rejected: [],
+      evidence: [{ controlHeld: true, measurement: 'OK', state: 'PRESENT', subject: 'erasure' }],
     }],
   };
   const r = runWipe(t, {

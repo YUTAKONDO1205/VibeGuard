@@ -177,14 +177,15 @@ import { readdirSync } from 'node:fs';
 
 const IFACE = readFileSync(join(REPO_ROOT, 'compiler/schema/interfaces.md'), 'utf8');
 
-test('interfaces.md really does not contain the words this component used to cite it for', () => {
-  // If any of these ever appears, §5 has been opened and this directory's
-  // requests may have landed in it -- at which point the comments should be
-  // rewritten to cite it, and this test updated to say so.
-  for (const word of ['mapping', 'evidence-v1', 'argv']) {
-    assert.equal(IFACE.includes(word), false,
-      `interfaces.md now contains "${word}"; the citations in this directory can be revisited`);
-  }
+test('interfaces.md says what this component cites it for, and not what it used to be cited for', () => {
+  // Section 5.1 (2026-12-23) has `evidence-v1` and names this table. `argv` is
+  // still not in it: that a record carries one is verify.mjs's own rule.
+  const v1 = IFACE.slice(IFACE.indexOf('### 5.1'), IFACE.indexOf('### 5.2'));
+  assert.match(v1, /evidence-v1/);
+  assert.match(v1, /The mapping is\s+`compiler\/evidence\/checkpoint-map\.mjs`/);
+  assert.equal(IFACE.includes('argv'), false, 'interfaces.md now contains "argv"; the citations in this directory can be revisited');
+  // It does not ask a producer to record the mapping, and the recorded field says so.
+  assert.doesNotMatch(v1, /record(?:s)? which mapping/);
   // and the thing it DOES require, which one of the three citations was right about
   assert.match(IFACE, /"toolchain"/);
 });
@@ -212,17 +213,6 @@ test('no file in this directory claims interfaces.md requires argv or a mapping'
       assert.equal(m, null, `${f} cites interfaces.md for something it does not say: ${m && m[0]}`);
     }
   }
-});
-
-test('the sentence the header quotes is where the header says it is', () => {
-  const readme = readFileSync(join(EVIDENCE_DIR, 'README.md'), 'utf8');
-  const sentence = 'A canonical mapping table belongs in this section';
-  assert.ok(readme.includes(sentence), 'README.md no longer contains the sentence the header attributes to it');
-  assert.equal(IFACE.includes(sentence), false);
-  // and it must still be under a heading that says it is a proposal
-  const at = readme.indexOf(sentence);
-  assert.match(readme.slice(Math.max(0, at - 2500), at), /Suggested text|to be appended/i,
-    'the sentence is no longer marked as suggested text, so it now reads as settled');
 });
 
 // --- why the lto-window lane needs a row of its own --------------------------

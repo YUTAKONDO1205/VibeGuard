@@ -11,14 +11,27 @@
 // than clean, because a record naming no artefact has nothing to be checked
 // against, and that is a different answer from "checked and fine".
 //
+// `--declared <file>` writes an evidence-declaration-v1 document into the
+// manifest, where the ledger of an evidence-v1 record is held against it. It has
+// to come from the plan and not from the record: read out of the record it would
+// be the record's own claim, twice.
+//
 // Exit 0 on success, 1 when a record could not be sealed, 3 when there was
-// nothing to seal and --allow-empty was not given.
+// nothing to seal and --allow-empty was not given, the declaration could not be
+// read, or the command line has something on it that would have been ignored.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
+import { argProblem } from '../src/args.mjs';
 import { EXIT, emptyScanVerdict, reportCounts } from '../src/counting.mjs';
 import { writeBundle } from '../src/bundle.mjs';
+import { parseJsonText } from '../src/json-text.mjs';
+
+const OPTIONS = {
+  values: ['--out', '--record', '--records', '--artifact', '--declared'],
+  flags: ['--allow-empty'],
+};
 
 function main(argv) {
   const write = (s) => process.stdout.write(s);
@@ -36,15 +49,27 @@ function main(argv) {
         '       node bin/seal-bundle.mjs --out <dir> --records <dir> [--allow-empty]',
         '',
         '  --out <dir>        where bundles are written',
-        '  --record <file>    one evidence-v0 record',
+        '  --record <file>    one evidence-v0 or evidence-v1 record',
         '  --records <dir>    every *.json in a directory; <name>.bin is its artefact',
         '  --artifact <file>  the artefact bytes, single-record mode only',
+        '  --declared <file>  an evidence-declaration-v1 document to seal in as the',
+        '                     manifest\'s `declares`; evidence-v1 records only',
         '  --allow-empty      an empty input directory is not a failure',
         '',
         'exit: 0 sealed, 1 a record could not be sealed, 3 nothing to seal',
       ].join('\n') + '\n',
     );
     return EXIT.OK;
+  }
+
+  const problem =
+    argProblem(argv, OPTIONS) ??
+    (flag('--record') && flag('--records') ? '--record and --records are two different inputs; give one' : null) ??
+    (flag('--artifact') && !flag('--record') ? '--artifact goes with --record' : null);
+  if (problem !== null) {
+    reportCounts(write, { inputs: 0, checked: 0, skipped: 0 });
+    err(`${problem}. Nothing was sealed.\n`);
+    return EXIT.INCOMPLETE;
   }
 
   const out = val('--out');
@@ -85,6 +110,17 @@ function main(argv) {
     });
   }
 
+  let declares;
+  if (flag('--declared')) {
+    try {
+      declares = parseJsonText(readFileSync(val('--declared')));
+    } catch (e) {
+      reportCounts(write, { inputs: jobs.length, checked: 0, skipped: jobs.length, skippedNames: jobs.map((j) => j.name) });
+      err(`the declaration named by --declared could not be read: ${e.message}\n`);
+      return EXIT.INCOMPLETE;
+    }
+  }
+
   const skippedNames = [];
   let sealed = 0;
   const failures = [];
@@ -92,9 +128,9 @@ function main(argv) {
   for (const job of jobs) {
     let record;
     try {
-      record = JSON.parse(readFileSync(job.record, 'utf8'));
+      record = parseJsonText(readFileSync(job.record));
     } catch (e) {
-      failures.push(`${job.record}: does not parse: ${e.message}`);
+      failures.push(`${job.record}: could not be read: ${e.message}`);
       continue;
     }
     if (job.artifact === null) {
@@ -104,6 +140,7 @@ function main(argv) {
       const dir = recordsDir !== null ? join(out, job.name) : out;
       const result = writeBundle(dir, {
         record,
+        declares,
         artifact:
           job.artifact === null
             ? null

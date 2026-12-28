@@ -31,7 +31,8 @@
 #      say that -- and not even "the wipe was pinned": a pinned clear-before-fill
 #      memset counts too. followedByUseCount and the plugin's "partial" line are
 #      where that shows. "Repaired" is compiler/schema/wipe-pin.md section
-#      14.8's sum: pinnedCount + barrierCalls.barrierCount +
+#      14.8's sum: pinnedCount + barrierCalls.barrierCount (less the barriers
+#      after a memset whose fill is not a constant, which may be no wipe) +
 #      zeroCopy.repairedCount + bufferBarriers.count > 0.
 #   1  the compiler failed (its diagnostics pass through)
 #   3  the compiler succeeded and no usable record was written -- the plugin
@@ -138,8 +139,12 @@ UNRESOLVED=$(field unresolved)
 EXACT_ALL=$(field exactAll)
 BARRIERS=$(field barrierCount)
 WOULD_BARRIERS=$(field wouldBarrierCount)
+VARIABLE=$(field variableFillBarrierCount)
+VARIABLE_LEFT=$(field variableFillLeftAlone)
 ZERO_REPAIRED=$(field zeroCopyRepairedCount)
 WOULD_ZERO=$(field wouldZeroCopyCount)
+ASSIGN_LEFT=$(field zeroAssignLeftAlone)
+ASSIGN_MAY=$(field zeroAssignMayInitialise)
 BUFFER_BARRIERS=$(field bufferBarrierCount)
 REPAIRED=$(field repairCount)
 
@@ -164,8 +169,12 @@ fi
   echo "exactAll=$EXACT_ALL"
   echo "barrierCount=$BARRIERS"
   echo "wouldBarrierCount=$WOULD_BARRIERS"
+  echo "variableFillBarrierCount=$VARIABLE"
+  echo "variableFillLeftAlone=$VARIABLE_LEFT"
   echo "zeroCopyRepairedCount=$ZERO_REPAIRED"
   echo "wouldZeroCopyCount=$WOULD_ZERO"
+  echo "zeroAssignLeftAlone=$ASSIGN_LEFT"
+  echo "zeroAssignMayInitialise=$ASSIGN_MAY"
   echo "bufferBarrierCount=$BUFFER_BARRIERS"
   echo "repairCount=$REPAIRED"
   echo "wpinTargetFns=${WPIN_TARGET_FNS-}"
@@ -188,7 +197,7 @@ case $status in
     fi ;;
   4)
     why=
-    [ "$REPAIRED" = 0 ] && why="repair count 0 (pinnedCount $PINNED of wouldPinCount $WOULD, barrierCount $BARRIERS of $WOULD_BARRIERS, zeroCopy.repairedCount $ZERO_REPAIRED of $WOULD_ZERO, bufferBarriers.count $BUFFER_BARRIERS)"
+    [ "$REPAIRED" = 0 ] && why="repair count 0 (pinnedCount $PINNED of wouldPinCount $WOULD, barrierCount $BARRIERS of $WOULD_BARRIERS, $VARIABLE of them after a fill that is not a constant, zeroCopy.repairedCount $ZERO_REPAIRED of $WOULD_ZERO, bufferBarriers.count $BUFFER_BARRIERS)"
     if [ -n "$UNRESOLVED" ]; then
       [ -n "$why" ] && why="$why; "
       why="${why}not resolved: $UNRESOLVED"

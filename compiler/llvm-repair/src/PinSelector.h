@@ -13,15 +13,18 @@
 //                     the -D_FORTIFY_SOURCE wrapper (memset.inline),
 //                     __memset_chk, or a libcall memset -- by putting an
 //                     opaque read of its destination right after it (see
-//                     WipePin.cpp), and bzero / bzero.<suffix> likewise.
+//                     WipePin.cpp), and bzero / bzero.<suffix> likewise; and
+//                     the same after a memset, call or intrinsic, whose fill
+//                     is not a constant and so may be zero.
 //                     Unset or "0": off; such calls are only counted.
-//   WPIN_ZERO_COPY    "1": also repair a wipe written as a
-//                     copy from an all-zero constant global -- memcpy(p,
-//                     zeros, n) with `static const unsigned char zeros[N];`.
-//                     The llvm.memcpy is replaced by a volatile llvm.memset
-//                     of the same destination and length; a call to memcpy,
-//                     __memcpy_chk or memcpy.<suffix> (the -D_FORTIFY_SOURCE
-//                     wrapper) gets the same barrier as WPIN_BARRIER_CALLS.
+//   WPIN_ZERO_COPY    "1": also repair a wipe written as a copy of zeros, by
+//                     memcpy, memmove, mempcpy, bcopy or an assignment: from
+//                     an all-zero constant global -- memcpy(p, zeros, n) with
+//                     `static const unsigned char zeros[N];` -- or of zeros no
+//                     constant names, k = (struct T){0}. The intrinsic is
+//                     replaced by a volatile llvm.memset of the same
+//                     destination and length; a call gets the same barrier as
+//                     WPIN_BARRIER_CALLS (see WipePin.cpp).
 //                     Unset or "0": off; such copies are only counted.
 //   WPIN_BUFFER_BARRIER "1": for every stack buffer of a function in scope
 //                     that is the destination of a zero fill -- a zero-fill

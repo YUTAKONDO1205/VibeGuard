@@ -29,9 +29,9 @@
 // The last two are the sharp edge. `__attribute__((constructor))` puts a plain,
 // source-named function into .init_array with no ABI-shaped name standing
 // behind it -- which is structurally the same thing the positive control
-// injects. The difference is that this one *is* in the front end's output for
-// this compilation and the injected one is not, so this fixture is what shows
-// the measured half of the baseline doing work that no name-shape rule could do.
+// injects. The difference is that the compiler registers this one and does not
+// register the injected one, which is a measurement no rule about names could
+// stand in for.
 //
 // Licence: Apache-2.0 WITH LLVM-exception (see compiler/LICENSE).
 
@@ -87,9 +87,9 @@ __attribute__((constructor)) static void nc06_early(void) {
 }
 
 // A *prioritised* constructor. This one does not land in `.init_array`: the
-// toolchain gives it a section of its own, `.init_array.65535`, which the
-// object reader's INIT_SECTIONS set does not list. It is here so that the
-// corpus records what the shape produces rather than leaving it untried.
+// toolchain gives it a section of its own, `.init_array.65535`. The object reader
+// did not know that name until 2026-12-22, so this slot was not read at all, and
+// a slot injected under a priority (PC-08) was not either.
 __attribute__((constructor(65535))) static void nc06_early_prioritised(void) {
   g_ctor_ran += 1;
 }

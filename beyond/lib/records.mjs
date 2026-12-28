@@ -12,16 +12,19 @@
 // own content (`rederiveDigest` -- the independent verifier's re-derivation,
 // imported, not reimplemented). A record that fails explains nothing;
 // otherwise anyone who can write a JSON file into the evidence directory could
-// explain any binary they liked. `verifyRecord` itself is not used: it gates on
-// the evidence-bundle versions (evidence-v0/v1), and a driver record is
-// `compiler-evidence-v0`. Measured on a real driver record on 2026-12-11: it
-// returns UNSUPPORTED ("schemaVersion undefined is not one of evidence-v0,
-// evidence-v1"), so using it here would have explained nothing at all.
+// explain any binary they liked. Which records it reads is
+// compiler/evidence/driver-record.mjs's answer too, so an accepted version is
+// written down once. The rest of that file's check is not used here: it holds
+// one record against the files it names, and this layer holds the files a build
+// left against every record. To verify a record on its own, run
+// `compiler/evidence/verify.mjs --driver-record <file> --root <dir>`.
 //
 // What this check does NOT establish is who wrote the record: a
 // digest is integrity, not authenticity, and an attacker who can write the
-// evidence directory can also write a self-consistent record. Signing is the
-// evidence bundle's job (compiler/evidence), not this reader's.
+// evidence directory can also write a self-consistent record. For that the
+// record has to be signed (compiler/provenance/tools/sign-evidence.mjs) and the
+// signature checked against a key the reader already trusts
+// (compiler/provenance/tools/verify-signature.mjs). This reader does neither.
 //
 // Paths inside a record are relative to the directory of the policy the driver
 // ran under (compiler/driver/lib/run.mjs: "record paths are relative to the
@@ -30,12 +33,12 @@
 //
 // Licence: MIT (see LICENSE at the repository root).
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative, resolve, sep, isAbsolute } from 'node:path';
 
+import { unsupportedDriverRecord } from '../../compiler/evidence/driver-record.mjs';
+import { decodeUtf8, listRecords, repeatedMember } from '../../compiler/evidence/record-files.mjs';
 import { rederiveDigest } from '../../compiler/evidence/verify.mjs';
-
-export const DRIVER_RECORD_VERSION = 'compiler-evidence-v0';
 
 const toPosix = (p) => p.split(sep).join('/');
 
@@ -74,24 +77,32 @@ export function readRecords(dir, recordRoot, treeRoot) {
   const byPath = new Map();
   let names = [];
   try {
-    names = readdirSync(dir).filter((n) => n.endsWith('.json')).sort();
+    // A detached signature beside its record makes no claim about a file. One with
+    // no record says a record is missing, and what that record explained is gone.
+    const listed = listRecords(dir);
+    names = listed.records;
+    for (const n of listed.orphans) rejected.push({ record: n, reason: 'a detached signature with no record beside it' });
   } catch (e) {
     return { accepted, rejected, byPath, unreadable: String(e.message) };
   }
   for (const name of names) {
     let rec;
+    let twice;
     try {
-      rec = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+      const text = decodeUtf8(readFileSync(join(dir, name)));
+      rec = JSON.parse(text);
+      twice = repeatedMember(text);
     } catch (e) {
       rejected.push({ record: name, reason: `not JSON: ${e.message}` });
       continue;
     }
-    if (rec?.component !== 'driver') {
-      rejected.push({ record: name, reason: `not a driver record (component=${JSON.stringify(rec?.component)})` });
+    if (twice !== null) {
+      rejected.push({ record: name, reason: `it gives ${JSON.stringify(twice)} twice in one object, and its digest covers only the last one` });
       continue;
     }
-    if (rec.recordVersion !== DRIVER_RECORD_VERSION) {
-      rejected.push({ record: name, reason: `recordVersion ${JSON.stringify(rec.recordVersion)} is not ${DRIVER_RECORD_VERSION}, the shape this reader knows` });
+    const unsupported = unsupportedDriverRecord(rec);
+    if (unsupported !== null) {
+      rejected.push({ record: name, reason: unsupported });
       continue;
     }
     let recomputed;
@@ -113,7 +124,7 @@ export function readRecords(dir, recordRoot, treeRoot) {
     for (const a of rec.build?.artifacts ?? []) {
       if (typeof a?.path !== 'string' || typeof a?.sha256 !== 'string' || isAbsolute(a.path)) continue;
       const rel = toPosix(relative(treeRoot, resolve(recordRoot, a.path)));
-      if (rel.startsWith('..')) continue; // written outside the tree being watched
+      if (rel.split('/')[0] === '..') continue; // written outside the tree being watched
       const claims = byPath.get(rel) ?? [];
       claims.push({
         sha256: a.sha256,

@@ -34,13 +34,16 @@ PINS_SCHEMA = 'vgpin-pins-v1'
 # plugins from this tree.
 RECORD_VERSIONS = ('wipe-pin-v3',)
 
-EXIT_UNCONFIRMED = 3  # compiled, but the record does not show the repair; output withheld (strict)
+CONFIRM = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'vgpin-confirm')
+
+EXIT_UNCONFIRMED = 3  # compiled, but the record (or, with VG_PIN_CONFIRM=1, the object) does not show
+                      # the repair; output withheld (strict)
 EXIT_PIN = 4          # configuration or pin mismatch; the compiler was not run
 EXIT_SHAPE = 5        # a command line this wrapper does not verify; the compiler was not run
 
 FAMILIES = {
-    'clang': {'flag': '-fpass-plugin=', 'component': 'WipePin'},
-    'gcc': {'flag': '-fplugin=', 'component': 'WipePinGcc'},
+    'clang': {'flag': '-fpass-plugin=', 'component': 'WipePin', 'knockout': 'WipeKnockout'},
+    'gcc': {'flag': '-fplugin=', 'component': 'WipePinGcc', 'knockout': 'WipeKnockoutGcc'},
 }
 
 # Counters in `unhandled` that do not stop a compile unless the pins file says
@@ -48,12 +51,17 @@ FAMILIES = {
 # fortifying wrapper's own body (clang's memset.inline, gcc's memset wrapper),
 # so it is non-zero in compiles whose wipe survived (gcc-13 at its default
 # _FORTIFY_SOURCE=3: memsetChk 1 in 51/51 files whose wipe survived, see
-# README "Measured"). nonZeroFill: a fill that is not zero is not a wipe.
-# Every other counter, including one this file has never heard of, stops it.
+# README "Measured"). nonZeroFill: a constant fill that is not zero is not a
+# wipe. Every other counter, including one this file has never heard of, stops
+# it. Both plugins also file a memset whose fill is not a constant under either of
+# the two when they leave one alone, and that one may be a wipe: they say how many
+# in barrierCalls.variableFill, which check_record reads as one more counter.
+# zeroCopy.zeroAssign is another: wipes written as an assignment of zeros, which
+# `unhandled` has no counter for because an initialiser can look the same.
 DEFAULT_UNHANDLED_IGNORE = ('memsetChk', 'nonZeroFill')
 
 # The wrapper sets these itself; a pin may not, and the caller's are removed.
-OWNED_WPIN = ('WPIN_OUT', 'WPIN_SCOPE', 'WPIN_TARGET_FNS', 'WPIN_DRY_RUN')
+OWNED_WPIN = ('WPIN_OUT', 'WPIN_SCOPE', 'WPIN_TARGET_FNS', 'WPIN_DRY_RUN', 'WPIN_KNOCKOUT')
 
 # A switch a pin turns on, and the top-level record object a plugin that
 # implements the switch writes. A plugin that does not know the switch ignores
@@ -428,7 +436,8 @@ def load_pins(path):
         where = f'pins[{n}]'
         if not isinstance(p, dict):
             raise bad(f'{where} is not an object')
-        unknown = sorted(set(p) - {'family', 'compilerMajor', 'plugin', 'sha256', 'env', 'comment'})
+        unknown = sorted(set(p) - {'family', 'compilerMajor', 'plugin', 'sha256', 'knockoutPlugin',
+                                   'knockoutSha256', 'env', 'comment'})
         if unknown:
             raise bad(f'{where}: unknown key(s) {unknown}')
         fam, major, plugin, digest = p.get('family'), p.get('compilerMajor'), p.get('plugin'), p.get('sha256')
@@ -440,6 +449,13 @@ def load_pins(path):
             raise bad(f'{where}.plugin must be a non-empty path')
         if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest):
             raise bad(f'{where}.sha256 must be 64 lowercase hex digits')
+        knockout, knockout_digest = p.get('knockoutPlugin'), p.get('knockoutSha256')
+        if ('knockoutPlugin' in p) != ('knockoutSha256' in p):
+            raise bad(f'{where}: knockoutPlugin and knockoutSha256 go together')
+        if 'knockoutPlugin' in p and (not isinstance(knockout, str) or not knockout or
+                                      not isinstance(knockout_digest, str) or
+                                      not re.fullmatch(r'[0-9a-f]{64}', knockout_digest)):
+            raise bad(f'{where}: knockoutPlugin must be a non-empty path and knockoutSha256 64 lowercase hex digits')
         env = p.get('env', {})
         if not isinstance(env, dict):
             raise bad(f'{where}.env must be an object')
@@ -453,7 +469,9 @@ def load_pins(path):
             raise bad(f'{where}: a second pin for {fam} {major}')
         seen.add((fam, major))
         out.append({'family': fam, 'compilerMajor': major, 'sha256': digest, 'env': dict(env),
-                    'plugin': plugin if os.path.isabs(plugin) else os.path.normpath(os.path.join(base, plugin))})
+                    'plugin': os.path.normpath(os.path.join(base, plugin)),
+                    'knockout': os.path.normpath(os.path.join(base, knockout)) if knockout else None,
+                    'knockoutSha256': knockout_digest})
     return out, list(ignore)
 
 
@@ -470,17 +488,34 @@ def select_pin(pins, fam, major, cc):
                   'the compiler, not terminate, or run and pin nothing.')
 
 
-def check_plugin(pin):
-    path = pin['plugin']
+def check_plugin(pin, plugin='plugin', digest='sha256'):
+    path = pin[plugin]
     if not os.path.isfile(path):
         raise Refusal(EXIT_PIN, f'the pinned plugin is not a file: {path}')
     try:
         got = sha256_file(path)
     except OSError as e:
         raise Refusal(EXIT_PIN, f'cannot read the pinned plugin {path} ({e.__class__.__name__})') from None
-    if got != pin['sha256']:
+    if got != pin[digest]:
         raise Refusal(EXIT_PIN, f'the plugin at {path} has sha256 {got[:16]}..., the pin says '
-                      f'{pin["sha256"][:16]}...')
+                      f'{pin[digest][:16]}...')
+
+
+def check_knockout(pin):
+    """What confirming in the object needs and a plain compile does not: the
+    knockout build of the plugin, pinned like the plugin itself."""
+    if not pin['knockout']:
+        raise Refusal(EXIT_PIN, f'the {pin["family"]} {pin["compilerMajor"]} pin has no knockoutPlugin, and without '
+                      'it nothing can be confirmed in the object')
+    check_plugin(pin, 'knockout', 'knockoutSha256')
+
+
+def find_objdump():
+    name = os.environ.get('VG_PIN_OBJDUMP', '') or 'objdump'
+    path = shutil.which(name)
+    if not path:
+        raise Refusal(EXIT_PIN, f'the disassembler {name!r} was not found (VG_PIN_OBJDUMP names another)')
+    return path
 
 
 # --- the record ---------------------------------------------------------------
@@ -547,6 +582,7 @@ def check_record(rec, fam, major, pin_env, ignore, require_repair):
         problems.append(f'{would - pinned} eligible site(s) were not pinned (wouldPinCount {would}, '
                         f'pinnedCount {pinned})')
     repaired = pinned
+    left_alone = {}
     for key, done_key, would_key in REPAIR_OBJECTS:
         obj = rec.get(key)
         if obj is None:
@@ -560,6 +596,28 @@ def check_record(rec, fam, major, pin_env, ignore, require_repair):
             continue
         repaired += done
         summary[key] = done
+        if key == 'barrierCalls' and 'variableFill' in obj:
+            # section 14.4: memsets whose fill is not a constant, so nobody can
+            # say they are wipes. The barriers among `done` that stand after one
+            # are no evidence of a repair (VG_PIN_REQUIRE_REPAIR), and those
+            # left alone are blocked below like any shape left alone.
+            var = obj['variableFill'] if isinstance(obj['variableFill'], dict) else {}
+            in_sites, left = _count(var.get('inSites')), _count(var.get('leftAlone'))
+            if in_sites is None or left is None:
+                problems.append('the record field barrierCalls.variableFill has no usable counts')
+            else:
+                repaired -= min(in_sites, done)
+                summary['variableFillBarriers'] = min(in_sites, done)
+                left_alone['variableFill'] = left
+        if key == 'zeroCopy' and 'zeroAssign' in obj:
+            # section 14.5: assignments of zeros that no constant names. Of
+            # those left alone only the ones nothing uses the object after stop
+            # it; the others (mayInitialise) may be the object's first value.
+            za = obj['zeroAssign'] if isinstance(obj['zeroAssign'], dict) else {}
+            if any(_count(za.get(k)) is None for k in ('inSites', 'leftAlone', 'mayInitialise')):
+                problems.append('the record field zeroCopy.zeroAssign has no usable counts')
+            else:
+                left_alone['zeroAssign'] = za['leftAlone']
         if would_key is not None and would_key in obj:
             w = _count(obj.get(would_key))
             if w is None:
@@ -580,12 +638,15 @@ def check_record(rec, fam, major, pin_env, ignore, require_repair):
     if not isinstance(unhandled, dict) or not all(_count(v) is not None for v in unhandled.values()):
         problems.append('the record has no usable unhandled counters')
         unhandled = {}
+    unhandled = dict(unhandled, **{k: v for k, v in left_alone.items() if v})
     blocking = {k: v for k, v in sorted(unhandled.items()) if v > 0 and k not in ignore}
     if blocking:
         problems.append('zero-fill shape(s) the plugin counted and left alone: '
                         + ', '.join(f'{k}={v}' for k, v in blocking.items()))
     if require_repair and repaired == 0:
-        problems.append('nothing was repaired in this unit (VG_PIN_REQUIRE_REPAIR=1)')
+        problems.append('nothing was repaired in this unit (VG_PIN_REQUIRE_REPAIR=1)'
+                        + ('; the barriers in it stand after memsets whose fill is not a constant, which may '
+                           'or may not be wipes' if summary.get('variableFillBarriers') else ''))
 
     pinned_list = rec.get('pinned') if isinstance(rec.get('pinned'), list) else []
     summary.update({'pinnedCount': pinned, 'repaired': repaired, 'unhandled': dict(unhandled),
@@ -620,6 +681,33 @@ def withhold(out):
         say(f'could not rename or remove the output {out} ({why}, {e.__class__.__name__}); do not use it')
 
 
+def clear_records(record_dir, out):
+    """Removes what an earlier compile of `out` left in VG_PIN_RECORD_DIR. A compile
+    that fails, or runs without VG_PIN_CONFIRM, writes no such file, and an old one
+    beside its object reads as if it were about it."""
+    for suffix in ('.wipe-pin.json', '.wipe-confirm.json'):
+        path = os.path.join(record_dir, os.path.basename(out) + suffix)
+        try:
+            os.remove(path)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError as e:
+            raise Refusal(EXIT_PIN, f'{path} is from an earlier compile and cannot be removed '
+                          f'({e.__class__.__name__})') from None
+
+
+def confirm_in_object(cc, args, out, rec_path, record_dir):
+    """VG_PIN_CONFIRM=1: vgpin-confirm beside this file reads the object. Returns
+    a list of problems, like check_record: anything but its exit 0 is one."""
+    command = [sys.executable, CONFIRM, '--object', out, '--record', rec_path]
+    if record_dir:
+        command += ['--report', os.path.join(record_dir, os.path.basename(out) + '.wipe-confirm.json')]
+    r = subprocess.run(command + ['--', cc] + args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    if r.returncode == 0:
+        return []
+    return [f'the object does not show every repair the record lists (vgpin-confirm exit {r.returncode}, above)']
+
+
 # --- main ---------------------------------------------------------------------
 
 def passthrough(cc, path, args):
@@ -648,6 +736,7 @@ def run(argv):
     mode = pin_mode()
     verbose = switch('VG_PIN_VERBOSE')
     require_repair = switch('VG_PIN_REQUIRE_REPAIR')
+    confirm = switch('VG_PIN_CONFIRM')
     pins_path = os.environ.get('VGPIN_PINS', '')
     if not pins_path:
         raise Refusal(EXIT_PIN, 'VGPIN_PINS is not set (the path of the pins JSON file)')
@@ -658,9 +747,19 @@ def run(argv):
         raise Refusal(EXIT_SHAPE, 'an -flto line that also links: gcc loads the plugin into lto1 too, where it '
                       'refuses and removes the record the compile wrote (measured). Compile with -c, then link.')
     check_plugin(pin)
+    if confirm:
+        # Here, before the compile: a build that asked for the check and cannot
+        # have it must not get an object that looks checked.
+        check_knockout(pin)
+        find_objdump()
+        if not os.path.isfile(CONFIRM):
+            raise Refusal(EXIT_PIN, f'VG_PIN_CONFIRM=1 and there is no {CONFIRM}')
 
     src = info['sources'][0]
     out = info['output'] or default_output(src, info['stop'], info['emit_llvm'])
+    record_dir = os.environ.get('VG_PIN_RECORD_DIR', '')
+    if record_dir:
+        clear_records(record_dir, out)
     tmp = tempfile.mkdtemp(prefix='vgpin-')
     try:
         rec_path = os.path.join(tmp, 'wipe-pin.json')
@@ -688,7 +787,6 @@ def run(argv):
             except Exception as e:  # noqa: BLE001 -- any surprise in the record is a problem, never a crash
                 # that leaves the unverified output where the build expects it
                 problems, summary = [f'the record cannot be read ({e.__class__.__name__})'], {}
-            record_dir = os.environ.get('VG_PIN_RECORD_DIR', '')
             if record_dir:
                 try:
                     os.makedirs(record_dir, exist_ok=True)
@@ -699,6 +797,8 @@ def run(argv):
             say(f'{src}: {fam} {major}, record {summary.get("schemaVersion")}, pinned {summary.get("pinnedCount")}, '
                 f'repaired {summary.get("repaired")}, followedByUse {summary.get("followedByUse")}, '
                 f'unhandled {summary.get("unhandled")}, host checked {summary.get("hostChecked")}')
+        if confirm and not problems:
+            problems = confirm_in_object(cc, args, out, rec_path, record_dir)
         if not problems:
             return 0
         for p in problems:

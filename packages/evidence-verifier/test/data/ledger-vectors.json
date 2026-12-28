@@ -1,0 +1,5149 @@
+{
+ "schemaVersion": "ledger-vectors-v1",
+ "what": "Synthetic evidence-v1 records and the ledger answer each one must get. Every reader of evidence-v1 in this repository runs the same file, and the copies must say the same thing. manifestDeclares is the `declares` block of a bundle manifest; declared is an evidence-declaration-v1 document named by the caller. expect.ids is the sorted set of distinct ledger finding ids (VG-ART-064..068). expect.complete is false when part of the ledger could not be compared; with no ids that is exit 3, never 0. expect.source is the declaration in force: external, then manifest, then record; null when none could be used.",
+ "cases": [
+  {
+   "name": "balanced",
+   "why": "two properties, two checkpoints, every cell posted",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "balanced-suspense",
+   "why": "a cell nobody looked at is posted by an unresolved[] entry that names the property and the checkpoints",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 1
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 1
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [
+     {
+      "propertyId": "demo.beta",
+      "checkpoints": [
+       "ir-pre",
+       "ir-post"
+      ],
+      "reason": "the observer never registered"
+     }
+    ],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "49bfe067abdd8f78f6352c43f28998175fbda65b3f8865cd14303e49b8457633"
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "balanced-unobserved",
+   "why": "UNOBSERVED posts to its own account and never to absent",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 1,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 1,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "UNOBSERVED",
+        "state": "NOT_OBSERVED",
+        "effect": null,
+        "control": null
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "UNOBSERVED",
+        "state": "NOT_OBSERVED",
+        "effect": null,
+        "control": null
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [
+     {
+      "propertyId": "demo.beta",
+      "checkpoint": "ir-pre",
+      "reason": "broken measurement"
+     }
+    ],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "6c594e7cefbe44cc5b550f465cdb3cac36039a222037210b875a7a0d0c9de8ac"
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "balanced-narrowed-own-plan",
+   "why": "a property may plan a subset of the checkpoints; it opens no account at the others",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 3,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta",
+      "plannedCheckpoints": [
+       "ir-pre"
+      ]
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [
+     {
+      "propertyId": "demo.gamma",
+      "checkpoint": "ir-pre",
+      "reason": "names no declared property"
+     }
+    ],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "a521e22ff72de688de32340627351290de028c5a1f1e0e26cb319ef010eab488"
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "unposted-checkpoint",
+   "why": "a property has a state at one planned checkpoint and nothing says what happened at the other",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 3,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "650e491c61a309d9001e116dd7127159475905e42e1114c80d73aecff9606bb2"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "unposted-property",
+   "why": "a declared property is missing from properties[] and from unresolved[]",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "8b677919be6676d158470e3f45f1e18f11b580a1c0a13ae323d2848f7dfaed54"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "blanket-unresolved",
+   "why": "an unresolved[] entry that names no checkpoint settles no cell",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [
+     {
+      "propertyId": "demo.beta",
+      "reason": "names no checkpoint"
+     }
+    ],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "07d14644a82f146c986641a1c4cb3e8a5c9224b5cea00112b43b763a36c5755b"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "unresolved-elsewhere",
+   "why": "an unresolved[] entry for a checkpoint nobody planned settles no planned cell",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [
+     {
+      "propertyId": "demo.beta",
+      "checkpoint": "asm",
+      "reason": "not a planned checkpoint"
+     }
+    ],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "8458b6a622f6135fa0e5ffb3cd22013c37cf19658ee0b710c370f733210cf249"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "verdict-outside-vocabulary",
+   "why": "a state whose verdict is not PRESENT, ABSENT or UNOBSERVED has no account to post to",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 0,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PROBABLY",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "a3ba472ebf3fee57af7b1fe27a3cb6ea40b067fbd28bb2f2c621622cf3cdcfef"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "two-postings-for-one-cell",
+   "why": "two states at one checkpoint: which of them is the posting is not something the record says",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 3,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 0,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "a194896a986b9a4af6d59ac3a2a0e608d18890782c01a966e28f0e507f46bca9"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "property-carried-twice",
+   "why": "one propertyId appears twice in properties[]",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 0,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 0,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "765f7dd33873c294d274d3eaa53ddffa2f46d5943819e0df51cc2223a82e4213"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "written-count-wrong",
+   "why": "the books balance and the record writes a different count for one account",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "eb4abc2f219d11dd73da7ac4f0cd11e34834b2cee942b986fe10c083123a7790"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-065"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "written-declared-wrong",
+   "why": "the record writes a smaller number of accounts than its own declaration opens",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "a86de6092dea0a61a2d6cf92743aef3837ab13032b13b54b14e7b3078dec9d9b"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-065"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "written-entry-missing",
+   "why": "the record writes no entry for a planned checkpoint",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "aebd987f1cbf1fc59719baf4251b1368730fb803f62f31525a425e68ceef3c3b"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-065"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "written-entry-unplanned",
+   "why": "the record writes an entry for a checkpoint nobody planned",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "asm",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "04bc9a4f60fe844035bc9e6d56c2837290ca2596424076634f41494ada09f030"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-065"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "undeclared-property",
+   "why": "properties[] carries a property the declaration opens no account for",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 6,
+     "planned": 6
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.gamma",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "a2e44134735775b3fd72af6e44406ad641740add840cac864e42775266d62f11"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-066"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "narrowed-plan-keeps-state",
+   "why": "plannedCheckpoints drops a checkpoint and the record still carries a state there",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "edb6d4840a83d1ddf79c9f2bfeb1433eef570afaf2f5374b09d4f829142f4a7d"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-068"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "state-off-own-plan",
+   "why": "the state is at a planned checkpoint, but not one this property planned",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta",
+      "plannedCheckpoints": [
+       "ir-pre"
+      ]
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "f6b33d3ef671e1799b9a426f6471e0bda1a925b5e3d0500cea521876fee0a535"
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-068"
+    ],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "no-ledger-block",
+   "why": "an evidence-v1 record with no ledger: nothing was checked, which is not clean",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "17333771a1a590c931c371afeb13a763175a86aadd21977a0d28b20c8da3d77d"
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": null
+   }
+  },
+  {
+   "name": "no-written-entries",
+   "why": "the ledger carries the plan and no tally of its own",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "a5ab113387f21c5512fbfb5daa411029ba5072fb2e7554881685955d46960410"
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": "record"
+   }
+  },
+  {
+   "name": "written-entries-without-counts",
+   "why": "entries name the planned checkpoints and carry no number: writing less must not buy a cleaner verdict",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre"
+      },
+      {
+       "checkpoint": "ir-post"
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "541ac67114513a21c89dc41ed0074b727086dad47b761efe13c1659534aa0300"
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": "record"
+   }
+  },
+  {
+   "name": "property-planned-nowhere",
+   "why": "plannedCheckpoints [] would drop the property from every column while it is still counted as declared",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta",
+      "plannedCheckpoints": []
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "74bb8d47138f6a9c18f8a7ae422fa88920c91b4e5a5f4eb01700db9facd1c018"
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": null
+   }
+  },
+  {
+   "name": "property-declared-twice",
+   "why": "a duplicate account inflates the denominator, so the declaration cannot be used",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "97561c9477a8d1a5f89b63efb2a8af29b3e3767b7f11bcfa42df9d0916fa9fd7"
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": null
+   }
+  },
+  {
+   "name": "property-widens-plan",
+   "why": "a property may narrow the planned list, never widen it",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta",
+      "plannedCheckpoints": [
+       "ir-pre",
+       "ir-post",
+       "asm"
+      ]
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "6438c5ca80e448c3ad5963f2c3b7b728cbad14ce392e816f805505077722a988"
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": null
+   }
+  },
+  {
+   "name": "shrunk-both-books",
+   "why": "the disclosed limit: a record that dropped a property from both of its own books balances",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 2
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "e45601f00c3bd8d980a58b465ab4964bf43a4d8a039937a253a38299c178cb0f"
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "record"
+   }
+  },
+  {
+   "name": "shrunk-both-books-external",
+   "why": "the same record against an outside declaration",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 2
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "e45601f00c3bd8d980a58b465ab4964bf43a4d8a039937a253a38299c178cb0f"
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064",
+     "VG-ART-065",
+     "VG-ART-067"
+    ],
+    "complete": true,
+    "source": "external"
+   }
+  },
+  {
+   "name": "external-agrees",
+   "why": "an outside declaration that opens the same accounts",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "external"
+   }
+  },
+  {
+   "name": "external-narrower",
+   "why": "the outside declaration opens fewer accounts than the record reports",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-065",
+     "VG-ART-066",
+     "VG-ART-067"
+    ],
+    "complete": true,
+    "source": "external"
+   }
+  },
+  {
+   "name": "external-narrower-plan",
+   "why": "the outside declaration plans fewer checkpoints than the record reports",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-065",
+     "VG-ART-067",
+     "VG-ART-068"
+    ],
+    "complete": true,
+    "source": "external"
+   }
+  },
+  {
+   "name": "external-unusable",
+   "why": "a named declaration that cannot be read is not a reason to fall back to the record",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "declared": {
+    "schemaVersion": "some-other-document-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": null
+   }
+  },
+  {
+   "name": "external-without-ledger-block",
+   "why": "the plan comes from outside, so the cells are counted; the record has no tally and no plan to compare",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "17333771a1a590c931c371afeb13a763175a86aadd21977a0d28b20c8da3d77d"
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [],
+    "complete": false,
+    "source": "external"
+   }
+  },
+  {
+   "name": "manifest-agrees",
+   "why": "the bundle manifest carries the declaration",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "manifestDeclares": {
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "manifest"
+   }
+  },
+  {
+   "name": "manifest-wider",
+   "why": "the bundle manifest declares a property the record dropped from both of its books",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 2
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "e45601f00c3bd8d980a58b465ab4964bf43a4d8a039937a253a38299c178cb0f"
+   },
+   "manifestDeclares": {
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064",
+     "VG-ART-065",
+     "VG-ART-067"
+    ],
+    "complete": true,
+    "source": "manifest"
+   }
+  },
+  {
+   "name": "external-beats-manifest",
+   "why": "the manifest was shrunk together with the record; the outside declaration still wins",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 2,
+     "planned": 2
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 1,
+       "present": 1,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "e45601f00c3bd8d980a58b465ab4964bf43a4d8a039937a253a38299c178cb0f"
+   },
+   "manifestDeclares": {
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ]
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [
+     "VG-ART-064",
+     "VG-ART-065",
+     "VG-ART-067"
+    ],
+    "complete": true,
+    "source": "external"
+   }
+  },
+  {
+   "name": "external-beats-manifest-clean",
+   "why": "the manifest disagrees with the record; the outside declaration that is in force does not",
+   "record": {
+    "schemaVersion": "evidence-v1",
+    "toolchain": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "clang": "18.1.3",
+     "packages": []
+    },
+    "command": {
+     "argv": [
+      "cc",
+      "-O2",
+      "-c",
+      "src/demo.c"
+     ]
+    },
+    "artifact": {
+     "path": "artifact/demo.txt",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "kind": "object"
+    },
+    "coverage": {
+     "observed": 4,
+     "planned": 4
+    },
+    "declaredProperties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ],
+    "ledger": {
+     "declarationSource": "policy",
+     "plannedCheckpoints": [
+      "ir-pre",
+      "ir-post"
+     ],
+     "entries": [
+      {
+       "checkpoint": "ir-pre",
+       "declared": 2,
+       "present": 2,
+       "absent": 0,
+       "unobserved": 0,
+       "unresolved": 0
+      },
+      {
+       "checkpoint": "ir-post",
+       "declared": 2,
+       "present": 1,
+       "absent": 1,
+       "unobserved": 0,
+       "unresolved": 0
+      }
+     ]
+    },
+    "properties": [
+     {
+      "propertyId": "demo.alpha",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": null,
+       "pass": null,
+       "unit": null,
+       "occurrence": null
+      },
+      "agreement": {
+       "level": "not-applicable",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "no-loss-observed",
+      "fragility": {
+       "lost": 0,
+       "evaluated": 2
+      }
+     },
+     {
+      "propertyId": "demo.beta",
+      "states": [
+       {
+        "checkpoint": "ir-pre",
+        "verdict": "PRESENT",
+        "state": "PRESENT",
+        "effect": 1,
+        "control": 1
+       },
+       {
+        "checkpoint": "ir-post",
+        "verdict": "ABSENT",
+        "state": "LOST",
+        "effect": 0,
+        "control": 1
+       }
+      ],
+      "firstLoss": {
+       "stage": "ir-pass",
+       "pass": "DemoPass",
+       "unit": "unit",
+       "occurrence": 1
+      },
+      "agreement": {
+       "level": "single",
+       "methods": [
+        "ir"
+       ],
+       "reportedUnits": {
+        "ir": "unit"
+       }
+      },
+      "confidence": "provisional",
+      "fragility": {
+       "lost": 1,
+       "evaluated": 2
+      }
+     }
+    ],
+    "unresolved": [],
+    "context": {
+     "generatedAt": "2020-01-01T00:00:00.000Z",
+     "timeSource": "SOURCE_DATE_EPOCH",
+     "sourceDateEpoch": 1577836800
+    },
+    "evidenceDigest": "11fab6979087869e5f63df872415a80a1bf4d22daedd24baa6b480dc337c69a2"
+   },
+   "manifestDeclares": {
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     }
+    ]
+   },
+   "declared": {
+    "schemaVersion": "evidence-declaration-v1",
+    "plannedCheckpoints": [
+     "ir-pre",
+     "ir-post"
+    ],
+    "properties": [
+     {
+      "propertyId": "demo.alpha"
+     },
+     {
+      "propertyId": "demo.beta"
+     }
+    ]
+   },
+   "expect": {
+    "ids": [],
+    "complete": true,
+    "source": "external"
+   }
+  }
+ ]
+}

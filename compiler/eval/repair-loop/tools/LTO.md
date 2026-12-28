@@ -614,7 +614,7 @@ are compiled three times each:
   measured with a `wipe-pin-v2` build and read by the v2 reader of its commit;
   re-running the gcc probe needs a v3 build (a v2 build's records are now
   refused, by design). v3 builds exist since 2026-11-09 (for gcc-13,
-  WipePinGcc `ea3e8c7e…` is the build of the sources in this tree), and the gcc
+  WipePinGcc `ea3e8c7e…` is the build of the sources of 2026-11-10), and the gcc
   probe has not been re-run with one. The
   clang probe's three-field reader reads any `wipe-pin-*` record and is
   unaffected. Not re-measured with a v3 build.

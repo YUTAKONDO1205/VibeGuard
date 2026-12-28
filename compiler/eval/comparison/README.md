@@ -18,18 +18,27 @@ ranking is not done.)
 ## Running it
 
 ```sh
-node compiler/eval/comparison/run-comparison.mjs          # 4 opt levels, 48 cells
-node compiler/eval/comparison/run-comparison.mjs --quick  # -O0 and -O2 only
+node compiler/eval/repro/run-repro.mjs --work DIR --only comparison
 ```
 
-Defaults, all overridable (`--fixtures`, `--out`, `--repo`, `--observer`,
-`--work`, `--cc`, `--opt`, `--alive-tv`):
+builds the observer, lays the fixtures out under `DIR` from `../repro/cases`,
+runs this harness and compares the result with `../repro/expected/comparison.json`.
+The harness by itself:
+
+```sh
+node compiler/eval/comparison/run-comparison.mjs --observer libPropertyObserver.so          # 4 opt levels, 48 cells
+node compiler/eval/comparison/run-comparison.mjs --observer libPropertyObserver.so --quick  # -O0 and -O2 only
+```
+
+Flags are `--observer`, `--fixtures`, `--out`, `--repo`, `--cli`, `--work`,
+`--cc`, `--opt` and `--alive-tv`. What a run uses when one is not given:
 
 | | |
 |---|---|
+| observer plugin | none: `--observer` is required. A missing file is exit 4, and so is one that does not find the loss in `erasure` at -O2. Until 2026-12-22 the default named one machine's build directory |
 | fixtures | `$LAB/fixtures` |
 | results | `$LAB/_results-wave2/comparison/comparison.json` |
-| observer plugin | `~/vg-build/observer-mainverify/libPropertyObserver.so` |
+| analyser (arm ①) | `apps/cli/dist/index.js`, written by `npm run build`; not there → exit 4 |
 | scratch | `$LAB/_work/cmp-run` (wiped each run) |
 | alive-tv (arm ⑥) | `alive-tv` on `PATH`; not found → arm ⑥ is `UNSUPPORTED` / `TOOL_ABSENT` in every cell |
 
@@ -221,11 +230,18 @@ where" are different: `ATTRIBUTED`, `NO_LOSS_TO_ATTRIBUTE`,
 ## Controls
 
 Every run writes a `controls` block, and no arm's output should be read without
-it. All thirteen pass in the recorded run.
+it. All thirteen pass in the recorded run. The three for arms ② and ③ were added
+on 2026-12-23 and are not among those thirteen. A control that does not pass, or
+whose tool is not there, makes the exit code 3; the record is written either way.
 
 **Positive.** `observer-fully-configured` — the fully configured observer on a
 cell where the loss is known, expected to write a log, resolve both names,
 report the subject `LOST` with a named pass and the control `PRESENT`.
+`analyzer-reports-a-known-bug`, `scan-build-reports-a-known-bug` and
+`warnings-report-a-known-warning` — arms ② and ③ on a file with a null
+dereference and an unused variable, each expected to report it. Neither arm
+reports anything in any cell of this matrix, which is also what a compiler that
+fails to start reports.
 `prepost-effect-visible-at-O0` — the endpoint comparator at `-O0`, where
 nothing should be removed; an endpoint comparator that reported `LOST`
 everywhere would look impressive and be worthless.
@@ -364,6 +380,31 @@ Does **not** establish:
   that was later undone and will report `PRESENT` for a property that spent
   most of the pipeline deleted. No fixture here exercises that, so it is a
   known blind spot that this run did **not** measure.
+
+## Run again from tracked files, 2026-12-22
+
+Same machine, compiler, `alive-tv` binary and 48 cells, through
+`../repro/run-repro.mjs`, with the fixtures, the analyser and the observer taken
+or built from this tree.
+
+**No difference from the 2026-12-11 run in any compared field**: the links, all
+nine arms, the thirteen controls that run had and the one observation recorded
+beside them (`alive2-stack-store-between-calls`), 48 rows per arm. The three new
+controls for arms ② and ③ pass; they were first run on 2026-12-23, over the same
+cells with the same result. So the counts in the
+section above are the counts of this run as well. The run of 2026-08-16 had
+seven of the arms, and those seven and the controls it had are the same too.
+
+What was compared is listed in `../repro/lib/experiments.mjs`: verdicts,
+attributions, finding and warning counts, the exit code of every `--analyze` and
+`-Wall` compile and the headline of `scan-build`, the pass and its position, the
+hardening `checksec` read, what `alive-tv` said of the subject and the control,
+and ⑨'s layers and findings. The wall time was not compared: this run shared
+the machine with other work.
+
+It is one machine and one set of packages again. The agreement says that the
+tracked files are enough to get these numbers, and nothing about another
+toolchain.
 
 ## Files
 

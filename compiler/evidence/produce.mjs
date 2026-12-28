@@ -71,7 +71,6 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { sealRecord } from './canon.mjs';
 import { reportCounts } from './counting.mjs';
@@ -82,7 +81,9 @@ import {
   toRecordCheckpoint,
   CheckpointVocabularyError,
 } from './checkpoint-map.mjs';
+import { isEntryPoint } from './entry.mjs';
 import { DECLARATION_SCHEMA_VERSION, LEDGER_SCHEMA_VERSION, readDeclaration } from './ledger.mjs';
+import { parseDocument } from './record-files.mjs';
 import { REPO_ROOT } from './store.mjs';
 
 const EXIT_OK = 0;
@@ -734,9 +735,7 @@ export function produceRecord({ lane, declaration, envelope, context } = {}) {
       plannedCheckpoints: [...decl.plannedCheckpoints],
       entries,
       // Which mapping was applied. This is THIS lane's rule, not interfaces.md's
-      // -- see checkpoint-map.mjs's header for why the earlier comment here,
-      // which quoted §5 for it, was quoting a sentence §5 has never carried.
-      // Only the rows that were actually used.
+      // -- see checkpoint-map.mjs's header. Only the rows that were actually used.
       checkpointMapping: mappingRecord(laneName, used),
     },
     properties,
@@ -783,7 +782,7 @@ const USAGE = [
 function readJson(file, what) {
   if (!existsSync(file)) throw new ProducerError(`cannot read the ${what}: ${file}`);
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    return parseDocument(readFileSync(file));
   } catch (e) {
     throw new ProducerError(`the ${what} does not parse: ${e.message}`);
   }
@@ -891,6 +890,6 @@ export function main(argv) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (isEntryPoint(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

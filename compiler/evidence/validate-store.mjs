@@ -31,12 +31,13 @@
 //   module rather than a habit.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { relative } from 'node:path';
 
 import { reportCounts } from './counting.mjs';
+import { isEntryPoint } from './entry.mjs';
 import { assertNoSymlink, SymlinkRefused } from './fsguard.mjs';
 import { currentIdentity, describeIdentity, runShapeChecker, shapeCheckerSelfTest, SHAPE_CHECKER } from './machine.mjs';
+import { parseDocument, RepeatedMemberError } from './record-files.mjs';
 import { MEASUREMENT_SCHEMA, REPO_ROOT, STORE_ENV, resolveStoreRoot, validateRecord, validateStore } from './store.mjs';
 import { MalformedRecordError } from './verify.mjs';
 
@@ -253,11 +254,12 @@ async function main(argv, io = {}) {
     }
     let rec;
     try {
-      rec = JSON.parse(readFileSync(abs, 'utf8'));
+      rec = parseDocument(readFileSync(abs));
     } catch (e) {
-      err.write(`does not parse: ${e.message}\n`);
+      const repeated = e instanceof RepeatedMemberError;
+      err.write(`${repeated ? 'malformed record' : 'does not parse'}: ${e.message}\n`);
       reportCounts({ inputs: 1, checked: 0, skipped: 1, allowEmpty: true, what: 'record' }, { json: asJson, out, err });
-      return EXIT_INCOMPLETE;
+      return repeated ? EXIT_INTEGRITY : EXIT_INCOMPLETE;
     }
     const delegate = flag('--no-delegate')
       ? { available: false, reason: 'delegation disabled by --no-delegate', hits: [] }
@@ -326,7 +328,7 @@ async function main(argv, io = {}) {
 
 export { main, selfTest, cleanRecord };
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (isEntryPoint(import.meta.url)) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
     (e) => {

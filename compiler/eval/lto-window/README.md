@@ -1246,7 +1246,8 @@ The new reason strings this lane added for ThinLTO
 lane ever needs "a backend's log is missing", that is when the word should be
 promoted rather than copied.
 
-**3. No `VG-ART` finding id was claimed.** `VG-ART-064`…`069` are free, but that
+**3. No `VG-ART` finding id was claimed.** `VG-ART-064`…`069` were free when this was
+written (`064` to `068` are the ledger findings of `compiler/evidence` now), but that
 range is the **evidence store's** finding vocabulary
 (`compiler/evidence/STORE.md`, `store.mjs`, `validate-store.mjs`) — ids for
 structural problems with a record store, not for research results. Claiming one

@@ -722,12 +722,17 @@ test('C6: the handshake -- checked iff a major was read, the major is the build\
 });
 
 test('C7: per-vendor value sets -- zeroCopy forms and callees, barrier callees, anchors, and the GCC host', () => {
-  // WipePin: intrinsic <-> llvm.memcpy; call <-> the memcpy family
-  assert.equal(validatePinRecord(good({ zeroCopy: zeroOn([zsite({ form: 'intrinsic', callee: 'llvm.memcpy' })]) }), {}).ok, true);
-  for (const c of ['memcpy', '__memcpy_chk', 'memcpy.inline']) assert.equal(validatePinRecord(good({ zeroCopy: zeroOn([zsite({ callee: c })]) }), {}).ok, true, c);
+  // WipePin: intrinsic <-> llvm.memcpy or llvm.memmove; call <-> the names a copy goes by
+  for (const c of ['llvm.memcpy', 'llvm.memmove']) assert.equal(validatePinRecord(good({ zeroCopy: zeroOn([zsite({ form: 'intrinsic', callee: c })]) }), {}).ok, true, c);
+  for (const c of ['memcpy', '__memcpy_chk', 'memcpy.inline', 'memmove', '__memmove_chk', 'memmove.inline', 'mempcpy', '__mempcpy_chk', 'mempcpy.inline',
+    'bcopy', 'bcopy.inline']) assert.equal(validatePinRecord(good({ zeroCopy: zeroOn([zsite({ callee: c })]) }), {}).ok, true, c);
   refused(good({ zeroCopy: zeroOn([zsite({ form: 'intrinsic' })]) }), {}, /zeroCopy\.sites\[0\] has form intrinsic and callee "memcpy\.inline"/);
   refused(good({ zeroCopy: zeroOn([zsite({ callee: 'llvm.memcpy' })]) }), {}, /has form call and callee "llvm\.memcpy"/);
-  refused(good({ zeroCopy: zeroOn([zsite({ callee: 'memmove' })]) }), {}, /bad-callee: zeroCopy\.sites\[0\]\.callee "memmove"/);
+  refused(good({ zeroCopy: zeroOn([zsite({ callee: 'llvm.memmove' })]) }), {}, /has form call and callee "llvm\.memmove"/);
+  refused(good({ zeroCopy: zeroOn([zsite({ callee: null })]) }), {}, /bad-callee: zeroCopy\.sites\[0\]\.callee null/);
+  for (const c of ['strncpy', 'memcpyx', '__bcopy_chk', 'xmemmove', 'memset.inline']) {
+    refused(good({ zeroCopy: zeroOn([zsite({ callee: c })]) }), {}, new RegExp(`bad-callee: zeroCopy\\.sites\\[0\\]\\.callee "${c.replaceAll('.', '\\.')}"`));
+  }
   refused(good({ zeroCopy: zeroOn([zsite({ form: 'aggregate', callee: null })]) }), {}, /bad-form: zeroCopy\.sites\[0\]\.form "aggregate" on a WipePin record/);
   // WipePinGcc: callee null exactly for aggregate
   const G = (z, over = {}) => good({ component: 'WipePinGcc', toolchain: GCC_TC, zeroCopy: zeroOn(z), ...over });
@@ -737,11 +742,16 @@ test('C7: per-vendor value sets -- zeroCopy forms and callees, barrier callees, 
   refused(G([zsite({ form: 'aggregate', callee: 'memcpy' })]), {}, /has form aggregate and callee "memcpy" \(callee null exactly for form aggregate\)/);
   refused(G([zsite({ form: 'builtin', callee: null })]), {}, /has form builtin and callee null/);
   refused(G([zsite({ form: 'intrinsic', callee: 'llvm.memcpy' })]), {}, /bad-form: .* on a WipePinGcc record/);
-  // WipePin barrier callees: the memset and bzero families only
-  for (const c of ['memset', '__memset_chk', 'bzero', 'memset.inline', 'bzero.inline']) {
-    assert.equal(validatePinRecord(good({ barrierCalls: barrierOn([bsite({ callee: c })]) }), {}).ok, true, c);
+  // WipePin barrier callees: the memset and bzero families only, and the
+  // intrinsic, which gets a barrier when its fill is not a constant
+  for (const c of ['memset', '__memset_chk', 'bzero', 'memset.inline', 'bzero.inline', 'llvm.memset']) {
+    const calls = barrierOn([bsite({ callee: c })]);
+    if (c === 'llvm.memset') calls.variableFill = { inSites: 1, leftAlone: 0 };
+    assert.equal(validatePinRecord(good({ barrierCalls: calls }), {}).ok, true, c);
   }
-  refused(good({ barrierCalls: barrierOn([bsite({ callee: 'explicit_bzero' })]) }), {}, /bad-callee: barrierCalls\.sites\[0\]\.callee "explicit_bzero"/);
+  for (const c of ['explicit_bzero', 'llvm.memset.inline', 'llvm.memcpy']) {
+    refused(good({ barrierCalls: barrierOn([bsite({ callee: c })]) }), {}, new RegExp(`bad-callee: barrierCalls\\.sites\\[0\\]\\.callee "${c.replaceAll('.', '\\.')}"`));
+  }
   assert.equal(validatePinRecord(good({ component: 'WipePinGcc', toolchain: GCC_TC, barrierCalls: barrierOn([bsite({ callee: '__builtin___memset_chk' })]) }), {}).ok,
     true, 'GCC barrier callees are its DECL_NAMEs, not enumerated');
   // anchors per vendor
@@ -752,6 +762,65 @@ test('C7: per-vendor value sets -- zeroCopy forms and callees, barrier callees, 
   refused(good({ component: 'WipePinGcc', toolchain: GCC_TC, host: { ident: null, identMajor: null, builtMajor: 13, checked: false, intrinsicsCompared: null } }), {},
     /a WipePinGcc record's host must be checked, with an ident/);
   refused(good({ component: 'WipePinGcc', toolchain: GCC_TC, host: { ...GCC_HOST, intrinsicsCompared: 3 } }), {}, /host\.intrinsicsCompared must be null on a WipePinGcc record/);
+});
+
+test('C9: zeroCopy.zeroAssign is there only for zeros no constant names, and agrees with the sites, for both writers', () => {
+  const GCC = { component: 'WipePinGcc', toolchain: GCC_TC };
+  for (const [over, form] of [[{}, { form: 'intrinsic', callee: 'llvm.memcpy' }], [GCC, { form: 'aggregate', callee: null }]]) {
+    const rec = (sites, zeroAssign) => good({ ...over, zeroCopy: { ...(sites.length ? zeroOn(sites) : OFF().zeroCopy), zeroAssign } });
+    const unnamed = zsite({ ...form, source: '' });
+    assert.equal(validatePinRecord(rec([], { inSites: 0, leftAlone: 1, mayInitialise: 2 }), {}).ok, true);
+    assert.equal(validatePinRecord(rec([unnamed, zsite(form)], { inSites: 1, leftAlone: 0, mayInitialise: 0 }), {}).ok, true);
+    // a constant without a name has the source '' as well, and is not one of these
+    assert.equal(validatePinRecord(good({ ...over, zeroCopy: zeroOn([unnamed]) }), {}).ok, true);
+    refused(rec([], { inSites: 0, leftAlone: 0, mayInitialise: 0 }), {}, /zeroAssign is written with nothing in it/);
+    refused(rec([zsite(form)], { inSites: 1, leftAlone: 0, mayInitialise: 0 }), {}, /zeroAssign\.inSites 1 with 0 site\(s\) without a source/);
+    refused(rec([], { inSites: 1, leftAlone: 0, mayInitialise: 0 }), {}, /zeroAssign\.inSites 1 with 0 site\(s\)/);
+    refused(rec([unnamed], [1, 0, 0]), {}, /bad-type: zeroCopy\.zeroAssign must be an object/);
+    refused(rec([unnamed], { inSites: 1, leftAlone: 0 }), {}, /missing-field: zeroCopy\.zeroAssign\.mayInitialise/);
+    refused(rec([unnamed], { inSites: 1, leftAlone: 0, mayInitialise: 0, other: 1 }), {}, /unknown-field: zeroCopy\.zeroAssign\.other/);
+    refused(rec([unnamed], { inSites: 1, leftAlone: -1, mayInitialise: 0 }), {}, /not-a-count: zeroCopy\.zeroAssign\.leftAlone/);
+  }
+});
+
+test('C8: barrierCalls.variableFill is there only for a memset whose fill is not a constant, and agrees with the sites and the counters', () => {
+  const one = bsite({ callee: 'llvm.memset' });
+  const rec = (sites, variableFill, unhandled = {}, over = {}) => good({
+    barrierCalls: { ...(sites.length ? barrierOn(sites) : OFF().barrierCalls), ...(variableFill === undefined ? {} : { variableFill }) },
+    unhandled: { ...U0(), ...unhandled }, ...over });
+  const ok = (...a) => assert.deepEqual(validatePinRecord(rec(...a), {}).problems, []);
+  ok([bsite()]);
+  ok([bsite()], { inSites: 1, leftAlone: 0 });
+  ok([one, bsite()], { inSites: 1, leftAlone: 0 });
+  // the switch off: it was only counted
+  for (const k of ['libcallMemset', 'memsetChk', 'inlineWrapperMemset', 'nonZeroFill']) ok([], { inSites: 0, leftAlone: 2 }, { [k]: 2 });
+  refused(rec([bsite()], { inSites: 0, leftAlone: 0 }), {}, /variableFill is written with nothing in it/);
+  refused(rec([bsite()], { inSites: 2, leftAlone: 0 }), {}, /variableFill\.inSites 2 with 1 site\(s\)/);
+  refused(rec([one]), {}, /variableFill\.inSites 0 with 1 site\(s\), 1 of them after llvm\.memset/);
+  refused(rec([], { inSites: 1, leftAlone: 0 }), {}, /variableFill\.inSites 1 with 0 site\(s\)/);
+  refused(rec([], { inSites: 0, leftAlone: 2 }, { nonZeroFill: 1, bzeroCall: 1 }), {}, /variableFill\.leftAlone 2, but unhandled counts 1 memset/);
+  refused(rec([bsite()], [1, 0]), {}, /bad-type: barrierCalls\.variableFill must be an object/);
+  refused(rec([bsite()], { inSites: 1 }), {}, /missing-field: barrierCalls\.variableFill\.leftAlone/);
+  refused(rec([bsite()], { inSites: 1, leftAlone: 0, other: 1 }), {}, /unknown-field: barrierCalls\.variableFill\.other/);
+  refused(rec([bsite()], { inSites: '1', leftAlone: 0 }), {}, /not-a-count: barrierCalls\.variableFill\.inSites/);
+});
+
+test('C8 on a WipePinGcc record: the unchecked builtin is what a zero fill is pinned in', () => {
+  const rec = (sites, variableFill, unhandled = {}) => good({
+    component: 'WipePinGcc', toolchain: GCC_TC, unhandled: { ...U0(), ...unhandled },
+    barrierCalls: { ...(sites.length ? barrierOn(sites) : OFF().barrierCalls), ...(variableFill === undefined ? {} : { variableFill }) } });
+  const ok = (...a) => assert.deepEqual(validatePinRecord(rec(...a), {}).problems, []);
+  const checked = bsite({ callee: '__builtin___memset_chk' });
+  ok([checked]);
+  ok([checked], { inSites: 1, leftAlone: 0 });
+  for (const callee of ['memset', '__builtin_memset']) {
+    ok([bsite({ callee }), checked], { inSites: 1, leftAlone: 0 });
+    refused(rec([bsite({ callee })]), {}, /variableFill\.inSites 0 with 1 site\(s\), 1 of them after memset or __builtin_memset/);
+  }
+  for (const k of ['libcallMemset', 'memsetChk', 'nonZeroFill']) ok([], { inSites: 0, leftAlone: 2 }, { [k]: 2 });
+  refused(rec([checked], { inSites: 2, leftAlone: 0 }), {}, /variableFill\.inSites 2 with 1 site\(s\)/);
+  refused(rec([], { inSites: 0, leftAlone: 1 }), {}, /variableFill\.leftAlone 1, but unhandled counts 0 memset/);
+  refused(rec([checked], { inSites: 0, leftAlone: 0 }), {}, /variableFill is written with nothing in it/);
 });
 
 test('W1: each switch the caller states must be what the record says; the repair loop states false for all three', () => {
@@ -796,5 +865,10 @@ test('repairCount is the §14.8 sum, so a barrier-only repair is a repair', () =
   assert.equal(repairCount(good({ barrierCalls: barrierOn([bsite(), bsite({ line: 60 })]), zeroCopy: zeroOn(),
     bufferBarriers: { enabled: true, count: 1, sites: [fsite()] } })), 5);
   assert.equal(repairCount(good({ dryRun: true, pinnedCount: 0, barrierCalls: barrierOn([bsite()], true) })), 0, 'a dry run repairs nothing');
+  // a barrier after a memset whose fill is not a constant is no evidence of one
+  const calls = (n, inSites) => ({ ...barrierOn(Array(n).fill(bsite())), variableFill: { inSites, leftAlone: 0 } });
+  assert.equal(repairCount(good({ barrierCalls: calls(2, 2) })), 1, 'the pin alone');
+  assert.equal(repairCount(good({ barrierCalls: calls(3, 2) })), 2);
+  assert.equal(repairCount(good({ dryRun: true, pinnedCount: 0, barrierCalls: { ...barrierOn([bsite()], true), variableFill: { inSites: 1, leftAlone: 0 } } })), 0);
   assert.equal(repairCount(null), 0);
 });

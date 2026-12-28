@@ -145,8 +145,8 @@ gave `VERIFIED_CLEAN` with 5 observations.
 The three records from the clean build are kept, unedited, in
 [compiler/driver/test/recorded/two-object-build/](../compiler/driver/test/recorded/two-object-build/).
 Three PropertyObserver logs are in [test/data/observer/](test/data/observer/).
-The suite reads both (`node --test beyond/test/*.test.mjs`, 28 tests). Nothing
-in it builds anything.
+The suite reads both (`node --test beyond/test/*.test.mjs`, 34 tests as of
+2026-12-23). Nothing in it builds anything.
 
 **One measurement that shaped the reader.** When these runs were made, the driver
 marked every link-only invocation `/checks/pluginIntegrity/complete: false`,
@@ -165,8 +165,17 @@ record's list appears in `explainedBy[].incompleteChecks` in the build layer.
 
 - **Who wrote a record.** The digest check proves integrity, not authenticity.
   Someone who can write to the evidence directory can also write a record that
-  is consistent with itself. Signing records belongs to the evidence bundle
-  (compiler/evidence), not to this reader.
+  is consistent with itself. This reader does not check signatures. To find out
+  who asserted a record, sign it with
+  `compiler/provenance/tools/sign-evidence.mjs` and check it with
+  `compiler/provenance/tools/verify-signature.mjs` and a key you already trust.
+  A signature beside its record is not read as a record. One whose record is gone
+  is reported as refused, because what that record explained is gone too.
+- **That one record is right on its own.** This layer holds the files a build
+  left against every record. To hold one record against the files it names, use
+  `compiler/evidence/verify.mjs --driver-record <file> --root <dir>`. That check
+  reads more than this one does: `incompleteChecks` here lists only a
+  `complete: false`, and a driver record writes some unfinished checks as counts.
 - **What happened outside `--root`.** The snapshot covers one tree. A build
   that writes outside it, or a record whose artifact path resolves outside it,
   is not seen.

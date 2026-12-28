@@ -19,7 +19,8 @@
 #          <lab>/cells/<cell>.kv       what ran, with the plugin's sha256
 #          <lab>/stderr/<cell>.*.txt   the compiler's stderr
 #          <lab>/alone/  <lab>/shapes/  <lab>/stale/  <lab>/lto/  <lab>/xtu/
-#          <lab>/switch/  <lab>/buffer/  <lab>/previous/
+#          <lab>/switch/  <lab>/buffer/  <lab>/zerocopy/  <lab>/strict/
+#          <lab>/previous/
 # Decides: nothing. check-gcc-fixture-loop.py grades, and it compiles nothing,
 #          so the code that produces a listing is not the code that says what
 #          the listing shows.
@@ -27,10 +28,10 @@
 # Every cell of the first six groups runs with the three switches of
 # compiler/schema/wipe-pin.md section 14.2 (WPIN_BARRIER_CALLS, WPIN_ZERO_COPY,
 # WPIN_BUFFER_BARRIER) unset, except the alone cells that set one to a value
-# the plugin must refuse. The switch and buffer groups are the only ones that
-# turn any on.
+# the plugin must refuse. The switch, buffer, zerocopy and strict groups are the
+# only ones that turn any on.
 #
-# Nine groups of cells:
+# Eleven groups of cells:
 #
 #   loop    the erasure fixture's target.c at -O0 -O1 -O2 -O3 -Os, five ways:
 #             base       no plugin
@@ -81,6 +82,30 @@
 #                       gimplifier makes of it (WPIN_ZERO_COPY)
 #             zcopyhdr  the same source under the default _FORTIFY_SOURCE: the
 #                       header's memcpy wrapper (WPIN_ZERO_COPY)
+#             zcopy8    the copy of 8 bytes, -U_FORTIFY_SOURCE: folded before
+#                       `cfg` to a store of zero (WPIN_ZERO_COPY)
+#             zliteral  16 bytes from an all-zero string literal,
+#                       -U_FORTIFY_SOURCE (WPIN_ZERO_COPY)
+#             zmovehdr  memmove under the default _FORTIFY_SOURCE
+#                       (WPIN_ZERO_COPY)
+#             zbcopy    bcopy, whose destination is its second argument, into a
+#                       local whose address goes nowhere else: only a barrier
+#                       that names that local keeps the zeros (WPIN_ZERO_COPY)
+#             zassign   ctx = vg_zero_ctx, a structure that is all zero: the
+#                       gimplifier makes it ctx = {} (WPIN_ZERO_COPY)
+#             zchain    d = c = vg_zero_ctx: two assignments, the second of
+#                       which copies the first one's variable (WPIN_ZERO_COPY)
+#             vfill     memset with a fill that is a variable holding 0
+#                       (WPIN_BARRIER_CALLS)
+#             vfillchk  the same through __builtin___memset_chk, with a length
+#                       that is not a constant (WPIN_BARRIER_CALLS)
+#             zlit      c = (struct ctx){0}, the variable's last use
+#                       (WPIN_ZERO_COPY)
+#             zlitpart  c = (struct ctx){.n = tag}: the rest of c is cleared
+#                       (WPIN_ZERO_COPY)
+#             zlitinit  c = (struct ctx){0} as the first thing done to c, and no
+#                       wipe (WPIN_ZERO_COPY)
+#             zbrace    C++ c = {} (WPIN_ZERO_COPY)
 #   buffer  the buffer barrier (WPIN_BUFFER_BARRIER), -O2 without -g, into
 #           <lab>/buffer:
 #             loopbar   a wipe written as a loop of zero stores, the buffer's
@@ -93,6 +118,30 @@
 #                       beside the same control: stock, and on
 #             initzero  a loop of zero stores as an initialiser, followed by
 #                       uses and no wipe: stock, and on
+#             zcopybar  8 bytes copied from a zero constant, the buffer's last
+#                       use, folded before `cfg` to a store of zero: stock, and on
+#             fill256   a buffer wiped by a call of __memset_chk by name, with the
+#                       fill 256: stock, and on
+#             omppriv   the private copy of a buffer in an `omp parallel` body,
+#                       wiped by a loop: no place for a barrier: stock, and on
+#   zerocopy  every spelling of the copy zero_copy_matrix.py has, at 12 lengths
+#           and every level, with and without the fortifying headers, C and C++,
+#           read from the objects. That script compiles and reads; the checker
+#           grades its table.
+#   strict  whole builds in small: each source compiled -O2 stock, and twice
+#           through compiler/pin-wrapper/vgpin-cc in its default (strict) mode,
+#           module scope, with no switch (off) and with all three (on), into
+#           <lab>/strict. The exit code, whether the listing was kept, and the
+#           wipe in it are what a build gets. The shapes the switch group
+#           cannot show, because they need a helper in scope (vhelper, zptr), a
+#           definition of memset (vrecur) or the default counters (fill256);
+#           zlit and zchain again; and what is no wipe (vkeep, zlitinit, zheld).
+#           Since 2026-12-24 also what a build must not lose to the plugin: a
+#           recursion a barrier would break (zrecur, brecur, crecur, and, each
+#           run as a program, zblock, zpage, zown, zowncpy, zownloop and ztail), a
+#           build with nothing to
+#           repair (vlen0, vpinned, zpinrecur, vnzname, zvol, zreg, zlast), and more wipes
+#           (vname, vstd, zloop, zparam, zpad): see the comments above each.
 #   previous  only with --previous-plugin: every plugin compile of the loop,
 #           shapes, switch-off and buffer-off cells again, -S, once with this
 #           plugin and
@@ -140,9 +189,10 @@ FX="$LAB/fixtures/erasure"
   echo "run-gcc-fixture-loop.sh: fixture generation failed" >&2; exit 3; }
 
 rm -rf "$LAB/asm" "$LAB/obj" "$LAB/records" "$LAB/pinsh" "$LAB/cells" "$LAB/stderr" \
-       "$LAB/alone" "$LAB/shapes" "$LAB/stale" "$LAB/lto" "$LAB/xtu" "$LAB/switch" "$LAB/buffer" "$LAB/previous"
+       "$LAB/alone" "$LAB/shapes" "$LAB/stale" "$LAB/lto" "$LAB/xtu" "$LAB/switch" "$LAB/buffer" "$LAB/zerocopy" "$LAB/strict" "$LAB/previous"
 mkdir -p "$LAB/asm" "$LAB/obj" "$LAB/records" "$LAB/pinsh" "$LAB/cells" "$LAB/stderr" \
-         "$LAB/alone" "$LAB/shapes/src" "$LAB/stale" "$LAB/lto" "$LAB/xtu/src" "$LAB/switch" "$LAB/buffer"
+         "$LAB/alone" "$LAB/shapes/src" "$LAB/stale" "$LAB/lto" "$LAB/xtu/src" "$LAB/switch" "$LAB/buffer" \
+         "$LAB/zerocopy" "$LAB/strict"
 PIN_SHA=$(sha256sum "$PLUGIN" | cut -d' ' -f1)
 CC_VERSION=$("$CC" --version | head -n1)
 LEVELS="-O0 -O1 -O2 -O3 -Os"
@@ -624,6 +674,171 @@ int handle(void) {
 }
 SHAPE_EOF
 
+# The copies the census at `cfg` cannot see for itself (README.md, "Copies the
+# compiler folds first"), one of each kind; the zerocopy group has the rest. The
+# same copy in elsewhere(), which is not in scope, must not be counted.
+cat > "$SRC/zcopy8.c" <<'SHAPE_EOF'
+#include <string.h>
+static const unsigned char vg_zeros[64];
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[8];
+  derive(key);
+  use(key, 8);
+  memcpy(key, vg_zeros, sizeof key);
+  return 0;
+}
+void elsewhere(void) { unsigned char key[8]; derive(key); memcpy(key, vg_zeros, sizeof key); }
+SHAPE_EOF
+cat > "$SRC/zliteral.c" <<'SHAPE_EOF'
+#include <string.h>
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[16];
+  derive(key);
+  use(key, 16);
+  memcpy(key, "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", sizeof key);
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zmove.c" <<'SHAPE_EOF'
+#include <string.h>
+static const unsigned char vg_zeros[64];
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[32];
+  derive(key);
+  use(key, 32);
+  memmove(key, vg_zeros, sizeof key);
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zbcopy.c" <<'SHAPE_EOF'
+#include <strings.h>
+static const unsigned char vg_zeros[64];
+unsigned long mix(unsigned long v);
+unsigned long handle(unsigned long seed) {
+  unsigned long key = mix(seed);
+  unsigned long tag = key ^ (key >> 7);
+  bcopy(vg_zeros, &key, sizeof key);
+  return tag;
+}
+SHAPE_EOF
+cat > "$SRC/zassign.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+static const struct ctx vg_zero_ctx = {{0}, 0};
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  struct ctx c;
+  derive(c.key);
+  use(c.key, 32);
+  c = vg_zero_ctx;
+  return 0;
+}
+void elsewhere(void) { struct ctx c; derive(c.key); c = vg_zero_ctx; }
+SHAPE_EOF
+cat > "$SRC/zchain.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+static const struct ctx vg_zero_ctx;
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  struct ctx c, d;
+  derive(c.key);
+  derive(d.key);
+  use(c.key, 32);
+  use(d.key, 32);
+  d = c = vg_zero_ctx;
+  return 0;
+}
+SHAPE_EOF
+
+# A memset whose fill is a variable: 0 in the end, but no constant when the pass
+# runs, so nothing there tells it from a fill that is not zero.
+cat > "$SRC/vfill.c" <<'SHAPE_EOF'
+#include <string.h>
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[32];
+  int fill = 0;
+  derive(key);
+  use(key, 32);
+  memset(key, fill, sizeof key);
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/vfillchk.c" <<'SHAPE_EOF'
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned long n);
+int handle(unsigned long n) {
+  unsigned char key[32];
+  int fill = 0;
+  derive(key);
+  use(key, 32);
+  __builtin___memset_chk(key, fill, n, __builtin_object_size(key, 0));
+  return 0;
+}
+SHAPE_EOF
+
+# Zeros written in the assignment itself: the gimplifier leaves `c = {}`, which
+# is also what it leaves of the initialiser `struct ctx c = {0};`.
+cat > "$SRC/zlit.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  struct ctx c;
+  derive(c.key);
+  use(c.key, 32);
+  c = (struct ctx){0};
+  return 0;
+}
+void elsewhere(void) { struct ctx c; derive(c.key); c = (struct ctx){0}; }
+SHAPE_EOF
+cat > "$SRC/zlitpart.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(int tag) {
+  struct ctx c;
+  derive(c.key);
+  use(c.key, 32);
+  c = (struct ctx){.n = tag};
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zlitinit.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  struct ctx c;
+  c = (struct ctx){0};
+  derive(c.key);
+  use(c.key, 32);
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zbrace.cpp" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+extern "C" {
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  ctx c;
+  derive(c.key);
+  use(c.key, 32);
+  c = {};
+  return 0;
+}
+}
+SHAPE_EOF
+
 # switchcell <id> <source> <switch-variable> [gcc flags...]
 #   <id>-stock: no plugin. <id>-off, <id>-on, <id>-dry: the plugin through
 #   pin-gcc.sh, target handle, with no switch, <switch-variable>=1, and that
@@ -656,6 +871,18 @@ switchcell bzero    bzero.c  WPIN_BARRIER_CALLS
 switchcell chkvar   chkvar.c WPIN_BARRIER_CALLS
 switchcell zcopyagg zcopy.c  WPIN_ZERO_COPY -U_FORTIFY_SOURCE
 switchcell zcopyhdr zcopy.c  WPIN_ZERO_COPY
+switchcell zcopy8   zcopy8.c WPIN_ZERO_COPY -U_FORTIFY_SOURCE
+switchcell zliteral zliteral.c WPIN_ZERO_COPY -U_FORTIFY_SOURCE
+switchcell zmovehdr zmove.c  WPIN_ZERO_COPY
+switchcell zbcopy   zbcopy.c WPIN_ZERO_COPY
+switchcell zassign  zassign.c WPIN_ZERO_COPY
+switchcell zchain   zchain.c WPIN_ZERO_COPY
+switchcell vfill    vfill.c  WPIN_BARRIER_CALLS
+switchcell vfillchk vfillchk.c WPIN_BARRIER_CALLS
+switchcell zlit     zlit.c   WPIN_ZERO_COPY
+switchcell zlitpart zlitpart.c WPIN_ZERO_COPY
+switchcell zlitinit zlitinit.c WPIN_ZERO_COPY
+switchcell zbrace   zbrace.cpp WPIN_ZERO_COPY
 
 # ------------------------------------------------------------ buffer
 # The buffer barrier (compiler/schema/wipe-pin.md section 14.6). -O2, no -g,
@@ -730,26 +957,90 @@ void handle(void) {
 }
 SHAPE_EOF
 
-# buffercell <id> <source> <modes...>: <id>-stock without the plugin, then each
-# mode through pin-gcc.sh: off (no switch), on (WPIN_BUFFER_BARRIER=1), dry
-# (that and WPIN_DRY_RUN=1).
+# The copy of zcopy8 above without the header, so that no wrapper keeps it a
+# call: at `cfg` it is a store of zero like any other.
+cat > "$SRC/zbar.c" <<'SHAPE_EOF'
+static const unsigned char vg_zeros[64];
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[8];
+  derive(key);
+  use(key, 8);
+  __builtin_memcpy(key, vg_zeros, sizeof key);
+  return 0;
+}
+SHAPE_EOF
+
+# A zero fill for the C library, whose memset converts the fill to unsigned char,
+# by a name no switch covers. What is asked of the cell is that the buffer barrier
+# counts it as one: the compiler keeps a call it knows nothing of in any case.
+cat > "$SRC/bfill256.c" <<'SHAPE_EOF'
+void *__memset_chk(void *s, int c, unsigned long n, unsigned long size);
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[32];
+  derive(key);
+  use(key, 32);
+  __memset_chk(key, 256, sizeof key, sizeof key);
+  return 0;
+}
+SHAPE_EOF
+# The region's body becomes a function of its own after this plugin has run.
+cat > "$SRC/omppriv.c" <<'SHAPE_EOF'
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[32];
+#pragma omp parallel private(key)
+  {
+    derive(key);
+    use(key, 32);
+    for (int i = 0; i < 32; i++) key[i] = 0;
+  }
+  return 0;
+}
+SHAPE_EOF
+# Until C++17 the class only declares `zero`, and nothing here defines it. The
+# program links as long as the copy is removed, so nothing may keep it.
+cat > "$SRC/zdecl.cpp" <<'SHAPE_EOF'
+#include <string.h>
+struct ctx { unsigned char key[24]; };
+struct keys { static constexpr ctx zero{}; };
+extern "C" void derive(unsigned char *k);
+extern "C" void use(const unsigned char *k, unsigned n);
+extern "C" int handle(void) {
+  ctx c;
+  derive(c.key);
+  use(c.key, 24);
+  memcpy(&c, &keys::zero, sizeof c);
+  return 0;
+}
+SHAPE_EOF
+
+# buffercell <id> <source> <modes...> [-- compiler options]: <id>-stock without
+# the plugin, then each mode through pin-gcc.sh: off (no switch), on
+# (WPIN_BUFFER_BARRIER=1), dry (that and WPIN_DRY_RUN=1).
 buffercell() {
-  local id=$1 src=$2
+  local id=$1 src=$2 modes=()
   shift 2
-  "${CLEAN[@]}" "$CC" -O2 -S "$SRC/$src" -o "$LAB/buffer/$id-stock.s" 2> "$LAB/buffer/$id-stock.stderr.txt"
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do modes+=("$1"); shift; done
+  [ $# -eq 0 ] || shift
+  "${CLEAN[@]}" "$CC" -O2 -S "$@" "$SRC/$src" -o "$LAB/buffer/$id-stock.s" 2> "$LAB/buffer/$id-stock.stderr.txt"
   local rs=$?
   kv "$LAB/buffer/$id-stock.kv" "cellId=$id-stock" "source=$src" "mode=stock" "rc=$rs" \
      "pluginSha256=not-loaded" "ccVersion=$CC_VERSION"
   [ $rs -eq 0 ] || { echo "run-gcc-fixture-loop.sh: $id-stock: rc $rs" >&2; failed=1; }
   echo "$id-stock"
   local mode rc envs
-  for mode in "$@"; do
+  for mode in "${modes[@]}"; do
     envs=(WPIN_TARGET_FNS=handle)
     case "$mode" in
       on) envs+=(WPIN_BUFFER_BARRIER=1) ;;
       dry) envs+=(WPIN_BUFFER_BARRIER=1 WPIN_DRY_RUN=1) ;;
     esac
-    rc=$(pinsh "$LAB/buffer" "$id-$mode" "${envs[@]}" -- -O2 -S "$SRC/$src" -o "$LAB/buffer/$id-$mode.s")
+    rc=$(pinsh "$LAB/buffer" "$id-$mode" "${envs[@]}" -- -O2 -S "$@" "$SRC/$src" -o "$LAB/buffer/$id-$mode.s")
     kv "$LAB/buffer/$id-$mode.kv" "cellId=$id-$mode" "source=$src" "mode=$mode" \
        "env=${envs[*]}" "pinShRc=$rc" "pluginSha256=$PIN_SHA" "ccVersion=$CC_VERSION"
     echo "$id-$mode"
@@ -760,6 +1051,491 @@ prevpair "buffer-loopbar-off" "$SRC/loop.c" -O2 WPIN_TARGET_FNS=handle --
 buffercell initbar init.c on
 buffercell inloop inloop.c on
 buffercell initzero initzero.c on
+buffercell zcopybar zbar.c on
+buffercell fill256 bfill256.c on -- -fno-builtin
+buffercell omppriv omppriv.c on -- -fopenmp
+buffercell zdecl zdecl.cpp on -- -std=c++14
+
+# ------------------------------------------------------------ zerocopy
+# Its exit code 2 is a cell that is not as it should be, which is the checker's
+# to say; 3 is a lab that shows nothing.
+"${CLEAN[@]}" python3 "$HERE/zero_copy_matrix.py" --plugin "$PLUGIN" --cc "$CC" --out "$LAB/zerocopy" \
+    > "$LAB/zerocopy/summary.txt" 2> "$LAB/zerocopy/stderr.txt"
+rc=$?
+kv "$LAB/zerocopy/given.kv" "rc=$rc" "pluginSha256=$PIN_SHA" "ccVersion=$CC_VERSION"
+[ $rc -ne 3 ] || { echo "run-gcc-fixture-loop.sh: zerocopy: nothing concluded" >&2; failed=1; }
+echo zerocopy
+
+# ------------------------------------------------------------ strict
+# The same wipe in a helper that is given the fill, and that is given a pointer:
+# neither says what it wipes before it is inlined.
+cat > "$SRC/vhelper.c" <<'SHAPE_EOF'
+#include <string.h>
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+static void fill(void *p, int c, size_t n) { memset(p, c, n); }
+int handle(void) {
+  unsigned char key[32];
+  derive(key);
+  use(key, 32);
+  fill(key, 0, sizeof key);
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zptr.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+static void scrub(struct ctx *p) { *p = (struct ctx){0}; }
+int handle(void) {
+  struct ctx c;
+  derive(c.key);
+  use(c.key, 32);
+  scrub(&c);
+  return 0;
+}
+SHAPE_EOF
+
+# memset converts its fill to unsigned char: this one is a zero fill.
+cat > "$SRC/fill256.c" <<'SHAPE_EOF'
+#include <string.h>
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char key[32];
+  derive(key);
+  use(key, 32);
+  memset(key, 256, sizeof key);
+  return 0;
+}
+SHAPE_EOF
+
+# No wipe at all: a fill that is not zero, through the header, whose own memset
+# wrapper (_FORTIFY_SOURCE) is in scope too and hands on whatever it is given.
+cat > "$SRC/vkeep.c" <<'SHAPE_EOF'
+#include <string.h>
+void use(const unsigned char *k, unsigned n);
+int handle(void) {
+  unsigned char pad[32];
+  memset(pad, 0xAA, sizeof pad);
+  use(pad, 32);
+  return 0;
+}
+SHAPE_EOF
+
+# Two objects cleared by assignment while somebody still has their address, in
+# another object and in a global: submit() reads them afterwards.
+cat > "$SRC/zheld.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+struct req { int op; struct ctx *c; };
+struct ctx *current;
+void derive(unsigned char *k);
+void submit(struct req *r);
+int handle(void) {
+  struct ctx c;
+  struct req r;
+  r.op = 1;
+  r.c = &c;
+  derive(c.key);
+  submit(&r);
+  c = (struct ctx){0};
+  submit(&r);
+  return 0;
+}
+void elsewhere(void) {
+  struct ctx c;
+  current = &c;
+  derive(c.key);
+  c = (struct ctx){0};
+  submit(0);
+}
+SHAPE_EOF
+
+# The unit's own memset, a recursion: a barrier after the call would keep a
+# frame for every byte.
+cat > "$SRC/vrecur.c" <<'SHAPE_EOF'
+void *memset(void *s, int c, unsigned long n) {
+  if (n == 0) return s;
+  *(unsigned char *)s = (unsigned char)c;
+  memset((unsigned char *)s + 1, c, n - 1);
+  return s;
+}
+int handle(void) { return 0; }
+SHAPE_EOF
+
+# The same in two steps, through a helper: this one is a zero fill, which a switch
+# is not needed for, and its pin too would keep a frame for every byte.
+cat > "$SRC/zrecur.c" <<'SHAPE_EOF'
+void *memset(void *s, int c, unsigned long n);
+static __attribute__((noinline)) void zero(unsigned char *p, unsigned long n) {
+  if (n == 0) return;
+  *p = 0;
+  memset(p + 1, 0, n - 1);
+}
+void *memset(void *s, int c, unsigned long n) {
+  unsigned char *p = s;
+  if (c == 0) zero(s, n);
+  else while (n--) *(volatile unsigned char *)p++ = (unsigned char)c;
+  return s;
+}
+int handle(void) { return 0; }
+SHAPE_EOF
+# The same fill with a pin the source wrote: it is kept already, so there is nothing
+# to stop for.
+sed 's/^  memset(p + 1, 0, n - 1);/  p++;\n  memset(p, 0, n - 1);\n  __asm__ __volatile__("" : : "r"(p) : "memory");/' \
+    "$SRC/zrecur.c" > "$SRC/zpinrecur.c"
+# And for the two calls WPIN_BARRIER_CALLS covers: the unit's own bzero, and its
+# own __memset_chk.
+cat > "$SRC/brecur.c" <<'SHAPE_EOF'
+void bzero(void *s, unsigned long n) {
+  if (n == 0) return;
+  *(unsigned char *)s = 0;
+  bzero((unsigned char *)s + 1, n - 1);
+}
+int handle(void) { return 0; }
+SHAPE_EOF
+cat > "$SRC/crecur.c" <<'SHAPE_EOF'
+void *__memset_chk(void *s, int c, unsigned long n, unsigned long size) {
+  if (n == 0) return s;
+  *(unsigned char *)s = (unsigned char)c;
+  return __builtin___memset_chk((unsigned char *)s + 1, 0, n - 1, size - 1);
+}
+int handle(void) { return 0; }
+SHAPE_EOF
+# A copy of zeros inside the functions a copy of zeros may be compiled to. These
+# two are run: a repair that made memset call itself would end in a crash.
+cat > "$SRC/zblock.c" <<'SHAPE_EOF'
+struct block { unsigned long w[64]; };
+void *memset(void *d, int c, unsigned long n);
+void bzero(void *d, unsigned long n) {
+  unsigned char *p = d;
+  struct block z;
+  for (unsigned i = 0; i < 64; i++) z.w[i] = 0;
+  while (n >= sizeof z) { *(struct block *)p = z; p += sizeof z; n -= sizeof z; }
+  while (n--) *p++ = 0;
+}
+void *memset(void *d, int c, unsigned long n) {
+  unsigned char *p = d;
+  if ((unsigned char)c == 0) bzero(d, n);
+  else while (n--) *p++ = (unsigned char)c;
+  return d;
+}
+int handle(void) {
+  static unsigned char b[1536];
+  for (int i = 0; i < 1536; i++) *(volatile unsigned char *)&b[i] = 1;
+  bzero(b, sizeof b);
+  int left = 0;
+  for (int i = 0; i < 1536; i++) left += *(volatile unsigned char *)&b[i];
+  return left != 0;
+}
+int main(void) { return handle(); }
+SHAPE_EOF
+cat > "$SRC/zpage.c" <<'SHAPE_EOF'
+struct page { unsigned char b[512]; };
+static const struct page zeros;
+void *memset(void *d, int c, unsigned long n) {
+  unsigned char *p = d;
+  if ((unsigned char)c == 0)
+    while (n >= sizeof zeros) { __builtin_memmove(p, &zeros, sizeof zeros); p += sizeof zeros; n -= sizeof zeros; }
+  while (n--) *(volatile unsigned char *)p++ = (unsigned char)c;
+  return d;
+}
+void *(*volatile fill)(void *, int, unsigned long) = memset;
+int handle(void) {
+  static unsigned char b[1536];
+  for (int i = 0; i < 1536; i++) *(volatile unsigned char *)&b[i] = 1;
+  fill(b, 0, sizeof b);
+  int left = 0;
+  for (int i = 0; i < 1536; i++) left += *(volatile unsigned char *)&b[i];
+  return left != 0;
+}
+int main(void) { return handle(); }
+SHAPE_EOF
+# A wipe inside the unit's own memset, and one inside its own memcpy. GCC writes a
+# clear or a copy of this size as a call of memset or memcpy: kept, each would call
+# the function it is in, without end, where stock deletes it. (The second has an
+# assignment and two calls. The length of the calls is no constant: of a constant one GCC
+# makes an assignment too.) The third is a loop, which the buffer barrier is for. `handle` wipes too, and nothing calls it from
+# there: that wipe is one to keep.
+cat > "$SRC/zown.c" <<'SHAPE_EOF'
+struct big { unsigned char b[65536]; };
+struct ctx { unsigned long w[16]; };
+void use(const void *p) { __asm__ __volatile__("" : : "r"(p) : "memory"); }
+static __attribute__((noinline)) void prepare(int c) {
+  struct big k;
+  k.b[0] = (unsigned char)c;
+  use(&k);
+  k = (struct big){0};
+}
+void *memset(void *d, int c, unsigned long n) {
+  volatile unsigned char *p = d;
+  prepare(c);
+  while (n--) *p++ = (unsigned char)c;
+  return d;
+}
+int handle(void) {
+  struct ctx k;
+  for (int i = 0; i < 16; i++) k.w[i] = (unsigned long)i;
+  use(&k);
+  k = (struct ctx){0};
+  return 0;
+}
+void *(*volatile fill)(void *, int, unsigned long) = memset;
+int main(void) {
+  static volatile unsigned char b[100];
+  for (int i = 0; i < 100; i++) b[i] = 1;
+  fill((void *)b, 0, sizeof b);
+  int left = handle();
+  for (int i = 0; i < 100; i++) left += b[i];
+  return left != 0;
+}
+SHAPE_EOF
+sed -e 's/  k = (struct big){0};/  struct big i, j;\n  const struct big *z = \&zeros;\n  use(\&i);\n  use(\&j);\n  i = zeros;\n  __builtin_memcpy(\&j, z, sizeof j - (unsigned long)c);\n  __builtin_memcpy(\&k, \&zeros, sizeof k - (unsigned long)c);/' \
+    -e 's/^struct ctx .*/&\nstatic const struct big zeros;/' \
+    -e 's/^void \*memset(.*/void *memcpy(void *d, const void *s, unsigned long n) {\n  const unsigned char *q = s;/' \
+    -e 's/prepare(c);/prepare(1);/' -e 's/\*p++ = (unsigned char)c;/*p++ = *q++;/' \
+    -e 's/^void \*(\*volatile .*/void *(*volatile fill)(void *, const void *, unsigned long) = memcpy;/' \
+    -e 's/^  fill(.*/  static const unsigned char none[100];\n  fill((void *)b, none, sizeof b);/' "$SRC/zown.c" > "$SRC/zowncpy.c"
+sed -e 's/  k = (struct big){0};/  for (unsigned i = 0; i < sizeof k; i++) k.b[i] = 0;/' "$SRC/zown.c" > "$SRC/zownloop.c"
+# A loop written as a tail call. The first value of `s` is no wipe, and a barrier
+# for it would take its address: then each step keeps a frame.
+cat > "$SRC/ztail.c" <<'SHAPE_EOF'
+struct step { long at[4]; };
+long odd;
+__attribute__((noinline)) void visit(struct step *s, long n) { s->at[0] = n; odd += s->at[0] & 1; }
+long handle(long n);
+__attribute__((noinline)) long other(long n) { return handle(n); }
+__attribute__((noinline)) long handle(long n) {
+  struct step s;
+  if (n == 0) return 7;
+  s = (struct step){0};
+  visit(&s, n);
+  return other(n - 1);
+}
+int main(void) { return handle(3000000) != 7; }
+SHAPE_EOF
+# What is repaired all the same: a wipe in such a loop, and the first value of a
+# local in a function that calls itself and is not done then.
+cat > "$SRC/zstep.c" <<'SHAPE_EOF'
+struct step { long key[4]; };
+long odd;
+void use(const long *k, unsigned n);
+__attribute__((noinline)) void visit(struct step *s, long n) { s->key[0] = n; odd += s->key[0] & 1; }
+long handle(long n) {
+  struct step s;
+  if (n == 0) return 7;
+  visit(&s, n);
+  s = (struct step){0};
+  return handle(n - 1);
+}
+void depth(long n) {
+  struct step s;
+  s = (struct step){0};
+  if (n) depth(n - 1);
+  use(s.key, 4);
+}
+SHAPE_EOF
+
+# Nothing to repair: no byte written, a fill that the source pins itself (what an
+# explicit_memset is made of), and one that is not zero, by name.
+cat > "$SRC/vlen0.c" <<'SHAPE_EOF'
+#include <string.h>
+void derive(unsigned char *k);
+int handle(int v) {
+  unsigned char key[32];
+  derive(key);
+  memset(key, v, 0);
+  derive(key);
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/vpinned.c" <<'SHAPE_EOF'
+#include <string.h>
+void *handle(void *s, int c, size_t n) {
+  memset(s, c, n);
+  __asm__ __volatile__("" : : "r"(s) : "memory");
+  return s;
+}
+SHAPE_EOF
+# The two sides of the same call: no switch covers it, so what may be a wipe stops.
+cat > "$SRC/vname.c" <<'SHAPE_EOF'
+#include <string.h>
+void handle(void *p, int c, size_t n) { memset(p, c, n); }
+SHAPE_EOF
+# std::fill_n passes the fill on by reference, to a template that calls memset.
+cat > "$SRC/vstd.cpp" <<'SHAPE_EOF'
+#include <algorithm>
+extern "C" void derive(unsigned char *k);
+extern "C" void use(const unsigned char *k, unsigned n);
+extern "C" int handle(void) {
+  unsigned char key[32];
+  derive(key);
+  use(key, 32);
+  std::fill_n(key, 32, (unsigned char)0);
+  return 0;
+}
+SHAPE_EOF
+
+# An object that keeps its store by itself, one that has no address, and one whose
+# value the next pass through the loop reads.
+cat > "$SRC/zvol.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void derive(volatile struct ctx *c);
+int handle(void) {
+  volatile struct ctx c;
+  derive(&c);
+  c = (struct ctx){0};
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zreg.c" <<'SHAPE_EOF'
+struct word { long v; };
+static const struct word zero = {0};
+int handle(void) {
+  register struct word r __asm__("rbx");
+  __asm__ __volatile__("" : "=r"(r));
+  r = (struct word){0};
+  __asm__ __volatile__("" : "+r"(r));
+  r = zero;
+  __asm__ __volatile__("" : : "r"(r));
+  register struct word last __asm__("r12");
+  __asm__ __volatile__("" : "=r"(last));
+  last = (struct word){0};
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zlast.c" <<'SHAPE_EOF'
+struct pair { long a, b; };
+long handle(long *out, int n) {
+  struct pair p;
+#pragma omp simd lastprivate(p)
+  for (int i = 0; i < n; i++) {
+    p = (struct pair){0};
+    p.a = i;
+    out[i] = p.a + p.b;
+  }
+  return p.a;
+}
+SHAPE_EOF
+
+# Three more wipes by assignment: of an object that the loop's next pass makes
+# anew, of a parameter, and of a class with members that are not zero and bytes of
+# padding at its end, for which C++ clears a temporary and copies that.
+cat > "$SRC/zloop.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void derive(unsigned char *k);
+void use(const unsigned char *k, unsigned n);
+int handle(int n) {
+  while (n-- > 0) {
+    struct ctx c;
+    derive(c.key);
+    use(c.key, 32);
+    c = (struct ctx){0};
+  }
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zparam.c" <<'SHAPE_EOF'
+struct ctx { unsigned char key[32]; int n; };
+void use(const unsigned char *k, unsigned n);
+int handle(struct ctx c) {
+  use(c.key, 32);
+  c = (struct ctx){0};
+  return 0;
+}
+SHAPE_EOF
+cat > "$SRC/zpad.cpp" <<'SHAPE_EOF'
+extern "C" void use(const unsigned char *k, unsigned n);
+struct session { unsigned char key[32]; unsigned long count = 1; bool live = false; };
+session open_session(void);
+extern "C" int handle(void) {
+  session s = open_session();
+  use(s.key, 32);
+  s = session{};
+  return 0;
+}
+SHAPE_EOF
+
+# strictcell <id> <source> [compiler options]: <id>-stock without the plugin;
+# <id>-off and <id>-on through vgpin-cc, whose pins file turns on no switch and all three. Listings
+# at <lab>/strict/<cell>.s; one the wrapper withheld is moved to <cell>.withheld.
+# strictrun is the same for a source with a main(): each listing that was kept is
+# made a program and run, with 8 MiB of stack at most.
+strictpins() {
+  python3 - "$PLUGIN" "$PIN_SHA" "$("$CC" -dumpversion | cut -d. -f1)" "$@" <<'PY'
+import json, sys
+so, sha, major, *switches = sys.argv[1:]
+print(json.dumps({"schemaVersion": "vgpin-pins-v1", "pins": [
+    {"family": "gcc", "compilerMajor": int(major), "plugin": so, "sha256": sha, "env": dict.fromkeys(switches, "1")}]}))
+PY
+}
+strictpins > "$LAB/strict/pins-off.json"
+strictpins WPIN_BARRIER_CALLS WPIN_ZERO_COPY WPIN_BUFFER_BARRIER > "$LAB/strict/pins-on.json"
+runof() {   # <cell>: the exit code of the program in its listing
+  [ -f "$LAB/strict/$1.s" ] || { echo -; return; }
+  "${CLEAN[@]}" "$CC" "$LAB/strict/$1.s" -o "$LAB/strict/$1.exe" 2> "$LAB/strict/$1.link.txt" || { echo link; return; }
+  (ulimit -S -s 8192; "$LAB/strict/$1.exe") > /dev/null 2>&1
+  echo $?
+}
+RUN=
+strictrun() { RUN=1 strictcell "$@"; }
+strictcell() {
+  local id=$1 src=$2 mode rc out state run=-
+  shift 2
+  "${CLEAN[@]}" "$CC" -O2 -S "$@" "$SRC/$src" -o "$LAB/strict/$id-stock.s" 2> "$LAB/strict/$id-stock.stderr.txt"
+  rc=$?
+  [ -z "$RUN" ] || run=$(runof "$id-stock")
+  kv "$LAB/strict/$id-stock.kv" "cellId=$id-stock" "source=$src" "options=$*" "rc=$rc" "runRc=$run" \
+     "pluginSha256=not-loaded" "ccVersion=$CC_VERSION"
+  [ $rc -eq 0 ] || { echo "run-gcc-fixture-loop.sh: strict $id-stock: rc $rc" >&2; failed=1; }
+  echo "strict-$id-stock"
+  for mode in off on; do
+    out="$LAB/strict/$id-$mode"
+    "${CLEAN[@]}" -u VG_PIN_MODE -u VG_PIN_REQUIRE_REPAIR -u VG_PIN_VERBOSE \
+        VG_PIN_CC="$CC" VGPIN_PINS="$LAB/strict/pins-$mode.json" VG_PIN_RECORD_DIR="$out.rec" \
+        python3 "$COMPILER/pin-wrapper/vgpin-cc" -O2 -S "$@" "$SRC/$src" -o "$out.s" > /dev/null 2> "$out.stderr.txt"
+    rc=$?
+    state=absent
+    [ -f "$out.s" ] && state=kept
+    [ -f "$out.s.vgpin-rejected" ] && state=withheld && mv "$out.s.vgpin-rejected" "$out.withheld"
+    cp "$out.rec/$id-$mode.s.wipe-pin.json" "$out.json"
+    [ -z "$RUN" ] || run=$(runof "$id-$mode")
+    kv "$out.kv" "cellId=$id-$mode" "source=$src" "options=$*" "wrapperRc=$rc" "listing=$state" "runRc=$run" \
+       "pluginSha256=$PIN_SHA" "ccVersion=$CC_VERSION"
+    echo "strict-$id-$mode"
+  done
+}
+strictcell vhelper  vhelper.c
+strictcell fill256  fill256.c
+strictcell vkeep    vkeep.c
+strictcell vrecur   vrecur.c
+strictcell zlit     zlit.c
+strictcell zptr     zptr.c
+strictcell zlitinit zlitinit.c
+strictcell zheld    zheld.c
+strictcell zchain   zchain.c
+strictcell zrecur   zrecur.c
+strictcell zpinrecur zpinrecur.c
+strictcell brecur   brecur.c -fno-builtin
+strictcell crecur   crecur.c
+strictrun  zblock   zblock.c -ffreestanding -fno-builtin
+strictrun  zpage    zpage.c  -ffreestanding -fno-builtin
+strictrun  zown     zown.c
+strictrun  zowncpy  zowncpy.c
+strictrun  zownloop zownloop.c
+strictrun  ztail    ztail.c
+strictcell zstep    zstep.c
+strictcell vlen0    vlen0.c
+strictcell vpinned  vpinned.c
+strictcell vnzname  vkeep.c  -fno-builtin
+strictcell vname    vname.c  -fno-builtin
+strictcell vstd     vstd.cpp
+strictcell zvol     zvol.c
+strictcell zreg     zreg.c
+strictcell zlast    zlast.c  -fopenmp-simd
+strictcell zloop    zloop.c
+strictcell zparam   zparam.c
+strictcell zpad     zpad.cpp
 
 # ------------------------------------------------------------ stale records
 # stale <id> <what-is-at-WPIN_OUT: file|dir> [VAR=VAL ...] -- <gcc args...>

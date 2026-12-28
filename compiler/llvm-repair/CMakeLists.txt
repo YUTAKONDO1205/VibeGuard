@@ -4,7 +4,7 @@
 #
 #   cmake -S compiler/llvm-repair -B ~/vg-build/llvm-repair -G Ninja \
 #         -DLLVM_DIR=$(llvm-config-18 --cmakedir)
-#   ninja -C ~/vg-build/llvm-repair        # -> libWipePin.so
+#   ninja -C ~/vg-build/llvm-repair        # -> libWipePin.so, libWipeKnockout.so
 #
 # Nothing is built under compiler/.
 
@@ -21,26 +21,39 @@ find_package(LLVM REQUIRED CONFIG)
 
 message(STATUS "WipePin: LLVM ${LLVM_PACKAGE_VERSION} from ${LLVM_DIR}")
 
-add_library(WipePin MODULE
-  src/WipePin.cpp
-  src/PinSelector.cpp
-  # The canonical JSON writer the observer's records are written with, compiled
-  # in unchanged so that both components' records obey interfaces.md section 5
-  # through one implementation of it rather than two.
-  ../llvm-pass/src/Record.cpp
-)
+# WipePin repairs. WipeKnockout is the same source built to take one repaired
+# wipe out again, for vgpin-confirm to compare with (src/Knockout.h); it is a
+# library of its own so that the repair plugin holds no code that deletes one.
+foreach(t WipePin WipeKnockout)
+  add_library(${t} MODULE
+    src/WipePin.cpp
+    src/PinSelector.cpp
+    # The canonical JSON writer the observer's records are written with, compiled
+    # in unchanged so that both components' records obey interfaces.md section 5
+    # through one implementation of it rather than two.
+    ../llvm-pass/src/Record.cpp
+  )
 
-# LLVM's headers as SYSTEM, so that -Wall -Wextra speaks about this component's
-# code and not about the host's headers.
-target_include_directories(WipePin SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
-target_include_directories(WipePin PRIVATE src ../llvm-pass/src)
+  # LLVM's headers as SYSTEM, so that -Wall -Wextra speaks about this component's
+  # code and not about the host's headers.
+  target_include_directories(${t} SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
+  target_include_directories(${t} PRIVATE src ../llvm-pass/src)
 
-set_target_properties(WipePin PROPERTIES
-  CXX_STANDARD 17
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  PREFIX "lib")
+  set_target_properties(${t} PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    PREFIX "lib")
 
-# The host LLVM is built without RTTI; a plugin that disagrees fails to load
-# with an undefined typeinfo rather than with a readable message.
-target_compile_options(WipePin PRIVATE -fno-rtti -Wall -Wextra)
+  # The host LLVM is built without RTTI; a plugin that disagrees fails to load
+  # with an undefined typeinfo rather than with a readable message.
+  target_compile_options(${t} PRIVATE -fno-rtti -Wall -Wextra)
+
+  # Some of what the pass asks of a function takes time in the square of the zero
+  # copies in it: a build without a build type is optimised (README.md, *2026-12-24*,
+  # has the seconds). The assertions of LLVM's headers stay on.
+  if(NOT CMAKE_BUILD_TYPE)
+    target_compile_options(${t} PRIVATE -O2)
+  endif()
+endforeach()
+target_compile_definitions(WipeKnockout PRIVATE WPIN_KNOCKOUT_BUILD)

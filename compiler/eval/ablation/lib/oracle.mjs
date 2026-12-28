@@ -22,7 +22,7 @@
 // as a loss.
 //
 // It is NOT independent of gates B and C in implementation: all three call
-// `predicates.evaluate` from the measurement workspace. They differ in the layer
+// `predicates.evaluate` (../repro/lib/oracle). They differ in the layer
 // they look at, not in the matcher. A false negative common to the matcher is
 // therefore invisible to this harness, and README.md says so under
 // "What this does not measure".
@@ -53,7 +53,7 @@ export function groundTruth(asmReading, baselineAsm) {
       };
     case 'PRESENT': {
       // A form change is still a preserved property. classify() in the
-      // measurement workspace makes the same distinction; it is repeated here
+      // same library makes the same distinction; it is repeated here
       // rather than imported so that the scoring vocabulary stays local.
       const b = baselineAsm && baselineAsm.effect ? baselineAsm.effect.forms : null;
       const c = asmReading.effect ? asmReading.effect.forms : null;

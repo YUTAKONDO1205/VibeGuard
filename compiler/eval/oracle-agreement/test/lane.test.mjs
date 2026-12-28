@@ -240,8 +240,8 @@ test('the plugin is named the way the rest of the tree names it -- a tilde, not 
   // what the spike and lto-window lanes spell. Spelling the same location with
   // the superuser's home directory instead would put one machine's account
   // layout into a tracked file -- the shape `scripts/check-disclosure-shape.mjs`
-  // refuses, and the one `compiler/eval/comparison/run-comparison.mjs:48` still
-  // has. The needle is ASSEMBLED rather than written, following the precedent in
+  // refuses, and the one `compiler/eval/comparison/run-comparison.mjs` had until
+  // 2026-12-22. The needle is ASSEMBLED rather than written, following the precedent in
   // that checker: this file is itself scanned by the test above, and a literal
   // here would make a clean lane fail its own hygiene check.
   const homeOfTheSuperuser = ['', 'root', ''].join('/');

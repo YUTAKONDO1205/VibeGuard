@@ -56,7 +56,8 @@ import { join } from 'node:path';
 import { EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY, EXIT_OK } from '../../driver/lib/exit.mjs';
 import { makeFinding, atOrAboveThreshold } from '../../driver/lib/findings.mjs';
 import { canonicalJson } from '../../evidence/canon.mjs';
-import { contextDigest, verifyDetached, envelopeProblems } from './signing.mjs';
+import { repeatedMember } from '../../evidence/record-files.mjs';
+import { contextDigest, envelopeClaims, envelopeProblems, verifyDetached } from './signing.mjs';
 import { recordProblems } from './record.mjs';
 import { recordedCommitSha, recordedToolchainDigest, statementProblems, subjects } from './statement.mjs';
 import { declaredToolchainDigest } from './pin.mjs';
@@ -96,6 +97,40 @@ function sha256Hex(buf) {
 }
 
 /**
+ * The failed check for a record or an envelope whose text gives one name twice,
+ * or null. A signature is over what the text parses to, which is the last of the
+ * two; a person reading the file sees the first, and nobody signed that.
+ *
+ * @param {{text?: string|null, envelopeText?: string|null, label: string}} args
+ * @returns {{check: object, finding: object}|null}
+ */
+export function repeatedNameFailure({ text = null, envelopeText = null, label }) {
+  for (const [t, name, id, title, tail] of [
+    [text, 'signed-bytes', ART.SIGNED_OTHER_BYTES, 'The file holds text the signature is not over',
+      'and a signature covers only the last one. It was edited after it was signed.'],
+    [envelopeText, 'signature-shape', ART.SIGNATURE_MALFORMED, 'The detached signature is malformed', 'so it does not say one thing.'],
+  ]) {
+    const twice = t === null ? null : repeatedMember(t);
+    if (twice === null) continue;
+    const detail = `the file gives ${JSON.stringify(twice)} twice in one object, ${tail}`;
+    return {
+      check: { detail, name, state: 'ABSENT' },
+      finding: makeFinding({ id, severity: 'critical', title, detail, where: { kind: 'artifact', path: label } }),
+    };
+  }
+  return null;
+}
+
+/** Report `envelopeClaims`: a wrong one is a finding, an unsigned one is named and nothing more. */
+export function noteEnvelopeClaims({ wrong, unsigned }, note, fail) {
+  if (wrong.length > 0) {
+    note('envelope', 'ABSENT', wrong.join('; '));
+    fail('The envelope says something about the record that is not so', `${wrong.join('; ')}. These fields are not signed, so they were edited, or they are about another record.`);
+  }
+  if (unsigned.length > 0) note('envelope-extras', 'NOT_OBSERVED', `no signature covers ${unsigned.join(', ')} in the signature file, so anybody can have written it`);
+}
+
+/**
  * Verify one record/envelope pair.
  *
  * @param {{
@@ -106,14 +141,18 @@ function sha256Hex(buf) {
  *   artifactRoot?: string|null,
  *   expectCommit?: string|null,
  *   label?: string,
- * }} args
+ *   file?: string|null,
+ *   text?: string|null,
+ *   envelopeText?: string|null,
+ * }} args `text` and `envelopeText` are the files the two were parsed from, and
+ *   `file` is the name of the first.
  * @returns {{checks: object[], findings: object[]}}
  */
 export function verifyProvenance(args) {
   const {
-    record, envelope, trustedPublicKey,
+    record, envelope, trustedPublicKey, text = null, envelopeText = null,
     pin = null, artifactRoot = null, expectCommit = null,
-    label = 'record',
+    label = 'record', file = null,
   } = args;
 
   const checks = [];
@@ -124,6 +163,8 @@ export function verifyProvenance(args) {
   };
 
   // ---- structure -----------------------------------------------------------
+  const repeated = repeatedNameFailure({ text, envelopeText, label });
+  if (repeated !== null) return { checks: [repeated.check], findings: [repeated.finding] };
   const recProblems = recordProblems(record);
   if (recProblems.length > 0) {
     note('record-shape', 'ABSENT', recProblems.join('; '));
@@ -193,6 +234,11 @@ export function verifyProvenance(args) {
       'The envelope\'s embedded public key is not the key its keyId names',
       'publicKey and keyId in the same envelope describe different keys.',
       { kind: 'artifact', path: label });
+  }
+
+  if (sig.ok) {
+    noteEnvelopeClaims(envelopeClaims({ record, envelope, signedBytes: sig.details.signedBytes, file }), note,
+      (title, detail) => fail(ART.SIGNATURE_MALFORMED, 'high', title, detail, { kind: 'artifact', path: label }));
   }
 
   // ---- the two digests the record carries ---------------------------------

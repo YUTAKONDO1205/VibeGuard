@@ -42,6 +42,7 @@ import { observePackage, verifyDeployment } from '../lib/release.mjs';
 import { compileLayer } from '../lib/compile-layer.mjs';
 import { unify, EXIT_FOR } from '../lib/unify.mjs';
 import { validate, formatErrors } from '../../compiler/driver/lib/jsonschema.mjs';
+import { isEntryPoint } from '../../compiler/evidence/entry.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
@@ -99,7 +100,7 @@ const toPosix = (p) => p.split(sep).join('/');
 
 function insideRel(root, p) {
   const rel = toPosix(relative(root, resolve(p)));
-  return rel && !rel.startsWith('..') ? rel : null;
+  return rel && rel.split('/')[0] !== '..' ? rel : null;
 }
 
 export function cmdObserve(opts, rest) {
@@ -230,6 +231,6 @@ export function main(argv) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "manifest-v0",
+  "fixtureId": "authz",
+  "title": "Authorization decided inside assert()",
+  "role": "measurement",
+  "sources": { "target": "target.c", "opaque": "opaque.c", "main": "main.c" },
+  "axes": {
+    "opt": ["-O0", "-O1", "-O2", "-O3"],
+    "mitigation": { "name": "-DNDEBUG", "off": [], "on": ["-DNDEBUG"] },
+    "compiler": ["clang-18", "gcc-13"]
+  },
+  "referenceConfig": "clang-18/-O0/mit-off",
+  "properties": [
+    {
+      "propertyId": "authz.assert",
+      "kind": "Must-Survive",
+      "family": "callSite",
+      "targetFn": "admin_delete",
+      "oracleControlFn": "admin_delete_control",
+      "effectSymbols": ["__assert_fail", "report_denied"],
+      "subjectSymbols": ["delete_account"],
+      "sourceAnchor": { "file": "target.c", "line": 12, "expect": "assert(u->is_admin)" },
+      "remediation": {
+        "ruleId": "VG-AUTH-008",
+        "file": "target.c",
+        "line": 12,
+        "from": "assert(u->is_admin);",
+        "to": "if (!u->is_admin) { report_denied(); return; }"
+      },
+      "plannedCheckpoints": ["preprocess", "ast", "ir-pre", "ir-post", "asm", "artifact"],
+      "hypothesis": {
+        "firstLossStage": "preprocess",
+        "note": "Expected to disappear before any optimisation pass runs, which is why pass-level attribution cannot explain it."
+      }
+    }
+  ]
+}

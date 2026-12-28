@@ -7,7 +7,8 @@ from v2).
 
 prints key=value lines for pin-gcc.sh (pinnedCount, wouldPinCount,
 followedByUseCount, unresolved, exactAll, the done and would counts of the
-three v3 blocks, and repairCount), or one `error=<why>` line when the file is
+three v3 blocks, those of barrierCalls.variableFill and zeroCopy.zeroAssign, and
+repairCount), or one `error=<why>` line when the file is
 not a usable wipe-pin-v3 record from WipePinGcc. It always exits 0 when it
 could run at all: the verdict is the `error=` line, which pin-gcc.sh turns
 into exit 3.
@@ -74,6 +75,9 @@ ALWAYS_ZERO = ("atomicMemset", "inlineWrapperMemset", "inlineWrapperBzero")
 BARRIER_KEYS = {"enabled", "sites", "barrierCount", "wouldBarrierCount"}
 BARRIER_SITE_KEYS = {"function", "callee", "lengthBytes", "line"}
 ZERO_KEYS = {"enabled", "sites", "repairedCount", "wouldRepairCount"}
+# Written only when one of the counts in them is not 0 (sections 14.4 and 14.5).
+NESTED_KEYS = {"barrierCalls": ("variableFill", ("inSites", "leftAlone")),
+               "zeroCopy": ("zeroAssign", ("inSites", "leftAlone", "mayInitialise"))}
 ZERO_SITE_KEYS = {"function", "form", "callee", "source", "destKind", "lengthBytes", "line"}
 BUFFER_KEYS = {"enabled", "count", "sites"}
 BUFFER_SITE_KEYS = {"function", "buffer", "bytes", "reason", "anchor"}
@@ -201,6 +205,14 @@ def _block_structure(rec, name, keys, site_keys, problems):
     if not isinstance(blk, dict):
         problems.append(f"bad-type: {name}")
         return None
+    nested, counts = NESTED_KEYS.get(name, (None, ()))
+    if nested in blk:
+        keys = keys | {nested}
+        if not isinstance(blk[nested], dict):
+            problems.append(f"bad-type: {name}.{nested}")
+        else:
+            _exact_keys(blk[nested], counts, f"{name}.{nested}.", problems)
+            problems += [f"not-a-count: {name}.{nested}.{k}" for k in counts if not _is_count(blk[nested].get(k))]
     _exact_keys(blk, keys, f"{name}.", problems)
     if not isinstance(blk.get("enabled"), bool):
         problems.append(f"bad-type: {name}.enabled")
@@ -456,7 +468,7 @@ def validate(rec, expect=None):
     elif requested or resolution:
         problems.append("inconsistent: module scope with requested or resolution entries")
 
-    # ---- section 14.9: C1-C7 -------------------------------------------------
+    # ---- section 14.9: C1-C9 -------------------------------------------------
     for name, (done, would) in BLOCK_COUNTS.items():
         blk = rec[name]
         if not blk["enabled"]:                                               # C1
@@ -501,6 +513,24 @@ def validate(rec, expect=None):
     for i, s in enumerate(rec["bufferBarriers"]["sites"]):
         if s["anchor"] not in GCC_BUFFER_ANCHORS:
             problems.append(f"bad-anchor: bufferBarriers.sites[{i}].anchor {s['anchor']} on WipePinGcc")
+    # C8 and C9. An unchecked memset is a barrierCalls site only when its fill is
+    # not a constant (a zero one is pinned); an assignment of zeros written in
+    # place has no source to name, and is not the only site that has none.
+    unnamed = sum(1 for s in rec["zeroCopy"]["sites"] if s["form"] == "aggregate" and s["source"] == "")
+    memsets = sum(1 for s in rec["barrierCalls"]["sites"] if s["callee"] in ("memset", "__builtin_memset"))
+    for name, least, most in (("barrierCalls", memsets, len(rec["barrierCalls"]["sites"])),
+                              ("zeroCopy", 0, unnamed)):
+        key, counts = NESTED_KEYS[name]
+        v = rec[name].get(key, dict.fromkeys(counts, 0))
+        if key in rec[name] and not any(v.values()):
+            problems.append(f"inconsistent: {name}.{key} is written with nothing in it")
+        if not least <= v["inSites"] <= most:
+            problems.append(f"inconsistent: {name}.{key}.inSites {v['inSites']}, and sites lists {least} to {most}")
+    left = rec["barrierCalls"].get("variableFill", {}).get("leftAlone", 0)
+    counted = sum(rec["unhandled"][k] for k in ("libcallMemset", "memsetChk", "nonZeroFill"))
+    if left > counted:
+        problems.append(f"inconsistent: barrierCalls.variableFill.leftAlone {left}, but unhandled counts {counted} "
+                        "memset(s) such a fill can be in")
     if h["checked"] is not True or h["ident"] is None:
         problems.append("inconsistent: WipePinGcc host must be checked, with an ident")
     if h["intrinsicsCompared"] is not None:
@@ -517,9 +547,16 @@ def validate(rec, expect=None):
 
 
 def repair_count(rec):
-    """Section 14.8: what this compile repaired, summed over the four counts."""
-    return (rec["pinnedCount"] + rec["barrierCalls"]["barrierCount"] + rec["zeroCopy"]["repairedCount"]
-            + rec["bufferBarriers"]["count"])
+    """Section 14.8: what this compile repaired, summed over the four counts,
+    less the barriers after a memset whose fill is not a constant: nobody can say
+    those stand after a wipe."""
+    return (rec["pinnedCount"] + rec["barrierCalls"]["barrierCount"] - variable_barriers(rec)
+            + rec["zeroCopy"]["repairedCount"] + rec["bufferBarriers"]["count"])
+
+
+def variable_barriers(rec):
+    """How many barriers the compile placed after such a memset: none in a dry run."""
+    return min(rec["barrierCalls"]["barrierCount"], rec["barrierCalls"].get("variableFill", {}).get("inSites", 0))
 
 
 def summary(rec):
@@ -528,6 +565,7 @@ def summary(rec):
     followed = sum(1 for p in rec["pinned"] if p["followedByUse"] is True)
     unresolved = [r["name"] for r in rec["resolution"] if r["resolution"] != "resolved"]
     exact_all = all(r["exact"] is True for r in rec["resolution"] if r["resolution"] == "resolved")
+    in_place = rec["zeroCopy"].get("zeroAssign", {})
     return [
         f"pinnedCount={rec['pinnedCount']}",
         f"wouldPinCount={rec['wouldPinCount']}",
@@ -536,8 +574,12 @@ def summary(rec):
         "exactAll=" + ("true" if exact_all else "false"),
         f"barrierCount={rec['barrierCalls']['barrierCount']}",
         f"wouldBarrierCount={rec['barrierCalls']['wouldBarrierCount']}",
+        f"variableFillBarrierCount={variable_barriers(rec)}",
+        f"variableFillLeftAlone={rec['barrierCalls'].get('variableFill', {}).get('leftAlone', 0)}",
         f"zeroCopyRepairedCount={rec['zeroCopy']['repairedCount']}",
         f"wouldZeroCopyCount={rec['zeroCopy']['wouldRepairCount']}",
+        f"zeroAssignLeftAlone={in_place.get('leftAlone', 0)}",
+        f"zeroAssignMayInitialise={in_place.get('mayInitialise', 0)}",
         f"bufferBarrierCount={rec['bufferBarriers']['count']}",
         f"repairCount={repair_count(rec)}",
     ]
