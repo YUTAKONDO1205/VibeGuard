@@ -103,8 +103,10 @@ void audit_with_event(int event, int uid) {
 /* The same folded audit call, in a function that also reports a status through
  * a pointer it was given, starting from zero. That store is not an audit
  * record, and it survives every level because the caller can see it. A counter
- * that also counts stores of zero -- ir.wipe-effect's other half -- reads it as
- * the effect and calls the deleted audit call PRESENT. */
+ * that takes any store of zero for the effect calls the deleted audit call
+ * PRESENT, and ir.wipe-effect was one. It now counts a zero store only into an
+ * object an effect call acts on; audit_emit takes an int, so there is none
+ * here, and both extractors read LOST. */
 void audit_folded_with_status(int event, int *status) {
     *status = 0;
     if (audit_level() > 0) audit_emit(event);

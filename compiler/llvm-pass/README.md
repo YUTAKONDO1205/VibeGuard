@@ -24,9 +24,13 @@ than to a clean build.
 
 ```sh
 cmake -S compiler/llvm-pass -B ~/vg-build/llvm-pass -G Ninja \
-      -DLLVM_DIR=$(llvm-config-18 --cmakedir)
+      -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR=$(llvm-config-18 --cmakedir)
 ninja -C ~/vg-build/llvm-pass          # -> ~/vg-build/llvm-pass/libIrCheckpoints.so
 ```
+
+Without a build type CMake asks for no optimisation, and the records are the same but
+take longer: `scope-parts-O2`, the slowest cell, 12.7 s of CPU time against 1.0 s, and
+0.2 s with no plugin (2026-12-24).
 
 Nothing is built or measured under `compiler/`. Measurement output goes to
 `~/vg-lab/llvm-pass/`.
@@ -41,7 +45,9 @@ python3 compiler/llvm-pass/scripts/check-matrix.py    # grades them; 0 / 2 / 3
 `run-matrix.sh` decides nothing and `check-matrix.py` compiles nothing, so the
 code that produces a number is never the code that grades it. The expectations
 in `check-matrix.py` were written from what each fixture is for; a cell that
-disagrees is printed as a disagreement rather than edited into agreement.
+disagrees is printed as a disagreement rather than edited into agreement. Every
+cell is compiled twice, with and without the plugin, and the two objects have to
+be byte-identical.
 
 ## The extractors
 
@@ -53,7 +59,7 @@ puts both in the record.
 
 | extractor | counts | `NOT_APPLICABLE` when |
 |---|---|---|
-| `ir.wipe-effect` | call sites to a wipe symbol **plus** inline stores of a zero constant into a stack object or a pointer parameter | the wiped stack object was promoted out of memory, or the unit is gone |
+| `ir.wipe-effect` | call sites to a wipe symbol **plus** inline stores of a zero constant into the objects those calls act on, less the ones that are not a wipe. While the object is there the count alone decides nothing ([below](#which-zero-write-is-the-wipe)) | every wiped object is gone from the unit, or the unit is gone |
 | `ir.guarded-call` | call sites to a deny symbol, but only while some conditional branch in the unit still tests a value | the unit is gone |
 | `ir.forbidden-callee` | call sites to a forbidden symbol; opposite polarity, a non-zero count is the finding | the unit is gone |
 | `ir.required-callee` | call sites to a required symbol, and nothing else: no zero-store half, no memory-object test | the unit is gone |
@@ -66,6 +72,432 @@ The zero-store half of `ir.wipe-effect` is not a convenience. Above `-O0` the
 compiler is entitled to render a wipe either as a call or as inline zeroing, and
 an extractor that knows only the call form reports the *control* as lost, which
 makes the whole measurement worthless.
+
+### Which zero write is the wipe
+
+Until 2026-12-22 that half counted every zero store into every stack object and
+pointer parameter, and the call half counted every call to `llvm.memset`. Both
+let something else vouch for a wipe that was gone. At `-O2`, with the wipe erased
+by `DSEPass` and the control held, `int status = 0; note(&status);` in the same
+function read `PRESENT`, and so did the buffer's own `= {0}`.
+
+Counting fewer of them was not enough. The first repair counted only zero writes
+into an object a wipe call names, left out initialisers, and wanted the write to be
+the last thing that happens to the object. `s.open = 0` next to the erased wipe of
+`s.key` still read `PRESENT`, and a wipe helper that logs after clearing read
+`LOST` with its wipe in place. Which zero write is the wipe is the wrong question:
+the same `memset` is one on the way that has a secret in the buffer and not on the
+way that has none.
+
+So since 2026-12-23 one question is asked about every object a wipe acts on, at the
+first checkpoint and at every later one, and the two answers are compared:
+
+> Can something that was put into this object still reach the end of the object
+> without passing a wipe?
+
+| | |
+|---|---|
+| puts something in | a call that is given the object's address and may write to it; a store or a copy of anything but zeros; once somebody may have kept the address, any call that may write memory it was not given; and, before all of these, what a parameter, a global or a pointer that came from somewhere else already holds. Memory fresh from `malloc` or on the stack holds nothing yet |
+| clears | a zero write, for the bytes it covers: a call to a wipe symbol, a `memset` or a copy of zeros, or stores of zero that a pass made out of one. A write that clears in a loop, or only if its own length or pointer is not zero, clears where that loop or that test is entered |
+| is the end | a return, `lifetime.end`, the call that frees the object, which `realloc` is too; and, counted separately, a call that never returns and unwinding out of the unit |
+
+Reading the object is none of the three, so a check after the wipe or a trace call
+says nothing. A zero write that nothing put in can reach is an initialiser. It is no
+wipe, and it does not name an object. Neither is `s.open = 0` in an object that a
+wipe call also acts on: it was a store at the first checkpoint, and the policy names
+the call. An `asm` statement with an empty template does nothing at run time and is
+none of the three either; it is how a wipe is pinned.
+
+An object is known by the pointers to it. What `malloc` returned, what `s->bytes` holds
+after `s->bytes = malloc(n)`, and what is left of `s->bytes` when SROA has taken `s` apart
+are one block. A pointer that a call may have written over is not the `NULL` that was in
+it before.
+
+A call of a function whose body is in the module does what that body does. What it clears,
+puts something in, keeps the address of or frees, and which pointer it returns, is read
+from there, and from what it calls in turn. So a destructor, a clean-up helper, an
+accessor such as `data()` and one that allocates need no entry in the policy. One that the
+policy names is taken at its word for what it clears. One that it does not name is a wipe
+of what it always leaves clean; `wipeHelperCalls` counts the calls of those. What such a
+helper clears on some of its ways only vouches for nothing, and when that goes after
+inlining the object is undecided. A function is a call like any other, and its body is
+not read, if the linker may put another one in its place (`weak`), if it takes a variable
+number of arguments, if it is longer than 4000 instructions or more than 16 calls away
+from the unit, which would take too long, or if it is the unit itself.
+
+The answer is kept per byte range, cut at the bounds of every zero write, and ways
+that the unit's own constants rule out are not followed: `if (filled) wipe()`, the number
+clang stores before the clean-up of a scope, and `if (tries == 3)` behind a loop that was
+left by a `break` before its count ran out.
+
+An object has lost its wipe when something is open now that was closed at the first
+checkpoint, where "open" means that what is in the object there can reach an end
+uncleared:
+
+- a call, a store or an end that was there then, or one side of a branch on the same
+  value;
+- a call or a store that is new, because it was inlined or copied, unless what it
+  came from was open already. One that came in with a wipe helper and stands behind
+  that helper's wipe is not looked at;
+- a way on which a wipe was ahead, with that wipe gone and none ahead any more.
+
+A wipe that a pass moved, split, turned into stores or merged with another opens
+nothing and loses nothing. Memory that outlives the unit is judged only where none of
+its wipes is left, because a compiler may move a write the caller can see, or make two
+of them one, but not leave it out. Where the two checkpoints cannot be compared, the
+object is undecided: a wipe helper that clears in a way nobody can read; a pointer that
+may address several objects; a call that may be a copy of an open one or of a closed
+one, or that may stand for one of each; a way that only a flag ruled out before; a test
+that looks turned round; a wipe that is gone on a way that was open beside it, when
+copies of another one make up the number.
+
+A wipe through a pointer that may be to either of two buffers clears both of them as
+far as this goes, or a unit that wipes whichever it filled would read `LOST`. It is no
+answer for a wipe of just one of them that is gone. So for such an object the question
+is put once more with those writes left out, and if that comes out differently the
+object is undecided.
+
+`LOST` if any object lost its wipe; otherwise `NOT_OBSERVED`, with
+`completesTheCheck: false`, if any is undecided; otherwise `PRESENT` while a counted
+write remains. If none does and one of the objects is still there, what the wipes
+cleared is gone as well, or is written over: there is no wipe to call `PRESENT` and
+nothing uncleared to call `LOST`, and that is `NOT_OBSERVED` too
+(`nothing-left-to-clear`). If every such object is gone from the unit, there is nothing
+to ask about and the state is `NOT_APPLICABLE`.
+
+A unit that has no wipe at the first checkpoint is `ABSENT`, unless a function that is
+inlined brings one in: `PRESENT` if it stays, and `NOT_OBSERVED` if it, or a copy of it,
+goes again (`inlined-wipe-gone`).
+
+A wipe call names its object. In a unit that has one, a loop that clears a whole local is
+a wipe of that local as well.
+
+A unit in which no wipe call acts on anything that holds something is read by its
+stores. Every zero store that finds something in a stack object or behind a pointer
+parameter then counts, except into scalars that are only loaded and stored, and the
+question is put for the objects that those stores cover whole.
+
+Every reading of a wipe unit carries the parts, and `check-matrix.py` adds them
+up: `effect` = `effectCallSites` + `wipeHelperCalls` + `zeroStores` − `uncountedZeroWrites`.
+
+| field | |
+|---|---|
+| `zeroWriteBasis` | `wiped-objects`: the objects are those the effect calls act on. `every-zero-store`: no effect call at the first checkpoint, or only initialisers. `null`: the unit was not a definition at the first checkpoint, or is gone at this one |
+| `wipeHelperCalls` | calls of a function of the module that the policy does not name and that clears what it is given |
+| `uncountedZeroWrites` | effect call sites and in-scope zero writes that are not a wipe: an initialiser, a call that acts on some other object, a field set to zero |
+| `zeroStoresOutOfScope` | zero stores into anything else |
+| `wipedObjectsLeft` | objects that lost their wipe. Any makes the unit `LOST`, whatever the count is |
+| `wipedObjectsUndecided` | objects for which that could not be told |
+
+The `scope` cells, the plugin before 2026-12-22 against this one, clang 18.1.3 on
+x86-64, 2026-12-23. First what else can stand in for the wipe.
+`-O3` reads as `-O2` in every row and `-O1` as `-O0` in all but the two inlined
+ones:
+
+```
+cell                  what else writes zeros, or what is different     old -O2         new -O2
+bystander-scalar      a local `int status = 0;`                        PRESENT         LOST
+bystander-buffer      another buffer of the same size, `= {0}`         PRESENT         LOST
+status-out            `*status = 0` through a parameter                PRESENT         LOST
+initialiser           the secret's own `= {0}`                         PRESENT         LOST
+word-control          the same; the control's wipe is 8 bytes          PRESENT         LOST
+self-check            the same, and the wipe is read back at once      PRESENT         LOST
+loop                  the same, inside a loop                          PRESENT         LOST
+helper                the same; the wipe is an inlined helper          PRESENT         LOST
+heap                  a heap block cleared on arrival                  PRESENT         LOST
+lowered-erased        `= {0}` and wipe of 8 bytes, both stores later   PRESENT         LOST
+two-secrets           the wipe of another secret                       PRESENT         LOST
+output-cleared        the caller's buffer, cleared on error            PRESENT         LOST
+two-exits             the same secret's wipe on another path           PRESENT         LOST
+never                 two initialisers and no wipe at all              PRESENT         ABSENT
+lowered-kept          the wipe is a store, and stays                   PRESENT         PRESENT
+barrier               the wipe is pinned by an empty asm               PRESENT         PRESENT
+field-read            the wipe is read through a struct field          PRESENT         PRESENT
+field-wipe            the wipe goes through a struct field             PRESENT         PRESENT
+by-hand               the wipe is a loop of stores, and is read        PRESENT         PRESENT
+source-gap            one way out never cleared in the source          PRESENT         PRESENT
+inlined-kept          the unit is inlined away; both calls stay        NOT_OBSERVED    NOT_APPLICABLE
+inlined-erased        the same; the wipe is erased                     LOST            NOT_OBSERVED
+```
+
+`never` read `PRESENT` at every level, `-O0` included. In the two inlined rows
+the module's call sites are compared with the unit's. The old comparison took the
+control's *effect* off that number although the control's wipe had become a store
+and was not in it; `inlined-erased` was `LOST` by that slip and is now what the
+count can support, an incomplete check.
+
+Then what is still in the buffer at the end, 2026-12-23 and 24. These are read at `-O0`
+and `-O2`; every wipe there is stands at `-O0`. Run, each function of the first block
+leaves words of the secret behind at `-O2` on a way out where it leaves none at `-O0`,
+and none of the second does.
+
+```
+the wipe goes     what else there is                                old -O2         new -O2
+session-stack     `s.open = 0`, and the wipe of `s.key`             PRESENT         LOST
+session-heap      the same in a block that is freed                 LOST            LOST
+session-malloc    the same, allocated in the unit                   NOT_APPLICABLE  LOST
+node-unlinked     `n->next = 0` before the wipe                     PRESENT         LOST
+two-ways          one wipe on two ways out; one copy goes           PRESENT         LOST
+label             the same behind a `goto out`                      PRESENT         LOST
+early-return      a way out never cleared; the last wipe goes       PRESENT         LOST
+failure-only      only the failing way is cleared                   LOST            LOST
+nothing-called    no call on the way that loses its wipe            PRESENT         LOST
+loop-ways         two wipes in a loop, one goes                     PRESENT         LOST
+loop-return       a `return` out of a loop's inner scope            PRESENT         LOST
+if-filled         `if (filled)` round the wipe                      LOST            LOST
+if-filled-twice   the same with two wipes, one goes                 PRESENT         LOST
+rounds            the loop round the first wipe is unrolled         PRESENT         LOST
+rounds-refused    the same; only the last copy goes                 PRESENT         LOST
+sunk              two ways become one behind the lost wipe          PRESENT         LOST
+duplicated        the filling call and the wipe are copied          PRESENT         LOST
+checked-output    a wipe of the caller's buffer stays               PRESENT         LOST
+traced-output     the same, and a trace call after the wipe         PRESENT         LOST
+returned          the same, and the unit returns that buffer        PRESENT         LOST
+used-twice        the first of two wipes stays                      PRESENT         LOST
+word-twice        the same in 8 bytes                               PRESENT         LOST
+filled-behind     a call that kept the address fills again          PRESENT         LOST
+halves            two wipes of half the buffer                      LOST            LOST
+heap-global       a helper's wipe of a global stays                 PRESENT         LOST
+heap-output       a wipe of the caller's buffer stays               PRESENT         LOST
+heap-kept         a wipe of a stack buffer stays                    PRESENT         LOST
+by-value          a structure passed by value                       PRESENT         LOST
+strcpy            `strcpy` fills the buffer                         LOST            LOST
+by-length-dead    the length is a variable                          LOST            LOST
+throw             a wipe in a `catch` stays                         PRESENT         LOST
+hand-dead         a loop of stores beside another's `= {0}`         PRESENT         LOST
+assigned-dead     `k = (struct key){0}`                             NOT_APPLICABLE  LOST
+assigned-free     the same before `free`                            NOT_APPLICABLE  LOST
+hook-control      as `session-stack`; the control is `hook`         PRESENT         LOST
+one-apart-dead    `p` is one of two buffers; one copy goes          PRESENT         LOST
+assigned-block    the same for a block from elsewhere               NOT_APPLICABLE  LOST
+if-asked          the only wipe is behind `if (request)`            LOST            LOST
+found-if-asked    the same for what a caller's block held           PRESENT         LOST
+any-round-dead    `if (used > 0)` round the wipe                    PRESENT         LOST
+freed-gives-up    before `free` and a call that never returns       PRESENT         LOST
+cleared-gives-up  before a call that never returns                  PRESENT         LOST
+by-value-twice    an argument of two ways out; one copy goes        PRESENT         LOST
+block-leaked      a block that nobody frees; one of two goes        PRESENT         LOST
+switched-twice    in the second of two alike `switch`es             PRESENT         LOST
+filled-once       two filling calls become one, never cleared       PRESENT         LOST
+
+the wipe stays
+session-again     `s.open = 0` goes, and is no wipe                 PRESENT         PRESENT
+hook              the wipe helper calls a log after it              PRESENT         PRESENT
+hook-twice        the same helper for two buffers                   PRESENT         PRESENT
+unlock            the wipe helper calls `munlock`                   PRESENT         PRESENT
+fence             the wipe helper has an `asm` of its own           PRESENT         PRESENT
+wipe-and-free     the wipe helper frees the block                   PRESENT         PRESENT
+destructor        the wipe is in a C++ destructor                   REINTRODUCED    PRESENT
+length-first      the buffer is not argument 0                      PRESENT         PRESENT
+struct-argument   the buffer is a field of the argument             PRESENT         PRESENT
+accessor          the pointer comes out of a helper                 PRESENT         PRESENT
+hand-volatile     volatile stores beside another's `= {0}`          PRESENT         PRESENT
+hand-countdown    the same, counting down                           PRESENT         PRESENT
+hand-words        four stores of a word                             PRESENT         PRESENT
+hand-read         a loop of stores, read afterwards                 PRESENT         PRESENT
+assigned-kept     `k = (struct key){0}`                             PRESENT         PRESENT
+ways-merged       two wipes become one                              PRESENT         PRESENT
+gives-up-between  a call that never returns before the wipe         PRESENT         PRESENT
+wiped-gives-up    a call that never returns after it                PRESENT         PRESENT
+one-kind          only one `case` clears the caller's memory        PRESENT         PRESENT
+loop-return-kept  as `loop-return`                                  PRESENT         PRESENT
+filled-both       two filling calls become one                      PRESENT         PRESENT
+checked-twice     two wipes, and one is enough                      PRESENT         PRESENT
+cleared-early     a wipe before anything is put in                  PRESENT         PRESENT
+one-of-two        `p` is one buffer or the other                    PRESENT         PRESENT
+block-helper      `malloc` and its test are in a helper             PRESENT         PRESENT
+by-length         `if (n) memset(key, 0, n)`                        PRESENT         PRESENT
+by-length-loop    a loop in a helper                                LOST            PRESENT
+copy-wiped        what it clears was dead, and went                 PRESENT         PRESENT
+dead-copy         a copy goes with its own wipe                     PRESENT         PRESENT
+replaced-part     half of the wipe is written over                  PRESENT         PRESENT
+replaced-strcpy   the same by `strcpy`, known to be 5 bytes later   PRESENT         PRESENT
+hook-beside       the helper with a log clears another object       PRESENT         PRESENT
+asks-first        the wipe helper tests its pointer and length      PRESENT         PRESENT
+both-free         another way frees with nothing cleared            NOT_APPLICABLE  PRESENT
+asked-on-failure  `if (again)`, a counter that becomes a test       PRESENT         PRESENT
+before-rounds     `if (!filled)` behind a loop                      PRESENT         PRESENT
+any-round         `if (used > 0)` becomes a test turned round       PRESENT         PRESENT
+set-back          `used = 0` before `if (used)`                     PRESENT         PRESENT
+elsewhere         in a helper in another file; the second goes      PRESENT         PRESENT
+helper-resets     the wipe helper sets a field to 0 as well         PRESENT         PRESENT
+hand-beside       by hand, beside another object's `s.open = 0`     PRESENT         PRESENT
+either-and-kept   one through `p`, one of the buffer itself         PRESENT         PRESENT
+either-for-two    two wipes become one through a pointer            PRESENT         PRESENT
+fill-either       two calls behind it become one the same way       PRESENT         PRESENT
+quiet-between     a helper clears something else in between         PRESENT         PRESENT
+if-either-filled  `if (filled)` for two calls behind two tests      PRESENT         PRESENT
+output-no-round   the caller's buffer; a wipe that never runs goes  PRESENT         PRESENT
+not-named         a `memset` goes; the policy names the helper      LOST            PRESENT
+a-choice          a helper returns one buffer or the other          PRESENT         PRESENT
+
+no wipe in the source
+never-field       a marked field that starts out clear              PRESENT         ABSENT
+never-helper      cleared by a helper and again, then filled        PRESENT         ABSENT
+never-loop        `= {0}` on a new buffer every round               PRESENT         ABSENT
+never-half        clears the half that nothing was put into         PRESENT         ABSENT
+never-block       a block that is tested and never filled           NOT_APPLICABLE  ABSENT
+block-arrival     cleared on arrival and never filled               NOT_APPLICABLE  ABSENT
+
+what the IR cannot tell, or a limit
+block-gone        goes with the block, which nothing reads          NOT_APPLICABLE  NOT_APPLICABLE
+replaced-whole    goes; all it cleared is written over              LOST            NOT_OBSERVED
+replaced-and-gone the same beside one that goes with its object     LOST            NOT_OBSERVED
+unreadable        stays; the helper calls a volatile pointer        LOST            NOT_OBSERVED
+unreadable-inside stays; the same one helper further in             LOST            NOT_OBSERVED
+split             stays; SROA makes 32 objects of the buffer        REINTRODUCED    NOT_OBSERVED
+wipe-copied       one of two copies goes, two are left              PRESENT         NOT_OBSERVED
+one-too-many      the last goes, a copy makes up the number         PRESENT         NOT_OBSERVED
+copy-of-either    the same; which call was copied is not known      PRESENT         NOT_OBSERVED
+if-counted-twice  the second goes; `if (used)` for a counter        PRESENT         NOT_OBSERVED
+flag-and-wipe     one goes behind `if (filled)`, one stays          PRESENT         NOT_OBSERVED
+on-request        one goes behind `if (clear)`, two stay            PRESENT         NOT_OBSERVED
+rounds-make-up    the last goes, and the loop makes three of one    PRESENT         NOT_OBSERVED
+beside-rounds     goes; `if (used)` for a sum, and a loop beside    PRESENT         NOT_OBSERVED
+one-apart         stays, once for each buffer `p` could be          PRESENT         NOT_OBSERVED
+any-round-asked   stays, behind a test that became another          PRESENT         NOT_OBSERVED
+copy-of-closed    stays; which call was copied is not known         PRESENT         NOT_OBSERVED
+both-and-again    stays; three alike calls become two               PRESENT         NOT_OBSERVED
+helper-rounds     one of two rounds and the last go                 PRESENT         NOT_OBSERVED
+failure-if-asked  the one behind `if (request)` goes                PRESENT         NOT_OBSERVED
+either-and-one    goes; the one through `p` stays                   PRESENT         NOT_OBSERVED
+one-for-either    two go; two others became one through a pointer   PRESENT         NOT_OBSERVED
+zero-first        goes; `key = 0` in front of it did its work       PRESENT         NOT_OBSERVED
+never-runs        goes; no run could ever have come to it           LOST            LOST
+overwritten       stays; other bytes written over the secret go     PRESENT         PRESENT
+```
+
+Then wipes that a unit reaches by way of something else, 2026-12-24: a pointer in memory
+that is not a local, a function of the module, or C++. `-dead` and `-kept` are one function
+with two wipes, a `memset` and an `explicit_bzero`. The `-kept` ones are read once more with
+a `memset` that is read back (`-kept-read`), and give the same.
+
+```
+the wipe goes          what is between the unit and the wipe            old -O2         new -O2
+block-in-a-global-dead the block is in a `static` pointer               LOST            LOST
+block-from-a-call-dead `key = NULL; key_new(&key)`                      PRESENT         LOST
+field-from-a-call-dead the same through a structure                     PRESENT         LOST
+grown-dead             `realloc`                                        NOT_APPLICABLE  LOST
+by-an-accessor-dead    `key_of(&s)`, after `memset(&s, 0, sizeof s)`    PRESENT         LOST
+accessor-beside        the same; the wipe of another buffer stays       PRESENT         LOST
+buffer-by-helpers-dead a helper allocates and clears the block          NOT_APPLICABLE  LOST
+cleaned-up-dead        `__attribute__((cleanup))`                       NOT_APPLICABLE  LOST
+cleaned-beside         the same; the wipe of another buffer stays       PRESENT         LOST
+freed-by-a-helper-dead a helper that is not inlined clears and frees    NOT_APPLICABLE  LOST
+named-helper-dead      the same, named by the policy                    PRESENT         LOST
+tried-again-dead       a loop that is left by a `break`; also at `-Os`  PRESENT         LOST
+loop-beside            a loop clears another local                      PRESENT         LOST
+kept-pointer           filled by who kept the address of a pointer      PRESENT         LOST
+pointer-kept-before    the same, before the pointer was set             LOST            LOST
+device                 filled by who has the address as a number        LOST            LOST
+asm                    filled by an `asm` statement                     LOST            LOST
+atomics                filled by atomic additions                       PRESENT         LOST
+through-a-result       filled through what a `pure` function returned   LOST            LOST
+auto-init-dead         `-ftrivial-auto-var-init=zero`                   PRESENT         LOST
+vector-dead            `std::vector`                                    PRESENT         LOST
+unique-dead            `std::unique_ptr`                                LOST            LOST
+owned-dead             the destructor of a class with a pointer         REINTRODUCED    LOST
+owned-beside           a destructor; the wipe of another buffer stays   PRESENT         LOST
+
+the wipe stays
+block-in-a-field       `s->bytes = malloc(n); if (!s->bytes) return;`   PRESENT         PRESENT
+buffer-by-helpers-kept                                                  PRESENT         PRESENT
+cleaned-up-kept                                                         REINTRODUCED    PRESENT
+freed-by-a-helper-kept                                                  NOT_APPLICABLE  PRESENT
+one-way-kept           a helper clears it where it fails                PRESENT         PRESENT
+local-of-a-helper-kept a helper clears a buffer of its own              PRESENT         PRESENT
+helpers-down           forty helpers, each calls the one below twice    PRESENT         PRESENT
+callback               the wipe helper calls through a pointer          PRESENT         PRESENT
+cleared-inline         the wipe helper is `always_inline`               PRESENT         PRESENT
+one-becomes-two        one call becomes two                             PRESENT         PRESENT
+stops-or-wipes         a helper that never returns, before the wipe     PRESENT         PRESENT
+pushed-back            `push_back` in a loop; the wipe is pinned        REINTRODUCED    PRESENT
+owned-kept                                                              REINTRODUCED    PRESENT
+parts                  500 wipes, each behind a test of its own         PRESENT         PRESENT
+...-kept               every other `-dead` above that has one           PRESENT         PRESENT
+
+no wipe that the first checkpoint can see
+auto-init-never        two initialisers, and the compiler's own         PRESENT         ABSENT
+weak-helper            in a `weak` function that is not in the policy   ABSENT          ABSENT
+std-fill               `std::fill`; it goes                             NOT_APPLICABLE  NOT_OBSERVED
+
+the wipe goes, and it was in a helper
+one-way-dead           which clears it where it fails                   PRESENT         NOT_OBSERVED
+local-of-a-helper-dead which clears a buffer of its own                 PRESENT         NOT_OBSERVED
+```
+
+In the last two the secret is left behind. The first checkpoint does not say on which way
+through the helper its wipe was, or of which of its objects, and what is gone after
+inlining could be another one's.
+
+`destructor` is `ABSENT` at `-O0`: the wipe is in another unit until it is inlined.
+`never-loop` is `PRESENT` there, which is wrong; the first list below says why.
+
+What this still gets wrong, measured on probes.
+
+Towards `PRESENT`:
+
+- A wipe call names the objects. If the unit also clears a second buffer by hand, and not
+  with a loop over the whole of a local, nothing says when that goes: four stores that
+  cover it, or a loop over a block from the allocator.
+- A buffer that a wipe call clears on one way out and a loop written by hand on another
+  one. When only the loop goes, the unit stays `PRESENT`.
+- A wipe helper that fills the buffer again after clearing it is taken at its word.
+- Other bytes written over a secret are no wipe. When such a write goes, as it does in
+  `overwritten`, the secret is left and nothing says so.
+- A loop that does nothing but clear counts where it is entered, also when the loop it is
+  in may have no rounds. Another wipe beside it can go unnoticed.
+- A wipe behind a test that only a pass can work out (`n = 0; n += 2; if (n) wipe();`)
+  looks like one that may be passed by, so its way out was open before it went. If a
+  loop beside it is unrolled and has a wipe of its own, the number is right as well.
+  `beside-rounds` is undecided only for the call on both ways that may fill the buffer.
+- At `-O0` there are no lifetime markers, so an initialiser inside a loop looks like a
+  write to a buffer the previous round filled, and a unit that never wipes can read
+  `PRESENT` there. Above `-O0` it reads `ABSENT`.
+- What a wipe call is given is taken as meant: `memset(key, 0, 16)` on a buffer of 64
+  bytes, or a fill value that is not zero, is a wipe of what it covers.
+- This is IR. At `-O1` the back end can still drop a wipe that the last pass left.
+
+Towards `LOST`, a false alarm:
+
+- With no wipe call in the unit, a `s.n = 0` that is erased is a wipe that is erased,
+  whatever it was meant to be.
+- A wipe that can never run, on a way that takes two answers of one test that do not go
+  together, is a wipe until the compiler has found that out and dropped it
+  (`never-runs`).
+- When two ways out both clear a buffer and then make the same call, the compiler can
+  put one clear and one call in front of the branch. Once somebody may have kept the
+  address, that call may write to the buffer, and the unit can read `LOST` with its wipe
+  in place. Seen at `-O1`.
+- A branch is known again by what it tests. If the first of two that test the same is
+  gone, the second is read as the first, although more has been put in by then.
+- The number of stack objects of one size is compared when the wiped one is gone, and a
+  local of an inlined helper can make up for it (`properties.json`,
+  `degradationRisk[1]`).
+
+How often: 240 generated programs with one to three buffers and wipes of every form
+above were compiled at `-O1` and `-O2` and run, with their stack and heap searched for
+the secret afterwards (2026-12-24, clang 18.1.3; the generator is not in this
+repository). Of the 139 that left one behind, 136 read `LOST` and 3 `PRESENT`, all 3 by
+the first two entries of the list above. Of the 341 that did not, 1 read `LOST` and 7
+`NOT_OBSERVED`. Real code has simpler ways out than that, and the machine code is read
+as well for a wipe (`compiler/driver/lib/wipe-observation.mjs`).
+
+Towards `NOT_OBSERVED` or `ABSENT`, an incomplete check:
+
+- A wipe through `static void *(*volatile p)(void *, int, size_t) = memset;` is an
+  indirect call. Inside a helper that the policy names it is `NOT_OBSERVED` once
+  inlined; in the unit itself nothing names it and the unit reads `ABSENT`.
+- A pointer that may address one of several objects by the last checkpoint, and the
+  rows of the last block of the two tables above.
+- A wipe in a function that is not read (it is `weak` or variadic, calls itself, or is too
+  long) and that the policy does not name is not seen. The unit reads `ABSENT`, or
+  `NOT_OBSERVED` if that function is inlined and the wipe goes (`inlined-wipe-gone`).
+- A block that was known by the pointer in a slot, when the slot is gone and the pointers
+  that were loaded from it no longer lead to one object. One unit of QuickJS reads so,
+  `js_operators_create_internal`, and what it sets to zero is no secret.
+- The symbol list is configuration. With `_FORTIFY_SOURCE`, glibc spells the calls
+  `__memset_chk` and `__explicit_bzero_chk`, and a list has to name them.
 
 ## The oracle rules, and how they are obeyed
 
@@ -113,6 +545,7 @@ control unit and every record carries `control.held` and
 | `inlined` | `scrub_and_report` | `NOT_APPLICABLE` because the unit was inlined and deleted, while the effect is still in the module |
 | `residue` | `handle_request` | the two oracles disagreeing about the same module in the same run |
 | `authz` | `serve`, `serve_folded` | a guard that survives and a guard that folds |
+| `scope` | a hundred and forty-five, in `target.c`, `inlined.c`, `contents.c` and `unwind.cpp` | which zero write is the wipe, and whether what was in the buffer can still reach its end without one ([above](#which-zero-write-is-the-wipe)) |
 
 `promotion` is the load-bearing one. Both of its cells compile the same file and
 both show the effect count going `1 → 0`; a checker that decides from the count
@@ -144,7 +577,8 @@ control failing at the same time.
 `check-matrix.py` also re-derives every record's `evidenceDigest` from
 `interfaces.md` §5 in Python, independently of the C++ that wrote it, checks
 that no absolute path appears anywhere in any record, and then alters a record
-to confirm the digest check can fail.
+to confirm the digest check can fail. The object comparison is shown able to fail
+the same way: `erasure` at `-O0` and at `-O2` must differ.
 
 ## The second channel: what the source declared
 
@@ -217,7 +651,7 @@ dual-red-O0              BOTH_CHANNELS_SURVIVED             PRESENT   1->1   2->
 dual-red-O2              ANNOTATION_ERASED_EFFECT_SURVIVED  PRESENT   1->0   2->1
 dual-both-survive-O2     BOTH_CHANNELS_SURVIVED             PRESENT   1->1   1->1
 dual-metadata-lies-O2    ANNOTATION_SURVIVED_EFFECT_ERASED  LOST      1->1   1->0
-dual-both-erased-O2      BOTH_CHANNELS_ERASED               LOST      1->0   2->0
+dual-both-erased-O2      BOTH_CHANNELS_ERASED               LOST      1->0   1->0
 dual-wrong-prefix-O2     ANNOTATION_NOT_DECLARED            PRESENT   0->0   2->1
 dual-no-annotation-O2    ANNOTATION_NOT_DECLARED            PRESENT   0->0   2->1
 ```
@@ -319,26 +753,35 @@ objects to be byte-identical; it also requires two plugin-free compiles to agree
 and `-mllvm -opt-bisect-limit=40` to change the object, so that identity is a
 result the comparison could have failed to give. All numbers below are clang
 18.1.3 on x86-64, measured 2026-12-07; 136 cells, all agreeing with
-expectations written before the first run.
+expectations written before the first run. One expectation has moved since, with
+the reading it describes: `audit-status-as-wipe`, on 2026-12-22, below.
 
 ### An audit record: `ir.required-callee`
 
 Call sites to the policy's audit symbols, counted in one function. That is
 `ir.wipe-effect` with two things taken out, and both had to go. The fixture
-keeps the wipe extractor's reading of two subjects as cells, so its wrong answers
-are measurements rather than a warning:
+keeps the wipe extractor's reading of two subjects as cells, so what it says about
+a call with no buffer is a measurement rather than a warning:
 
 ```
                         call sites   zero stores   wipe-effect      required-callee
 audit-event      -O2    1 -> 0       0 -> 0        NOT_APPLICABLE   LOST
-audit-status     -O2    1 -> 0       0 -> 1        PRESENT          LOST
+audit-status     -O2    1 -> 0       0 -> 0 (*)    LOST             LOST
+
+(*) zeroStoresOutOfScope 1 -> 1
 ```
 
 `audit-event` builds its event on the stack and passes the address. When the
 audit call folds away the struct has no other use and is promoted, so the
 memory-object test says the question lost its referent. `audit-status` also
-writes `*status = 0` through a pointer it was given; that store survives, and the
-zero-store half counts it as the effect. Same at -O1 and -O3.
+writes `*status = 0` through a pointer it was given, and that store survives. It
+is a status and not a wipe: no audit call ever took `status`. Until 2026-12-22 the
+zero-store half counted it anyway and this cell was pinned `PRESENT` at every
+level, which was the defect recorded as a measurement. It is now out of scope and
+the cell reads `LOST`. Same at -O1 and -O3.
+
+That one agreement does not make the wipe extractor usable here: `audit-event` is
+still wrong.
 
 | subject | -O0 | -O1 | -O2 | -O3 | first zero at -O2 |
 |---|---|---|---|---|---|
@@ -650,6 +1093,13 @@ Result of the full envelope run on 2026-12-11 (`node
 compiler/envelope/envelope-pipeline.mjs`, exit 0): 74 cells, 70 graded,
 3 unsupported, 1 broken (the `pce2` control, by design). Fragility is 0.279,
 17 of 61 eligible cells. The three new cells are eligible and all hold.
+
+Result on 2026-12-24, which is what `data/` holds: the same 74 states, and beside 22
+cells of a wipe what the driver's reader finds in the machine code of the same compile
+(`machine`). Two cells that hold in the IR have lost the wipe there, `-O1` with and
+without `NDEBUG`, and count as failing. Four that hold in the IR are left out, because
+a link generates their machine code and the reader reads one compile. Fragility is
+0.333, 19 of 57 eligible cells. What changed is what is read, not what the compiler does.
 
 ## What this component does not do
 

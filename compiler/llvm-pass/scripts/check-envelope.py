@@ -13,6 +13,13 @@ What is asserted, and why it is an expectation rather than a transcription:
     measurement wearing a clean result, so this is checked first and the run
     fails without it.
 
+  * The machine code of the same cells (2026-12-22). A wipe the IR has lost
+    cannot be in the code made from it, so IR LOST with machine PRESENT is a
+    broken reading. At -O0 nothing deletes the wipe in either place. At -O1 the
+    IR keeps it and the backend does not: that cell is why the second column
+    exists, and an envelope in which it reads PRESENT would send a build that
+    lost a wipe at -O2 to a level that loses it too.
+
   * The NDEBUG axis. ndebug/target.c is written so the subject's deny path is
     not in the preprocessed source when NDEBUG is defined. The property
     therefore cannot be established at the first checkpoint. That is a property
@@ -211,6 +218,36 @@ def main():
         problems.append("no cell in the whole envelope reads LOST; a matrix in which "
                         "nothing is ever removed is a measurement that is not running")
 
+    # --- the same wipe in the machine code ------------------------------------
+    for c in cells:
+        if meas(c) in BROKEN or c.get("extractor") != "ir.wipe-effect":
+            continue
+        m = c.get("machine")
+        if not isinstance(m, dict):
+            problems.append("%s: a wipe cell with no machine reading. A reading that "
+                            "was not made is written down as NOT_OBSERVED with its "
+                            "reason" % c["cellId"])
+            continue
+        if m.get("state") == STATE_NOT_OBSERVED:
+            if not m.get("reason"):
+                problems.append("%s: the machine code was not read and no reason is "
+                                "given" % c["cellId"])
+            if c["config"]["lto"] == "none" and c["config"]["target"] == "host":
+                problems.append("%s: the machine code of an ordinary host compile was "
+                                "not read (%s)" % (c["cellId"], m.get("reason")))
+            continue
+        if m.get("controlHeld") is not True:
+            problems.append("%s: a machine reading of %s whose control did not hold"
+                            % (c["cellId"], m.get("state")))
+        if c["state"] == "LOST" and m.get("state") == "PRESENT":
+            problems.append("%s: LOST in the IR and PRESENT in the machine code made "
+                            "from it; one of the two read something else" % c["cellId"])  # vibeguard:disable-line VG-INJ-001
+    for opt, want in (("-O0", "PRESENT"), ("-O1", "LOST"), ("-O2", "LOST"), ("-O3", "LOST")):
+        c = find("erasure", opt)
+        got = ((c or {}).get("machine") or {}).get("state")
+        if c is not None and meas(c) not in BROKEN and got != want:
+            problems.append("erasure %s: the machine code reads %s, expected %s" % (opt, got, want))
+
     # --- the NDEBUG axis ------------------------------------------------------
     for opt in ("-O0", "-O1", "-O2", "-O3"):
         off = find("ndebug-guard", opt, ndebug=False)
@@ -359,15 +396,16 @@ def main():
                             "anything else this cell varies" % c["cellId"])
 
     # --- print ----------------------------------------------------------------
-    fmt = "%-13s %-4s %-7s %-13s %-17s %-5s %-19s %-11s %-3s %-12s %s"
+    fmt = "%-13s %-4s %-7s %-13s %-17s %-5s %-19s %-12s %-11s %-3s %-12s %s"
     hdr = fmt % ("subject", "opt", "ndebug", "lto", "target", "free", "state",
-                 "first-zero", "hs", "findings", "control")
+                 "machine", "first-zero", "hs", "findings", "control")
     print(hdr)
     print("-" * len(hdr))
     for c in sorted(cells, key=lambda c: c["cellId"]):
         g = c["config"]
         print(fmt % (c["subject"], g["opt"], "on" if g["ndebug"] else "off", g["lto"],
                      g["target"], "on" if g["freestanding"] else "off", c["state"],
+                     (c.get("machine") or {}).get("state", "-"),
                      c["firstZeroPass"] or "-", "ok" if c["handshake"]["ok"] else "NO",
                      ",".join(c["findings"]) or "-", c.get("control", "-")))
 

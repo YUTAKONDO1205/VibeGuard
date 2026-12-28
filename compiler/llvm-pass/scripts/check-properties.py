@@ -100,9 +100,13 @@ for O in ABOVE_O0:
     # The wrong answer the catalogue predicted, kept as a measurement: the wipe
     # extractor reads the promoted event struct as a lost referent.
     not_applicable("audit-event-as-wipe" + O, WIPE, "memory-object-promoted")
-    # The second wrong answer, the other way: the surviving zero store keeps a
-    # deleted audit call PRESENT.
-    present("audit-status-as-wipe" + O, WIPE)
+    # Until 2026-12-22 this cell was PRESENT: `*status = 0` survives, and the
+    # wipe extractor counted any zero store as the effect. That was the defect
+    # recorded as a measurement. The audit call is deleted and the store is a
+    # status, not an erasure, so what the subject does is LOST -- and the
+    # extractor now counts a zero store only into an object an effect call acts
+    # on, of which this unit has none.
+    lost("audit-status-as-wipe" + O, WIPE, "effect removed")
 
 # --- survive.bounds-check ----------------------------------------------------
 for O in LEVELS:
@@ -385,11 +389,17 @@ def main(argv):
 
         s, sw = "audit-status" + O, "audit-status-as-wipe" + O
         if have(s, sw):
+            # The status store has to be in the unit and recorded as not
+            # counted. With no store left, a counter that counted every zero
+            # would read LOST here too.
             post = get(loaded[sw], "subject", "postOptIr") or {}
-            if not (post.get("effectCallSites") == 0 and post.get("zeroStores", 0) >= 1):
-                problems.append("%s: post-optimisation call sites %r, zero stores %r; expected 0 and "
-                                "at least 1 -- the pair no longer isolates the zero-store half" %
-                                (sw, post.get("effectCallSites"), post.get("zeroStores")))
+            if not (post.get("effectCallSites") == 0 and post.get("zeroStores") == 0
+                    and (post.get("zeroStoresOutOfScope") or 0) >= 1):
+                problems.append("%s: post-optimisation call sites %r, zero stores %r in scope and %r "
+                                "out of it; expected 0, 0 and at least 1 -- the pair no longer shows "
+                                "an unrelated zero store being left out of the count" %
+                                (sw, post.get("effectCallSites"), post.get("zeroStores"),
+                                 post.get("zeroStoresOutOfScope")))
             if get(loaded[s], "verdict", "state") != "LOST":
                 problems.append("%s reads %s: the required-callee count is not ignoring the zero "
                                 "store" % (s, get(loaded[s], "verdict", "state")))
