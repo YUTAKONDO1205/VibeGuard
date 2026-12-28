@@ -516,7 +516,7 @@ policy names `toolchain.pin.json` and `"evidence": { "out": "../evidence" }`.
 
 ```sh
 # once: the pin the policy names, and a key pair
-node $C/driver/tools/make-pin.mjs --cxx clang-18 --out toolchain.pin.json
+node $C/driver/tools/make-pin.mjs --out toolchain.pin.json
 node $C/provenance/tools/keygen.mjs --dir $KEYS
 
 # 1. build. The driver writes ../evidence/driver/driver-<16 hex>.json
@@ -537,10 +537,6 @@ anyone who can write the evidence directory could have written the record. After
 step 3 alone, the object may have been replaced. Neither says that a security
 property holds in `wipe.o`; `../evidence/README.md`, *Driver records*, says what
 the record does claim.
-
-`--cxx clang-18` is there because the default pin also lists `clang++-18` with a
-package version, and the driver asks the package database for a package of that
-name. There is none, so the pin cannot be confirmed (`VG-CFG-014`).
 
 A bundle's `manifest.json` is signed the same way, but its signature cannot stay
 inside the bundle: `manifest.sig.json` would be a file the manifest does not list.

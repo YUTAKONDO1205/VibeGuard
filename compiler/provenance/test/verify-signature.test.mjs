@@ -560,9 +560,7 @@ test('END TO END: a real build, its record signed, the signature checked, the re
     flags: { optLevels: ['-O2'] },
     evidence: { out: '../evidence' },
   });
-  // --cxx clang-18: by default the pin also names clang++-18 with a package
-  // version, and the driver has no package of that name to ask.
-  const pin = node(join(COMPILER, 'driver', 'tools', 'make-pin.mjs'), ['--cxx', 'clang-18', '--out', join(src, 'toolchain.pin.json')]);
+  const pin = node(join(COMPILER, 'driver', 'tools', 'make-pin.mjs'), ['--out', join(src, 'toolchain.pin.json')]);
   assert.equal(pin.status, 0, pin.out);
 
   // 1. Build.
