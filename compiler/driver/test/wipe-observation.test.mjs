@@ -654,7 +654,9 @@ void iterators() { std::vector<unsigned char> key(32); fill(key.data()); use(key
 void other() { std::vector<unsigned char> buf(32); fill(buf.data()); use(buf.data()); std::fill(buf.begin(), buf.end(), 0); }
 void assign() { std::vector<unsigned char> key(32); fill(key.data()); use(key.data()); key.assign(key.size(), 0); }
 `, { name: 'a.cpp', head: CXX });
-  assert.deepEqual(states(cpp), { data: 'LOST', iterators: 'LOST', other: 'NOT_OBSERVED', assign: 'LOST' });
+  // Some versions of libstdc++ leave functions of their own in the machine code beside these.
+  const { data, iterators, other, assign } = states(cpp);
+  assert.deepEqual({ data, iterators, other, assign }, { data: 'LOST', iterators: 'LOST', other: 'NOT_OBSERVED', assign: 'LOST' });
   assert.equal(spansOf(cpp, 'other')[0].reason, UNATTRIBUTED_LOSS);
 });
 

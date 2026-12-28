@@ -312,8 +312,10 @@ jobs:
         run: |
           sudo apt-get update
           # lld-18: half of the plugin-load spellings the driver suite refuses are
-          # lld's. binutils brings the other two linkers.
-          sudo apt-get install -y clang-18 clang-17 lld-18 binutils
+          # lld's. ld.bfd is in binutils; ld.gold has had a package of its own since
+          # binutils 2.44, and this image is newer. clang-tools-18 has the offload
+          # packager, and llvm-18 the archiver a Mach-O library needs.
+          sudo apt-get install -y clang-18 clang-17 lld-18 binutils binutils-gold clang-tools-18 llvm-18
 
       # The glob is unquoted so the SHELL expands it, not node. Passing the
       # directory is what the component's README says, and it throws
@@ -325,7 +327,10 @@ jobs:
           # linker-plugins-e2e skips the rows of a linker it cannot find. With this
           # set, a missing linker fails instead.
           VG_LINKER_PLUGINS_NO_SKIP: '1'
-        run: node --test compiler/driver/test/*.test.mjs
+        # For a Windows target clang looks for a linker named ld.lld on PATH, and the
+        # package names it ld.lld-18 there. The plain name is in LLVM's own directory.
+        # The package that has it on PATH, lld, is another version of LLVM.
+        run: PATH="$PATH:/usr/lib/llvm-18/bin" node --test compiler/driver/test/*.test.mjs
 
       # A suite that skipped itself reports the same green as a suite that
       # passed. These tests skip when there is no usable toolchain, which on a
