@@ -127,3 +127,30 @@ test('the adapted cells feed the scorer, and the missing axes surface there', ()
   // one, so the score cannot be read as covering a configuration envelope.
   assert.deepEqual(r.unmeasuredAxes, ['ndebug', 'lto', 'target']);
 });
+
+test('a wipe record says nothing about the machine code, and the scorer does not count its PRESENT as held', () => {
+  const wipe = (opt, state) => adaptRecord(`erasure-${opt}`, record({
+    extractor: 'ir.wipe-effect', verdict: { state, completesTheCheck: true },
+  }));
+  const cell = wipe('O1', 'PRESENT');
+  assert.equal(cell.extractor, 'ir.wipe-effect');
+  assert.equal(cell.machine.state, 'NOT_OBSERVED');
+  assert.equal(cell.machine.controlHeld, null);
+
+  const r = computeFragility([wipe('O0', 'PRESENT'), cell, wipe('O2', 'LOST')]);
+  assert.deepEqual(r.score, { num: 1, den: 1 });
+  assert.equal(r.excludedByReason['machine-code-did-not-confirm'], 2);
+});
+
+test('a record the IR settles gets no machine column, and one with a machine reading keeps its own', () => {
+  const guard = adaptRecord('guard-O2', record({ extractor: 'ir.guarded-call', propertyId: 'authz.failclosed' }));
+  assert.equal(guard.extractor, 'ir.guarded-call');
+  assert.equal('machine' in guard, false);
+
+  const machine = { state: 'LOST', controlHeld: true, method: 'assembly', reason: null };
+  const both = adaptRecord('erasure-O1', record({
+    extractor: 'ir.wipe-effect', machine, verdict: { state: 'PRESENT', completesTheCheck: true },
+  }));
+  assert.deepEqual(both.machine, machine);
+  assert.deepEqual(computeFragility([both]).score, { num: 1, den: 1 });
+});

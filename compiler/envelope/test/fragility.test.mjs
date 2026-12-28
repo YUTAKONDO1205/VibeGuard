@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,7 @@ import {
   FragilityIncompleteError,
   EXCLUSION_REASONS,
   KNOWN_STATES,
+  cellFailed,
 } from '../fragility.mjs';
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'fragility.mjs');
@@ -531,4 +532,96 @@ test('the CLI --json form is integer-only and carries measuredConfigs', () => {
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   })(json);
   assert.deepEqual(floats, [], 'interfaces.md section 5 rule 4: every number is an integer');
+});
+
+// --- a wipe read twice --------------------------------------------------------
+
+const reading = (state, controlHeld = true) => ({ state, controlHeld, method: 'fixture-reading', reason: null });
+const wipe = (opt, state, machine, over = {}) => cell({
+  cellId: `w-${opt}`, config: { opt }, extractor: 'ir.wipe-effect', state, ...(machine === undefined ? {} : { machine }), ...over,
+});
+
+test('a wipe the machine code lost counts as failing whatever the IR reading was', () => {
+  const r = computeFragility([
+    wipe('O0', 'PRESENT', reading('PRESENT')),
+    wipe('O1', 'PRESENT', reading('LOST')),
+    wipe('O2', 'LOST', reading('LOST')),
+    wipe('O3', 'NOT_OBSERVED', reading('LOST'), { measurement: 'BROKEN_MEASUREMENT', controlHeld: null, completesTheCheck: false }),
+  ]);
+  assert.deepEqual(r.score, { num: 3, den: 4 });
+  assert.equal(r.counts.excluded, 0);
+  // The itemised cell says which column it failed on.
+  assert.deepEqual(r.counted.map((x) => [x.cellId, x.state, x.machineState, x.heldHere]), [
+    ['w-O0', 'PRESENT', 'PRESENT', true],
+    ['w-O1', 'PRESENT', 'LOST', false],
+    ['w-O2', 'LOST', 'LOST', false],
+    ['w-O3', 'NOT_OBSERVED', 'LOST', false],
+  ]);
+  assert.match(formatReport(r), / 2 counted as failing on the machine code alone; the IR reading showed no loss/);
+  assert.deepEqual(toEvidenceJson(r).score, { num: 3, den: 4 });
+});
+
+test('a wipe seen in the IR and not confirmed in the machine code leaves the denominator, and is named', () => {
+  for (const machine of [null, reading('NOT_OBSERVED', null), reading('PRESENT', false), reading('PRESENT', null), reading('LOST', false),
+    reading('NOT_APPLICABLE', null), reading('ABSENT', null)]) {
+    for (const state of ['PRESENT', 'REINTRODUCED']) {
+      const c1 = wipe('O1', state, machine);
+      assert.deepEqual(classifyCell(c1), { eligible: false, reason: EXCLUSION_REASONS.MACHINE_DID_NOT_CONFIRM }, JSON.stringify([state, machine]));
+    }
+    // A loss the IR measured needs no confirming. It stands, as it does in the
+    // fallback table made from the same envelope.
+    const lost = wipe('O2', 'LOST', machine);
+    assert.deepEqual(classifyCell(lost), { eligible: true });
+    assert.equal(cellFailed(lost), true);
+  }
+  assert.equal(cellFailed(wipe('O2', 'LOST', reading('PRESENT'))), true);
+
+  const r = computeFragility([wipe('O0', 'PRESENT', reading('PRESENT')), wipe('O1', 'PRESENT', reading('NOT_OBSERVED', null))]);
+  assert.deepEqual(r.score, { num: 0, den: 1 });
+  assert.equal(r.excluded[0].reason, 'machine-code-did-not-confirm');
+  assert.equal(r.excluded[0].machineState, 'NOT_OBSERVED');
+  assert.match(formatReport(r), /excluded 1 for machine-code-did-not-confirm/);
+});
+
+test('what the IR settles needs no machine reading, and one that measured a loss still counts', () => {
+  const guard = { extractor: 'ir.guarded-call' };
+  for (const machine of [null, reading('NOT_OBSERVED', null), reading('NOT_APPLICABLE', null), reading('LOST', false), reading('PRESENT')]) {
+    const c1 = wipe('O1', 'PRESENT', machine, guard);
+    assert.deepEqual(classifyCell(c1), { eligible: true }, JSON.stringify(machine));
+    assert.equal(cellFailed(c1), false, JSON.stringify(machine));
+  }
+  const lost = wipe('O1', 'PRESENT', reading('LOST'), guard);
+  assert.deepEqual(classifyCell(lost), { eligible: true });
+  assert.equal(cellFailed(lost), true);
+  assert.equal(computeFragility([lost]).counted[0].machineState, 'LOST');
+});
+
+test('a machine reading is not used for a property that must not appear', () => {
+  const absent = { extractor: undefined, polarity: 'must-not-appear' };
+  assert.equal(cellFailed(wipe('O1', 'LOST', reading('LOST'), absent)), false);
+  assert.deepEqual(classifyCell(wipe('O1', 'LOST', reading('NOT_OBSERVED', null), absent)), { eligible: true });
+});
+
+test('a matrix with no machine reading keeps the report it had', () => {
+  // The two keys this added are absent, not zero: a zero is still a change to
+  // every report that never had such a cell.
+  const r = computeFragility([wipe('O0', 'PRESENT'), wipe('O2', 'LOST')]);
+  assert.deepEqual(r.score, { num: 1, den: 2 });
+  assert.deepEqual(Object.keys(r.excludedByReason), [
+    'control-did-not-hold', 'check-did-not-complete', 'state-not-observed', 'state-not-applicable', 'state-absent-never-established',
+  ]);
+  assert.deepEqual(Object.keys(r.counted[0]), ['cellId', 'propertyId', 'configKey', 'state', 'polarity', 'heldHere']);
+  assert.doesNotMatch(formatReport(r), /machine/);
+});
+
+test('the report of the tracked envelope is the tracked report', () => {
+  const data = join(dirname(CLI), '..', 'llvm-pass', 'data');
+  const { cells } = JSON.parse(readFileSync(join(data, 'envelope.json'), 'utf8'));
+  assert.equal(`${formatReport(computeFragility(cells))}\n`, readFileSync(join(data, 'fragility.txt'), 'utf8').replace(/\r\n/g, '\n'));
+});
+
+test('a machine column that is not a reading is refused rather than read as one', () => {
+  for (const machine of ['LOST', [], { state: 'GONE', controlHeld: true }, { controlHeld: true }, { state: 'LOST', controlHeld: 'yes' }]) {
+    assert.throws(() => computeFragility([wipe('O1', 'PRESENT', machine)]), FragilityInputError, JSON.stringify(machine));
+  }
 });

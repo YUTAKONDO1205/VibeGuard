@@ -27,6 +27,13 @@
  * removal. An envelope in which most cells were thrown away must not be
  * indistinguishable from one in which most cells survived.
  *
+ * A wipe can be read twice, in the IR and in the machine code, because the
+ * backend deletes a dead wipe after the last IR checkpoint. A cell that carries
+ * the second reading, in `machine`, is scored on both; see `classifyCell`. A
+ * wipe cell without one is scored on its IR state, as every cell was before the
+ * column existed, so a score over such cells can count a wipe the program does
+ * not have as held.
+ *
  * Two consequences follow, and they are the reason this is a module rather than
  * three lines at a call site:
  *
@@ -46,6 +53,8 @@
  */
 
 /** @typedef {'PRESENT'|'ABSENT'|'LOST'|'REINTRODUCED'|'NOT_APPLICABLE'|'NOT_OBSERVED'} PropertyState */
+
+import { isEntryPoint } from '../evidence/entry.mjs';
 
 export const SCHEMA_VERSION = 'envelope-fragility-v0';
 export const COMPONENT = 'EnvelopeFragility';
@@ -148,6 +157,46 @@ const POLARITY_TABLE = Object.freeze({
 /** The polarity a cell is scored under, defaulting explicitly. */
 const polarityOf = (cell) => cell.polarity ?? DEFAULT_POLARITY;
 
+/** The extractor whose PRESENT the backend can still undo. */
+export const WIPE_EXTRACTOR = 'ir.wipe-effect';
+
+/**
+ * The extractors whose answer the IR settles. A fixed list, and every other
+ * value needs the machine code read as well: a misspelt name, a name added
+ * later and no name at all have in common that nothing says the backend leaves
+ * what they count alone. A test holds the list to compiler/schema/properties.json.
+ */
+export const IR_SETTLED_EXTRACTORS = Object.freeze([
+  'ir.dominating-call', 'ir.forbidden-callee', 'ir.guarded-call', 'ir.required-callee',
+]);
+
+/** Must this cell's IR state be confirmed in the machine code? */
+export function needsMachineReading(cell) {
+  return !IR_SETTLED_EXTRACTORS.includes(cell?.extractor);
+}
+
+/**
+ * Was the property measured to be missing from the machine code? A LOST whose
+ * own control did not hold is a broken reading (interfaces.md section 4), not
+ * this. The extractor is not asked: it says whether an answer of the IR needs
+ * confirming, and a loss somebody measured in the code is one either way.
+ */
+export function machineLost(cell) {
+  return cell?.machine?.state === 'LOST' && cell.machine.controlHeld === true;
+}
+
+/** Was the wipe read in the machine code, by a reading whose control held? */
+export function machineHeld(cell) {
+  return cell?.machine?.state === 'PRESENT' && cell.machine.controlHeld === true;
+}
+
+/**
+ * Is this cell scored on its machine-code reading as well? The two readings
+ * above are about something that must survive, so the other polarity is not.
+ */
+const readTwice = (cell) => cell.machine !== undefined && polarityOf(cell) === 'must-survive'
+  && (needsMachineReading(cell) || machineLost(cell));
+
 /**
  * The two measurement words that are not `OK`, in their capacity as things that
  * must never appear in the STATE column. Derived from the vocabulary rather than
@@ -174,7 +223,15 @@ export const EXCLUSION_REASONS = Object.freeze({
   NOT_OBSERVED: 'state-not-observed',
   NOT_APPLICABLE: 'state-not-applicable',
   NEVER_ESTABLISHED: 'state-absent-never-established',
+  MACHINE_DID_NOT_CONFIRM: 'machine-code-did-not-confirm',
 });
+
+/**
+ * Listed in a report only when it happened. The others are always listed, and
+ * adding a zero to them would change the report of every matrix that has no
+ * machine reading in it.
+ */
+const LISTED_WHEN_SEEN = Object.freeze([EXCLUSION_REASONS.MACHINE_DID_NOT_CONFIRM]);
 
 /**
  * The configuration axes a full envelope would vary. Axes from this list that
@@ -328,6 +385,20 @@ function validateCell(cell, index) {
           : ''),
     );
   }
+  if (cell.machine !== undefined && cell.machine !== null) {
+    const { machine } = cell;
+    if (!isPlainObject(machine) || !KNOWN_STATES.includes(machine.state)) {
+      throw new FragilityInputError(
+        `${where}.machine must be null or an object whose state is one of ${KNOWN_STATES.join(', ')}; ` +
+          `got ${JSON.stringify(machine)}. It is refused for the reason an unknown \`state\` is.`,
+      );
+    }
+    if (typeof machine.controlHeld !== 'boolean' && (machine.controlHeld ?? null) !== null) {
+      throw new FragilityInputError(
+        `${where}.machine.controlHeld must be a boolean or null; got ${JSON.stringify(machine.controlHeld)}.`,
+      );
+    }
+  }
   if (cell.polarity !== undefined && !POLARITIES.includes(cell.polarity)) {
     throw new FragilityInputError(
       `${where}.polarity is ${JSON.stringify(cell.polarity)}; expected one of ` +
@@ -361,9 +432,18 @@ function validateCell(cell, index) {
  * the broken measurement is reported as the reason rather than whatever the
  * state happened to say.
  *
+ * The machine-code reading of a wipe is asked at both ends. A loss it measured
+ * counts whatever the IR reading was, because it comes from a separate build
+ * with a control of its own. An IR state that would count as held needs it to
+ * say PRESENT; when it does not, the wipe was seen in the IR and is not known to
+ * be in the program, and the cell leaves the denominator. An IR loss stands
+ * whatever the machine code says, which is the reading
+ * driver/tools/derive-fallback-table.mjs takes of the same cell.
+ *
  * @returns {{eligible: true} | {eligible: false, reason: string}}
  */
 export function classifyCell(cell) {
+  if (readTwice(cell) && machineLost(cell)) return { eligible: true };
   // `false` and `null` are different answers and they are separated here, not
   // merged. A control that was measured and failed is a broken measurement and
   // dominates whatever the state column says — that is the test below this one.
@@ -402,12 +482,15 @@ export function classifyCell(cell) {
   if (!table.eligible.includes(cell.state)) {
     return { eligible: false, reason: EXCLUSION_REASONS.NOT_OBSERVED };
   }
+  if (readTwice(cell) && !machineHeld(cell) && !cellFailed(cell)) {
+    return { eligible: false, reason: EXCLUSION_REASONS.MACHINE_DID_NOT_CONFIRM };
+  }
   return { eligible: true };
 }
 
 /** Whether an eligible cell is one in which the declared property did not hold. */
 export function cellFailed(cell) {
-  return POLARITY_TABLE[polarityOf(cell)].failing.includes(cell.state);
+  return (readTwice(cell) && machineLost(cell)) || POLARITY_TABLE[polarityOf(cell)].failing.includes(cell.state);
 }
 
 /** Build the envelope description for one set of cells. */
@@ -463,6 +546,9 @@ function scoreGroup(cells, expectedAxes) {
   for (const cell of cells) {
     stateCounts[cell.state] += 1;
     const verdict = classifyCell(cell);
+    // Beside `state`, which stays the IR reading: without it a cell that reads
+    // PRESENT and did not hold would explain itself with the wrong column.
+    const machine = readTwice(cell) ? { machineState: cell.machine?.state ?? null } : {};
     if (verdict.eligible) {
       eligible.push(cell);
       counted.push({
@@ -470,6 +556,7 @@ function scoreGroup(cells, expectedAxes) {
         propertyId: cell.propertyId,
         configKey: configKey(cell.config),
         state: cell.state,
+        ...machine,
         polarity: polarityOf(cell),
         heldHere: !cellFailed(cell),
       });
@@ -479,13 +566,16 @@ function scoreGroup(cells, expectedAxes) {
         propertyId: cell.propertyId,
         configKey: configKey(cell.config),
         state: cell.state,
+        ...machine,
         reason: verdict.reason,
       });
     }
   }
 
-  const excludedByReason = Object.fromEntries(Object.values(EXCLUSION_REASONS).map((r) => [r, 0]));
-  for (const e of excluded) excludedByReason[e.reason] += 1;
+  const excludedByReason = Object.fromEntries(
+    Object.values(EXCLUSION_REASONS).filter((r) => !LISTED_WHEN_SEEN.includes(r)).map((r) => [r, 0]),
+  );
+  for (const e of excluded) excludedByReason[e.reason] = (excludedByReason[e.reason] ?? 0) + 1;
 
   const failed = eligible.filter(cellFailed).length;
   const envelope = describeEnvelope(eligible, cells, expectedAxes);
@@ -718,6 +808,8 @@ export function formatReport(report) {
   for (const [reason, n] of Object.entries(report.excludedByReason)) {
     if (n > 0) lines.push(`    excluded ${n} for ${reason}`);
   }
+  const machineOnly = report.counted.filter((c) => c.machineState === 'LOST' && c.state !== 'LOST').length;
+  if (machineOnly > 0) lines.push(`    ${machineOnly} counted as failing on the machine code alone; the IR reading showed no loss`);
   if (report.configsAttemptedWithoutEligibleCells.length > 0) {
     lines.push(
       `  configs attempted that contributed no eligible cell: ` +
@@ -770,6 +862,8 @@ const USAGE = `usage: node fragility.mjs <matrix.json> [--json] [--max-score N/D
   <matrix.json>   either an array of cells, or an object with a "cells" array.
                   A cell is {cellId, propertyId, config:{...}, state, controlHeld,
                   completesTheCheck}; state is one of ${KNOWN_STATES.join('/')}.
+                  A wipe cell may carry machine:{state, controlHeld}, the same
+                  wipe read in the machine code.
 
 exit codes (compiler/schema/interfaces.md section 7)
   0  a score was computed
@@ -833,10 +927,7 @@ async function main(argv) {
   return 0;
 }
 
-// Matched on the entry path rather than by comparing `import.meta.url` to a
-// file URL: the URL forms disagree across platforms on drive-letter case, and a
-// mismatch there leaves the CLI silently inert instead of loudly broken.
-if (process.argv[1] && /(^|[/\\])fragility\.mjs$/.test(process.argv[1].replace(/\\/g, '/'))) {
+if (isEntryPoint(import.meta.url)) {
   main(process.argv)
     .then((code) => {
       process.exitCode = code;

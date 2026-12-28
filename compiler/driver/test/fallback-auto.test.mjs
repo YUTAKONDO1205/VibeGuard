@@ -132,6 +132,9 @@ test('the axes matched on are the ones this command line stated, and no others',
   // record's `shippingProfile` uses.
   assert.equal(shippingOptLevel(normalise(['-c', 'a.c', '-O3', '-O1'])), '-O1');
   assert.equal(shippingOptLevel(normalise(['-c', 'a.c'])), '-O0');
+  // A configuration file can hold the level, and nobody read it. A level on the line wins over the file.
+  assert.equal(shippingOptLevel(normalise(['--config=x.cfg', '-c', 'a.c'])), '-O?');
+  assert.equal(shippingOptLevel(normalise(['--config=x.cfg', '-O2', '-c', 'a.c'])), '-O2');
 });
 
 test('an axis cmdline.mjs never reported is absent, not defaulted', () => {
@@ -460,6 +463,24 @@ test('auto changes none of the refusals that come before it', (t) => {
   const nothing = evaluateFallback(ctx(root, policyFor(AUTO, { properties: [] })));
   assert.equal(nothing.record.reason, 'no-must-survive-property');
   assert.equal(nothing.record.profileResolution, null);
+});
+
+test('a link of native objects is let go before any table is opened', (t) => {
+  // The link line carries no -O, so it reads as -O0 and no row matches it. Asked
+  // after the lookup, the question would never be reached and `auto` would stop
+  // every link in the build.
+  const root = withRoot(t, {});           // deliberately no table on disk
+  const argv = ['a.o', 'b.o', '-o', 'app'];
+  const r = evaluateFallback(ctx(root, policyFor(AUTO), argv, { linkKind: 'native-objects' }));
+  assert.equal(r.record.status, 'not-applicable');
+  assert.equal(r.record.profileResolution, null);
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.findings, []);
+
+  // An LTO link still generates code, so it is not let go.
+  const lto = evaluateFallback(ctx(root, policyFor(AUTO), argv, { linkKind: 'lto' }));
+  assert.equal(lto.record.status, 'unsupported');
+  assert.equal(lto.complete, false);
 });
 
 // ── two ways a table can look answerable and not be ─────────────────────────
