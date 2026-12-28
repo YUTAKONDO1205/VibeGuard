@@ -551,7 +551,7 @@ jobs:
                    compiler/eval/metamorphic/test/test_run_all_projection.py \
                    compiler/pin-wrapper/test/test_vgpin_parse.py \
                    compiler/pin-wrapper/test/test_vgpin_cc.py \
-                  compiler/pin-wrapper/test/test_vgpin_confirm.py \
+                   compiler/pin-wrapper/test/test_vgpin_confirm.py \
                    compiler/wipe-witness/test/test_witness_check.py \
                    compiler/claude-code/test/test_hook_static.py \
                    compiler/llvm-repair/test/test_check_fixture_loop.py; do

@@ -784,6 +784,22 @@ class Instructions(unittest.TestCase):
         self.assertEqual(self.zeros('xor %eax,%eax\nrep stos %al,%es:(%rdi)'), (0, 1))
         self.assertEqual(self.zeros('mov $0x20,%ecx\nrep stos %rax,%es:(%rdi)'), (0, 0))
 
+    def test_string_instructions_as_binutils_prints_them_from_2_46_on(self):
+        for to, of in (('%es:(%rdi)', '%ds:(%rsi)'), ('(%rdi)', '(%rsi)')):
+            with self.subTest(to):
+                self.assertEqual(self.zeros(f'xor %eax,%eax\nmov $0x20,%ecx\nrep stos %rax,{to}'), (256, 0))
+                self.assertEqual(self.zeros(f'xor %eax,%eax\nrep stos %al,{to}'), (0, 1))
+                self.assertEqual(self.zeros(f'mov $0x20,%ecx\nrep stos %rax,{to}'), (0, 0))
+                self.assertEqual(self.zeros(f'xor %eax,%eax\nstos %eax,{to}'), (4, 0))
+                # A copy, from a constant of zeros and from anywhere else.
+                source = [(1, 2, ('.rodata', 3, 9, 0, 0), -3)]
+                copy = f'lea 0x0(%rip),%rsi\nmov $0x2,%ecx\nrep movsq {of},{to}'
+                self.assertEqual(self.zeros(copy, source), (16, 0))
+                self.assertEqual(self.zeros(copy.replace('lea 0x0(%rip),%rsi', 'mov %rbx,%rsi')), (0, 0))
+        # No copies: a store of the low half of a register, and a load that extends a sign.
+        self.assertEqual(self.zeros('xorps %xmm0,%xmm0\nmovsd %xmm0,(%rdi)'), (8, 0))
+        self.assertEqual(self.zeros('movslq (%rsi),%rax\nmovsbl (%rdi),%eax'), (0, 0))
+
     def test_a_count_that_was_pushed_and_popped(self):
         text = 'xor %eax,%eax\npush $0x20\n{}pop %rcx\nrep stos %al,%es:(%rdi)'
         for between in ('', 'mov %rbx,%rdi\n', 'xor %edx,%edx\n'):
@@ -961,11 +977,11 @@ class TheFakeObjdump(Base):
         path = os.path.join(self.lab.root, 'x.o')
         with open(path, 'wb') as f:
             f.write(data)
-        read = []
+        read = []                       # without the segments, which binutils 2.46 leaves out
         for tool in (os.path.join(self.lab.bin, 'objdump'), shutil.which('objdump')):
             lines = vc.Reader(tool).lines(path, vc.Object(path))
-            read.append([(at, vc.Instruction(at, text).op, vc.Instruction(at, text).args)
-                         for at, text in next(iter(lines.values()))])
+            read.append([(at, i.op, [a.replace('%es:', '') for a in i.args])
+                         for at, i in ((at, vc.Instruction(at, text)) for at, text in next(iter(lines.values())))])
         self.assertEqual(read[0], read[1])
 
 
