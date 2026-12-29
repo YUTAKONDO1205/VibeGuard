@@ -122,6 +122,8 @@ export const SEVERITY = {
 };
 
 const SEV_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
+/** The values of failOn. */
+export const SEVERITIES = Object.keys(SEV_RANK);
 
 /**
  * The eight names `policy.artifact.require` accepts, split by whether anything

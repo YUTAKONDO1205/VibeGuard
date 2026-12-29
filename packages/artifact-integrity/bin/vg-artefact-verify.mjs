@@ -23,7 +23,8 @@ import { join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyPath, exitCodeFor, EXIT_OK, EXIT_TOOL_FAILED, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY } from '../src/verify.mjs';
 import { STATE } from '../src/properties.mjs';
-import { readPolicyDocument, asksSomething, UNCHECKED_KEYS } from '../src/policy-file.mjs';
+import { readPolicyDocument, asksSomething, SEVERITIES, UNCHECKED_KEYS } from '../src/policy-file.mjs';
+import { parseJsonText } from '../src/json-text.mjs';
 
 const USAGE = `vg-artefact-verify — verify a finished ELF against the artefact policy
 
@@ -102,7 +103,10 @@ function parseArgs(argv) {
         break;
       }
       case '--pin': o.pin = only().toLowerCase(); break;
-      case '--fail-on': o.failOn = next(); break;
+      case '--fail-on':
+        o.failOn = next();
+        if (!SEVERITIES.includes(o.failOn)) throw new Error(`--fail-on takes ${SEVERITIES.join(', ')}; ${o.failOn} is not one of them`);
+        break;
       case '--recursive': o.recursive = true; break;
       case '--allow-empty': o.allowEmpty = true; break;
       case '--json': o.json = next(); break;
@@ -182,16 +186,16 @@ function main(argv) {
   if (opts.policy) {
     let text;
     try {
-      text = readFileSync(opts.policy, 'utf8');
+      text = readFileSync(opts.policy);
     } catch (e) {
       process.stderr.write(`vg-artefact-verify: cannot read policy ${opts.policy}: ${e.message}\n`);
       return EXIT_INTEGRITY;
     }
     let parsed;
     try {
-      parsed = JSON.parse(text);
+      parsed = parseJsonText(text);
     } catch (e) {
-      process.stderr.write(`vg-artefact-verify: policy is not JSON: ${e.message}\n`);
+      process.stderr.write(`vg-artefact-verify: the policy is refused: ${e.message}\n`);
       return EXIT_INTEGRITY;
     }
     const read = readPolicyDocument(parsed);

@@ -77,7 +77,7 @@ export function repeatedMember(text) {
 
 export class RepeatedMemberError extends Error {
   constructor(name) {
-    super(`it gives the name ${JSON.stringify(name)} twice in one object, so its text does not say one thing: a digest covers only the last one`);
+    super(`it gives the name ${JSON.stringify(name)} twice in one object, so its text does not say one thing: only the last one is read`);
     this.name = 'RepeatedMemberError';
   }
 }

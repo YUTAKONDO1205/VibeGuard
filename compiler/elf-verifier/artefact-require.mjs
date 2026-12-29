@@ -49,10 +49,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { readElf } from './lib/elf.mjs';
 import {
-  applyArtifactPolicy, exitCodeFor, ALL_REQUIREMENTS, UNSUPPORTED_REQUIREMENTS,
+  applyArtifactPolicy, exitCodeFor, ALL_REQUIREMENTS, SEVERITIES, UNSUPPORTED_REQUIREMENTS,
 } from './lib/artifact-policy.mjs';
 import { SANITIZERS } from './lib/configured.mjs';
 import { EXIT_OK, EXIT_TOOL_FAILED, EXIT_INCOMPLETE, EXIT_INTEGRITY } from '../driver/lib/exit.mjs';
+import { parseDocument } from '../evidence/record-files.mjs';
 
 const USAGE = `usage: node artefact-require.mjs --artifact <path> [options]
 
@@ -112,6 +113,7 @@ function documentError(raw) {
     return `${JSON.stringify(extra)} is not a policy key; refusing rather than ignoring it. ` +
       (ARTIFACT_KEYS.includes(extra) ? 'It belongs inside "artifact".' : `A policy file has ${POLICY_KEYS.join(', ')}.`);
   }
+  if (raw.failOn !== undefined && !SEVERITIES.includes(raw.failOn)) return `failOn must be one of ${SEVERITIES.join(', ')}`;
   if (raw.artifact !== undefined && !isObject(raw.artifact)) return 'artifact must be an object';
   return null;
 }
@@ -174,7 +176,7 @@ function shapeError(art, link) {
 function policyFromFile(path) {
   let raw;
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'));
+    raw = parseDocument(readFileSync(path));
   } catch (e) {
     return { error: `cannot read policy ${path}: ${e.message}` };
   }
@@ -211,7 +213,7 @@ function policyFromFile(path) {
         allowedLinkers: art.toolchain.allowedLinkers ?? raw.link?.allowedLinkers,
       },
     },
-    failOn: typeof raw.failOn === 'string' ? raw.failOn : null,
+    failOn: raw.failOn,
   };
 }
 
@@ -262,7 +264,10 @@ function parseArgs(argv) {
     else if (a === '--expect-byte-order') o.toolchain.byteOrder = only();
     else if (a === '--allowed-linker') o.linkers.push(...list());
     else if (a === '--expect-lto') o.toolchain.lto = only();
-    else if (a === '--fail-on') o.failOn = value();
+    else if (a === '--fail-on') {
+      o.failOn = value();
+      if (!SEVERITIES.includes(o.failOn)) throw new Error(`--fail-on takes ${SEVERITIES.join(', ')}; ${o.failOn} is not one of them`);
+    }
     else if (a === '--json') o.jsonOut = value();
     else if (a === '--quiet') o.quiet = true;
     else if (a === '-h' || a === '--help') o.help = true;

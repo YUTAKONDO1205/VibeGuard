@@ -586,6 +586,8 @@ export function splitDriverArgs(argv) {
     if (sawDashDash) { compilerArgv.push(tok); continue; }
     if (tok === '--') { sawDashDash = true; compilerArgv.push(tok); continue; }
     if (!Object.prototype.hasOwnProperty.call(DRIVER_FLAGS, tok)) {
+      // `--policy=$P` with P unset asks for a policy, and must not get the one that is found instead.
+      if (tok.endsWith('=') && DRIVER_FLAGS[tok.slice(0, -1)] === 1) { errors.push(`${tok.slice(0, -1)} requires a value`); continue; }
       if (tok.startsWith('--policy=')) { own.policy = tok.slice('--policy='.length); continue; }
       if (tok.startsWith('--vg-clang=')) { own.clang = tok.slice('--vg-clang='.length); continue; }
       if (tok.startsWith('--vg-observer=')) { own.observer = tok.slice('--vg-observer='.length); continue; }
@@ -599,7 +601,7 @@ export function splitDriverArgs(argv) {
     const arity = DRIVER_FLAGS[tok];
     if (arity === 1) {
       const value = argv[i + 1];
-      if (value === undefined) { errors.push(`${tok} requires a value`); continue; }
+      if (!value) { errors.push(`${tok} requires a value`); i += 1; continue; }
       i += 1;
       if (tok === '--policy') own.policy = value;
       if (tok === '--vg-clang') own.clang = value;

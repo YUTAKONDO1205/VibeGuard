@@ -308,7 +308,7 @@ because `compiler/schema/policy.schema.json` sets `additionalProperties: false`
 at its top level: a `.vgpolicy.json` carrying an `introduction` key is rejected
 as malformed (exit 4) by the driver that validates it. Folding these settings in
 means adding the key to that schema, which belongs to another component. The
-defaults in `lib/policy.mjs` are what runs when no file is named.
+defaults in `lib/policy.mjs` are what runs when no file is named. A key they do not have is exit 4.
 
 ## Layout
 

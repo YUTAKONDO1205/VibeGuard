@@ -12,6 +12,9 @@ export const POLICY_KEYS = [
   'policyVersion', 'failOn', 'verification', 'toolchain', 'flags', 'properties', 'link', 'artifact', 'evidence', 'fallback',
 ];
 
+/** The values of failOn, lowest first. */
+export const SEVERITIES = ['low', 'medium', 'high', 'critical'];
+
 /** The keys of the artifact section this verifier checks: each is a list of strings. */
 export const CHECKED_KEYS = ['require', 'forbidStrings', 'expectStrings', 'allowedDynamicDependencies'];
 
@@ -50,6 +53,8 @@ export function readPolicyDocument(doc) {
       };
     }
   }
+  // Not applied here, where every finding is at or above the default; a misspelt one is refused all the same.
+  if (doc.failOn !== undefined && !SEVERITIES.includes(doc.failOn)) return { error: `failOn must be one of ${SEVERITIES.join(', ')}` };
   const hasSection = bare || keys.includes('artifact');
   const section = bare ? doc : hasSection ? doc.artifact : {};
   if (!isObject(section)) return { error: 'policy.artifact must be an object' };

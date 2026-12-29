@@ -216,13 +216,14 @@ section alone. It is checked here, because nothing else has validated it:
 | Policy | Exit |
 |---|---|
 | A key the schema does not have (`forbidString`), a list that is not one, an empty string | `4`, and the key is named |
+| A key given twice in one object, a `failOn` that is no severity, bytes that are not UTF-8 | `4` |
 | `stackProtector`, `sanitizers`, `toolchain`: known, and not checked by this program | `3`, one line for each |
 | ... with `--checked-elsewhere <key>`: another program checks it | no effect on the code; printed, and in the `--json` record |
 | Nothing asked of the artefact, by the policy or on the command line | `3` |
 
-`$schema` and `$comment` are taken as notes. When a JSON file has a key twice the
-last one counts, as everywhere in this repository. An option with an empty value,
-or followed by another option, is what an unset shell variable leaves: exit `1`.
+`$schema` and `$comment` are taken as notes. `failOn` is not applied: every finding here
+is at or above the default of `--fail-on`. An option with an empty value, or followed by
+another option, is what an unset shell variable leaves: exit `1`.
 So is a second `--policy` or `--pin`, of which one would be ignored; `--require`
 adds up like the other lists.
 

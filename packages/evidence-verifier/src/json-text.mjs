@@ -13,7 +13,7 @@
 
 export class RepeatedNameError extends Error {
   constructor(name) {
-    super(`it gives the member ${JSON.stringify(name)} twice in one object, and a digest covers only the last one`);
+    super(`it gives the member ${JSON.stringify(name)} twice in one object, and only the last one is read`);
     this.name = 'RepeatedNameError';
   }
 }

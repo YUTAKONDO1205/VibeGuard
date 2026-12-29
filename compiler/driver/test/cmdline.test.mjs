@@ -123,6 +123,15 @@ test('driver flags are split off and never reach the compiler argv', () => {
   assert.deepEqual(compilerArgv, ['a.c', '-O2']);
 });
 
+test('splitDriverArgs refuses an option that an unset variable left without a value', () => {
+  for (const flag of ['--policy', '--vg-clang', '--vg-observer', '--vg-exposure-frontier']) {
+    for (const argv of [[flag], [flag, ''], [`${flag}=`]]) {
+      assert.deepEqual(splitDriverArgs([...argv]).errors, [`${flag} requires a value`], JSON.stringify(argv));
+    }
+    assert.deepEqual(splitDriverArgs([`${flag}=x`, 'a.c']).errors, []);
+  }
+});
+
 test('splitDriverArgs preserves the caller spelling of everything else', () => {
   const argv = ['@build.rsp', '-Iinc', '-o', 'app'];
   const { compilerArgv } = splitDriverArgs(argv);

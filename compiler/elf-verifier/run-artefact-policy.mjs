@@ -144,12 +144,19 @@ function main(argv) {
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--policy') policyPath = argv[++i];
-    else if (a === '--dir') dirs.push(argv[++i]);
-    else if (a === '--artifact') named.push(argv[++i]);
-    else if (a === '--fail-on') failOn = argv[++i];
-    else if (a === '--json') jsonOut = argv[++i];
-    else if (a === '--verbose') verbose = true;
+    if (['--policy', '--dir', '--artifact', '--fail-on', '--json'].includes(a)) {
+      // An unset shell variable leaves "", or nothing, and the option asks nothing.
+      const value = argv[++i];
+      if (!value || value.startsWith('--') || (a === '--policy' && policyPath !== null)) {
+        process.stderr.write(`run-artefact-policy: ${a} ${!value || value.startsWith('--') ? 'needs a value' : 'is given twice'}\n${USAGE}`);
+        return EXIT_TOOL_FAILED;
+      }
+      if (a === '--policy') policyPath = value;
+      else if (a === '--dir') dirs.push(value);
+      else if (a === '--artifact') named.push(value);
+      else if (a === '--fail-on') failOn = value;
+      else jsonOut = value;
+    } else if (a === '--verbose') verbose = true;
     else if (a === '--quiet') quiet = true;
     else if (a === '-h' || a === '--help') {
       process.stdout.write(USAGE);

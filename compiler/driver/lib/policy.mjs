@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseDocument } from '../../evidence/record-files.mjs';
 import { validate, formatErrors } from './jsonschema.mjs';
 import { CFG } from './findings.mjs';
 
@@ -68,7 +69,7 @@ export function loadPolicy({ cwd, policyPath = null }) {
 
   let policy;
   try {
-    policy = JSON.parse(bytes.toString('utf8'));
+    policy = parseDocument(bytes); // refuses a key given twice: the first would be a check that is lost
   } catch (err) {
     return { ok: false, reason: 'not-json', detail: err.message, path, sha256 };
   }

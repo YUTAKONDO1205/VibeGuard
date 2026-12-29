@@ -161,8 +161,8 @@ function both(policy, image = null, options = []) {
 }
 
 test('both programs know every key of the schema, at both levels', () => {
-  // A list for the keys that are lists and an object for the others.
-  const value = (properties, k) => (properties[k].type === 'array' ? ['x'] : {});
+  // A list for the keys that are lists, a value of the enumerated one and an object for the others.
+  const value = (properties, k) => properties[k].enum?.[0] ?? (properties[k].type === 'array' ? ['x'] : {});
   for (const k of ARTIFACT_KEYS) {
     const r = both({ artifact: { [k]: value(SCHEMA.properties.artifact.properties, k) } });
     assert.deepEqual([r.reader === EXIT_INTEGRITY, r.verifier === EXIT_INTEGRITY], [false, false], `artifact.${k}: ${r.text}`);
@@ -202,6 +202,55 @@ test('both programs refuse a list that is not one, and an empty string, which as
   }
 });
 
+/** Exit code and stderr of every program that reads a policy file, for a policy file with these bytes. */
+function everyReader(bytes) {
+  const dir = mkdtempSync(join(tmpdir(), 'vg-artkeys-'));
+  try {
+    const file = join(dir, 'policy.json');
+    writeFileSync(file, bytes);
+    writeFileSync(join(dir, 'a.c'), 'int x;\n');
+    writeFileSync(join(dir, 'image'), cleanPie());
+    const image = join(dir, 'image');
+    const compiler = (...parts) => join(HERE, '..', '..', ...parts);
+    return Object.fromEntries(Object.entries({
+      vgcc: [compiler('driver', 'cli', 'vgcc.mjs'), `--policy=${file}`, '-c', 'a.c', '-o', 'a.o'],
+      'vg-link': [compiler('link-wrapper', 'vg-link.mjs'), 'link', '--policy', file, '--root', dir, '--', 'no-such-linker-driver', 'a.o'],
+      'artefact-require': [READER, '--artifact', image, '--policy', file],
+      'run-artefact-policy': [compiler('elf-verifier', 'run-artefact-policy.mjs'), '--artifact', image, '--policy', file],
+      'vg-artefact-verify': [VERIFIER, image, '--policy', file],
+    }).map(([name, args]) => {
+      const r = spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' });
+      return [name, { status: r.status, text: `${r.stdout}${r.stderr}` }];
+    }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('every program that reads a policy refuses one whose text does not say one thing', () => {
+  // The first of two keys would be a check that is lost, and JSON.parse says nothing.
+  const text = '{"policyVersion":"policy-v0","failOn":"high","evidence":{"out":"../ev"},"artifact":{"require":["nx"]}}';
+  const refused = {
+    'a section given twice': [text.replace('"artifact":', '"artifact":{"require":["pie"]},"artifact":'), /"artifact" twice in one object/],
+    'a list given twice': [text.replace('"require":', '"forbidStrings":["x"],"forbidStrings":[],"require":'), /"forbidStrings" twice in one object/],
+    'bytes that are not UTF-8': [Buffer.from(text.replace('["nx"]', '["nx"],"forbidStrings":["caf\xe9"]'), 'latin1'), /not UTF-8/],
+    'a misspelt failOn': [text.replace('"high"', '"hihg"'), /failOn/],
+  };
+  for (const [what, [bytes, why]] of Object.entries(refused)) {
+    for (const [name, r] of Object.entries(everyReader(bytes))) {
+      assert.equal(r.status, EXIT_INTEGRITY, `${name}, ${what}: ${r.text}`);
+      assert.match(r.text, why, `${name}, ${what}`);
+    }
+  }
+  for (const [name, r] of Object.entries(everyReader(text))) assert.notEqual(r.status, EXIT_INTEGRITY, `${name}, the same policy without that: ${r.text}`);
+});
+
+test('the reader of a JSON text is one file in three packages', () => {
+  const [mine, ...others] = ['artifact-integrity', 'evidence-bundle', 'evidence-verifier']
+    .map((p) => readFileSync(join(PACKAGE, '..', p, 'src', 'json-text.mjs'), 'utf8').replaceAll('\r\n', '\n'));
+  for (const other of others) assert.equal(other, mine, 'copy the edited one over the others');
+});
+
 test('both programs refuse an option an unset shell variable left without a value', () => {
   const run = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
   const refused = (r, why, what) => {
@@ -229,6 +278,13 @@ test('both programs refuse an option an unset shell variable left without a valu
   refused(run([READER, '--artifact', process.execPath, '--expect-machine', 'arm', '--expect-machine', 'x86_64']), /--expect-machine is given twice/, 'machine');
   refused(run([VERIFIER, process.execPath, '--policy', 'a', '--policy', 'b']), /--policy is given twice/, 'policy');
   refused(run([VERIFIER, process.execPath, '--pin', 'a', '--pin', 'b']), /--pin is given twice/, 'pin');
+  refused(run([READER, '--artifact', process.execPath, '--fail-on', 'hihg']), /--fail-on takes low, medium, high, critical; hihg is not/, 'fail-on');
+  refused(run([VERIFIER, process.execPath, '--fail-on', 'hihg']), /--fail-on takes low, medium, high, critical; hihg is not/, 'fail-on');
+  const RUNNER = join(HERE, '..', '..', 'elf-verifier', 'run-artefact-policy.mjs');
+  for (const option of ['--policy', '--dir', '--artifact', '--fail-on', '--json']) {
+    for (const rest of [[''], [], ['--quiet']]) refused(run([RUNNER, option, ...rest]), new RegExp(`${option} needs a value`), option);
+  }
+  refused(run([RUNNER, '--policy', 'a', '--policy', 'b']), /--policy is given twice/, 'runner');
 });
 
 test('CONTROL: a string that starts with dashes is a value, and lists given twice add up', () => {

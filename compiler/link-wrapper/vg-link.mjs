@@ -37,6 +37,7 @@ import { randomBytes } from 'node:crypto';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { hostname } from 'node:os';
 
+import { parseDocument } from '../evidence/record-files.mjs';
 import { EXIT_OK, EXIT_TOOL_FAILED, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY, EXIT_NAMES } from './lib/exit.mjs';
 import { buildObservation, PRODUCED_BY_WRAPPER } from './lib/observe.mjs';
 import { readLinkPolicy } from './lib/policy-link.mjs';
@@ -148,9 +149,9 @@ function cmdLink(own, linkArgv) {
   }
   let policyJson;
   try {
-    policyJson = JSON.parse(policyBytes.toString('utf8'));
+    policyJson = parseDocument(policyBytes);
   } catch (err) {
-    return fail(EXIT_INTEGRITY, [`the policy is not JSON: ${err.message}`]);
+    return fail(EXIT_INTEGRITY, [`the policy is refused: ${err.message}`]);
   }
   const policyResult = readLinkPolicy(policyJson);
   if (!policyResult.ok) return fail(EXIT_INTEGRITY, [`the policy is malformed: ${policyResult.detail}`]);

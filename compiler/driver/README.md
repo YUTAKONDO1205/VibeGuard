@@ -31,9 +31,10 @@ before another component here adds a `bin/`.
 
 1. **Policy.** `.vgpolicy.json`, found by searching upward from the working
    directory, or named with `--policy <path>`. Validated against
-   `policy.schema.json` before anything else happens. Unreadable, not JSON, or
-   schema-invalid is **exit 4**, and no record is written — a record of a build
-   checked against an unreadable policy is a record of nothing.
+   `policy.schema.json` before anything else happens. Unreadable, not JSON, a key
+   given twice, or schema-invalid is **exit 4**, and no record is written — a
+   record of a build checked against an unreadable policy is a record of nothing.
+   So is `--policy=` with nothing behind it.
 2. **Normalisation.** Response files expanded, `-Xclang` values paired,
    `-Wl,`/`-Xlinker` split, output and source files identified.
 3. **Toolchain pin.** Every file the pin names is hashed and compared, the

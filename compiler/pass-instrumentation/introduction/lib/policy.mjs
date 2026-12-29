@@ -13,6 +13,8 @@
 
 import { readFileSync } from 'node:fs';
 
+import { parseDocument } from '../../../evidence/record-files.mjs';
+
 /**
  * `externalCalls.mode`:
  *
@@ -58,20 +60,29 @@ export { PolicyError };
  */
 export function loadIntroPolicy(path) {
   if (!path) return { ...DEFAULT_INTRO_POLICY, source: '(built-in defaults)' };
-  let text;
+  let bytes;
   try {
-    text = readFileSync(path, 'utf8');
+    bytes = readFileSync(path);
   } catch (e) {
     throw new PolicyError(`cannot read intro policy ${path}: ${e.message}`);
   }
   let raw;
   try {
-    raw = JSON.parse(text);
+    raw = parseDocument(bytes);
   } catch (e) {
-    throw new PolicyError(`intro policy ${path} is not valid JSON: ${e.message}`);
+    throw new PolicyError(`intro policy ${path} is refused: ${e.message}`);
   }
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new PolicyError(`intro policy ${path} must be a JSON object`);
+  }
+  // A misspelt key is a setting that is lost, and what runs is the default.
+  for (const [at, given, known] of [
+    ['', raw, DEFAULT_INTRO_POLICY],
+    ['externalCalls.', raw.externalCalls, DEFAULT_INTRO_POLICY.externalCalls],
+    ['sections.', raw.sections, DEFAULT_INTRO_POLICY.sections],
+  ]) {
+    const extra = Object.keys(given ?? {}).find((k) => !Object.hasOwn(known, k) && k !== '$schema' && k !== '$comment');
+    if (extra !== undefined) throw new PolicyError(`intro policy ${path}: ${at}${extra} is not a key of it; refusing rather than ignoring it`);
   }
 
   const merged = {

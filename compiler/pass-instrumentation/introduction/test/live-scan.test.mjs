@@ -236,7 +236,10 @@ test('an empty input set is INCOMPLETE, and --allow-empty is the only way to 0',
 });
 
 test('a malformed policy is exit 4, and nothing else runs', () => {
-  const r = run([NEGATIVE, '--intro-policy', join(SUBJECTS, 'does-not-exist.json')]);
-  assert.equal(r.status, 4);
-  assert.doesNotMatch(r.stdout, /introduced elements/);
+  for (const [value, why] of [[join(SUBJECTS, 'does-not-exist.json'), /cannot read/], ['', /--intro-policy needs a value/]]) {
+    const r = run([NEGATIVE, '--intro-policy', value]);
+    assert.equal(r.status, 4);
+    assert.match(r.stderr, why);
+    assert.doesNotMatch(r.stdout, /introduced elements/);
+  }
 });
