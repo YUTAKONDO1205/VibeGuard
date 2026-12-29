@@ -32,6 +32,9 @@
 //      for good, and the others are measured again without it (`reduce`). It is
 //      said to have been needless only when what made it so is found in the IR:
 //      a write that comes after it, or a clear before it.
+//   6. Zeros can be a value the program goes on with. Where the IR reads the object of
+//      a clear that is gone again, a byte the compiler does not know is written there
+//      in place of the zeros. When the code is the same with it, nothing read them.
 //
 // What a pointer points to is followed in the IR as far as it can be. Once the
 // address of a pointer variable, of a struct that holds a pointer, or of the memory
@@ -52,8 +55,8 @@
 //                   was given up
 //   NOT_APPLICABLE  there was nothing to wipe: the statement is not reached,
 //                   initialises memory nothing was in, was replaced by a later
-//                   write to the same bytes, or clears a local that this build has
-//                   in registers only
+//                   write to the same bytes, clears a local that this build has in
+//                   registers only, or writes zeros that the program works with
 //   ABSENT          no zero write of a form that is looked for was generated
 //   NOT_OBSERVED    none of the above could be established; never a pass
 //
@@ -62,14 +65,18 @@
 //   - A clear the front end does not write as a zero write. A call to an external
 //     function counts only when its exact name is a documented clearing function
 //     (CLEARS in asm-listing.mjs); the names people give their own are no
-//     evidence, so such a file is ABSENT. Not listed either: anything but zeros
-//     written over a secret (`memset(key, 0xff, 32)`, `key[i] ^= key[i]`, which the
-//     front end does not write as a zero); `x = 0` on a scalar
-//     or a field, also when that is all there is of a key; a loop that sets pointers
-//     to null; a vector store of zeros (an intrinsic); a clear written in inline
-//     assembly; an array inside a global struct that is cleared element by element
-//     without a loop; and an assignment operator that copies zeros field by field,
-//     or a container that is told to grow, as std::pair and std::vector have them.
+//     evidence, so such a file is ABSENT. A call through a pointer is followed to what
+//     this file gives the pointer. Where the IR does not say what that is, the call
+//     counts when this file has the address of a clearing function and leaving the call
+//     out takes zeros out of the machine code. What only another file gives a pointer
+//     is not known, and a clear through it is not listed. Not listed either: anything
+//     but zeros written over a secret (`memset(key, 0xff, 32)`, `key[i] ^= key[i]`,
+//     which the front end does not write as a zero); `x = 0` on a scalar or a field,
+//     also when that is all there is of a key; a loop that sets pointers to null; a
+//     vector store of zeros (an intrinsic); a clear written in inline assembly; an
+//     array inside a global struct that is cleared element by element without a loop;
+//     and an assignment operator that copies zeros field by field, or a container that
+//     is told to grow, as std::pair and std::vector have them.
 //     When one of these is deleted, nothing here says so.
 //   - A clear that is itself too short, such as memset(p, 0, sizeof p) with a
 //     pointer. The bytes the statement names are looked for, and no others.
@@ -77,6 +84,14 @@
 //     the difference is not read, only the calls and the instructions.
 //   - Copies of a secret. A wipe that is there is PRESENT although the value is
 //     also in a register that was saved, or in a buffer nobody clears.
+//   - A deleted clear of something no name calls secret, in a function the policy does
+//     not name, when the program works with one of its zeros: all of them are taken for a
+//     value then (NOT_APPLICABLE). A loop that clears a whole struct is one when any
+//     field is read after it. When a part of the clear is in the code the IR alone says
+//     whether it is read again, and there a loop over an array of structs is a read of
+//     all of it.
+//   - A name in scope.functions that nothing in this file has: NOT_APPLICABLE, as one
+//     file does not know whether another one has it.
 //
 // WHERE THE ANSWER IS NOT_OBSERVED ALTHOUGH A PERSON COULD GIVE ONE
 //
@@ -86,10 +101,13 @@
 //   - A clear that is gone in a function the named ones may call through a pointer.
 //   - A deleted clear of something no name calls secret, which is what a variable
 //     length array is in the IR. The policy can name the function.
-//   - Zeros the program reads again itself, and a clear that is followed by new
-//     contents, or by a constant that is then used, on every way. Whether they end the life of a secret, or are a value
-//     (the padding of a last block) or the start of the next round, is not in the
-//     code.
+//   - Zeros of a secret, or in a named function, that the program reads again itself,
+//     and a clear that is followed by new contents, or by a constant that is then used,
+//     on every way. Whether they end the life of a secret, or are a value (the padding
+//     of a last block) or the start of the next round, is not in the code.
+//   - A name in scope.functions that is an ifunc: which function runs is decided when
+//     the program is loaded. The versions the compiler makes of one function have its
+//     name, and are all read.
 //   - A clear followed, or preceded, by one of the same object that may be shorter.
 //   - Several calls of one function that was not inlined, some kept and some
 //     deleted. The rounds of a loop that was unrolled can be such calls.
@@ -137,6 +155,7 @@ const REPLACED = 'deleted because the bytes are written again afterwards, not be
 const NOT_IN_MEMORY = 'deleted with the memory it clears: the object is in registers, and the function has nothing on the stack but the registers it saves';
 const NO_CANDIDATE = 'the compiler generated no zero write of a form that is looked for in this file';
 const NOT_LEFT = 'no way left in this function comes to this statement, or what it clears is zero already: the compiler may not leave it out otherwise';
+const NOT_SHOWN = 'a call through a pointer that this file does not say the value of, and nothing in the machine code shows that it writes zeros';
 const NO_CONTROL = 'the control is not visible in one of the builds, so they cannot be compared';
 const OVER_LIMIT = 'the limit on observation builds for one source was reached before this statement was read';
 
@@ -265,7 +284,7 @@ const KNOWN_TO_LLVM = new Set(['memset', '__memset_chk', 'wmemset', 'bzero', '__
 // Copies as a fortified header writes them: `memcpy.inline` is the body it gives memcpy.
 const COPY = /^(?:llvm\.mem(?:cpy|move)\..*|mem(?:cpy|move)(?:\.inline)?|__mem(?:cpy|move)_chk)$/;
 const PADS = /^(?:__)?strncpy(?:_chk)?(?:\.inline)?$/;
-const CANDIDATE = new RegExp(String.raw`@llvm\.mem(?:set|cpy|move)\.|\bstore (?:atomic )?(?:volatile )?(?:i(?:8|16|32|64|128)|float|double) (?:0|%)|@"?(?:__)?strncpy|@"?(?:_*mem(?:cpy|move)(?:_chk)?|${[...CLEARS.keys()].join('|')})(?:\.inline)?"?\(|\b(?:call|invoke) [^@(]*%[^@(]*\(`);
+const CANDIDATE = new RegExp(String.raw`@llvm\.mem(?:set|cpy|move)\.|\bstore (?:atomic )?(?:volatile )?(?:i(?:8|16|32|64|128)|float|double) (?:0|%)|@"?(?:__)?strncpy|@"?(?:_*mem(?:cpy|move)(?:_chk)?|${[...CLEARS.keys()].join('|')})(?:\.inline)?"?\(|\b(?:call|invoke) [^@(]*(?:\([^@()]*\) )?%[^@(]*\(`);
 // Consecutive elements a pointer has to be cleared through before it is a clear
 // rather than a few assignments. An array has to be cleared whole.
 const ELEMENTS = 4;
@@ -294,25 +313,36 @@ function arrayOf(fn, ptr) {
  * store of zero that a loop moves through memory or that is one of a row of
  * elements, and a copy of zeros. `x = 0` on a scalar or a field is not one.
  *
- * A byte, an address or a source that a parameter decides can make it one for some
- * calls only: `clears(way)` says {zero, other} for the calls that come one way.
+ * A byte, an address, a source or a function that a parameter decides can make it one
+ * for some calls only: `clears(way)` says {zero, other} for the calls that come one way.
  */
 function inventory(ir) {
   const out = [];
   const ofOwn = []; // calls to clearing functions defined here
-  const pointers = new Map(); // a global that holds a clearing function
-  for (const [name, text] of ir.globals) {
-    const to = clearName(/\bptr @("?[\w.]+"?)/.exec(text)?.[1].replace(/"/g, ''));
-    if (to) pointers.set(name, to);
-  }
+  const given = [...ir.addressed].filter((n) => clearName(n) !== null);
   for (const fn of ir.functions.values()) {
     if (fn.symbol.startsWith('vgctl_') || isWrapper(fn)) continue;
     const add = (kind, insts, ptr, clears, more) => {
       const all = clears(null);
-      if (all.zero) out.push({ id: out.length, kind, fn, insts, ptr, clears, unsure: all.other, length: null, volatile: false, callee: null, indirect: false, fixed: false, part: false, ...ir.locate(fn, insts[0]), ...more });
+      if (all.zero) out.push({ id: out.length, kind, fn, insts, ptr, clears, unsure: all.other, length: null, volatile: false, callee: null, indirect: false, fixed: false, part: false, guess: false, ...ir.locate(fn, insts[0]), ...more });
     };
     const isZero = (value, i) => (way) => ir.zeroness(fn, value, i, way);
+    // Through a pointer it is a clear when the pointer can be to a function that does
+    // one: the compiler can delete the call only where it knows which function it is.
+    // `does` are those of them that take the same arguments.
+    const through = (i, does, clears) => (fn.at(i).callee !== null ? clears : (way) => {
+      const here = ir.mayRun(fn, i, way);
+      const { zero, other } = clears(way);
+      return { zero: zero && here.some((n) => n === null || does.includes(n)), other: other || here.some((n) => n !== null && !does.includes(n)) };
+    });
     const always = () => ({ zero: true, other: false });
+    // This file has the address of such a function, and not where it goes: a pointer that
+    // an initialiser or a constructor sets. Every call that could be one is measured.
+    const guess = ({ args }) => given.find((n) => {
+      const [length, byte] = CLEARS.get(clearName(n));
+      return args.length === Math.max(length, byte ?? 0) + 1 && /^ptr\b/.test(args[0].type) && /^i\d/.test(args[length].type)
+        && (byte === null || /^i\d/.test(args[byte].type));
+    }) ?? null;
     const moving = new Map();
     const elements = new Map();
     const fields = new Map(); // of the elements of an array of structs
@@ -322,24 +352,28 @@ function inventory(ir) {
       if (i === -1) throw new IrError('a line that writes zeros and is not an instruction');
       const d = fn.at(i);
       if (d.op !== 'call' && d.op !== 'store') throw new IrError('a line that writes zeros and is neither a call nor a store');
+      const runs = d.op === 'call' && d.args.length > 0 ? ir.mayRun(fn, i) : [];
+      const known = runs.find((n) => clearName(n) !== null) ?? runs.find((n) => COPY.test(n ?? '') || PADS.test(n ?? '')) ?? null;
+      const callee = known ?? (runs.includes(null) ? guess(d) : null);
       if (d.op === 'call' && /^llvm\.memset\./.test(d.callee ?? '')) {
         if (d.args.length !== 4) throw new IrError('a memset with other arguments than expected');
         add('memset', [i], d.args[0].value, isZero(d.args[1].value, i), { size: d.args[2].value, volatile: d.args[3].value === 'true' });
-      } else if (d.op === 'call' && COPY.test(d.callee ?? '')) {
-        const zeros = (part) => (way) => ir.zerosAt(fn, d.args[1].value, i, way, part);
+      } else if (COPY.test(callee ?? '')) {
+        const zeros = (part) => (way) => ir.zerosAt(fn, d.args[1]?.value ?? null, i, way, part);
         // Of a copy that has zeros in a part of it, the size says nothing about them.
         const part = !zeros(false)(null).zero;
-        add('copy', [i], d.args[0].value, zeros(part), { part, size: part ? null : d.args[2].value, callee: 'memcpy' });
-      } else if (d.op === 'call' && PADS.test(d.callee ?? '')) {
-        if (isEmptyText(ir, d.args[1]?.value)) add('call', [i], d.args[0].value, always, { size: d.args[2]?.value, callee: 'strncpy' });
+        add('copy', [i], d.args[0].value, through(i, runs.filter((n) => COPY.test(n ?? '')), zeros(part)), { part, size: part ? null : d.args[2]?.value, callee: 'memcpy', indirect: d.callee === null });
+      } else if (PADS.test(callee ?? '')) {
+        if (isEmptyText(ir, d.args[1]?.value)) add('call', [i], d.args[0].value, through(i, runs.filter((n) => PADS.test(n ?? '')), always), { size: d.args[2]?.value, callee: 'strncpy', indirect: d.callee === null });
       } else if (d.op === 'call') {
-        const held = d.through && fn.at(fn.defs.get(d.through) ?? i);
-        const name = clearName(d.callee) ?? (held?.op === 'load' ? pointers.get(symbolOf(held.ptr)) : null) ?? null;
-        if (name === null || d.args.length === 0) continue;
+        const name = clearName(callee);
+        if (name === null) continue;
         const [length, byte] = CLEARS.get(name);
-        const own = ir.defined(d.callee);
-        const opaque = d.callee === null ? held.volatile : !own && !KNOWN_TO_LLVM.has(name) && !/\b(?:readnone|readonly|memory\((?:none|read))/.test(ir.attributesOf(d.callee, d.after));
-        const call = [add, 'call', [i], d.args[0].value, byte === null ? always : isZero(d.args[byte]?.value ?? null, i), { size: d.args[length]?.value, callee: d.callee ?? name, indirect: d.callee === null, fixed: opaque }];
+        const own = ir.defined(callee);
+        const held = d.through && fn.at(fn.defs.get(d.through) ?? i);
+        const opaque = d.callee === null ? held.volatile === true : !own && !KNOWN_TO_LLVM.has(name) && !/\b(?:readnone|readonly|memory\((?:none|read))/.test(ir.attributesOf(d.callee, d.after));
+        const does = runs.filter((n) => String(CLEARS.get(clearName(n))) === String(CLEARS.get(name)));
+        const call = [add, 'call', [i], d.args[0].value, through(i, does, byte === null ? always : isZero(d.args[byte]?.value ?? null, i)), { size: d.args[length]?.value, callee: d.callee ?? name, indirect: d.callee === null, fixed: opaque && known !== null, guess: known === null }];
         if (own && !isWrapper(own)) ofOwn.push([own.symbol, call]); else call[0](...call.slice(1));
       } else if (/^(?:i\d|float$|double$)/.test(d.type)) {
         const zero = isZero(d.value, i);
@@ -440,6 +474,26 @@ class Edits extends Map {
       }
       if (d.invoke) text.push(`  invoke void @llvm.donothing() ${/to label .* unwind label (?:%"[^"]*"|[^\s,]+)/.exec(inst.text)[0]}`);
       for (let l = inst.line; l <= inst.last; l += 1) this.of(l).text = l === inst.line ? text.join('\n') : '';
+    }
+  }
+
+  /**
+   * The statement with a byte that the compiler does not know in place of each zero:
+   * one byte for all of the function, as LLVM makes a memset of a loop, and then deletes
+   * it, only when it can tell that every round stores the same.
+   */
+  blur(s) {
+    const byte = `%vgu${s.id}`;
+    this.of(s.fn.body[0].line).before.push(`  ${byte} = call i8 asm "", "=r"() readnone nounwind willreturn`);
+    this.remove(s);
+    for (const i of s.insts) {
+      const { op, type, ptr = s.ptr, args } = s.fn.at(i);
+      const { before } = this.of(s.fn.body[i].line);
+      const size = op === 'call' ? args.find((x, k) => k > 0 && x.value === s.size) ?? args[2] : null;
+      const bits = Number(/\bi(\d+)/.exec(size?.type ?? '')?.[1] ?? 64);
+      if (bits < 64) before.push(`  ${byte}.n = zext i${bits} ${size.value} to i64`);
+      const bytes = size === null ? ({ float: 32, double: 64 }[type] ?? Number(type.slice(1))) / 8 : bits < 64 ? `${byte}.n` : size.value;
+      before.push(`  call void @llvm.memset.p0.i64(ptr ${ptr}, i8 ${byte}, i64 ${bytes}, i1 false)`);
     }
   }
 
@@ -682,6 +736,25 @@ const byBody = (list) => [...new Set(list.map((x) => x.body))].map((b) => list.f
 const settle = (x, state, reason) => Object.assign(x, { state, reason });
 const worstOf = (units) => ['LOST', 'NOT_OBSERVED', 'PRESENT'].map((state) => units.find((u) => u.state === state)).find(Boolean) ?? units[0];
 const nameIn = (ir, symbol) => ir.nameOf(symbol.replace(CLONE, ''));
+/** A name of the policy in the characters the IR is read in. */
+const inIr = (name) => Buffer.from(name, 'utf8').toString('latin1');
+/** `app::Session<32>::rekey` as its parts, without the arguments of templates. */
+const partsOf = (name) => {
+  let plain = name;
+  while (!name.includes('operator') && /<[^<>]*>/.test(plain)) plain = plain.replace(/<[^<>]*>/g, '');
+  return plain.split('::');
+};
+/** Is `symbol`, of which the IR has no source name, what `name` is compiled to? `_ZN3app5rekeyEv` is app::rekey; a constructor or a destructor ends in no name. What is of a class template, or an instance of a function template, is not taken for one. */
+const isSymbolOf = (symbol, name) => {
+  if (symbol === inIr(name)) return true;
+  const [start, nested] = /^_Z(N[KVRO]*)?/.exec(symbol) ?? [];
+  if (start === undefined) return false;
+  const names = [];
+  let at = start.length;
+  for (let n; (n = /^L?(\d+)/.exec(symbol.slice(at))) && (nested || names.length === 0); at += n[0].length + Number(n[1])) names.push(symbol.substr(at + n[0].length, Number(n[1])));
+  const parts = partsOf(name).map(inIr);
+  return (!nested || /[EB]/.test(symbol[at])) && String(names.slice(-parts.length)) === String(parts);
+};
 const isSystemHeader = (file) => /(?:^|\/)(?:usr\/(?:local\/)?(?:include|lib\w*)|lib\/clang\/[\d.]+\/include|include\/c\+\+)\//.test(file ?? '');
 
 /**
@@ -739,14 +812,32 @@ export function observeWipes({
 class Observation {
   constructor(session, named) { Object.assign(this, { session, named, instances: [] }); }
 
-  /** The functions of this file that one of `names` is the name of. An `extern "C"` function has no namespace in its symbol, and no instance of a template is told from another. */
+  /**
+   * The functions of this file that one of `names` is the name of: in the source, as a
+   * symbol, or as an alias, also one that assembly outside of functions makes. An
+   * `extern "C"` function has no namespace in its symbol, and no instance of a template is
+   * told from another.
+   */
   definedAs(names) {
-    return this.ir.once(`defined as ${names.join(' ')}`, () => [...this.ir.functions.keys()].filter((symbol) => names.some((n) => {
-      let plain = n;
-      while (!n.includes('operator') && /<[^<>]*>/.test(plain)) plain = plain.replace(/<[^<>]*>/g, '');
-      const parts = plain.split('::');
-      return parts.pop() === nameIn(this.ir, symbol) && (!symbol.startsWith('_Z') || parts.map((p) => Buffer.from(p, 'utf8').toString('latin1')).every((p) => symbol.includes(`${p.length}${p}`)));
-    })));
+    const { ir } = this;
+    return ir.once(`defined as ${names.join(' ')}`, () => {
+      const aliased = new Set([...ir.aliases, ...ir.namedInAsm].filter(([alias]) => names.some((n) => isSymbolOf(alias, n))).map(([, to]) => to));
+      return [...ir.functions.keys()].filter((symbol) => aliased.has(symbol.replace(CLONE, '')) || names.some((n) => {
+        const parts = partsOf(n);
+        return symbol.replace(CLONE, '') === inIr(n)
+          || (parts.pop() === nameIn(ir, symbol) && (!symbol.startsWith('_Z') || parts.map(inIr).every((p) => symbol.includes(`${p.length}${p}`))));
+      }));
+    });
+  }
+
+  /** Those of `names` that are an ifunc here and no function: which one runs is decided when the program is loaded. The versions of a multiversioned function have its name, and are read. */
+  decidedAtLoad(names) {
+    const { ir } = this;
+    return ir.once(`decided at load ${names.join(' ')}`, () => {
+      const ifuncs = new Set([...ir.globals].filter(([, text]) => /^(?:\w+ )*ifunc /.test(text)).map(([symbol]) => symbol));
+      return names.filter((n) => this.definedAs([n]).length === 0
+        && ([...ifuncs].some((symbol) => isSymbolOf(symbol, n)) || [...ir.aliases].some(([alias, to]) => ifuncs.has(to) && isSymbolOf(alias, n))));
+    });
   }
 
   run() {
@@ -761,6 +852,8 @@ class Observation {
 
     if (this.named && this.definedAs(this.named).length === 0) {
       const n = statements.length;
+      const units = this.units(this.named);
+      if (units.length > 0) return result('NOT_OBSERVED', units[0].reason, null, units, this.byName());
       // Says how much was left alone, so that a scope is never a quiet way past a file.
       return result('NOT_APPLICABLE', `scope.functions names nothing defined in this file${n > 0 ? `; it has ${n} zero write${n === 1 ? '' : 's'}, not examined` : ''}`);
     }
@@ -787,7 +880,7 @@ class Observation {
 
   /** The same answer for each function name that was given, of those that are defined here: {name: {state, reason, spans}}. */
   byName() {
-    return Object.fromEntries((this.named ?? []).filter((n) => this.definedAs([n]).length > 0).map((n) => {
+    return Object.fromEntries((this.named ?? []).filter((n) => this.definedAs([n]).length > 0 || this.decidedAtLoad([n]).length > 0).map((n) => {
       const units = this.units([n]);
       const { state, reason } = worstOf(units);
       return [n, { state, reason, spans: units.flatMap((u) => u.spans) }];
@@ -869,13 +962,15 @@ class Observation {
     // `wipe(key); wipe(tag);` is one statement of wipe() twice in one body. With a
     // copy of wipe() for each call it is two, and each has its own answer. An
     // opaque call has the same answer however it is reached.
-    const several = this.instances.filter((x) => !x.state && !x.s.fixed && x.ways.length > 1);
+    const several = this.instances.filter((x) => !x.state && !x.s.fixed && x.shared);
     if (several.length > 0) {
       const text = withOneCopyPerCall(this.ir, new Set(several.map((x) => x.body)), several.map((x) => x.s.fn.symbol), COPIES);
       const split = text === null ? null : new IrModule(text);
       if (split) attempt(() => !this.locate(split, this.initialisers(inventory(split), split)[1]));
     }
     this.judge();
+    // What was only looked at because it could be a clear is one when that is seen.
+    this.instances = this.instances.filter((x) => x.reason !== NOT_SHOWN);
     // `s = (struct s){ .fd = -1 };` is no wipe to rely on. What counts is when it is gone.
     for (const x of this.instances) if (x.s.part && x.state === 'PRESENT') settle(x, 'NOT_APPLICABLE', 'gives the object contents that have zeros in them, and that is in the machine code');
     return null;
@@ -975,6 +1070,8 @@ class Observation {
         outlives: !apart && ways.every((w) => ir.outlives(s.fn, s.ptr, s.insts[0], w, ir.closure([body]))),
         // Whether what is found is about one kind of way in, or about several at once.
         clear: fresh === 0 && !clears.some((c) => c.other) && [0, ways.length].includes(secret),
+        mixed: clears.some((c) => c.other),
+        shared: all.length > 1,
         like: Object.create(s, { length: { value: lengths.size === 1 ? [...lengths][0] : null } }),
         ...(fresh === ways.length ? { state: 'NOT_APPLICABLE', reason: INITIALISES } : {}),
       };
@@ -1049,7 +1146,9 @@ class Observation {
       // Neither a volatile write nor one that inline assembly is then shown can be
       // deleted. That it is shown is only known as far as the pointers here are.
       x.guarded = this.ir.hasBarriers && x.ways.every((w) => this.meets(x, w, (does) => does.guards));
-      if (x.s.volatile) settle(x, ...(x.gain.same ? ['NOT_APPLICABLE', NOT_LEFT] : ['PRESENT', IS_THERE]));
+      // A call that is still there says nothing of the function it runs.
+      if (x.s.guess && !hasNone(x.gain) && whole.clears(x.body).indirect > 0) settle(x, 'NOT_APPLICABLE', NOT_SHOWN);
+      else if (x.s.volatile) settle(x, ...(x.gain.same ? ['NOT_APPLICABLE', NOT_LEFT] : ['PRESENT', IS_THERE]));
       else if (!x.gain.same && (x.safe || (x.guarded && hasAllOf(x.gain, x.like)))) settle(x, 'PRESENT', IS_THERE);
     });
     if (left().length === 0) return;
@@ -1071,13 +1170,26 @@ class Observation {
     });
 
     const spare = this.reduce(left);
+    for (const x of left()) if ((x.s.guess || (x.s.indirect && x.mixed)) && hasNone(x.kept)) settle(x, 'NOT_APPLICABLE', NOT_SHOWN);
     const open = () => left().filter((x) => !spare.includes(x));
     for (const x of open()) if (asMuchAs(x.gain, x.kept, x.like) || (x.ways.length === 1 && !x.apart && hasItsCall(x.gain, x.kept, x.like))) settle(x, 'PRESENT', IS_THERE);
+    this.findValues(left());
     // What is gone is judged last: what is found to be there can have done its work.
     this.judgeParts(open().filter((x) => !x.gain.same));
     for (const x of open()) this.lose(x, DELETED);
-    for (const x of spare) this.explain(x);
+    for (const x of spare.filter((s) => !s.state)) this.explain(x);
     this.reached(spare.filter((x) => !x.state));
+  }
+
+  /**
+   * Which clears that are gone wrote a value the program goes on with, such as the
+   * padding of a last block? The IR says where it reads the object again, but not
+   * always which part of it. When that is not where the zeros were, the code is the
+   * same with a byte in their place that the compiler does not know.
+   */
+  findValues(list) {
+    for (const x of list) x.isValue = !x.safe && !x.apart && x.ways.every((w) => this.ir.readBack(this.placeOf(x.s, w)));
+    this.measure(list.filter((x) => x.isValue && hasNone(x.gain)), 'shipped', (x) => { x.isValue = !x.blurred.same; }, 'blur');
   }
 
   /**
@@ -1097,8 +1209,8 @@ class Observation {
     }
   }
 
-  /** What each instance contributes to its body: `gain` in the shipped code, `kept` where something reads the memory. */
-  measure(list, side, look = () => {}) {
+  /** What each instance contributes to its body: `gain` in the shipped code, `kept` where something reads the memory. With `blur`, what its zeros contribute there. */
+  measure(list, side, look = () => {}, change = 'remove') {
     const items = list.map((x) => ({ about: [x], out: [x.s], also: this.takenFrom(x.body) }));
     // Instances of one statement that go with the same others are read in one build.
     const by = new Map();
@@ -1106,7 +1218,8 @@ class Observation {
       const key = [i.out[0].id, ...i.also.map((s) => s.id)].join(' ');
       if (by.has(key)) by.get(key).about.push(...i.about); else by.set(key, i);
     }
-    this.compare([...by.values()], side, (x, difference) => { x[{ shipped: 'gain', read: 'kept', forced: 'forced' }[side]] = difference; look(x); });
+    const as = change === 'blur' ? 'blurred' : { shipped: 'gain', read: 'kept', forced: 'forced' }[side];
+    this.compare([...by.values()], side, (x, difference) => { x[as] = difference; look(x); }, change);
   }
 
   /**
@@ -1207,10 +1320,11 @@ class Observation {
   /**
    * Take statements out and look at the bodies they are in. Each item is {about:
    * instances, out: statements, also: statements that are gone from both sides}.
+   * With another `change` the statements `out` are not removed but changed that way.
    * Items that share no body share a build, so the number of builds is about the
    * most statements one body has.
    */
-  compare(items, side, look) {
+  compare(items, side, look, change = 'remove') {
     const { listing, edits } = this.texts[side];
     const groups = [];
     for (const item of items) {
@@ -1221,10 +1335,11 @@ class Observation {
       for (const b of bodies) g.bodies.add(b);
       g.items.push(item);
     }
-    const without = (statements) => {
+    const without = (gone, changed = []) => {
       if (this.session.exhausted) return { error: OVER_LIMIT };
       const all = edits.copy();
-      for (const s of new Set(statements)) all.remove(s);
+      for (const s of new Set(gone)) all.remove(s);
+      for (const s of new Set(changed)) all[change](s);
       const out = this.session.assemble(this.ir, all);
       return out.error || out.control ? out : { error: NO_CONTROL };
     };
@@ -1237,7 +1352,7 @@ class Observation {
     for (const g of groups) {
       const also = g.items.flatMap((i) => i.also);
       const base = g.also ? baseOf(also) : listing;
-      const bare = base.error ? base : without([...also, ...g.items.flatMap((i) => i.out)]);
+      const bare = base.error ? base : without(also, g.items.flatMap((i) => i.out));
       for (const x of g.items.flatMap((i) => i.about)) {
         const difference = bare.error ? bare : compareBodies(base, bare, x.body, x.like);
         if (difference.error) settle(x, 'NOT_OBSERVED', difference.error); else look(x, difference);
@@ -1351,24 +1466,23 @@ class Observation {
   lose(x, reason, sure = true) {
     // As far as the pointers can be followed a barrier is shown what is left of it.
     const certain = sure && (!x.guarded || hasNone(x.gain));
-    const isValue = !x.apart && x.ways.every((w) => this.ir.readBack(this.placeOf(x.s, w)));
     if (x.safe) settle(x, 'NOT_APPLICABLE', REPLACED);
     else if (certain && hasNone(x.gain) && !this.inMemory(x)) settle(x, 'NOT_APPLICABLE', NOT_IN_MEMORY);
     else if (!x.attributed) {
-      if (isValue) settle(x, 'NOT_APPLICABLE', 'the program reads the zeros again: they are a value it works with, and not the end of what was there');
+      if (x.isValue) settle(x, 'NOT_APPLICABLE', 'the program reads the zeros again: they are a value it works with, and not the end of what was there');
       else if (this.isTheLibrarys(x)) settle(x, 'NOT_APPLICABLE', `${reason}; a library clears an object of its own, and its target is not known to be secret`);
       else settle(x, 'NOT_OBSERVED', certain && hasNone(x.gain) ? UNATTRIBUTED_LOSS : `${reason}; ${UNNAMED}`);
-    } else settle(x, ...this.verdict(x, reason, certain, isValue));
+    } else settle(x, ...this.verdict(x, reason, certain));
   }
 
   /** What to say of a clear of a secret that is gone: LOST, unless something says that it may not have been a wipe, or that another did its work. */
-  verdict(x, reason, certain, isValue) {
+  verdict(x, reason, certain) {
     const there = this.instances.filter((o) => o.state === 'PRESENT' && o.body === x.body);
     const [later] = this.after(x, there);
     const earlier = [...there, ...this.inCalled(x)].filter((o) => o.attributed);
     const before = this.clearedBefore(x, earlier, false);
     const maybe = before ?? this.clearedBefore(x, earlier, false, false);
-    if (isValue) return ['NOT_OBSERVED', `${reason}; the program reads the zeros again, so whether they are a wipe or a value could not be established`];
+    if (x.isValue) return ['NOT_OBSERVED', `${reason}; the program reads the zeros again, so whether they are a wipe or a value could not be established`];
     if (later) return ['NOT_OBSERVED', `${reason}; line ${this.lineOf(later)} clears the same object after it, but that it clears as much could not be established`];
     if (before) return ['NOT_OBSERVED', `${reason}; line ${this.lineOf(before)} clears the same object before it, but that it clears as much could not be established`];
     if (maybe) return ['NOT_OBSERVED', `${reason}; line ${this.lineOf(maybe)} clears the same object before it, but whether something that may know the address, a function called since then or another thread, wrote to it could not be established`];
@@ -1434,6 +1548,9 @@ class Observation {
     const asked = new Set(names === null ? [] : this.definedAs(names).map((f) => nameIn(this.ir, f)));
     for (const name of asked) if (!read.has(name)) spansOf(name);
 
+    const open = (names === null ? [] : this.decidedAtLoad(names)).map((n) => ({
+      function: n, state: 'NOT_OBSERVED', readAt: null, spans: [], reason: `${n} is an ifunc: which function runs is decided when the program is loaded; name the functions it can be in scope.functions`,
+    }));
     return [...by].map(([name, spans]) => {
       spans.sort((a, b) => a.line - b.line);
       const at = (s) => `line ${s.line} (${name}${s.from.length > 0 ? `, inlined from ${s.from[0]}` : ''}): ${s.reason}`;
@@ -1443,6 +1560,6 @@ class Observation {
       if (worst) return { function: name, state: worst.state, readAt, spans, reason: at(worst) };
       if (!asked.has(name) || read.has(name)) return { function: name, state: 'NOT_APPLICABLE', readAt, spans, reason: at(spans[0]) };
       return { function: name, state: 'NOT_OBSERVED', readAt, spans, reason: `${name} is named in scope.functions and ${spans.length === 0 ? 'has no zero write that could be a wipe' : `none of its zero writes is a wipe: ${at(spans[0])}`}` };
-    });
+    }).concat(open);
   }
 }

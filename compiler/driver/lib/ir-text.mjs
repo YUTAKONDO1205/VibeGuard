@@ -29,6 +29,11 @@ const ADDRESS_USED = new RegExp(`\\bptr (?:\\w+ )*(@${NAME})(?![-\\w$.(])`, 'g')
 const INDIRECT_LINE = new RegExp(`\\b(?:call|invoke) [^@(]*${LOCAL}\\(`);
 const STORED_TO = new RegExp(`@(${NAME})`);
 const MAX_DEPTH = 16;
+// How deep a pointer to a function is followed, among how many values, and in how many
+// steps for one question: with a call path each function on the way is asked again.
+const MAX_GATHERING = 64;
+const MAX_STEPS = 4096;
+const NO_POINTER = /^(?:null|undef|poison)$/;
 
 export class IrError extends Error {}
 
@@ -227,6 +232,12 @@ export function addressKey(fn, value, depth = 0) {
 // A step is '+N' for pointer arithmetic, 'TYPE N' for an element or a field.
 const isField = (step) => /^[%{<].* \d+$/.test(step);
 const isVariable = (step) => step.split(/[ +]/).pop().startsWith('%');
+
+/** The step to the element `more` after the one `step` leads to: to any of them, with '%' for its number, when that is not known. */
+const movedOn = (step, more) => {
+  const [, before, n] = /^(.* |\+|)(\S+)$/.exec(step);
+  return `${before}${/^-?\d+$/.test(n) && /^-?\d+$/.test(more) ? Number(n) + Number(more) : '%'}`;
+};
 
 const below = (a, b) => a < b;
 const above = (a, b) => a > b;
@@ -558,10 +569,12 @@ export class IrModule {
     this.declared = new Map();
     this.globals = new Map();
     this.aliases = new Map();
+    this.asm = []; // written outside of functions
     this.types = new Map(); // of the structs that have a name
     this.attributes = new Map();
     this.metadata = new Map();
     this.memo = {};
+    this.gathering = { depth: 0, steps: 0 };
     const { lines } = this;
     for (let i = 0; i < lines.length; i += 1) {
       const l = lines[i];
@@ -587,6 +600,8 @@ export class IrModule {
       } else if (c === '%') {
         const m = /^(%(?:"[^"]*"|[-\w$.]+)) = type (.*)$/.exec(l);
         if (m) this.types.set(m[1], m[2]);
+      } else if (c === 'm' && l.startsWith('module asm "')) {
+        this.asm.push(unescaped(l.slice(12, l.lastIndexOf('"'))));
       } else if (c === 'a' && l.startsWith('attributes #')) {
         const m = /^attributes (#\d+) = \{(.*)\}/.exec(l);
         if (m) this.attributes.set(m[1], m[2]);
@@ -599,6 +614,15 @@ export class IrModule {
 
   /** The function a call to `symbol` runs, when it is defined here. */
   defined(symbol) { return symbol === null ? null : this.functions.get(this.aliases.get(symbol) ?? symbol) ?? null; }
+
+  /** The names that assembly outside of functions gives to symbols of this unit, [name, symbol]: `.symver f, name@V1` and `.set name, f`. */
+  get namedInAsm() {
+    return this.asm.join('\n').split(/[\n;]/).flatMap((l) => {
+      const [, of, version] = /^\s*\.symver\s+([\w.$]+)\s*,\s*([\w.$]+)@/.exec(l) ?? [];
+      const [, set, named, to] = /^\s*(?:\.(?:set|equ|equiv)\s+([\w.$]+)\s*,|([\w.$]+)\s*==?)\s*([\w.$]+)\s*$/.exec(l) ?? [];
+      return of ? [[version, of]] : to ? [[set ?? named, to]] : [];
+    });
+  }
 
   /** The attributes of a function or of one call to it, as one text. */
   attributesOf(symbol, after = '') {
@@ -645,37 +669,85 @@ export class IrModule {
 
   /** The function a call runs, by name: the one it is written with, or the only one its pointer is given in this unit. Null when that is not known. */
   calleeOf(fn, i) {
+    const [callee, second] = this.mayRun(fn, i);
+    return second === undefined ? callee ?? null : null;
+  }
+
+  /** The functions a call can run, by name, with null among them for what this unit does not say: by the calls of `path`, or by any call when that is null. */
+  mayRun(fn, i, path = null) {
     const { callee, through } = fn.at(i);
-    return callee !== null || through === null ? callee : fn.once(`callee ${i}`, () => this.#functionAt(fn, through, i, 0), null);
+    if (callee !== null || through === null) return [callee];
+    const names = this.#valuesOf(fn, through, i, path).filter(({ value }) => value === null || !NO_POINTER.test(value)).map(({ value }) => (value?.startsWith('@') ? symbolOf(value) : null));
+    return [...new Set(names.map((s) => (s !== null && (this.defined(s) || this.declared.has(s)) ? s : null)))];
   }
 
-  #functionAt(fn, value, at, depth) {
-    if (value === null || depth > 4) return null;
-    if (value.startsWith('@')) { const s = symbolOf(value); return this.defined(s) || this.declared.has(s) ? s : null; }
-    const one = (list) => (new Set(list).size === 1 ? list[0] : null);
+  /**
+   * What a pointer can be, followed through variables, parameters, structs and what a
+   * function here returns: [{fn, value, at, path}], each a constant or the address an
+   * instruction makes, with value null for what this unit does not say.
+   */
+  #valuesOf(fn, value, at, path) {
     const index = fn.params.findIndex((p) => p.name === value);
-    if (index !== -1) return one(this.#above(fn, null, index, (f, v, i) => this.#functionAt(f, v, i, depth + 1)));
-    const d = fn.defs.has(value) ? fn.at(fn.defs.get(value)) : {};
-    if (d.op !== 'load') return null;
-    if (fn.slots.has(d.ptr)) return one(fn.stored(d.ptr, fn.defs.get(value)).map((s) => this.#functionAt(fn, s.value, s.at, depth + 1)));
-    const steps = [];
-    let from = d.ptr;
-    for (let k = 0; k < 8 && !/^@\S+$/.test(from); k += 1) {
-      const step = from.startsWith('%') ? fn.at(fn.defs.get(from) ?? fn.body.length - 1) : this.constantAddress(from);
-      if (step.op !== 'getelementptr' || step.indices[0] !== '0') return null;
-      steps.unshift(...step.indices.slice(1));
-      from = step.base;
-    }
-    const name = symbolOf(from);
-    const text = this.globals.get(name) ?? '';
-    if (!/^(?:\w+ )*constant /.test(text) && (!/^(?:internal|private) /.test(text) || this.#storedTo.has(name))) return null;
-    return this.#functionIn(splitTop(text)[0], steps);
+    const i = fn.body && fn.defs.get(value);
+    const d = index !== -1 || i === undefined ? {} : fn.at(i);
+    if (!value?.startsWith('%') || ['alloca', 'getelementptr'].includes(d.op)) return [{ fn, value, at, path }];
+    return this.#gather(`values of ${value}`, fn, at, path, () => {
+      const next = (f, v, k, p) => this.#valuesOf(f, v, k, p);
+      if (index !== -1) return this.#above(fn, path, index, next).flat();
+      if (d.op === 'phi' || d.op === 'select') return d.values.flatMap((v) => next(fn, v, i, path));
+      if (d.op === 'load') return this.#loadedFrom(fn, d.ptr, i, [], path).flatMap((x) => next(x.fn, x.value, x.at, x.path));
+      const callee = d.op === 'call' ? this.defined(this.calleeOf(fn, i)) : null;
+      return (callee?.body ?? []).flatMap((_, k) => (callee.at(k).op === 'ret' ? next(callee, callee.at(k).value, k, path && [...path, { fn, line: fn.body[i].line }]) : []));
+    });
   }
 
-  /** The function at `steps` in an initialiser, `TYPE VALUE`; the first in what is there when the steps end before. */
-  #functionIn(text, [step = '0', ...rest]) {
-    const name = /\bptr (@\S+)$/.exec(text);
-    if (name && !/[}\]>]$/.test(text)) return this.#functionAt(null, name[1], 0, 0);
+  /** The pointers that can be in memory at `steps` from where `ptr` points, in the same form. */
+  #loadedFrom(fn, ptr, at, steps, path) {
+    return this.#gather(`loaded from ${ptr} ${at} ${steps}`, fn, at, path, () => this.#valuesOf(fn, ptr, at, path).flatMap((x) => {
+      const unknown = [{ ...x, value: null }];
+      if (x.value === null) return unknown;
+      if (/^@(?:"[^"]*"|[-\w$.]+)$/.test(x.value)) {
+        const name = symbolOf(x.value);
+        const text = this.globals.get(name) ?? '';
+        const first = this.#pointersIn(splitTop(text)[0] ?? '', steps).map((value) => ({ ...x, value }));
+        return /^(?:\w+ )*constant /.test(text) || (/^(?:internal|private) /.test(text) && !this.#storedTo.has(name)) ? first : [...first, ...unknown];
+      }
+      const d = x.value.startsWith('%') ? x.fn.at(x.fn.defs.get(x.value)) : this.constantAddress(x.value);
+      if (d.op === 'getelementptr') {
+        const [first, ...rest] = d.indices.map((n) => String(this.constantAt(x.fn, n, x.at, x.path) ?? n));
+        const on = rest.map((n, k) => (k === 0 ? `${d.type} ${n}` : n));
+        if (first !== '0') on.unshift(`+${first}`);
+        // A pointer that is moved on is to another element of the array it was into.
+        const moved = steps[0]?.startsWith('+') && on.length > 0;
+        if ((moved && isField(on[on.length - 1])) || (first !== '0' && d.type === 'i8')) return unknown;
+        return this.#loadedFrom(x.fn, d.base, x.at, moved ? [...on.slice(0, -1), movedOn(on[on.length - 1], steps[0].slice(1)), ...steps.slice(1)] : [...on, ...steps], x.path);
+      }
+      if (d.op !== 'alloca') return unknown;
+      if (d.type === 'ptr') return steps.length === 0 ? x.fn.stored(x.value, x.at).map((s) => ({ ...x, ...s })) : unknown;
+      return this.#keptAt(x.fn, x.value, steps).map((k) => ({ ...x, value: k.value, at: k.at }));
+    }));
+  }
+
+  /** What `find` finds, each once: asked once, unknown while it asks for itself, and when there is nothing or more than anyone can tell apart. */
+  #gather(key, fn, at, path, find) {
+    const unknown = [{ fn, value: null, at, path }];
+    const { gathering } = this;
+    if (gathering.depth === 0) gathering.steps = 0;
+    if (gathering.depth > MAX_GATHERING || gathering.steps > MAX_STEPS) return unknown;
+    gathering.depth += 1;
+    gathering.steps += 1;
+    try {
+      return fn.once(`${key} ${path === null ? 'any' : path.map((c) => `${c.fn.symbol} ${c.line}`)}`, () => {
+        const all = new Map(find().map((x) => [`${x.fn.symbol} ${x.value} ${x.at}`, x]));
+        return all.size === 0 || all.size > MAX_GATHERING ? unknown : [...all.values()];
+      }, unknown);
+    } finally { gathering.depth -= 1; }
+  }
+
+  /** The pointers at `steps` in an initialiser, `TYPE VALUE`: the first in what is there when the steps end before, and all when it is not known which element is asked for. */
+  #pointersIn(text, [step = '0', ...rest]) {
+    const name = /\bptr (@\S+|null)$/.exec(text);
+    if (name && !/[}\]>]$/.test(text)) return [name[1]];
     let depth = 0;
     let i = text.length - 1;
     for (; i >= 0; i -= 1) {
@@ -683,10 +755,14 @@ export class IrModule {
       else if (')]}>'.includes(text[i])) depth += 1;
       else if ('([{<'.includes(text[i])) { depth -= 1; if (depth === 0) break; }
     }
-    if (i < 0 || !/[}\]>]$/.test(text)) return null;
-    const inside = text.slice(i + 1, -1).replace(/^\{(.*)\}$/s, '$1');
-    const element = splitTop(inside)[Number(step)];
-    return element === undefined ? null : this.#functionIn(element, rest);
+    if (i < 0 || !/[}\]>]$/.test(text)) return [null];
+    // The address of an array is that of its first element.
+    if (text[i] === '[' && isField(step)) return this.#pointersIn(text, ['0', step, ...rest]);
+    const inside = splitTop(text.slice(i + 1, -1).replace(/^\{(.*)\}$/s, '$1'));
+    const n = Number(step.split(/[ +]/).pop());
+    const isElement = step.startsWith('+') || Number.isNaN(n);
+    const asked = isElement && text[i] !== '[' ? [undefined] : Number.isNaN(n) ? inside : [inside[n]];
+    return asked.flatMap((x) => (x === undefined ? [null] : this.#pointersIn(x, rest)));
   }
 
   /** The globals some instruction here stores to. */
@@ -795,9 +871,15 @@ export class IrModule {
     return out;
   }
 
-  /** The functions defined here whose address is used other than to call them. */
+  /** The names whose address is used other than to call them. */
+  get addressed() {
+    this.memo.addressed ??= new Set(this.lines.flatMap((l) => (/^(?:define|declare) /.test(l) ? [] : [...l.matchAll(ADDRESS_USED)].map((m) => symbolOf(m[1])))));
+    return this.memo.addressed;
+  }
+
+  /** The functions defined here that are among them. */
   get #used() {
-    this.memo.used ??= new Set(this.lines.flatMap((l) => (/^(?:define|declare) /.test(l) ? [] : [...l.matchAll(ADDRESS_USED)].map((m) => this.defined(symbolOf(m[1]))?.symbol).filter(Boolean))));
+    this.memo.used ??= new Set([...this.addressed].map((s) => this.defined(s)?.symbol).filter(Boolean));
     return this.memo.used;
   }
 
@@ -814,7 +896,7 @@ export class IrModule {
     if (seen === null) return fn.once(`roots ${value} ${depth}`, () => this.roots(fn, value, at, depth, new Set()));
     const unknown = (names = []) => [{ kind: 'unknown', names }];
     if (value === null || depth > MAX_DEPTH) return unknown();
-    if (/^(?:null|undef|poison)$/.test(value)) return [];
+    if (NO_POINTER.test(value)) return [];
     const global = /@("[^"]*"|[-\w$.]+)/.exec(value);
     if (global && !value.startsWith('%')) return [{ kind: 'global', name: symbolOf(global[1]), names: [bare(global[0]).replace(/\.\d+$/, '').split('.').pop()] }];
     if (!value.startsWith('%')) return unknown();
@@ -865,6 +947,12 @@ export class IrModule {
    * original has. Once a function is given the address, anything can be there.
    */
   #keptIn(fn, ptr, object) {
+    const { base, steps } = fn.place(ptr);
+    return fn.slots.has(base) ? this.#keptAt(fn, base, steps) : this.#keptAt(fn, object, null);
+  }
+
+  /** The same at `steps` in a variable. */
+  #keptAt(fn, of, steps, copies = 0) {
     const kept = fn.once('kept', () => {
       const out = [];
       fn.body.forEach((_, i) => {
@@ -886,13 +974,11 @@ export class IrModule {
       });
       return out;
     });
-    const inIt = (of, steps, copies) => kept.filter((k) => k.of === of && !areDistinct(k.steps, steps)).flatMap((k) => {
+    return kept.filter((k) => k.of === of && !areDistinct(k.steps, steps)).flatMap((k) => {
       if (!k.copyOf) return [k];
       if (copies > 4) return [{ value: null, at: k.at }];
-      return inIt(k.copyOf, steps && k.steps?.every((step, n) => step === steps[n]) ? [...k.from, ...steps.slice(k.steps.length)] : null, copies + 1);
+      return this.#keptAt(fn, k.copyOf, steps && k.steps?.every((step, n) => step === steps[n]) ? [...k.from, ...steps.slice(k.steps.length)] : null, copies + 1);
     });
-    const { base, steps } = fn.place(ptr);
-    return fn.slots.has(base) ? inIt(base, steps, 0) : inIt(object, null, 0);
   }
 
   /**

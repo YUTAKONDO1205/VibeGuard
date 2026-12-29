@@ -401,8 +401,18 @@ Some clears it does not see, or cannot settle:
   When one of these is deleted, nothing says so, also next to another clear that is
   `PRESENT`. The other forms that are not looked for are listed at the top of
   `lib/wipe-observation.mjs`.
+- A clear through a pointer to a function (`ops->wipe(key, 0, 32)`) is followed to what
+  this file gives the pointer. When only another file sets it, the call is not known to
+  clear anything.
 - `ABSENT` therefore means that no clear of a form the reader looks for was found,
   and not that the file has nothing to clear.
+- Zeros the program reads again are a value it works with, such as the padding of a last
+  block. For something whose name says it is a secret, or in a function the policy names,
+  a deleted clear like that is `NOT_OBSERVED` and exit 3. For anything else it is
+  `NOT_APPLICABLE` and exit 0. One field is enough for that when a loop of your own
+  cleared all of a struct. So are the other fields when a loop clears one field of each
+  struct in an array and the compiler dropped only some of the rounds. Name the function
+  in `scope.functions` when what was cleared matters.
 - `s = (struct s){ .fd = -1 };` clears the key in `s` as well. When the compiler drops
   it, that is reported; when it is there, it is not counted as a wipe.
 - A clear is only as long as the program made it. `memset(p, 0, sizeof p)` on a
@@ -611,7 +621,10 @@ function that could be meant is looked at, and a `LOST` in one of them is `NOT_O
 here. The record says how many other zero writes the answer
 leaves out, and in which functions some are not known to be there. It takes as many
 builds, because one clear can cover for another. A name is `handle` or
-`app::Session::rekey`; template arguments are ignored, and every instance is read.
+`app::Session::rekey`; template arguments are ignored, and every instance is read. The
+symbol of a function and the name of an alias are names of it too. A name that is an ifunc
+is `NOT_OBSERVED` and exit 3, because which function runs is decided when the program is
+loaded: name the functions it can be.
 
 What is not looked at: headers of a system include directory (`-isystem`), what a
 precompiled header was built from, and what a source on standard input includes. An

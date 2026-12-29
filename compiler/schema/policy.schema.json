@@ -98,7 +98,7 @@
             "additionalProperties": false,
             "properties": {
               "functions": {
-                "description": "The functions the property is about, by their name in the source. Without it every function of the sources in scope is meant. A name that no source defines is not noticed.",
+                "description": "The functions the property is about, by their name in the source, by their symbol, or by an alias. For survive.secure-wipe a name that is an ifunc is exit 3, because which function runs is decided when the program is loaded: name the functions it can be. Without it every function of the sources in scope is meant. A name that no source defines is not noticed.",
                 "type": "array", "items": { "type": "string" }
               },
               "files": {
