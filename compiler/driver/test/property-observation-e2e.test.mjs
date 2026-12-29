@@ -398,7 +398,7 @@ test('a fallback that decided the property is the one that reports it', { skip }
     const record = recordOf(fx);
     return [r.status, record.findings.filter((f) => f.id === 'VG-CFG-020').map((f) => f.severity), row(record, GUARD).state];
   };
-  assert.deepEqual(run('-O0'), [0, ['high'], 'LOST'], 'restored: the fallback\'s own severity stands');
+  assert.deepEqual(run('-O0'), [2, ['critical'], 'LOST'], 'restored, and this build still does not have it');
   assert.deepEqual(run('-O1'), [2, ['critical'], 'LOST'], 'still lost');
 });
 

@@ -76,13 +76,18 @@
 // ── WHAT THIS CAN AND CANNOT DO TO AN EXIT CODE ─────────────────────────────
 //
 // Fallback is not a bypass and there is no setting of it that makes a lost
-// property pass:
+// property pass. VG-CFG-020 is about the build the command line asks for, so it is
+// `critical` whatever the recompile came to:
 //
-//   - restored  -> VG-CFG-020 at `high`, and the candidate artefact is recorded.
-//   - still lost -> VG-CFG-020 stays `critical`, plus VG-CFG-021, and no
+//   - restored  -> VG-CFG-020, and the candidate artefact is recorded. That is a
+//     second file. The one the caller would have shipped does not have the property,
+//     and it is refused. This was `high` until 2026-12-29, and under
+//     `failOn: critical` a policy with a fallback let a build through that the same
+//     policy without one refused.
+//   - still lost -> VG-CFG-020, plus VG-CFG-021, and no
 //     candidate is recorded at all. So it is when the recompile brings the
 //     property back and loses another one that this build has.
-//   - not confirmed after the recompile -> VG-CFG-020 stays `critical`, plus
+//   - not confirmed after the recompile -> VG-CFG-020, plus
 //     VG-CFG-022 because the check is incomplete, and no candidate is recorded.
 //     A recompile with no wipe to read is in here: that is not a restoration.
 //   - not read at the shipping level, or a command line this cannot recompile (a
@@ -94,8 +99,8 @@
 //     complete, and the row's verdict is `not-applicable`, which is not
 //     `preserved`.
 //
-// `critical` is the top of the severity ladder, so a still-lost property is at
-// or above every legal `failOn` and is exit 2 under all of them.
+// `critical` is the top of the severity ladder, so a lost property is at or above
+// every legal `failOn` and is exit 2 under all of them.
 // `rejectIfStillLost: false` lowers VG-CFG-021 from `critical` to `high` — it
 // records that the policy chose not to treat the failed rescue as its own
 // separate refusal. It does not touch VG-CFG-020 and it does not produce a
@@ -2566,13 +2571,13 @@ export function evaluateFallback({
     }));
   }
 
-  const lost = (ids, severity, tail) => lostFinding(
-    ids, shippingProfile, severity, tail, ids.filter((id) => lostInMachineIds.includes(id)),
+  const lost = (ids, tail) => lostFinding(
+    ids, shippingProfile, tail, ids.filter((id) => lostInMachineIds.includes(id)),
   );
 
   if (noLevel !== null) {
     for (const row of rows) if (row.verdict === 'lost') row.verdict = 'still-lost';
-    findings.push(lost(lostIds, 'critical', `the table names no level to recompile this build at (${noLevel.reason})`));
+    findings.push(lost(lostIds, `the table names no level to recompile this build at (${noLevel.reason})`));
     findings.push(makeFinding({
       id: CFG.FALLBACK_UNSUPPORTED,
       severity: 'high',
@@ -2603,7 +2608,7 @@ export function evaluateFallback({
   timings.fallbackAfterMs = after.durationMs ?? 0;
   if (stopsHere(after)) {
     for (const row of rows) if (row.verdict === 'lost') row.verdict = 'still-lost';
-    findings.push(lost(lostIds, 'critical',
+    findings.push(lost(lostIds,
       `the recompile at ${fb.profile} could not be observed (${after.reason}: ${after.detail}), so nothing says the property came back`));
     findings.push(makeFinding({
       id: CFG.FALLBACK_UNSUPPORTED,
@@ -2656,7 +2661,7 @@ export function evaluateFallback({
 
   if (stillLost > 0) {
     if (stillLostIds.length > 0) {
-      findings.push(lost(stillLostIds, 'critical',
+      findings.push(lost(stillLostIds,
         `recompiling the translation unit at ${fb.profile} did not bring ${stillLostIds.length === 1 ? 'it' : 'them'} back`));
       findings.push(makeFinding({
         id: CFG.FALLBACK_DID_NOT_RESTORE,
@@ -2669,7 +2674,7 @@ export function evaluateFallback({
       }));
     }
     if (unconfirmedAfterIds.length > 0) {
-      findings.push(lost(unconfirmedAfterIds, 'critical',
+      findings.push(lost(unconfirmedAfterIds,
         `the recompile at ${fb.profile} was not confirmed in the machine code, so nothing says the property came back`));
       findings.push(makeFinding({
         id: CFG.FALLBACK_UNSUPPORTED,
@@ -2681,7 +2686,7 @@ export function evaluateFallback({
       }));
     }
     if (restored > 0) {
-      findings.push(lost(restoredIds, 'high',
+      findings.push(lost(restoredIds,
         `recompiling at ${fb.profile} does restore ${restored === 1 ? 'it' : 'them'}, but the same recompile did not restore ${stillLost} other propert${stillLost === 1 ? 'y' : 'ies'}, so no candidate was kept`));
     }
     const measured = stillLostIds.length > 0;
@@ -2716,7 +2721,7 @@ export function evaluateFallback({
     const but = alsoLost.length > 0
       ? `loses ${alsoLost.join(', ')}, which was not read as lost in this build`
       : 'was not confirmed to keep every property this build has';
-    findings.push(lost(restoredIds, 'critical', `recompiling at ${fb.profile} brings ${them} back and ${but}, so no candidate was kept`));
+    findings.push(lost(restoredIds, `recompiling at ${fb.profile} brings ${them} back and ${but}, so no candidate was kept`));
     findings.push(alsoLost.length > 0 ? makeFinding({
       id: CFG.FALLBACK_DID_NOT_RESTORE,
       severity: fb.rejectIfStillLost ? 'critical' : 'high',
@@ -2775,9 +2780,9 @@ export function evaluateFallback({
       sha256: sha256File(cand.outputPath),
     };
   }
-  findings.push(lost(restoredIds, 'high',
+  findings.push(lost(restoredIds,
     candidate
-      ? `recompiling ${unitPath} at ${fb.profile} restores ${restored === 1 ? 'it' : 'them'}; that candidate artefact is recorded, and the artefact this command line asks for is not it`
+      ? `recompiling ${unitPath} at ${fb.profile} restores ${restored === 1 ? 'it' : 'them'}; that candidate artefact is recorded, and the artefact this command line asks for does not have ${restored === 1 ? 'it' : 'them'}`
       : `recompiling ${unitPath} at ${fb.profile} restores ${restored === 1 ? 'it' : 'them'}, but the candidate artefact could not be built, so there is nothing to point at`));
   if (!candidate) {
     findings.push(makeFinding({
@@ -2793,7 +2798,8 @@ export function evaluateFallback({
     candidate,
     claim: `${restored} must-survive propert${restored === 1 ? 'y was' : 'ies were'} not PRESENT at ${shippingProfile} and ${restored === 1 ? 'is' : 'are'} PRESENT after `
       + `recompiling ${unitPath} at ${fb.profile}; `
-      + `${candidate ? 'the candidate is recorded' : 'the candidate artefact could not be built, so none is recorded,'} and the shipping artefact is unchanged`,
+      + `${candidate ? `the candidate is recorded (${candidate.path}),` : 'the candidate artefact could not be built, so none is recorded,'} `
+      + `and the build this command line asks for does not have ${restored === 1 ? 'it' : 'them'}`,
     complete: unusableCount === 0 && candidate !== null,
     counts,
     properties: rows,
@@ -2803,10 +2809,10 @@ export function evaluateFallback({
   }));
 }
 
-function lostFinding(ids, shippingProfile, severity, tail, inMachineCode = []) {
+function lostFinding(ids, shippingProfile, tail, inMachineCode = []) {
   return makeFinding({
     id: CFG.PROPERTY_LOST,
-    severity,
+    severity: 'critical',
     title: 'A must-survive property the policy declares is not present in the build it configured',
     detail: `${ids.join(', ')} ${ids.length === 1 ? 'was' : 'were'} observed as not PRESENT at ${shippingProfile}, and ${tail}. `
       + (inMachineCode.length > 0 ? `${inMachineCode.join(', ')} was lost in the machine code; the IR reading did not show it. ` : '')

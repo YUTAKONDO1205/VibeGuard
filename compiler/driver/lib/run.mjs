@@ -391,8 +391,8 @@ export async function run({
       linkKind: normalised.sources.length === 0 ? classifyLink({ argv: compilerArgv, cwd }).kind : null,
       noOptimiser: plugin.pipelineNotApplicable,
     });
-    // The fallback raises its own VG-CFG-020 for a property it found lost, with
-    // the severity its recompile earned. One property, one finding. Anything it
+    // The fallback raises its own VG-CFG-020 for a property it found lost, which
+    // says what its recompile came to. One property, one finding. Anything it
     // did not decide -- it was refused, disabled, or could not read the property
     // -- keeps the finding from §5a.
     const decided = new Set((fallbackResult.record.properties ?? [])

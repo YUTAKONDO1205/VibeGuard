@@ -138,24 +138,29 @@ node compiler/driver/cli/vgcc.mjs -c src/session.c -O2 -gline-tables-only -o ses
 The line tables are how a call you wrote is told from any other. They add no
 instruction.
 
-When the wipe is lost and recompiling brings it back, the driver says `restored`, and
-`session.o` is still the -O2 object, without the wipe. The recompiled object is another
-file, named under `checks.fallback.candidate` in the evidence record.
+When the wipe is lost and recompiling brings it back, the driver says `restored` and
+exits 2. The -O2 object has no wipe, so `session.o` is not written. The recompiled
+object is another file, named on stderr and under `checks.fallback.candidate` in the
+evidence record. To get past the refusal, compile this one file at the level the
+driver names, or use a wipe the optimiser keeps, such as `explicit_bzero` (with its
+name in `effectSymbols` and its line in `sites`).
 
-These are the answers with the files above (2026-12-28):
+These are the answers with the files above (2026-12-29):
 
 | build | exit | `session.o` |
 |---|---|---|
-| `-O2` | 0, with `VG-CFG-020` (`high`) in the record | the -O2 object, without the wipe |
-| `-O2`, `"failOn": "high"` | 2 | not written |
+| `-O2` | 2: lost, `restored` at `-O0` | not written |
 | `-O2`, and `-O0` not in `optLevels` | 2: lost, and no recompile at the level the table names | not written |
 | `-O1`, `-O0` | 0: nothing was lost | written, with the wipe |
-| `-O2` or `-O1`, with 32 bytes in the place of 1024 | 0, with `VG-CFG-020` (`high`) | without the wipe |
+| `-O2` or `-O1`, with 32 bytes in the place of 1024 | 2: lost, `restored` at `-O0` | not written |
+| `-O2`, with `explicit_bzero` in the place of `memset` | 0: nothing was lost | written, with the wipe |
 | `-Os`, added to `optLevels` | 2: lost, and the table has no row for it | not written |
 
-Exit 0 on a build that lost the wipe is what `"failOn": "critical"` asks for. The two
-readers of the record (`compiler/evidence/verify.mjs --driver-record` and
-`evidence-verify-driver-record`) give exit 2 on it, and 0 only on the fourth row.
+`failOn` changes none of these: a lost wipe is `critical`, which is at or above every
+value it can have. The two readers of the record (`compiler/evidence/verify.mjs
+--driver-record` and `evidence-verify-driver-record`) give the driver's answer on each.
+Until 2026-12-29 a wipe that was `restored` was `high`, and with `"failOn": "critical"`
+the build was exit 0 and `session.o` had no wipe.
 
 `VG_FALLBACK_OPT` and `VG_FALLBACK_LLC` name other `opt` and `llc` binaries.
 `cases/` has the example above as `keyring.c`, with its binding file.
@@ -247,8 +252,8 @@ from the IR, at all six levels.
   `"profile": "-O0"` for such a build.
 - **Find a level between.** A 1024-byte wipe is kept at -O1, and the table sends it to
   -O0 with the 32-byte one, because it cannot tell them apart. `"-O1"` written by hand
-  is tried and read again: the large wipe is restored, and the small one ends as
-  `still-lost`, exit 2.
+  is tried and read again: the large wipe is `restored` and has a candidate, and the
+  small one ends as `still-lost` without one. Both are exit 2.
 - **Read an LTO build.** What ships is generated at the link, from other IR.
   Exit 3.
 - **Read a function that was inlined away**, or one with a copy inlined

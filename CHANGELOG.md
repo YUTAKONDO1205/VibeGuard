@@ -23,9 +23,9 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
   (`packages/evidence-verifier`) and `compiler/evidence/verify.mjs --driver-record` read
   the record the compiler driver writes and compare it with the files it names. The two
   share no code; they are held to one set of test vectors. A record in which the driver
-  read a requested property as lost is exit 2 in both, also when the policy let the build
-  pass. One made by an earlier driver under a policy that requests a property is exit 3:
-  it does not say what was read (`checks.propertyObservation`).
+  read a requested property as lost is exit 2 in both. One made by an earlier driver under
+  a policy that requests a property is exit 3: it does not say what was read
+  (`checks.propertyObservation`).
 - **`evidence-v1` records are accepted by the independent verifier**, with their ledger
   audited (`VG-ART-064` to `VG-ART-068`, `--declared`).
 - **`compiler/provenance/tools/verify-signature.mjs`** checks the detached signature on
@@ -63,6 +63,28 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
 
 ### Changed
 
+- **The compiler driver refuses a build that loses a property its policy requests.** It
+  used to look the property up in its catalogue and not at the build: under a policy that
+  requests `survive.secure-wipe`, a `memset` the optimiser deletes was exit 0 with no
+  finding. The driver now builds the source again beside the shipped build, takes out one
+  clear at a time and compares the machine code. A clear that is gone is `VG-CFG-020`,
+  exit 2, and no object is written. What it cannot settle, `-flto` included, is
+  `VG-CFG-024` and exit 3 after the build. Any other `must-survive` property is read by the
+  program given as `--vg-observer`, and is exit 3 without one. A build that passed before
+  can stop, and a file takes several more compiles. A policy that requests no property is
+  not affected. Two losses are still not reported: an overwrite with something else than
+  zeros, and the clear of a key that never left the registers. The second is exit 3 when
+  `scope.functions` names the function.
+- **`policy.fallback` no longer lets a build through that lost a property.** When the
+  recompile brought the property back the finding was `high`, so under `failOn: critical`
+  the build was exit 0 and the object it wrote did not have the property. It is `critical`
+  now, and exit 2 under every `failOn`. The recompiled object is still kept, as a separate
+  file that stderr and the record name. To ship it, compile that file at the fallback
+  level.
+- **The fallback table names `-O0` for a wipe.** It named `-O1`, where the IR still has the
+  `memset` and the machine code does not. A level counts only when the machine code was
+  read to have the wipe. LTO rows are `not-observed`: there is no machine code before the
+  link.
 - **A verifier says "incomplete" where it used to say "clean".** A cell that is `UNOBSERVED`
   or that no ledger account mentions, a state and a verdict that disagree, a property with
   no states, an `unresolved[]` entry and a coverage shortfall are exit 3. An argument a
@@ -98,6 +120,16 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
 
 ### Fixed
 
+- **An unapproved pass plugin ran when it was given through the linker**, as in
+  `-Wl,--load-pass-plugin=`, with exit 0 and no finding. It is `VG-PLG-002` now, before
+  anything runs, as `-fpass-plugin=` already was. Response files and linker scripts are
+  read for more of them.
+- **Linking objects that were already compiled was exit 3**, so a build with separate
+  compile and link steps stopped at the link. A link of native objects has no pass
+  pipeline to check, and the record says that. A link of LLVM bitcode is still exit 3.
+- **`ir.wipe-effect` called a deleted wipe present** when the function had any other write
+  of zero in it, such as `int x = 0;`. The LLVM pass now follows each zero write to the
+  object it clears, and answers "not decided" where it cannot.
 - **A bundle that names a file outside itself verified clean.** A manifest listing
   `../outside.txt` with the right digest is now refused (`VG-ART-093`) by both verifiers,
   and `packages/evidence-bundle` refuses to write one.
