@@ -17,9 +17,9 @@ obvious marker gives the wrong answer.
 |---|---|---|
 | `VG-ART-003` | high | A required hardening property is `ABSENT`: `pie`, `nx`, `relro-full`, `stack-protector`, `fortify`, `build-id` |
 | `VG-ART-004` | critical | A section or a `PT_LOAD` segment is both writable and executable |
-| `VG-ART-005` | critical | A literal from `policy.artifact.forbidStrings` survived into the image |
+| `VG-ART-005` | critical | A literal from `policy.artifact.forbidStrings` survived into the image, in one piece or put together by instructions (section 6) |
 | `VG-ART-006` | medium | The image names a directory on the machine that built it, or ships debug information |
-| `VG-ART-007` | high | A `DT_NEEDED` the policy does not authorise, or a `DT_RPATH`/`DT_RUNPATH` baked into the image |
+| `VG-ART-007` | high | A library the image names that the policy does not authorise, or a `DT_RPATH`/`DT_RUNPATH` baked into the image |
 
 `VG-ART-005` is not a free choice: `compiler/schema/policy.schema.json` already
 pins `artifact.forbidStrings` to it. The rest are allocated around that fixed
@@ -32,9 +32,14 @@ not emitted here.** That belongs to the component that owns the pin;
 mismatch. This verifier computes the digest, reports it, and exits `4` on a
 `--pin` mismatch **without** inventing a finding id for it.
 
-`VG-ART-007` is newly allocated by this component and has not been ratified
-anywhere else in the schema; the dependency check is off unless the policy sets
-`allowedDynamicDependencies`.
+`VG-ART-007` was allocated by this component; `artefact-require.mjs` on the
+toolchain side reports the same finding under the same id. The dependency check
+is off unless the policy sets `allowedDynamicDependencies`. It reads every entry
+that makes the loader load a library: `DT_NEEDED`, and `DT_AUDIT`, `DT_DEPAUDIT`,
+`DT_FILTER` and `DT_AUXILIARY`, which `-Wl,--audit`, `--depaudit`, `-F` and `-f`
+write. An image that has a `PT_DYNAMIC` segment and no section table entry for
+it, or an entry whose name cannot be read, is `NOT_OBSERVED` there, exit `3`:
+only a static image has nothing to check.
 
 ## 2. Exit codes
 
@@ -109,6 +114,55 @@ call is `NOT_OBSERVED`, not `ABSENT` — nothing was there to fortify.
 non-printable byte would be split by an extractor and the artefact reported
 clean.
 
+**A string need not be in the file in one piece.** For
+`char k[] = "hunter2-Zq81"` gcc 13.3 at `-O2` stores two 8-byte immediates that
+overlap, and that search finds nothing. So a string it did not find is looked
+for among the constants of the instructions (`src/code-strings.mjs`):
+
+| What the instructions show | Answer |
+|---|---|
+| Constants stored to, or compared with, consecutive places in memory give every byte in order; on AArch64 also one register that holds the whole string | `VG-ART-005`, exit `2` |
+| Constants close together cover the string, but where some of them go was not read, or another string is put at the same place as close by; or one instruction hands out the letters at equal distances | `INCOMPLETE` with the file offset to look at, exit `3` |
+| Anything less | nothing |
+
+The second line is there because a program with several strings in one place
+holds the parts of others: one that copies `admin-api-staging` or
+`guest-api-prod` to a buffer has all of `guest-api-staging` in constants, and is
+not said to carry it. The price is that a string that is there, and stands
+between others of its kind, is exit `3` and not `2`. Of 4,370 such strings in
+109 test programs 376 were, and none was missed. Of 49,233 questions for strings
+that such programs only have the parts of, 1,052 were exit `3` and 3 were exit
+`2` (a chain of `memcmp`, gcc 10).
+
+**What it does not see is a clean answer, exit `0`.** So a clean answer is the
+best that was found here, not a proof that no instruction carries the string.
+Measured on 83 ways to use a literal in C, C++ and Rust, 4 to 324 characters,
+gcc 10 to 14, clang 15 to 20 and rustc 1.75, and missed:
+
+- a loop over the string that became vector code (gcc `-O3`, clang `-O2` for an
+  `xor`, rustc);
+- `memcmp` whose result is used as a number, 5, 6, 9 and 10 characters (clang),
+  and the AVX-512 compares of `-march=x86-64-v4`;
+- a structure of 5 characters passed in a register (gcc);
+- a string of more than 64 characters stored one character at a time, and
+  letters compared one at a time at `-O0`;
+- constants far apart, such as 6 characters in a `std::map`'s initialiser list;
+- `-mcmodel=large` from about 16 characters, and `std::string` objects under
+  gcc's AddressSanitizer;
+- on AArch64 a `memcmp` of 5 characters, letters compared one at a time, and
+  `*p++ = 'c'` at `-O0`;
+- a string that is computed, encoded or encrypted;
+- the instructions of any other machine: there only the search in one piece runs,
+  and the run prints `instructions not read (machine N)`, also with `--quiet`.
+
+The list with compilers and lengths is at the top of `src/code-strings.mjs`.
+
+False alarms, measured: 1,976 binaries and libraries of an Ubuntu 24.04 system,
+each asked for about 240 words and random strings that are not in it in one
+piece. Of 472,846 questions 9 got an answer, and all were read by hand: six are
+true (`localhost` in `hostname`, for one), and three, all exit `3`, are constants
+that happen to fit (`invariant` in `llvm-mca`).
+
 `properties.json` states the rule for this property class — *"a string that is
 expected to be present, so that an extractor which has stopped finding anything
 is distinguishable from an artefact that is clean"*. `--expect <s>` is that
@@ -156,6 +210,23 @@ node bin/vg-artefact-verify.mjs --policy policy.json --recursive ./dist --json r
 npm test -w @vibeguard/artifact-integrity
 ```
 
+A policy is a whole policy file, `{ "artifact": { ... } }`, or the artifact
+section alone. It is checked here, because nothing else has validated it:
+
+| Policy | Exit |
+|---|---|
+| A key the schema does not have (`forbidString`), a list that is not one, an empty string | `4`, and the key is named |
+| A key given twice in one object, a `failOn` that is no severity, bytes that are not UTF-8 | `4` |
+| `stackProtector`, `sanitizers`, `toolchain`: known, and not checked by this program | `3`, one line for each |
+| ... with `--checked-elsewhere <key>`: another program checks it | no effect on the code; printed, and in the `--json` record |
+| Nothing asked of the artefact, by the policy or on the command line | `3` |
+
+`$schema` and `$comment` are taken as notes. `failOn` is not applied: every finding here
+is at or above the default of `--fail-on`. An option with an empty value, or followed by
+another option, is what an unset shell variable leaves: exit `1`.
+So is a second `--policy` or `--pin`, of which one would be ignored; `--require`
+adds up like the other lists.
+
 The real-binary check needs a Linux toolchain:
 
 ```sh
@@ -165,18 +236,25 @@ node tools/verify-real-fixtures.mjs --dir /somewhere/matrix/bin --verbose
 
 ## 9. Boundary
 
-This package imports **nothing** from `compiler/`. `packages/**` and
-`compiler/**` do not reference each other in either direction and that is
-currently measured at zero; the exit-code constants and the finding shape are
-restated here rather than imported, and `test/boundary.test.mjs` fails if any
-file ever grows such a reference. It has no dependencies and no build step, so
+This package imports **nothing** from `compiler/`, and no program there imports
+this package; the exit-code constants and the finding shape are restated here
+rather than imported, and `test/boundary.test.mjs` fails if any file here ever
+grows such a reference. One test on the toolchain side reads both sides, to
+compare what they restate. It has no dependencies and no build step, so
 adding it to the `packages/*` workspace glob cannot break `npm run build`.
 
 ## 10. What is not covered
 
 - **`-static-pie`** is classified but never measured against a real one.
-- **Non-x86-64 / ELF32 / big-endian** return `supported: false` with a reason;
-  callers must treat that as "could not look".
+- **ELF32 / big-endian** return `supported: false` with a reason; callers must
+  treat that as "could not look".
+- **Strings in the instructions of any machine but x86-64 and AArch64**, and the
+  shapes listed in section 6. A clean answer there is about strings in one piece
+  only.
+- **A section table that was changed on purpose.** Dependencies, symbols and
+  sections are read through it, and the loader does not use it, so an image can
+  name one list of libraries there and load another. A table that is gone or
+  whose links are cleared is exit `3`; one that lies is not detected.
 - **clang** was not used for the table; it is gcc 13.3.0 throughout.
 - **A protector build with no eligible function** reads `ABSENT` — correct for
   the artefact, misleading about the flag. Stated in the finding's own note.

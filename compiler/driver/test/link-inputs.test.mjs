@@ -900,8 +900,8 @@ test('no flag hides what is handed on behind it', () => {
   assert.deepEqual(texts(linkerBoundTokens(['-MF', '-Wl,-plugin,p.so', '-o', '-Xlinker', '-x', '-Xlinker', '-Wl,-y'])), ['-plugin', 'p.so', '-x', '-y']);
   assert.deepEqual(texts(linkerBoundTokens(['--', 'a.o', '-Wl,b.o', '-lm'])), ['a.o', 'b.o', '-lm']);
   assert.deepEqual(
-    compilerBoundTokens(['-o', '-Xclang', '-load', '-Xclang=p.so', '-Xpreprocessor', '-x', '-Wp,-y,-z', 'a.c']).map((x) => `${x.via}${x.text}`),
-    ['-o', '-Xclang -load', '-Xclang=p.so', '-Xpreprocessor -x', '-Wp,-y', '-Wp,-z', 'a.c'],
+    compilerBoundTokens(['-o', '-Xclang', '-load', '-Xclang=p.so', '-Xpreprocessor', '-x', '-Wp,-y,-z', '-Xanalyzer', '-w', 'a.c']).map((x) => `${x.via}${x.text}`),
+    ['-o', '-Xclang -load', '-Xclang=p.so', '-Xpreprocessor -x', '-Wp,-y', '-Wp,-z', '-Xanalyzer -w', 'a.c'],
   );
 });
 

@@ -34,6 +34,10 @@ test('every spelling that names the map is refused', () => {
     ['clang-18', 'main.o', '-Wl,--Map=theirs.txt', '-o', 'app'],
     ['clang-18', 'main.o', '-Wl,--print-map', '-o', 'app'],
     ['clang-18', 'main.o', '-Wl,-M', '-o', 'app'],
+    ['clang-18', 'main.o', '-Xlinker', '-Map=theirs.txt', '-o', 'app'],
+    ['clang-18', 'main.o', '-Xlinker', '-Map', '-Xlinker', 'theirs.txt', '-o', 'app'],
+    ['clang-18', 'main.o', '--for-linker=--print-map', '-o', 'app'],
+    ['clang-18', 'main.o', '--for-linker', '-M', '-o', 'app'],
     ['ld.lld-18', 'main.o', '-Map=theirs.txt', '-o', 'app'],
     ['ld.lld-18', 'main.o', '--print-map', '-o', 'app'],
   ];
@@ -71,6 +75,12 @@ test('a response file makes the command line unobservable rather than clean', ()
   assert.match(s.opaque[0].why, /not fully observed/);
 });
 
+test('a response file inside -Wl, is one too, and a loader name is not', () => {
+  assert.deepEqual(screen(['clang-18', '-Wl,@args.rsp', 'main.o']).opaque.map((o) => o.what), ['-Wl,@args.rsp']);
+  assert.deepEqual(screen(['clang-18', '-Xlinker', '@args.rsp', 'main.o']).opaque.map((o) => o.what), ['@args.rsp']);
+  assert.deepEqual(screen(['clang-18', '-Wl,-rpath,@loader_path/../lib', 'main.o']).opaque, []);
+});
+
 test('every spelling of a linker script is found', () => {
   const cases = [
     [['clang-18', '-Wl,-T,extra.ld', 'main.o'], 'extra.ld'],
@@ -79,10 +89,51 @@ test('every spelling of a linker script is found', () => {
     [['clang-18', '-Wl,--script,extra.ld', 'main.o'], 'extra.ld'],
     [['ld.lld-18', '-T', 'extra.ld', 'main.o'], 'extra.ld'],
     [['clang-18', 'main.o', 'layout.lds'], 'layout.lds'],
+    // The driver's own -T, which clang and gcc pass on.
+    [['clang-18', '-T', 'x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Tx.txt', 'main.o'], 'x.txt'],
+    // One token, or the option and its file by two different spellings.
+    [['clang-18', '-Wl,-T', '-Wl,x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Wl,-T', 'x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Wl,-script=x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Wl,--default-script=x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Wl,-default-script=x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Wl,-dT,x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Wl,-c,x.mri', 'main.o'], 'x.mri'],
+    [['clang-18', '-Xlinker', '-T', '-Xlinker', 'x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Xlinker', '-Tx.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Xlinker', '--script=x.txt', 'main.o'], 'x.txt'],
+    [['clang-18', '-Xlinker', '--script', '-Xlinker', 'x.txt', 'main.o'], 'x.txt'],
+    [['gcc-13', '--for-linker=-Tx.txt', 'main.o'], 'x.txt'],
+    [['gcc-13', '--for-linker', '-T', '--for-linker', 'x.txt', 'main.o'], 'x.txt'],
+    // Only a long option takes a `=`: LLD and gold open a file called "=x.txt".
+    [['clang-18', '-T=x.txt', 'main.o'], '=x.txt'],
+    // -u takes no value from a token that is handed on, so the -T behind it is one.
+    [['clang-18', '-u', '-Wl,-T,x.txt', 'main.o'], 'x.txt'],
   ];
   for (const [argv, want] of cases) {
     const p = parseLinkCommand(argv);
-    assert.ok(p.linkerScripts.includes(want), `${argv.join(' ')} -> ${JSON.stringify(p.linkerScripts)}`);
+    assert.deepEqual(p.linkerScripts, [want], argv.join(' '));
+    assert.deepEqual(p.positionalInputs.filter((x) => x !== want), ['main.o'], argv.join(' '));
+  }
+});
+
+test('the option that named a script is kept, as the command line has it', () => {
+  const spelling = (...args) => parseLinkCommand(['clang-18', ...args]).scripts.map((s) => s.spelling);
+  assert.deepEqual(spelling('-Tx'), ['-T']);
+  assert.deepEqual(spelling('-Wl,--script=x'), ['-Wl,--script']);
+  assert.deepEqual(spelling('-Xlinker', '-T', '-Xlinker', 'x'), ['-Xlinker -T']);
+  assert.deepEqual(spelling('x.lds'), [null]);
+});
+
+// A value that is not a script, even where its name looks like one.
+test('the value of another option is neither a script nor an input', () => {
+  for (const args of [
+    ['-o', 'app.x'], ['-MF', 'deps.x'], ['-include', 'config.ld'], ['--ld-path', 'my.ld'], ['-L', 'dir.ld'], ['-l', 'foo.ld'], ['-z', 'now.x'], ['-x', 'none'],
+    ['-Wl,--version-script=v.ld'], ['-Wl,--version-script,v.ld'], ['-Wl,--dynamic-list=d.ld'], ['-Wl,-rpath,dir.ld'], ['-Wl,-soname,x.ld'],
+  ]) {
+    const p = parseLinkCommand(['clang-18', ...args, 'main.o']);
+    assert.deepEqual([p.linkerScripts, p.positionalInputs], [[], ['main.o']], args.join(' '));
   }
 });
 
@@ -93,14 +144,17 @@ test('a link with no script reports none — a detector that always fires detect
 // -Ttext=0x1000 places a section. It is spelled like -T and is not a script,
 // and reporting it as one is a false positive at `high` on any embedded build.
 test('the section-address options are not mistaken for scripts', () => {
-  for (const opt of ['-Wl,-Ttext=0x1000', '-Wl,-Tdata=0x2000', '-Wl,-Tbss=0x3000', '-Wl,-Ttext-segment=0x0']) {
-    assert.deepEqual(parseLinkCommand(['clang-18', opt, 'main.o']).linkerScripts, [], opt);
+  for (const opt of ['-Ttext=0x1000', '-Tdata=0x2000', '-Tbss=0x3000', '-Ttext-segment=0x0', '-Trodata-segment=0x0', '-Tldata-segment=0x0', '-Ttext']) {
+    assert.deepEqual(parseLinkCommand(['clang-18', `-Wl,${opt}`, 'main.o']).linkerScripts, [], opt);
+    assert.deepEqual(parseLinkCommand(['gcc-13', opt, 'main.o']).linkerScripts, [], opt);
   }
 });
 
 test('linker options are collected, comma-separated groups included', () => {
   const p = parseLinkCommand(['clang-18', '-Wl,-z,now,-z,relro', '-Wl,--as-needed', 'main.o']);
   assert.deepEqual(p.linkerOptions, ['-z', 'now', '-z', 'relro', '--as-needed']);
+  assert.deepEqual(parseLinkCommand(['clang-18', '-Xlinker', '-z', '-Xlinker', 'now', 'main.o']).linkerOptions, ['-z', 'now']);
+  assert.deepEqual(parseLinkCommand(['ld.lld-18', '-pie', '-fuse-ld=x', 'main.o', '-o', 'app']).linkerOptions, ['-pie']);
 });
 
 test('an already-requested trace is noticed rather than duplicated blindly', () => {

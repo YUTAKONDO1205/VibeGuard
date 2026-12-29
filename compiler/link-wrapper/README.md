@@ -17,6 +17,10 @@ vg-link.mjs link  --policy <policy.json> [--root <dir>] [--record <out.json>]
 vg-link.mjs recheck <record.json | directory> --root <dir> [--allow-empty]
 ```
 
+Link with LLD (`-fuse-ld=lld`). It is the only linker whose map is read here. A link by
+GNU ld or gold that has no finding is exit 3, because which input defines the entry
+point is not known.
+
 ## The one design decision everything else follows from
 
 **The map is produced by the wrapper.** There is no flag that accepts a map
@@ -36,7 +40,9 @@ verdict out of a map of unknown origin by taking a shorter path.
 
 ## Two captures, kept separate
 
-The map and `-Wl,-t` see different things, and neither is sufficient.
+The map and `-Wl,-t` see different things, and neither is sufficient. A third, the
+list of files the linker read, answers only the question of
+[linker scripts](#linker-scripts).
 
 | | in the map | in `-Wl,-t` |
 |---|---|---|
@@ -44,7 +50,7 @@ The map and `-Wl,-t` see different things, and neither is sufficient.
 | archive members | yes, as `lib.a(member.o)` | yes |
 | shared libraries | **no** — they contribute no input section | yes |
 | the dynamic loader | no | yes |
-| the linker script | no | no — read from the command line |
+| the linker script | no | no — asked for separately, see [Linker scripts](#linker-scripts) |
 | symbol → defining input | yes | no |
 | `.init_array` contributors | yes | no |
 
@@ -85,13 +91,13 @@ asserts the distinction directly.
 | `VG-LINK-001` | high | an object the policy does not authorise was linked in |
 | `VG-LINK-002` | high | an archive member the policy does not authorise was pulled in |
 | `VG-LINK-003` | high | a shared library the policy does not authorise |
-| `VG-LINK-004` | high | a linker script was used and the policy forbids them |
+| `VG-LINK-004` | high | a linker script was used, however it reached the linker, and the policy forbids them |
 | `VG-LINK-005` | high | the linker itself is not authorised |
 | `VG-LINK-006` | critical | the artefact on disk is not the one this link produced |
 | `VG-LINK-007` | critical | the map was not produced by this wrapper |
 | `VG-LINK-008` | high | the map and the input trace describe different links |
 | `VG-LINK-009` | high | `.init_array` carries a contribution from an unauthorised input |
-| `VG-LINK-010` | high | the entry point is defined by an unauthorised input |
+| `VG-LINK-010` | high | the entry point is defined by an unauthorised input. A file whose entry address is 0 has none, as nearly every shared library |
 | `VG-LINK-011` | high | the link command line could not be fully observed |
 | `VG-LINK-012` | high | a symbol `policy.link.symbolProviders` names is defined by an input that is not its approved provider |
 | `VG-LINK-013` | critical | a generated object linked in does not have the digest its generation record gives |
@@ -123,6 +129,104 @@ A policy entry matches an input by exact string, by glob (`*` within a path
 segment, `**` across), or — only when the entry contains no `/` — by basename.
 The record says which of the three matched, because a basename match is the
 weakest and a reader should be able to see it was the one relied on.
+
+## Linker scripts
+
+`forbidLinkerScripts` is about what the linker read, and the command line does
+not say what that was. All of these hand LLD 18.1.3 a script (measured), and LLD
+itself still exits 0 when the script makes the program lose a constructor: `-T x`, `-Tx`,
+`-Xlinker --script=x`, `--for-linker`, `-Wl,-T -Wl,x`, clang's `-Ttext`; the file as
+an input, with no suffix or as `x.o`; `-lfoo` where `libfoo.so` is a text; an `INPUT` or
+`INCLUDE` in another script; a clang configuration file, `CCC_OVERRIDE_OPTIONS`,
+a gcc specs file, `LIBRARY_PATH`. So there are two readings, joined into one finding
+per script.
+
+- **The linker is asked.** The wrapper adds `--dependency-file=<its own path>`. LLD
+  18.1.3, GNU ld 2.42 and gold write every file they read into it, by every route
+  above, and the linked bytes are the same with and without the option (measured
+  with all three).
+- **The command line is read** for the options that name a script, through
+  `-Wl,`, `-Xlinker` and `--for-linker`. It gives the finding the option to name.
+
+The list also holds version scripts, dynamic lists and files of names, so the
+content of each file decides, not its name (`lib/input-kind.mjs`):
+
+| content | is |
+|---|---|
+| only `OUTPUT_FORMAT` `OUTPUT_ARCH` `TARGET` `GROUP` `INPUT` `SEARCH_DIR`, with nothing but names in them | a stub, no finding: `libc.so`, `libm.so` and `libgcc_s.so` of a glibc system are this. A script that a stub names is in the list itself |
+| any other linker script statement, `vgx = 1;`, `PROVIDE`, `EXTERN` and `INCLUDE` among them, and one of the six above that holds more than names | a script |
+| a version script, a dynamic list, a list of names, a text that begins with a lower-case word and assigns nothing to it | no script: as an input, all three linkers fail on it |
+| something else, a file whose name is not UTF-8, or one that is gone or changed since the linker wrote the list | not known: exit 3 under a policy that forbids scripts. A file that is gone or changed is taken for an object or data where LLD's trace has it as an input |
+
+Measured on one Ubuntu 24.04 machine: of 8,766 libraries and start-up objects,
+8,746 are objects and 20 are stubs; the 167 linker scripts that its binutils and
+its Arm toolchain install are all scripts.
+
+**The list leaves two questions open**, and for them the command that the driver
+prints for `-###` is followed as well: its script options, inputs and `-l`
+libraries, and what those name in turn. That is another run of the driver, so it
+is done only for a link where one of them comes up.
+
+- *As what was a file read?* The list does not say. `module.exports = {...};` and
+  `width = 80;` are linker scripts from beginning to end, and data where they stand
+  behind `--format=binary`. A text that the trace has as an input is data when the
+  command names it nowhere else, and is judged by its content when it does.
+- *Is it the file of that name?* LLD writes `a\b.txt` as `a/b.txt`, and `x/../b.txt` as
+  `b.txt`, which is another file where `x` is a symbolic link (measured). When the
+  command line, `LIBRARY_PATH` or a stub has such a name, or options come from a
+  response, configuration or specs file or from `CCC_OVERRIDE_OPTIONS`, the names of
+  the command are compared with the list, and the file that was opened is judged too.
+
+When the command cannot be had or followed to its end, that is exit 3 under a policy
+that forbids scripts.
+
+**When the linker writes no list**, because it does not know the option or something
+between the wrapper and the linker takes it away, the printed command is all there
+is. The run says so in one line, and what could not be followed is exit 3: more than
+eight files deep, a file that is not found, a name that is not UTF-8. When there is
+no such command either, only the command line is left, and a policy that forbids
+scripts gets exit 3. A linker that does not know the option fails on it, so a link
+that fails is run once more without it. The second run is the one that counts and
+the one whose messages are shown.
+
+The record has it under `observation`:
+
+| key | holds |
+|---|---|
+| `provenance.linkerReads` | `from`: `dependency-file`, `printed-command` or `nothing`; `why`, when it is not the first; `files`: how many |
+| `command.scripts[]` | `seenBy`: `command-line`, or the `from` above, or both; `namedBy`: the option; `sha256` |
+| `command.scriptsUnread[]` | the files that could not be judged and why, only when there are any |
+
+A policy with `forbidLinkerScripts: false` gets the same record and no finding.
+
+A command line, or a configuration or specs file it names, may have a
+`--dependency-file` of its own. The linkers write only the last one, which is the
+wrapper's, and the same bytes are then written to the caller's.
+
+What this does not see:
+
+- **The files are read after the link.** One that was replaced is judged by its new
+  content if that was within the same tick of the filesystem's clock as the list, if
+  it is on another filesystem than `--work`, or if a directory or a second symbolic
+  link on the way to it was replaced and not the file.
+- **A file that is gone or changed and that LLD's trace has as an input** is not asked
+  about further. It was an object or data. That it was read as a script as well is
+  not found out.
+- **A stub given with `-T` by a configuration file** is judged as a stub. Measured with
+  LLD: one that names no file changes nothing in the output. One that names files
+  adds them where the option stands, and they are judged as every other input is.
+- **A stub can say in which format a file is read.** `TARGET(binary)` in one makes data
+  of the objects behind it, as `--format=binary` does on the line (measured). Neither
+  is a finding.
+- **A configuration file that clang reads without being told to** (`clang.cfg`) does not
+  make the wrapper look at the printed command. A `--dependency-file` that only such a
+  file has is not written, and a name in it that LLD rewrites is taken as listed.
+- **An object can ask for a library by a name that LLD rewrites**
+  (`#pragma comment(lib, "x/../b.txt")`). Objects are not read for that, so the file
+  that the list names is judged, and a script behind the symbolic link is exit 0
+  (measured). Under a plain name it is found like any other.
+- **mold and other linkers were not measured.** One that ignores the option without
+  a list goes by the printed command.
 
 ## Where a definition came from
 
@@ -285,8 +389,13 @@ node --test compiler/link-wrapper/test/refs.test.mjs \
              compiler/link-wrapper/test/artifact-recheck.test.mjs \
              compiler/link-wrapper/test/canonical.test.mjs \
              compiler/link-wrapper/test/exit.test.mjs \
-             compiler/link-wrapper/test/origins.test.mjs
+             compiler/link-wrapper/test/origins.test.mjs \
+             compiler/link-wrapper/test/input-kind.test.mjs \
+             compiler/link-wrapper/test/linker-reads.test.mjs
 ```
+
+`input-kind.test.mjs` and `linker-reads.test.mjs` also write a few small files into
+the system temporary directory, because what they test reads files.
 
 `origins.test.mjs` reads real maps and traces (`testdata/org-*`) and supplies
 the file digests itself, so that each case can say exactly whose bytes differ.
@@ -301,11 +410,11 @@ there is none, because a skipped live test and a passing one are the same green
 tick in a summary:
 
 ```sh
-node --test compiler/link-wrapper/test/live-link.test.mjs           # 7 cases
+node --test compiler/link-wrapper/test/live-link.test.mjs           # 8 cases
 VG_LINK_ALLOW_SKIP=1 node --test compiler/link-wrapper/test/live-link.test.mjs
 ```
 
-With the variable set, the six toolchain cases skip and are listed by name in
+With the variable set, the seven toolchain cases skip and are listed by name in
 the output. `VG_LINK_SCRATCH=<dir>` moves the live build off the system
 temporary directory.
 
@@ -319,6 +428,12 @@ It needs clang that links through **both** `-fuse-ld=lld` and `-fuse-ld=bfd`,
 and fails when either is missing. Each case copies one built lab, so a case that
 overwrites `pinned/libfoo.so` cannot leak into the next, and every digest in its
 policies is taken from the files as built, before any case swaps anything.
+
+Linker scripts have one too, under the same rule and with the same two linkers:
+
+```sh
+node --test compiler/link-wrapper/test/live-scripts.test.mjs        # 18 cases
+```
 
 ## The proofs of concept
 
@@ -389,11 +504,13 @@ boundary is:
 - **Only lld's map format is parsed.** GNU `ld` writes a different one. A link
   through `bfd` or `gold` produces no readable map here, and the wrapper reports
   that as exit 3 rather than as a clean link.
-- **The linker script's contents are not analysed.** Its use is a finding when
-  the policy forbids scripts; when the policy permits them, nothing here reads
-  what it does.
+- **What a linker script does is not analysed.** Its content is read to tell a
+  script from a stub or a list, and its use is a finding when the policy forbids
+  scripts. When the policy permits them, the record names each script with its
+  digest and says nothing about its effect.
 - **A response file makes the command line unobservable** (`VG-LINK-011`,
-  exit 3). Expanding one is not implemented.
+  exit 3), in `-Wl,@file` as well. Expanding one is not implemented. A linker
+  script in it is found all the same, by the linker's own list.
 - **The linker is read from `-fuse-ld=` only.** Two other spellings choose it,
   and both were measured on 2026-12-07 to change which linker ran. clang's
   `--ld-path=<binary>` wins over `-fuse-ld=` in either order, and gcc's

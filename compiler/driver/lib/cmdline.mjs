@@ -31,7 +31,7 @@ export const SEPARATE_VALUE_FLAGS = new Set([
   '-serialize-diagnostics', '-dependency-file', '-index-store-path',
   '-bundle_loader', '-allowable_client', '-current_version',
   '-compatibility_version', '-filelist', '-weak_library', '-dylib_file',
-  '--output', '-fmodule-file', '-fmodule-map-file',
+  '--output', '-fmodule-file', '-fmodule-map-file', '-working-directory',
   // Long aliases of -D/-U. clang honours them; omitting them made the `ndebug`
   // axis misread a real command line in both directions (2026-08-17).
   '--define-macro', '--undefine-macro',
@@ -586,6 +586,8 @@ export function splitDriverArgs(argv) {
     if (sawDashDash) { compilerArgv.push(tok); continue; }
     if (tok === '--') { sawDashDash = true; compilerArgv.push(tok); continue; }
     if (!Object.prototype.hasOwnProperty.call(DRIVER_FLAGS, tok)) {
+      // `--policy=$P` with P unset asks for a policy, and must not get the one that is found instead.
+      if (tok.endsWith('=') && DRIVER_FLAGS[tok.slice(0, -1)] === 1) { errors.push(`${tok.slice(0, -1)} requires a value`); continue; }
       if (tok.startsWith('--policy=')) { own.policy = tok.slice('--policy='.length); continue; }
       if (tok.startsWith('--vg-clang=')) { own.clang = tok.slice('--vg-clang='.length); continue; }
       if (tok.startsWith('--vg-observer=')) { own.observer = tok.slice('--vg-observer='.length); continue; }
@@ -599,7 +601,7 @@ export function splitDriverArgs(argv) {
     const arity = DRIVER_FLAGS[tok];
     if (arity === 1) {
       const value = argv[i + 1];
-      if (value === undefined) { errors.push(`${tok} requires a value`); continue; }
+      if (!value) { errors.push(`${tok} requires a value`); i += 1; continue; }
       i += 1;
       if (tok === '--policy') own.policy = value;
       if (tok === '--vg-clang') own.clang = value;

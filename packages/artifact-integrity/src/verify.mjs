@@ -12,13 +12,14 @@
 
 import {
   readElf, linkForm, isDynamicallyLinked, undefinedSymbols, definedSymbols,
-  exportedSymbols, neededLibraries, runPaths, initFunctions, pltCallSites,
-  dynstrNames, PT,
+  exportedSymbols, neededLibraries, loadedLibraries, unreadDependencies, runPaths, initFunctions,
+  pltCallSites, dynstrNames, PT,
 } from './elf.mjs';
 import { decideAll, STATE, HARDENING_PROPERTIES } from './properties.mjs';
 import {
   findForbiddenStrings, checkResidueControls, findBuildPaths, debugSections, extractStrings,
 } from './residue.mjs';
+import { findCodeStrings, describeCodeString, readsInstructions, ASSEMBLED } from './code-strings.mjs';
 
 export const EXIT_OK = 0;
 export const EXIT_TOOL_FAILED = 1;
@@ -182,6 +183,22 @@ export function verifyArtifact(elf, policy = {}) {
         { path: elf.path, unit: h.section }));
     }
     observation.forbiddenHits = hits.length;
+    // What is nowhere in one piece may still be put together by instructions.
+    const whole = new Set(hits.map((h) => h.needle));
+    const inCode = findCodeStrings(elf, forbidStrings.filter((n) => typeof n === 'string' && n !== '' && !whole.has(n)));
+    for (const c of inCode) {
+      if (c.state === ASSEMBLED) {
+        observation.forbiddenHits += 1;
+        findings.push(finding(ART.FORBIDDEN_STRING,
+          'A forbidden byte sequence survived into the artefact',
+          describeCodeString(c),
+          { path: elf.path, unit: c.section }));
+      } else {
+        incomplete.push(describeCodeString(c));
+      }
+    }
+    if (inCode.length > 0) observation.codeStrings = inCode;
+    if (!readsInstructions(elf)) observation.instructionsNotRead = `machine ${elf.ehdr.e_machine}`;
   } else {
     observation.forbiddenHits = forbidStrings.length === 0 ? 0 : null;
   }
@@ -208,18 +225,27 @@ export function verifyArtifact(elf, policy = {}) {
 
   // ── dynamic dependencies ──────────────────────────────────────────────────
   if (allowedDeps !== null) {
-    if (!observation.dynamicallyLinked) {
+    // Asked of PT_DYNAMIC, not of `dynamicallyLinked`: that one is false as well
+    // when the section table is gone and the dynamic section could not be read.
+    if (elf.dynamic.length === 0 && !elf.phdrs.some((p) => p.p_type === PT.DYNAMIC)) {
       // Nothing to check; say so rather than passing silently.
       observation.dependencyCheck = 'NOT_APPLICABLE (statically linked)';
+    } else if (elf.dynamic.length === 0) {
+      observation.dependencyCheck = 'NOT_OBSERVED';
+      incomplete.push('allowedDynamicDependencies: NOT_OBSERVED — the image has a PT_DYNAMIC segment and no section ' +
+        'table entry for it, which is where the dependencies are read from');
     } else {
+      for (const tag of unreadDependencies(elf)) {
+        incomplete.push(`allowedDynamicDependencies: NOT_OBSERVED — the image has a ${tag} entry and its name could not be read`);
+      }
       const allow = new Set(allowedDeps);
-      for (const dep of observation.dynamicDependencies) {
-        if (!allow.has(dep)) {
+      for (const { tag, name } of loadedLibraries(elf)) {
+        if (name && !allow.has(name)) {
           findings.push(finding(ART.UNAUTHORISED_DEPENDENCY,
             'A dynamic dependency the policy does not authorise',
-            `DT_NEEDED ${JSON.stringify(dep)} is not in allowedDynamicDependencies ` +
+            `${tag} ${JSON.stringify(name)} is not in allowedDynamicDependencies ` +
             `(${allowedDeps.map((d) => JSON.stringify(d)).join(', ') || 'empty'}).`,
-            { path: elf.path, unit: dep }));
+            { path: elf.path, unit: name }));
         }
       }
       for (const rp of observation.runPaths) {

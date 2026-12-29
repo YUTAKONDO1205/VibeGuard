@@ -82,14 +82,15 @@ export function linkerBoundTokens(args) {
 
 /**
  * The same line as -cc1 gets it, for the flags that matter here: what `-Xclang`,
- * `-Xpreprocessor` and `-Wp,` carry is unwrapped, and every other token stays
- * where it is. Nothing is left out, so nothing can be hidden behind a value.
+ * `-Xpreprocessor`, `-Xanalyzer` and `-Wp,` carry is unwrapped, and every other token
+ * stays where it is. Nothing is left out, so nothing can be hidden behind a value.
+ * -cc1 gets what `-Xanalyzer` carries only under `--analyze`.
  */
 export function compilerBoundTokens(args) {
   const out = [];
   let via = '';
   for (const t of args) {
-    if (t === '-Xclang' || t === '-Xpreprocessor') { via = `${t} `; continue; }
+    if (t === '-Xclang' || t === '-Xpreprocessor' || t === '-Xanalyzer') { via = `${t} `; continue; }
     const joined = /^-Xclang=(.*)$/s.exec(t);
     if (joined) out.push({ text: joined[1], via: '-Xclang=' });
     else if (t.startsWith('-Wp,')) for (const part of t.slice(4).split(',')) out.push({ text: part, via: '-Wp,' });
@@ -155,10 +156,11 @@ const part = (bytes, offset, size) => ({
 function inspectFile(path, ctx, isStatic, depth = 0, isScript = false) {
   const label = recordName(path, ctx.cwd);
   const unread = (detail) => { if (isScript) ctx.unread.add(label); return unknown(detail); };
-  if (depth > MAX_NESTING) return unread(`${label} is nested too deeply to follow`);
+  const lost = (detail) => { ctx.lost.add(detail); return unread(detail); };
+  if (depth > MAX_NESTING) return lost(`${label} is nested too deeply to follow`);
   // Bytes that are no UTF-8, in an archive or a script, have become this character,
   // and a file with it in its name would be another one.
-  if (path.includes('\uFFFD')) return unread(`${label} has a name that cannot be read`);
+  if (path.includes('\uFFFD')) return lost(`${label} has a name that cannot be read`);
   if (path === '/dev/null') return native();
   const key = `${isStatic}\0${isScript}\0${path}`;
   const seen = ctx.seen.get(key);
@@ -179,7 +181,7 @@ function inspectFile(path, ctx, isStatic, depth = 0, isScript = false) {
       const text = () => (st.size <= MAX_SCRIPT_BYTES ? bytes.read(0, st.size).toString('utf8') : '\0');
       result = inspectContent(bytes, path, label, ctx, depth)
         ?? inspectScript(text(), path, label, ctx, isStatic, depth, isScript)
-        ?? unread(`${label} is not an object file, an archive, bitcode or a linker script`);
+        ?? lost(`${label} is not an object file, an archive, bitcode or a linker script`);
     }
   } catch (err) {
     const detail = `${label} could not be read (${err?.code ?? 'read failed'})`;
@@ -317,7 +319,7 @@ const PULLS_IN_FILES = /\b(?:INPUT|GROUP|STARTUP|INCLUDE|SEARCH_DIR)\b/;
  * comment mark and a comment can hold a quote, so neither can be taken out
  * first. Null when a string or a comment is not closed.
  */
-function lexScript(text) {
+export function lexScript(text) {
   const toks = [];
   const lexeme = /\s+|\/\*[\s\S]*?\*\/|#[^\n]*|"[^"]*"|[A-Za-z0-9_.$/\\~=+[\]*?\-!^:]+|[\s\S]/g;
   for (const [t] of text.matchAll(lexeme)) {
@@ -358,7 +360,9 @@ function inspectScript(text, path, label, ctx, isStatic, depth, isScript) {
       : isAbsolute(n) ? [n, inSysroot(n, ctx)]
         : [dirname(path), ctx.cwd, ...ctx.libDirs.map((d) => d.dir)].map((d) => pathAt(d, n));
     if (included && !paths.some(isFile) && !paths.every(isNoInput)) ctx.unread.add(basename(n));
-    return inspectAll(paths, ctx, isStatic, depth + 1, included) ?? unknown(`it names ${basename(n)}, which was not found`);
+    const found = inspectAll(paths, ctx, isStatic, depth + 1, included);
+    if (found === null) ctx.lost.add(`${label} names ${basename(n)}, which was not found`);
+    return found ?? unknown(`it names ${basename(n)}, which was not found`);
   };
   for (let i = 0; i < toks.length; i += 1) {
     if (toks[i] === 'INCLUDE' && toks[i + 1]) { i += 1; readings.push(follow(plain(toks[i]), isScript)); continue; }
@@ -642,6 +646,7 @@ function readLink({ tokens, flavour, kind, cwd, env, isPrinted, compiled, produc
     uninspected: new Set(),
     options: [],
     unread: new Set(),
+    lost: new Set(), // why a file was not followed, for filesOfLink()
   };
   const readings = [];
   let refused = null;
@@ -684,7 +689,36 @@ function readLink({ tokens, flavour, kind, cwd, env, isPrinted, compiled, produc
   readings.push(...produced.map((p) => inspectFile(p, ctx, null)));
   // A script can hold options, and one of those can name another script.
   for (let i = 0; i < ctx.options.length; i += 1) take([ctx.options[i]]);
-  return { reading: worst(readings), refused, inputs, pending, uninspected: ctx.uninspected, options: ctx.options, unread: ctx.unread };
+  return { reading: worst(readings), refused, inputs, pending, uninspected: ctx.uninspected, options: ctx.options, unread: ctx.unread, seen: ctx.seen, lost: ctx.lost };
+}
+
+/**
+ * Every file one linker command reads, as the reading above followed them, for a
+ * caller that wants the files and not what they hold: the inputs, the libraries found
+ * for `-l`, the scripts, and what those and the archives name in turn.
+ *
+ * @param {{command: string[], cwd: string}} o  the linker's command, program first
+ * @returns {{files: {name: string, isScript: boolean}[], open: string[]}} `isScript`:
+ *   named by `-T` or an option like it. `open`: why more may have been read, for every
+ *   reason that the files themselves do not show.
+ */
+export function filesOfLink({ command, cwd }) {
+  const { seen, refused, uninspected, lost } = readLink({
+    tokens: command.slice(1), flavour: flavourOf(command), kind: programKind(command[0]), cwd, env: {}, isPrinted: false, compiled: new Set(), produced: [],
+  });
+  const files = new Map();
+  for (const key of seen.keys()) {
+    const [, isScript, ...name] = key.split('\0');
+    files.set(name.join('\0'), files.get(name.join('\0')) === true || isScript === 'true');
+  }
+  return {
+    files: [...files].map(([name, isScript]) => ({ name, isScript })),
+    open: [
+      ...(refused === null ? [] : [refused.reason]),
+      ...[...uninspected].map((n) => `the library -l${n} is in none of the directories of the command`),
+      ...lost,
+    ],
+  };
 }
 
 /** The last of `-flto*` and `-fno-lto` decides, as it does in clang. */

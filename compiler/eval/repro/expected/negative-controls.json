@@ -1,7 +1,7 @@
 {
   "schemaVersion": "repro-expected-v0",
   "experiment": "negative-controls",
-  "recorded": "2026-12-24",
+  "recorded": "2026-12-29",
   "recordedFrom": {
     "commit": null,
     "note": "not recorded in a git checkout; the digests under \"inputs\" are what identifies the tree"
@@ -52,7 +52,8 @@
     "compiler/eval/repro/lib/experiments.mjs": "93e7334f0ccd6ea33f330b9102d0a5735f7dd11f8bbeb9f552f7bbd429118fb5",
     "compiler/eval/negative-controls": "cd043dcc5e22c17022c13a76e7b73a16cf43023c216c2f448f9314a8750fb608",
     "compiler/eval/lib": "9d451ff615b4583145a43a50569431ca0bb3f7bc6217a683e5f0113b5976890f",
-    "compiler/pass-instrumentation/introduction": "2118da2a3124f6f7c6cd3082c114b3d69a30211158c6d47a40fb824ea6c329a0"
+    "compiler/pass-instrumentation/introduction": "b13cda9d0a8036c06cbfd4e3168bf978725acd3c93b12318ef3c6d8cb962ce4b",
+    "compiler/evidence/record-files.mjs": "1df04d3bf9c99c2931d5c16ea6eff056ae8742edc4c1ad69649a7f23baecb672"
   },
   "parts": {
     "cases": {

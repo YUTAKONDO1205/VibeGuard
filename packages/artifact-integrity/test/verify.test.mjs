@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readElf } from '../src/elf.mjs';
+import { readElf, DT } from '../src/elf.mjs';
 import { STATE } from '../src/properties.mjs';
 import {
   observe, verifyArtifact, exitCodeFor, ART, SEVERITY,
@@ -131,9 +131,48 @@ test('an unauthorised DT_NEEDED and a baked-in search path are VG-ART-007', () =
   assert.match(r2.findings[0].detail, /libc\.so\.6/);
 });
 
+test('every entry that makes the loader load a library is read, and an entry whose name is not is exit 3', () => {
+  /** An image with six DT_NEEDED, the last ones given these tags. */
+  const image = (...tags) => {
+    const buf = buildElf({ form: 'exec-pie', gnuStackFlags: 6, needed: ['libc.so.6', '/opt', 'libd.so', 'libf.so', 'libx.so', 'liba.so:libb.so'] });
+    const at = readElf(buf, { path: 'image' }).sections.find((s) => s.name === '.dynamic').sh_offset;
+    tags.forEach((tag, i) => buf.writeBigInt64LE(BigInt(tag), at + (6 - tags.length + i) * 16));
+    return buf;
+  };
+  // gcc -Wl,--depaudit and --audit; in a library also -Wl,-F and -Wl,-f
+  const buf = image(DT.RPATH, DT.DEPAUDIT, DT.FILTER, DT.AUXILIARY, DT.AUDIT);
+  const ask = (b) => verifyArtifact(readElf(b, { path: 'image' }), { allowedDynamicDependencies: ['libc.so.6', 'liba.so'] });
+  const r = ask(buf);
+  assert.deepEqual(r.findings.map((f) => f.detail.split(/ is not|\. /)[0]),
+    ['DT_AUXILIARY "libx.so"', 'DT_FILTER "libf.so"', 'DT_AUDIT "libb.so"', 'DT_DEPAUDIT "libd.so"', 'DT_RPATH = "/opt"']);
+  assert.deepEqual(r.incomplete, []);
+  // The section names no string table: the entries are there and their names cannot be read.
+  const e = readElf(buf, { path: 'image' });
+  const header = Number(buf.readBigUInt64LE(40)) + e.sections.findIndex((s) => s.name === '.dynamic') * 64;
+  buf.writeUInt32LE(0, header + 40); // sh_link
+  const blind = ask(buf);
+  assert.deepEqual(blind.findings, []);
+  assert.equal(blind.incomplete.length, 6);
+  for (const tag of ['DT_NEEDED', 'DT_RPATH']) assert.match(blind.incomplete.join(' '), new RegExp(`${tag} entry and its name could not be read`));
+  assert.equal(exitCodeFor(blind), EXIT_INCOMPLETE);
+});
+
 test('an authorised dependency list that matches produces nothing', () => {
   const r = verifyArtifact(of('hardened'), { allowedDynamicDependencies: ['libc.so.6'] });
   assert.deepEqual(r.findings, []);
+});
+
+test('dependencies that cannot be read are exit 3: a dynamic image whose section table was removed', () => {
+  const buf = RECIPES.rpath();
+  buf.writeBigUInt64LE(0n, 40); // e_shoff
+  buf.writeUInt16LE(0, 60); // e_shnum
+  const elf = readElf(buf, { path: 'no-section-table' });
+  const r = verifyArtifact(elf, { allowedDynamicDependencies: ['libc.so.6'] });
+  assert.deepEqual(r.findings, []);
+  assert.match(r.incomplete.join('\n'), /allowedDynamicDependencies: NOT_OBSERVED/);
+  assert.equal(exitCodeFor(r), EXIT_INCOMPLETE);
+  const s = verifyArtifact(of('static-hardened'), { allowedDynamicDependencies: [] });
+  assert.equal(exitCodeFor(s), EXIT_OK, 'a static image has none, which is an answer');
 });
 
 // ── incompleteness ──────────────────────────────────────────────────────────

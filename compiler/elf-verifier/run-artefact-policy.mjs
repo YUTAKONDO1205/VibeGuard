@@ -80,10 +80,11 @@
 // `artefact-fixtures.sh` now builds one. Over the 24-row matrix under
 // `artefact-policy.matrix.json` this runner prints
 // `OK clean exit=0 findings=0 incomplete=0 scan=CLEAN` beside the 34 findings
-// and the 2 BROKEN scans, so all three verdicts of the scan appear in a single
-// run. What is still true is the narrower statement: the marker is planted by
-// the generator, so this measures the scanner's three branches and not its
-// ability to find a secret nobody planted.
+// and the 2 BROKEN scans, so three of the scan's four verdicts appear in a
+// single run. No row has the fourth, PIECES: a string that instructions may put
+// together, which is incomplete. What is still true is the narrower statement:
+// the marker is planted by the generator, so this measures the scanner's
+// branches and not its ability to find a secret nobody planted.
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
@@ -101,10 +102,9 @@ const REQUIRE_CLI = join(HERE, 'artefact-require.mjs');
 
 const USAGE = `usage: node run-artefact-policy.mjs --policy <file> [--dir <d>] [--artifact <p>]
 
-  --policy <file>     required. The policy whose artifact.require /
-                      .forbidStrings / .expectStrings / failOn apply. It is
-                      handed to artefact-require.mjs unread; this file does not
-                      parse it.
+  --policy <file>     required. The policy whose artifact section,
+                      link.allowedLinkers and failOn apply. It is handed to
+                      artefact-require.mjs unread; this file does not parse it.
   --dir <d>           inspect every file directly inside <d> whose e_ident says
                       ELF64 LSB (repeatable, NOT recursive). Every other file is
                       listed by name with the reason it was passed over.
@@ -144,12 +144,19 @@ function main(argv) {
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--policy') policyPath = argv[++i];
-    else if (a === '--dir') dirs.push(argv[++i]);
-    else if (a === '--artifact') named.push(argv[++i]);
-    else if (a === '--fail-on') failOn = argv[++i];
-    else if (a === '--json') jsonOut = argv[++i];
-    else if (a === '--verbose') verbose = true;
+    if (['--policy', '--dir', '--artifact', '--fail-on', '--json'].includes(a)) {
+      // An unset shell variable leaves "", or nothing, and the option asks nothing.
+      const value = argv[++i];
+      if (!value || value.startsWith('--') || (a === '--policy' && policyPath !== null)) {
+        process.stderr.write(`run-artefact-policy: ${a} ${!value || value.startsWith('--') ? 'needs a value' : 'is given twice'}\n${USAGE}`);
+        return EXIT_TOOL_FAILED;
+      }
+      if (a === '--policy') policyPath = value;
+      else if (a === '--dir') dirs.push(value);
+      else if (a === '--artifact') named.push(value);
+      else if (a === '--fail-on') failOn = value;
+      else jsonOut = value;
+    } else if (a === '--verbose') verbose = true;
     else if (a === '--quiet') quiet = true;
     else if (a === '-h' || a === '--help') {
       process.stdout.write(USAGE);
@@ -278,6 +285,8 @@ function main(argv) {
             hits: rec.scan.hits.length,
             unverifiedHits: rec.scan.unverifiedHits,
             bytesScanned: rec.scan.bytesScanned,
+            ...(rec.scan.pieces && { pieces: rec.scan.pieces.length }),
+            ...(rec.scan.instructionsNotRead && { instructionsNotRead: rec.scan.instructionsNotRead }),
           }
           : null,
         findings: ids,
@@ -324,6 +333,10 @@ function main(argv) {
     process.stdout.write('passed over, by name (each was looked at and is not an ELF64 LSB image):\n');
     for (const s of skipped) process.stdout.write(`  ${s.path} — ${s.why}\n`);
     process.stdout.write('  (a skip is not a pass)\n');
+  }
+  for (const r of records.filter((x) => x.scan?.instructionsNotRead)) {
+    process.stdout.write(`  NOT READ    ${basename(r.path)}: instructions (${r.scan.instructionsNotRead}); ` +
+      'forbidden strings were looked for in one piece only\n');
   }
   for (const why of incomplete) process.stdout.write(`  INCOMPLETE  ${why}\n`);
   if (aborted) {

@@ -1,6 +1,7 @@
 #include "Extractors.h"
 
 #include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/DepthFirstIterator.h"
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/ADT/STLExtras.h"
@@ -3296,6 +3297,55 @@ static void collectWipe(const Function &F, const ExtractorConfig &C, const WipeS
   }
 }
 
+/// How many switches on a value decide whether the unit refuses, `Refuses` being the
+/// blocks with a deny call. Such a switch is reached without a call having been made;
+/// some way out of it can come to one and some way need not. A switch elsewhere in the
+/// unit says nothing about a call that is made in every case.
+///
+/// A block that begins with `unreachable` is no way out. Clang writes one as the
+/// default of the switch it puts behind a scope with an early exit. Leaving by an
+/// exception does not make a call avoidable: most calls in C++ can do that.
+///
+/// Not a post-dominator tree: in `for (;;) switch (next()) { ... default: deny(); }`
+/// with a deny function that does not return, the deny block is the only end of the
+/// function and post-dominates the switch.
+static int64_t decidingSwitches(const Function &F,
+                                const SmallPtrSet<const BasicBlock *, 4> &Refuses) {
+  if (Refuses.empty()) return 0;
+  SmallPtrSet<const BasicBlock *, 16> Always(Refuses.begin(), Refuses.end());
+  SmallPtrSet<const BasicBlock *, 16> Sometimes = Always;
+  const auto CanAvoid = [&](const BasicBlock &BB) {
+    const auto *Throws = dyn_cast<InvokeInst>(BB.getTerminator());
+    bool AnyWay = false;
+    for (const BasicBlock *To : successors(&BB)) {
+      if (isa<UnreachableInst>(To->getFirstNonPHIOrDbg())) continue;
+      if (Throws && To == Throws->getUnwindDest()) continue;
+      if (!Always.contains(To)) return true;
+      AnyWay = true;
+    }
+    return !AnyWay;
+  };
+  const auto CanRefuse = [&](const BasicBlock &BB) {
+    return any_of(successors(&BB), [&](const BasicBlock *To) { return Sometimes.contains(To); });
+  };
+  for (bool More = true; More;) {
+    More = false;
+    for (const BasicBlock *BB : post_order(&F)) {
+      if (CanRefuse(*BB)) More |= Sometimes.insert(BB).second;
+      if (!CanAvoid(*BB)) More |= Always.insert(BB).second;
+    }
+  }
+
+  int64_t N = 0;
+  df_iterator_default_set<const BasicBlock *> Seen;
+  Seen.insert(Refuses.begin(), Refuses.end());
+  for (const BasicBlock *BB : depth_first_ext(&F, Seen)) {
+    const auto *Sw = dyn_cast<SwitchInst>(BB->getTerminator());
+    if (Sw && !isa<Constant>(Sw->getCondition()) && CanRefuse(*BB) && CanAvoid(*BB)) N++;
+  }
+  return N;
+}
+
 UnitFacts collectFacts(const Function &F, const ExtractorConfig &C,
                        const WipeScope *Scope) {
   UnitFacts U;
@@ -3303,6 +3353,7 @@ UnitFacts collectFacts(const Function &F, const ExtractorConfig &C,
   if (!U.UnitPresent) return U;
 
   const DataLayout &DL = F.getParent()->getDataLayout();
+  SmallPtrSet<const BasicBlock *, 4> Refuses;
 
   for (const BasicBlock &BB : F) {
     if (const auto *BI = dyn_cast_or_null<BranchInst>(BB.getTerminator()))
@@ -3333,6 +3384,7 @@ UnitFacts collectFacts(const Function &F, const ExtractorConfig &C,
         StringRef Name = Callee->getName();
         if (!Scope && matchesSymbol(Name, C.EffectSymbols)) {
           U.EffectCallSites++;
+          if (C.Guard) Refuses.insert(&BB);
           if (CB->arg_size() >= 1 && CB->getArgOperand(0)->getType()->isPointerTy())
             U.Targets.push_back(classifyTarget(CB->getArgOperand(0), DL, true));
           else
@@ -3356,6 +3408,7 @@ UnitFacts collectFacts(const Function &F, const ExtractorConfig &C,
 
   if (Scope) collectWipe(F, C, *Scope, U);
   else U.CountedWrites = U.EffectCallSites + U.ZeroStores;
+  if (U.LiveCondBranches == 0) U.LiveCondBranches = decidingSwitches(F, Refuses);
 
   std::sort(U.AllocaSizes.begin(), U.AllocaSizes.end());
   if (C.Dominance) collectDominance(F, C, U);

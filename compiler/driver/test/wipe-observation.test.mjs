@@ -684,6 +684,72 @@ void start(unsigned long *h, int n) { struct params P[1]; P->len = n; P->kind = 
   assert.deepEqual([...new Set(spansOf(fields, 'start').map((s) => s.state))], ['NOT_APPLICABLE']);
 });
 
+const FIELDS = `struct sess { unsigned char rk[64]; int rounds; };
+static void zap(unsigned char *p, size_t n) { while (n--) *p++ = 0; }
+`;
+
+test('a deleted clear is no value when only other fields are read again', { skip }, (t) => {
+  const see = observer(t);
+  const src = `${FIELDS}struct in { unsigned char rk[64]; int n; }; struct out { int id; struct in i; int rounds; }; struct view { int kind; union { unsigned char rk[64]; int w[16]; } u; };
+static void both(void *p, size_t n) { zap(p, n); } static void back(unsigned char *end, size_t n) { while (n--) *--end = 0; }
+struct five { unsigned char rk[64]; int a, b, c, d, e; }; static int sum(const struct five *q) { return q->a + 3 * q->b + 5 * q->c + 7 * q->d + 11 * q->e; }
+int member(void) { struct sess s; s.rounds = 10; fill(s.rk); use(s.rk); zap(s.rk, sizeof s.rk); return s.rounds; }
+int helpers(void) { struct sess s; s.rounds = 10; fill(s.rk); use(s.rk); both(s.rk, sizeof s.rk); return s.rounds; }
+int in_place(void) { struct sess s; s.rounds = 10; fill(s.rk); use(s.rk); unsigned char *p = s.rk; for (size_t n = sizeof s.rk; n--;) *p++ = 0; return s.rounds; }
+int backwards(void) { struct sess s; s.rounds = 10; fill(s.rk); use(s.rk); back(s.rk + 64, 64); return s.rounds; }
+int nested(void) { struct out s; s.rounds = 10; s.i.n = 3; fill(s.i.rk); use(s.i.rk); zap(s.i.rk, 64); return s.rounds + s.i.n; }
+int in_union(void) { struct view s; s.kind = use(0); fill(s.u.rk); use(s.u.rk); zap(s.u.rk, 64); return s.kind; }
+int of_array(void) { struct sess s[2]; s[0].rounds = 10; s[1].rounds = 11; fill(s[0].rk); use(s[0].rk); zap(s[0].rk, 64); return s[0].rounds + s[1].rounds; }
+int by_cursor(void) { struct sess s; struct { unsigned char *p; int left; } c = { s.rk, 64 }; s.rounds = 10; fill(s.rk); use(s.rk); while (c.left) { *c.p++ = 0; c.left--; } return s.rounds; }
+static unsigned char *rk_of(struct sess *s) { return s->rk; } static int *rounds_of(struct in *s) { return &s->n; } struct two { unsigned char enc[32], mac[32]; int n; };
+int by_accessor(void) { struct sess s; s.rounds = use(0); fill(s.rk); use(s.rk); zap(rk_of(&s), 64); return s.rounds; }
+int then_read_by_accessor(void) { struct in s; s.n = use(0); fill(s.rk); use(s.rk); zap(s.rk, 64); return *rounds_of(&s); }
+int two_members(void) { struct two s; s.n = use(0); fill(&s); use(&s); unsigned char *p = s.enc; for (int i = 0; i < 32; i++) *p++ = 0; p = s.mac; for (int i = 0; i < 32; i++) *p++ = 0; return s.n; }
+int by_pointers(void) { struct two s; s.n = use(0); fill(&s); use(&s); unsigned char *ks[2] = { s.enc, s.mac }; for (int i = 0; i < 2; i++) zap(ks[i], 32); return s.n; }
+int then_stored(void) { struct out s; s.id = use(0); fill(s.i.rk); use(s.i.rk); zap(s.i.rk, 64); s.i.n = 0; return *(int *)((char *)&s + 0) + *rounds_of(&s.i); }
+int in_callee(void) { struct five s; s.a = use(0); s.b = use(0); s.c = use(0); s.d = use(0); s.e = use(0); fill(s.rk); use(s.rk); zap(s.rk, 64); return sum(&s); }
+`;
+  const names = ['member', 'helpers', 'in_place', 'backwards', 'nested', 'in_union', 'of_array', 'by_cursor', 'by_accessor', 'then_read_by_accessor', 'two_members', 'by_pointers', 'then_stored', 'in_callee'];
+  const all = (state) => Object.fromEntries(names.map((n) => [n, state]));
+  const r = see(src);
+  assert.deepEqual(states(r), all('NOT_OBSERVED'));
+  assert.deepEqual([...new Set(r.units.map((u) => u.spans[0].reason))], [UNATTRIBUTED_LOSS]);
+  assert.deepEqual(states(see(src, { functions: names })), all('LOST'));
+  const cpp = see(`#include <algorithm>
+#include <array>
+struct Base { int rounds; };
+struct Sess : Base { unsigned char rk[64]; void wipe() { unsigned char *p = rk; for (unsigned n = sizeof rk; n--;) *p++ = 0; } };
+struct Std { std::array<unsigned char, 64> rk; std::array<int, 4> st; };
+int derived() { Sess s; s.rounds = 10; fill(s.rk); use(s.rk); s.wipe(); return s.rounds; }
+int in_array() { Std s; for (int i = 0; i < 4; i++) s.st[i] = use(0); fill(s.rk.data()); use(s.rk.data()); std::fill(s.rk.begin(), s.rk.end(), 0); return s.st[0] + s.st[3]; }
+`, { name: 'a.cpp', head: CXX, functions: ['derived', 'in_array'] });
+  assert.deepEqual(states(cpp), { derived: 'LOST', in_array: 'LOST' });
+});
+
+test('zeros that the program works with are a value, however the clear and the read go through the memory', { skip }, (t) => {
+  const see = observer(t);
+  const src = `#include <stddef.h>
+${FIELDS}struct list { struct list *next; }; struct linked { unsigned char rk[64]; int rounds; struct list l; };
+static void destroy(struct list *l) { struct linked *q = (struct linked *)((char *)l - offsetof(struct linked, l)); zap((unsigned char *)q, sizeof *q); }
+int element(void) { struct sess s; s.rounds = 10; fill(s.rk); use(s.rk); zap(s.rk, sizeof s.rk); return s.rk[5] + s.rounds; }
+int whole(void) { struct sess s; fill(&s); use(&s); zap((unsigned char *)&s, sizeof s); return s.rounds; }
+int from_a_field(void) { struct linked s; s.rounds = 10; fill(s.rk); use(s.rk); destroy(&s.l); return s.rounds; }
+int two_views(void) { struct { union { unsigned char b[64]; int w[16]; } k; int rounds; } s; s.rounds = 1; fill(s.k.b); use(s.k.b); zap(s.k.b, 64); int r = 0; for (int i = 0; i < 16; i++) r = r * 31 + s.k.w[i]; return r + s.rounds; }
+`;
+  assert.deepEqual(states(see(src)), { element: 'NOT_APPLICABLE', whole: 'NOT_APPLICABLE', from_a_field: 'NOT_APPLICABLE', two_views: 'NOT_APPLICABLE' });
+  // A reset that starts at one member and goes over the next ones. With a name that says secret it is open, and not lost.
+  const reset = (name) => `${FIELDS}struct stats { int id; long first, hits, misses, last; }; struct conn { int fd, state, retries; long rx; };
+int to_last(void) { struct stats ${name}; int a = use(0); ${name}.id = a; fill(&${name}.first); use(&${name}); for (long *p = &${name}.first; p <= &${name}.last; p++) *p = 0; if (a & 1) ${name}.hits++; else ${name}.misses += a; return ${name}.id + (int)(${name}.hits + 5 * ${name}.misses); }
+int to_end(void) { struct conn ${name}; ${name}.fd = use(0); ${name}.retries = 2; ${name}.rx = 5; use(&${name}); zap((unsigned char *)&${name}.state, sizeof ${name} - offsetof(struct conn, state)); ${name}.retries++; return ${name}.fd + ${name}.retries + (int)${name}.rx; }
+`;
+  const both = (state) => ({ to_last: state, to_end: state });
+  assert.deepEqual(states(see(`#include <stddef.h>\n${reset('c')}`)), both('NOT_APPLICABLE'));
+  assert.deepEqual(states(see(`#include <stddef.h>\n${reset('key')}`)), both('NOT_OBSERVED'));
+  const kept = see(`${FIELDS}int f(void) { struct sess s[2]; fill(s[0].rk); fill(s[1].rk); zap(s[use(0) & 1].rk, 64); int r = 0; for (int i = 0; i < 64; i++) r = r * 31 + s[0].rk[i] + s[1].rk[i]; return r; }
+`);
+  assert.deepEqual(states(kept), { f: 'PRESENT' });
+});
+
 test('attribution: a secret name, or a function the policy names that has none', { skip }, (t) => {
   const see = observer(t);
   const src = `static void helper(void *p, size_t n) { memset(p, 0, n); }
@@ -975,24 +1041,148 @@ void freed() { std::unique_ptr<unsigned char, decltype(&std::free)> key((unsigne
 `, { name: 'a.cpp', head: CXX });
   assert.deepEqual(states(cpp), { owned: 'LOST', local: 'LOST', freed: 'LOST' });
   // Which function this calls is only known after optimisation, when it is free().
-  const late = see(`static void (*hook)(void *);
-void f(struct ctx *c) { void (*release)(void *) = free; if (hook) release = hook; memset(c->key, 0, sizeof c->key); release(c); }
+  const late = see(`static int on; extern void other(void *);
+void f(struct ctx *c) { void (*release)(void *) = free; if (on) release = other; memset(c->key, 0, sizeof c->key); release(c); }
 `);
   assert.equal(late.state, 'NOT_OBSERVED', late.reason);
   // The same for the function that clears: what it is given is known only there.
   for (const how of ['inline', '__attribute__((noinline))']) {
-    const r2 = see(`static void (*hook)(void *, size_t);
+    const r2 = see(`static int on; extern void other(void *, size_t);
 static ${how} void scrub(void *p, size_t n) { memset(p, 0, n); }
-int once(size_t len) { void (*wipe)(void *, size_t) = scrub; if (hook) wipe = hook; unsigned char key[len]; fill(key); int r = use(key); wipe(key, len); return r; }
-int rounds(size_t len) { void (*wipe)(void *, size_t) = scrub; if (hook) wipe = hook; int r = 0; for (int k = 0; k < 3; k++) { unsigned char key[len]; fill(key); r += use(key); wipe(key, len); } return r; }
+int once(size_t len) { void (*wipe)(void *, size_t) = scrub; if (on) wipe = other; unsigned char key[len]; fill(key); int r = use(key); wipe(key, len); return r; }
+int rounds(size_t len) { void (*wipe)(void *, size_t) = scrub; if (on) wipe = other; int r = 0; for (int k = 0; k < 3; k++) { unsigned char key[len]; fill(key); r += use(key); wipe(key, len); } return r; }
 `);
     for (const f of ['once', 'rounds']) assert.equal(states(r2)[f], 'NOT_OBSERVED', `${f}, ${how}`);
   }
+  // A variable of this file that nothing here sets holds no other function.
+  const unset = see(`static void (*hook)(void *);
+void f(struct ctx *c) { void (*release)(void *) = free; if (hook) release = hook; memset(c->key, 0, sizeof c->key); release(c); }
+`);
+  assert.equal(unset.state, 'LOST', unset.reason);
   // A table that is written to says nothing: the clear is lost all the same, and not silently.
   const hooks = see(`struct hooks { void *(*get)(size_t); void (*release)(void *); } hooks = { malloc, free };
 void f(void) { unsigned char *key = malloc(48); if (!key) return; fill(key); use(key); memset(key, 0, 48); hooks.release(key); }
 `);
   assert.equal(hooks.state, 'PRESENT', 'a function nobody here knows may read what it is given');
+});
+
+const POINTERS = 'typedef void *(*set)(void *, int, size_t); struct ops { void (*init)(void); set wipe; };\n';
+
+test('a clear through a pointer to a function is one when the pointer can be to a function that clears', { skip }, (t) => {
+  const see = observer(t);
+  const r = see(`${POINTERS}static void *mine(void *p, int c, size_t n) { return p; }
+static const set table[2] = { mine, memset }, same[2] = { memset, memset }; static const struct ops ops = { 0, memset };
+static set pick(void) { return memset; } static void with(void *p, set f) { f(p, 0, 32); } static void by(const struct ops *o, void *p) { o->wipe(p, 0, 32); }
+void local(void) { unsigned char key[32]; set f = memset; fill(key); use(key); f(key, 0, 32); }
+void unprototyped(void) { unsigned char key[32]; void *(*f)() = memset; fill(key); use(key); f(key, 0, sizeof key); }
+void one_of(int n) { unsigned char key[32]; set f = n ? memset : memset; fill(key); use(key); f(key, 0, 32); }
+void element(void) { unsigned char key[32]; fill(key); use(key); table[1](key, 0, 32); }
+void any_element(int n) { unsigned char key[32]; fill(key); use(key); same[n & 1](key, 0, 32); }
+void field(void) { unsigned char key[32]; const struct ops *o = &ops; fill(key); use(key); o->wipe(key, 0, 32); }
+void own_field(void) { unsigned char key[32]; struct ops o = { 0, memset }; fill(key); use(key); o.wipe(key, 0, 32); }
+void returned(void) { unsigned char key[32]; fill(key); use(key); pick()(key, 0, 32); }
+void parameter(void) { unsigned char key[32]; fill(key); use(key); with(key, memset); }
+void struct_parameter(void) { unsigned char key[32]; struct ops o = { 0, memset }; fill(key); use(key); by(&o, key); }
+static void second(const set *t, void *p) { t[1](p, 0, 32); } void table_parameter(void) { unsigned char key[32]; fill(key); use(key); second(table, key); }
+void own_table(void) { unsigned char key[32]; set t[2]; t[0] = mine; t[1] = memset; fill(key); use(key); second(t, key); }
+static const struct ops all[2] = { { 0, memset }, { 0, mine } }; void first_of_table(void) { unsigned char key[32]; const struct ops *o = all; fill(key); use(key); o->wipe(key, 0, 32); }
+static const set many[9] = { mine, memset, mine, mine, mine, mine, mine, mine, mine }; void by_bytes(void) { unsigned char key[32]; fill(key); use(key); (*(const set *)((const char *)many + sizeof(set)))(key, 0, 32); }
+void padded(void) { char password[32]; char *(*f)(char *, const char *, size_t) = strncpy; fill(password); use(password); f(password, "", 32); }
+static const unsigned char zeros[32]; void copied_zeros(void) { unsigned char key[32]; void *(*f)(void *, const void *, size_t) = memcpy; fill(key); use(key); f(key, zeros, 32); }
+static void by_copy(const struct ops *o, void *p) { struct ops own = *o; own.wipe(p, 0, 32); } void copied_struct(void) { unsigned char key[32]; fill(key); use(key); by_copy(&ops, key); }
+`);
+  const names = ['local', 'unprototyped', 'one_of', 'element', 'any_element', 'field', 'own_field', 'returned', 'parameter', 'struct_parameter', 'table_parameter', 'own_table', 'first_of_table', 'by_bytes', 'padded', 'copied_zeros', 'copied_struct'];
+  assert.deepEqual(states(r), Object.fromEntries(names.map((n) => [n, 'LOST'])));
+  // One helper, and a function that clears for one of its calls only.
+  const two = see(`${POINTERS}static void *mine(void *p, int c, size_t n) { use(p); return p; } static void with(void *p, set f) { f(p, 0, 32); } static void put(void *p, int c) { memset(p, c, 32); }
+void f(void) { unsigned char key[32], tag[32]; fill(key); use(key); memset(tag, 1, 32); with(tag, mine); with(key, memset); }
+void g(void) { unsigned char key[32], tag[32]; fill(key); use(key); put(tag, 7); use(tag); put(key, 0); }
+static set same(set f) { return f; } static void returned(void *p, set f) { same(f)(p, 0, 32); }
+void h(void) { unsigned char key[32], tag[32]; fill(key); use(key); memset(tag, 1, 32); returned(tag, mine); returned(key, memset); }
+`);
+  assert.deepEqual(states(two), { f: 'LOST', g: 'LOST', h: 'NOT_APPLICABLE LOST' });
+  // One that is given a function the compiler does not know by one of them, whichever is first.
+  const [strong, weak] = [['kept', 'explicit_bzero'], ['gone', 'bzero']].map(([f, by]) => `void ${f}(void) { unsigned char key[32]; fill(key); use(key); wipe(key, ${by}); }\n`);
+  for (const fns of [strong + weak, weak + strong]) {
+    assert.deepEqual(states(see(`#include <strings.h>\nstatic void wipe(void *p, void (*f)(void *, size_t)) { f(p, 32); }\n${fns}`)), { kept: 'PRESENT', gone: 'LOST' });
+  }
+  // What a pointer starts with is not all it can be once something here sets it.
+  const filled = see(`static void nothing(void *p) {} static void (*hook)(void *) = nothing; void set_hook(void (*f)(void *)) { hook = f; }
+void f(void) { unsigned char key[32]; hook(key); memset(key, 0, 32); }
+`);
+  assert.deepEqual(states(filled), { f: 'LOST' });
+});
+
+test('a clear through a pointer whose value the IR does not say is found when the compiler finds it', { skip }, (t) => {
+  const see = observer(t);
+  const src = `${POINTERS}static void init(struct ops *o) { o->init = 0; o->wipe = memset; } static void get(set *out) { *out = memset; }
+static set once; __attribute__((constructor)) static void start(void) { once = memset; }
+void initialised(void) { unsigned char key[32]; struct ops o; init(&o); fill(key); use(key); o.wipe(key, 0, 32); }
+void out_parameter(void) { unsigned char key[32]; set f; get(&f); fill(key); use(key); f(key, 0, 32); }
+void set_at_start(void) { unsigned char key[32]; fill(key); use(key); once(key, 0, 32); }
+void twice(void) { unsigned char key[32]; set f; get(&f); fill(key); use(key); f(key, 0, 32); f(key, 0, 32); }
+void after_another(void) { unsigned char key[32]; set f; get(&f); fill(key); use(key); memset(key, 0, 32); f(key, 0, 32); }
+`;
+  const r = see(src);
+  assert.deepEqual(Object.fromEntries(r.units.map((u) => [u.function, u.state])), { initialised: 'LOST', out_parameter: 'LOST', set_at_start: 'LOST', twice: 'LOST', after_another: 'LOST' });
+  const cpp = see(`struct Wiper { void *(*f)(void *, int, unsigned long); Wiper() : f(std::memset) {} void wipe(void *p) { f(p, 0, 32); } };
+void constructed() { unsigned char key[32]; Wiper w; fill(key); use(key); w.wipe(key); }
+`, { name: 'a.cpp', head: CXX });
+  assert.deepEqual(states(cpp), { constructed: 'LOST' });
+  // The compiler does not find it either: nothing says that the call clears, so nothing is said of it.
+  const other = see(`${POINTERS}extern void setup(struct ops *); extern set given; set mine(void) { return memset; }
+void set_elsewhere(void) { unsigned char key[32]; struct ops o; setup(&o); fill(key); use(key); o.wipe(key, 0, 32); }
+void from_elsewhere(void) { unsigned char key[32]; fill(key); use(key); given(key, 0, 32); }
+`);
+  assert.equal(other.state, 'ABSENT', other.reason);
+  // A call with other arguments than such a function takes is none, and costs no build.
+  const callback = see(`${POINTERS}extern void (*done)(void *, int, size_t, int); set mine(void) { return memset; }
+void f(void) { unsigned char key[32]; fill(key); use(key); done(key, 0, 32, 1); }
+`);
+  assert.deepEqual([callback.state, callback.observationBuilds], ['ABSENT', 1]);
+});
+
+test('a lookup that calls itself is not followed for longer than it takes to say so', { skip, timeout: 60000 }, (t) => {
+  const r = observer(t)(`${POINTERS}extern int next(void); static void *mine(void *p, int c, size_t n) { return p; } struct node { int k; set f; const struct node *l, *m, *r; };
+static set find(const struct node *t, int k) { if (!t) return memset; if (k == t->k) return mine; if (k < t->k) return find(t->l, k); if (k > 7) return find(t->m, k); return find(t->r, k); }
+static set pick(int n) { if (n < 1) return mine; if (n < 2) return memset; if (n & 1) return pick(n - 1); return pick(n / 2); }
+static const struct node leaf = { 1, 0, 0, 0, 0 }, root = { 5, 0, &leaf, 0, 0 };
+void by_tree(void) { unsigned char key[32]; fill(key); use(key); find(&root, next())(key, 0, 32); }
+void by_number(void) { unsigned char key[32]; fill(key); use(key); pick(5)(key, 0, 32); }
+`);
+  // find() can return memset(), and the call is there. pick(5) is memset(), and it is gone.
+  assert.equal(states(r).by_tree, 'PRESENT');
+  assert.match(states(r).by_number, /LOST|NOT_OBSERVED/);
+});
+
+test('a call through a pointer that is there, or that is to no function that clears, stops nothing', { skip }, (t) => {
+  const see = observer(t);
+  const r = see(`${POINTERS}static set hook = memset; void set_hook(set f) { hook = f; } static set const volatile fixed = memset; static void *mine(void *p, int c, size_t n) { return p; } static const set table[2] = { mine, memset }; struct alg { int id; set wipe; } algs[3] = { { 1, mine }, { 2, memset }, { 0, 0 } };
+void hooked(void) { unsigned char key[32]; fill(key); use(key); hook(key, 0, 32); }
+void through_volatile(void) { unsigned char key[32]; fill(key); use(key); fixed(key, 0, 32); }
+void unknown_element(int n) { unsigned char key[32]; fill(key); use(key); table[n & 1](key, 0, 32); }
+void looked_up(int id) { unsigned char key[32]; fill(key); use(key); for (const struct alg *a = algs; a->id; a++) if (a->id == id) a->wipe(key, 0, 32); }
+void documented(void) { unsigned char key[32]; void (*f)(void *, size_t) = explicit_bzero; fill(key); use(key); f(key, 32); }
+`);
+  assert.deepEqual(states(r), { hooked: 'PRESENT', through_volatile: 'PRESENT', unknown_element: 'PRESENT', looked_up: 'PRESENT', documented: 'PRESENT' });
+  assert.match(spansOf(r, 'through_volatile')[0].reason, /through a volatile pointer/);
+  assert.doesNotMatch(spansOf(r, 'hooked')[0].reason, /volatile/);
+  const none = see(`${POINTERS}extern set given; static void *mine(void *p, int c, size_t n) { return p; }
+int sevens(void) { unsigned char key[32]; int r = 0; set f = memset; fill(key); f(key, 7, 32); for (int i = 0; i < 32; i++) r = r * 3 + key[i]; return r; }
+void not_a_clear(void) { unsigned char key[32]; set f = mine; void (*g)(void *) = fill; g(key); use(key); f(key, 0, 32); }
+void not_known(void) { unsigned char key[32]; fill(key); use(key); if (given) given(key, 0, 32); }
+static int off(void) { return 0; } void never_the_clear(void) { unsigned char key[32]; set f = off() ? memset : mine; fill(key); use(key); f(key, 0, 32); }
+void copied(unsigned char *out) { unsigned char key[32]; void *(*f)(void *, const void *, size_t) = memcpy; fill(key); f(out, key, 32); }
+`);
+  assert.equal(none.state, 'ABSENT', none.reason);
+  // One helper that is given a clear by one function, and something else by the other.
+  const given = see(`${POINTERS}static void *mine(void *p, int c, size_t n) { return p; } static void with(void *p, set f) { f(p, 0, 32); }
+void other(void) { unsigned char key[32]; fill(key); use(key); with(key, mine); } void out(unsigned char *key) { with(key, memset); }
+`);
+  assert.deepEqual(states(given), { other: 'NOT_APPLICABLE', out: 'PRESENT' });
+  const value = see(`${POINTERS}int f(void) { int a[16], r = 0; set clear = memset; clear(a, 0, sizeof a); for (int i = 0; i < 9; i++) a[use(0) & 15]++; for (int i = 0; i < 16; i++) r = r * 31 + a[i]; return r; }
+`);
+  assert.deepEqual(states(value), { f: 'NOT_APPLICABLE' });
 });
 
 test('what can have written to an object before its clear: no clear of it is an initialiser', { skip }, (t) => {
@@ -1291,14 +1481,56 @@ void test() { Ctx c; fill(c.key); use(c.key); }
   assert.equal(states(cpp).test, 'LOST');
 });
 
-test('one helper that sets a pad and clears a key: which of its calls a loss is about is said to be open', { skip }, (t) => {
+test('scope.functions finds a function by its symbol and by an alias, and says that an ifunc is not read', { skip }, (t) => {
+  const see = observer(t);
+  const body = (clear) => `{ unsigned char buf[32]; fill(buf); int r = use(buf); ${clear} return r; }`;
+  const [lost, kept] = [body('memset(buf, 0, 32);'), body('explicit_bzero(buf, 32);')];
+  const by = (src, name, opts = {}) => { const r = see(src, { functions: [name], ...opts }); return [r.state, r.byName[name]?.state, r.units.map((u) => u.function).join(' ')]; };
+
+  const label = `int auth(void) __asm__("secret_auth"); int auth(void) ${lost}\n`;
+  assert.deepEqual(by(label, 'secret_auth'), ['LOST', 'LOST', 'auth']);
+  assert.deepEqual(by(label, 'auth'), ['LOST', 'LOST', 'auth']);
+
+  const alias = (b) => `static int auth_v1(void) ${b}\nint auth(void) __attribute__((alias("auth_v1"))); int again(void) __attribute__((alias("auth")));\n`;
+  for (const name of ['auth', 'again']) assert.deepEqual([by(alias(lost), name), by(alias(kept), name)], [['LOST', 'LOST', 'auth_v1'], ['PRESENT', 'PRESENT', 'auth_v1']]);
+  const cpp = `namespace app { struct Ctx { unsigned char key[32]; int rekey(); ~Ctx(); }; Ctx::~Ctx() { std::memset(key, 0, 32); } int rekey_v1(Ctx *) asm("rekey_v1"); int rekey_v1(Ctx *) ${lost.replace('memset', 'std::memset')} int rekey(Ctx *) __attribute__((alias("rekey_v1"))); }\n`;
+  const inCpp = { name: 'a.cpp', head: CXX };
+  assert.deepEqual(by(cpp, 'app::rekey', inCpp), ['LOST', 'LOST', 'rekey_v1']);
+  // The alias of its destructor does not make a class the name of a function.
+  assert.deepEqual(by(cpp, 'app::Ctx', inCpp), ['NOT_APPLICABLE', undefined, '']);
+  const ring = 'namespace app { template <class T> struct Ring { T v[8]; ~Ring(); }; template <class T> Ring<T>::~Ring() { std::memset(v, 0, sizeof v); } template struct Ring<int>; }\nint f() { app::Ring<int> r; fill(r.v); return use(r.v); }\n';
+  assert.deepEqual(by(ring, 'app::Ring', inCpp), ['NOT_APPLICABLE', undefined, '']);
+  // What assembly outside of functions names it.
+  for (const text of ['.symver auth_v1, auth@@V1', '.globl auth; .set auth, auth_v1', 'auth = auth_v1']) {
+    assert.deepEqual(by(`__attribute__((used)) int auth_v1(void) ${lost}\n__asm__("${text}");\n`, 'auth'), ['LOST', 'LOST', 'auth_v1'], text);
+    assert.deepEqual(by(`__attribute__((used)) int auth_v1(void) ${lost}\n__asm__("${text}");\n`, 'aut'), ['NOT_APPLICABLE', undefined, ''], text);
+  }
+
+  const ifunc = `int auth_v1(void) ${kept}\nstatic int (*pick(void))(void) { return auth_v1; }\nint auth(void) __attribute__((ifunc("pick"))); int again(void) __attribute__((alias("auth")));\n`;
+  for (const name of ['auth', 'again']) {
+    const r = see(ifunc, { functions: [name] });
+    assert.deepEqual([r.state, r.byName[name].state], ['NOT_OBSERVED', 'NOT_OBSERVED'], name);
+    assert.match(r.reason, new RegExp(`^${name} is an ifunc: which function runs is decided when the program is loaded; name the functions it can be`));
+  }
+  assert.deepEqual(by(ifunc, 'auth_v1'), ['PRESENT', 'PRESENT', 'auth_v1']);
+  // Beside one that is there, it is still open.
+  assert.equal(see(ifunc, { functions: ['auth_v1', 'auth'] }).state, 'NOT_OBSERVED');
+
+  // The versions of one function have its name, and all of them are read.
+  const versions = (one, other) => `__attribute__((cpu_specific(generic))) int auth(void) ${one}\n__attribute__((cpu_specific(haswell))) int auth(void) ${other}\n__attribute__((cpu_dispatch(generic, haswell))) int auth(void);\n`;
+  assert.deepEqual([versions(lost, kept), versions(kept, lost), versions(kept, kept)].map((v) => by(v, 'auth')[0]), ['LOST', 'LOST', 'PRESENT']);
+
+  const declared = `extern int auth(void); int other(void) ${lost}\nint caller(void) { return auth(); }\n`;
+  assert.deepEqual([by(declared, 'auth'), by(declared, 'no_such')], [['NOT_APPLICABLE', undefined, ''], ['NOT_APPLICABLE', undefined, '']]);
+});
+
+test('one helper that sets a pad and clears a key: the loss is of the call that clears', { skip }, (t) => {
   const r = observer(t)(`static void set(void *p, int v, size_t n) { memset(p, v, n); }
 static void set_bytes(unsigned char *p, unsigned char v, size_t n) { while (n--) *p++ = v; }
 void f(void) { unsigned char key[32], pad[32]; set(pad, 0x36, 32); fill(key); use(key); use(pad); set(key, 0, 32); }
 void g(void) { unsigned char key[32], pad[32]; set_bytes(pad, 0x36, 32); fill(key); use(key); use(pad); set_bytes(key, 0, 32); }
 `);
-  for (const [f, s] of Object.entries(states(r))) if (f === 'f' || f === 'g') assert.match(s, /LOST|NOT_OBSERVED/, `${f}: ${s}`);
-  assert.doesNotMatch(JSON.stringify(states(r)), /PRESENT/);
+  assert.deepEqual(states(r), { f: 'LOST', g: 'LOST' });
 });
 
 test('a clear that cannot be deleted is not called lost inside a container, whatever becomes of its copies', { skip }, (t) => {

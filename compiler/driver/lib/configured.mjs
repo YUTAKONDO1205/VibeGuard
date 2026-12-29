@@ -35,6 +35,7 @@
 // turns into exit 3. It is never resolved by guessing which token won.
 
 import { SEPARATE_VALUE_FLAGS, parseOverrideEnv } from './cmdline.mjs';
+import { compilerBoundTokens } from './link-inputs.mjs';
 
 export const SP_FAMILY = [
   '-fstack-protector', '-fstack-protector-strong', '-fstack-protector-all',
@@ -52,25 +53,24 @@ const SP_MODE = {
  * The flag tokens of the command line clang compiles, in the order it reads
  * them: CCC_OVERRIDE_OPTIONS `^X` first, then argv, then `+X`. Values of
  * separate-value flags are not flags and are left out; the payload of each
- * `-Xclang` is collected on its own, because cc1 reads it after everything the
- * driver translated and this file does not model that translation.
+ * `-Xclang` and `-Xclang=` is collected on its own, because cc1 reads it after
+ * everything the driver translated and this file does not model that translation.
  */
 export function flagStream(normalised, env = {}) {
   const override = parseOverrideEnv(env.CCC_OVERRIDE_OPTIONS);
   const stream = [];
-  const cc1 = [];
   const push = (tok, from) => stream.push({ tok, from });
   for (const t of override.prepend) push(t, 'CCC_OVERRIDE_OPTIONS ^');
   const argv = normalised.argv ?? [];
+  const cc1 = [override.prepend, argv, override.append].flatMap(compilerBoundTokens)
+    .filter((t) => t.via.startsWith('-Xclang')).map((t) => t.text);
   let dashDash = false;
   for (let i = 0; i < argv.length; i += 1) {
     const tok = argv[i];
     if (tok === '--') { dashDash = true; continue; }
     if (dashDash || typeof tok !== 'string' || tok.length < 2 || !tok.startsWith('-')) continue;
     if (SEPARATE_VALUE_FLAGS.has(tok)) {
-      const value = argv[i + 1];
       i += 1;
-      if (tok === '-Xclang' && typeof value === 'string') cc1.push(value);
       continue;
     }
     push(tok, 'argv');

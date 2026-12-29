@@ -1,7 +1,7 @@
 {
   "schemaVersion": "repro-expected-v0",
   "experiment": "comparison",
-  "recorded": "2026-12-28",
+  "recorded": "2026-12-29",
   "recordedFrom": {
     "commit": null,
     "note": "not recorded in a git checkout; the digests under \"inputs\" are what identifies the tree"
@@ -63,13 +63,13 @@
     "compiler/eval/comparison": "e3e0a7edeb05db939e1ecb2e02298625424ab9a16d2e5c768e032d4262b49e66",
     "compiler/eval/lib": "9d451ff615b4583145a43a50569431ca0bb3f7bc6217a683e5f0113b5976890f",
     "compiler/pass-instrumentation/observer": "973fef1223f13551dfd35142c7ffd967c3195ba9be386f75935a33863df0b75c",
-    "compiler/driver": "6b4ce1f4a94a08d95e6a8025487c405a3a3e86d47157bfcc417f7d6975d2feef",
+    "compiler/driver": "fbb27a7454b9c16223c7ec751ec8864ae6cab7ec80d3bac9f8f8c9062d4a04ad",
     "compiler/envelope": "45ba1e3b8d52540bea3e319d9abc10ac807c2855a91160c5937f5be49d94aed7",
-    "compiler/evidence": "0e3c2c04196a985d5e33d2a0a72364f0b35278b8e57820c62f81986122ade662",
-    "compiler/schema/policy.schema.json": "60747b4ea12efdc1545f6cd37f926cba741f2b6fef63fefd2715acb3580f1262",
-    "compiler/schema/properties.json": "30705ff57ce0ccb232e63726205c22b5f353f3f6ba17e2114d51307052698678",
+    "compiler/evidence": "72113ea095c648c6189462d6ace75a814972447350a1c01b5caaf95a26bb2219",
+    "compiler/schema/policy.schema.json": "9426e1db6d0e013a787656ea5f18b3f515c63eb893c7501d824048e50db62cc6",
+    "compiler/schema/properties.json": "e10ddda7ca28ad196e9d90cdde5564678cf6640ea0301397c8a37b8933c78a31",
     "beyond": "dcbedf07ff8e9f4086b759c05d15ed84ba2ae4ce6f3542c5b3594bcb692a0474",
-    "apps/cli/dist/index.js": "e4359a10f11b885fda37ea5614909c696cfa8d10cd2e14e1513d7e5502970597",
+    "apps/cli/dist/index.js": "3083179cf7c3b1c3b9a2c1d07e3877bd397ade5ad3e98ce43f9e4619e38165b3",
     "compiler/eval/repair-loop/tools/lib/asm-zero-writes.mjs": "db017c7c62536605511c2cf16a6cb0272829fc547f960c234cc2e54b32685dcd",
     "compiler/eval/ai-generated/lib/ablation-cell.mjs": "5d489aa7c8c85e28bfef354061082d1766fa16d5385270f984d177e8518a3664"
   },

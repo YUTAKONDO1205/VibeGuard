@@ -5,6 +5,9 @@
 // null means "not applicable", never "not looked at".
 
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildFindings, failing, FINDING_META, findingFor } from '../lib/findings.mjs';
@@ -152,4 +155,16 @@ test('the built-in defaults are what runs when no policy file is named', () => {
 
 test('a malformed policy is refused rather than treated as permissive', () => {
   assert.throws(() => loadIntroPolicy('/definitely/not/here.json'), PolicyError);
+});
+
+test('a key the introduction policy does not have is refused, at every level', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'vg-intro-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const load = (text) => { writeFileSync(join(dir, 'p.json'), text); return loadIntroPolicy(join(dir, 'p.json')); };
+  for (const [doc, key] of [
+    [{ failon: 'low' }, 'failon'], [{ externalCall: { mode: 'allowlist' } }, 'externalCall'],
+    [{ externalCalls: { Mode: 'allowlist' } }, 'externalCalls.Mode'], [{ sections: { approved: [] } }, 'sections.approved'],
+  ]) assert.throws(() => load(JSON.stringify(doc)), (e) => e instanceof PolicyError && e.message.includes(`${key} is not a key`), key);
+  assert.throws(() => load('{"failOn":"low","failOn":"critical"}'), /"failOn" twice in one object/);
+  assert.equal(load(JSON.stringify({ ...DEFAULT_INTRO_POLICY, $comment: 'x' })).failOn, DEFAULT_INTRO_POLICY.failOn);
 });

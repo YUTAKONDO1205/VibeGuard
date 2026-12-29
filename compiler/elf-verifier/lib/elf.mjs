@@ -51,8 +51,12 @@ export const DT = {
   PLTREL: 20, DEBUG: 21, TEXTREL: 22, JMPREL: 23, BIND_NOW: 24,
   INIT_ARRAY: 25, FINI_ARRAY: 26, INIT_ARRAYSZ: 27, FINI_ARRAYSZ: 28,
   RUNPATH: 29, FLAGS: 30, PREINIT_ARRAY: 32, PREINIT_ARRAYSZ: 33,
-  RELACOUNT: 0x6ffffff9, FLAGS_1: 0x6ffffffb,
+  RELACOUNT: 0x6ffffff9, FLAGS_1: 0x6ffffffb, DEPAUDIT: 0x6ffffefb, AUDIT: 0x6ffffefc,
+  AUXILIARY: 0x7ffffffd, FILTER: 0x7fffffff,
 };
+
+/** The entries whose value is a string. */
+const NAMES = new Set(['NEEDED', 'SONAME', 'RPATH', 'RUNPATH', 'AUDIT', 'DEPAUDIT', 'AUXILIARY', 'FILTER'].map((t) => DT[t]));
 
 // DT_FLAGS bits
 export const DF = { ORIGIN: 0x1, SYMBOLIC: 0x2, TEXTREL: 0x4, BIND_NOW: 0x8, STATIC_TLS: 0x10 };
@@ -221,7 +225,7 @@ export function readElf(path) {
       const tag = Number(buf.readBigInt64LE(o));
       const val = buf.readBigUInt64LE(o + 8);
       const e = { tag, value: val };
-      if ((tag === DT.NEEDED || tag === DT.SONAME || tag === DT.RUNPATH || tag === DT.RPATH) && dstr) {
+      if (NAMES.has(tag) && dstr?.sh_type === SHT.STRTAB) { // a cleared sh_link names section 0
         e.string = cstr(buf, dstr.sh_offset + Number(val));
       }
       dynamic.push(e);
@@ -436,6 +440,33 @@ export function undefinedSymbols(elf) {
 
 export function neededLibraries(elf) {
   return dynTags(elf, DT.NEEDED).map((d) => d.string).filter(Boolean);
+}
+
+/** The names under `tags`, each with its tag; `name` is undefined where the string table did not give one. */
+const namedBy = (elf, ...tags) => tags.flatMap((t) => dynTags(elf, DT[t]).map((d) => ({ tag: `DT_${t}`, name: d.string ?? undefined })));
+
+/**
+ * What the loader loads because this image names it. DT_NEEDED is one of five
+ * ways: -Wl,--audit and --depaudit, and in a library -f and -F, name others.
+ */
+export function loadedLibraries(elf) {
+  return [
+    ...namedBy(elf, 'NEEDED', 'AUXILIARY', 'FILTER'),
+    ...namedBy(elf, 'AUDIT', 'DEPAUDIT').flatMap(({ tag, name }) => (name?.split(':') ?? [name]).map((n) => ({ tag, name: n }))),
+  ];
+}
+
+/** The tags of dynamic entries that name a file or a path and whose name could not be read. */
+export function unreadDependencies(elf) {
+  return [...loadedLibraries(elf).filter((d) => !d.name), ...namedBy(elf, 'RPATH', 'RUNPATH').filter((d) => d.name === undefined)].map((d) => d.tag);
+}
+
+/** Library search paths baked into the image, with the tag that carries each. */
+export function runPaths(elf) {
+  return [
+    ...dynTags(elf, DT.RPATH).map((d) => ({ tag: 'DT_RPATH', value: d.string })),
+    ...dynTags(elf, DT.RUNPATH).map((d) => ({ tag: 'DT_RUNPATH', value: d.string })),
+  ].filter((x) => x.value);
 }
 
 export function bindName(b) {

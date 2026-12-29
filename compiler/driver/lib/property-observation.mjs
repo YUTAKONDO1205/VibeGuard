@@ -93,6 +93,8 @@ function merge(readings) {
  * when the policy does not request that property.
  *
  * @param {object} o
+ * @param {(name: string, asWritten?: boolean) => string} [o.directoryOf] the directory a
+ *   source starts from, which is `cwd` unless the line has -working-directory
  * @param {string|null} o.workDir where scratch directories go; the system's when null
  * @param {string|null} o.blocked why the build has already stopped, or null
  * @param {{wipe: Function, ir: Function}} [o.readers] replaced by tests
@@ -104,6 +106,7 @@ function merge(readings) {
 export function observeProperties({
   policy, normalised, compilerArgv, compiler, cwd, root, workDir = null, observer = null, env = process.env,
   blocked = null, cataloguePath = CATALOGUE_PATH, readers = { wipe: observeWipes, ir: observe }, notify = null,
+  directoryOf = () => cwd,
 }) {
   const requested = Array.isArray(policy?.properties) ? policy.properties : [];
   const done = (extra) => ({
@@ -148,10 +151,10 @@ export function observeProperties({
   }
 
   // ---- the readers ----------------------------------------------------------
-  const sources = normalised.sources.map((source) => ({ source, path: source === '-' ? '-' : toRecordPath(resolve(cwd, source), root) }));
+  const sources = normalised.sources.map((source) => ({ source, path: source === '-' ? '-' : toRecordPath(resolve(directoryOf(source), source), root) }));
   const scratchRoot = workDir ?? tmpdir();
   const messages = [];
-  const asksAbout = (source) => (entry) => sourceInScope(entry.scope?.files, source, { compiler, compilerArgv, cwd, env, root });
+  const asksAbout = (source) => (entry) => sourceInScope(entry.scope?.files, source, { compiler, compilerArgv, cwd, directoryOf, env, root });
   const outOfScope = 'scope.files does not name this source or a file it includes';
   const wipeReadings = new Map();
   const wipes = (entries, { source, path }, extraFlags) => {

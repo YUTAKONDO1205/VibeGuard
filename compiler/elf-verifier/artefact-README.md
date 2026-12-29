@@ -19,6 +19,7 @@ here is the part that belongs to the compiler tree:
 | `artefact-policy.matrix.json` | A policy written for the fixture matrix, so the command below runs on something. |
 | `lib/call-sites.mjs` | The calls inside one named function of a linked x86-64 image, and what each reaches (2026-12-07). |
 | `lib/configured.mjs` | Stack protector, sanitizers and toolchain identity, decided from those calls and from structural fields (2026-12-07). |
+| `lib/code-strings.mjs` | Strings that are in no single place because instructions put them together. A byte-for-byte copy of the package's `src/code-strings.mjs` (2026-12-29). |
 | `configured-fixtures.mjs` | Builds and reads back the images `lib/configured.mjs` was written against. |
 
 ## Why the check is run twice
@@ -30,8 +31,8 @@ packages/artifact-integrity/tools/verify-real-fixtures.mjs   its own reader   23
 compiler/elf-verifier/artefact-controls.mjs                  ./lib/elf.mjs   323 comparisons
 ```
 
-The duplication is not an oversight. `packages/**` and `compiler/**` do not
-reference each other in either direction, so a shared implementation is not
+The duplication is not an oversight. No program in `packages/**` or
+`compiler/**` uses the other's code, so a shared implementation is not
 available; and given that, two independently written readers agreeing on
 twenty-three real binaries is better evidence than one reader agreeing with
 itself. Three of the six decisions are not duplicated at all — `decidePie`,
@@ -128,7 +129,7 @@ held the control and not the marker would, and that is what the `clean` row is:
 hardened row's flags, so the only difference the scan can see is the absent
 marker.
 
-All three verdicts are now measured against real linked artefacts in
+These three verdicts are measured against real linked artefacts in
 `test/artefact-scan-verdicts.test.mjs` — `clean` is `CLEAN`, `hardened` and
 `unhardened` are `HITS`, `wx-on` is `BROKEN` — and through the command line,
 where the clean row with `--forbid` set exits `0` with `scan=CLEAN controls=1
@@ -140,6 +141,56 @@ fails rather than skipping when there is no compiler to build them with, unless
 What this does NOT show is that the scanner would find a secret nobody planted.
 The needle is planted by the generator and the clean row is the same
 translation unit with the planted line removed.
+
+## Strings in instructions, dependencies, unknown keys (2026-12-29)
+
+**The scan has a fourth verdict, `PIECES`.** gcc 13.3 at `-O2` stores
+`char k[] = "hunter2-Zq81"` as two overlapping immediates, so a search of the
+bytes finds nothing and used to answer `CLEAN`. A forbidden string that is
+nowhere in one piece is now looked for among the constants of the instructions.
+Put together there, it is an ordinary hit (`VG-ART-005`, exit 2). When constants
+that stand close together cover it, and some of their places were not read or
+another string is put at the same place beside them, the verdict is `PIECES`:
+exit 3, with the file offset to disassemble. A control string is never looked for
+that way, because it has to show that the plain search works. What was measured,
+and what the search does not see and so answers `CLEAN`, is at the top of
+`lib/code-strings.mjs`. It reads x86-64 and AArch64; for another machine the run
+prints `instructions not read (machine N)`, also with `--quiet`, and only the
+plain search ran. `run-artefact-policy.mjs` repeats that line for each such
+artefact and has it in its record.
+
+That file is in the package too, byte for byte, because neither side may import
+the other. `../driver/test/policy-artifact-keys.test.mjs` fails when the two
+differ, and runs both programs on the same images: they give the same exit codes.
+`lib/byte-scan.mjs`, which the scan matrix is recorded with, is a different
+reader and did not change.
+
+**`allowedDynamicDependencies` is read.** A library named by `DT_NEEDED`,
+`DT_AUDIT`, `DT_DEPAUDIT`, `DT_FILTER` or `DT_AUXILIARY` that is not in the list,
+and any `DT_RPATH` or `DT_RUNPATH`, is `VG-ART-007` (high), as in the package. An
+empty list allows none. A static image is `NOT_APPLICABLE`; one with a
+`PT_DYNAMIC` segment and no section table entry for it, or an entry whose name
+cannot be read, is `NOT_OBSERVED`, exit 3. The names are read through the section
+table, which the loader does not use: a table that was changed on purpose can
+show other names than the ones that are loaded, and that is not detected.
+`--allowed-lib <name>` adds to the list or starts one.
+
+**A key that `policy.schema.json` does not have is exit 4 and is named**, at the
+top level and in `artifact`. So are a list that is not one and an empty string.
+`$schema` and `$comment` are taken as notes. Keys inside the other sections are
+not looked at here: a misspelt `link.allowedLinker` is refused by the driver and
+by the link wrapper, and this reader then has no linker to compare. It wants the section inside `"artifact"`: the bare section, which the package accepts, was
+read here as a policy that asks nothing, and is now exit 4 with that sentence.
+
+**Functions named for a question nobody asked are exit 3**: `stackProtector` with
+controls or subjects while `require` does not hold `stack-protector`, and
+`sanitizers` with them and neither `require` nor `forbid`. The policy reads as if
+they were checked.
+
+**An option without a value is exit 1**, when the value is empty, when the next
+word is another option, and when a comma list names nothing: that is what an
+unset shell variable leaves, and it used to ask nothing. So is a second
+`--artifact`, `--policy` or `--expect-*`, of which the first would be ignored.
 
 ## Stack protector, sanitizers, toolchain (2026-12-07)
 
@@ -193,11 +244,9 @@ is decided only against a witness and otherwise `NOT_OBSERVED`.
 
 The policy-file keys are `artifact.stackProtector {controls, subjects}`,
 `artifact.sanitizers {require, forbid, controls, subjects}` and
-`artifact.toolchain {machine, elfClass, byteOrder, lto, allowedLinkers}`. None of
-them is in `policy.schema.json`, which is `additionalProperties: false`; they are
-read here the way `expectStrings` is and reported for the schema rather than
-added to it. `link.allowedLinkers` is compared with the image only when
-`artifact.toolchain` is present.
+`artifact.toolchain {machine, elfClass, byteOrder, lto, allowedLinkers}`, with the
+same shapes in `policy.schema.json`. `link.allowedLinkers` is compared with the
+image only when `artifact.toolchain` is present.
 
 What is measured: 67 rows, clang-18.1.3 and gcc-13.3.0, GNU ld 2.42, gold 1.16,
 ld.lld 18.1.3, one WSL Ubuntu-24.04 box. For every non-stripped stack-protector

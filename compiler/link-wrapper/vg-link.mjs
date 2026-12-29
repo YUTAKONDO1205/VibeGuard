@@ -13,11 +13,11 @@
 //      never happened, with all the authority of a check that did.
 //   2. Pick a map path the caller has never seen: a fresh random name under a
 //      wrapper-owned directory. Assert it does not already exist.
-//   3. Run the link with `-Wl,-Map=<that>` and `-Wl,-t` appended, capturing
-//      stdout and stderr SEPARATELY. lld writes the input trace to stdout; a
-//      wrapper that reads the linker's output off stderr, as one would for
-//      diagnostics, records an empty input list and then finds nothing wrong
-//      with it.
+//   3. Run the link with `-Wl,-Map=<that>`, `-Wl,-t` and a `--dependency-file`
+//      of the wrapper's own appended, capturing stdout and stderr SEPARATELY.
+//      lld writes the input trace to stdout; a wrapper that reads the linker's
+//      output off stderr, as one would for diagnostics, records an empty input
+//      list and then finds nothing wrong with it.
 //   4. Verify the map is the one from step 2 and that this run wrote it.
 //   5. Observe: inputs, archive members, shared libraries, linker script,
 //      options, entry point, sections, symbol resolution, `.init_array`.
@@ -32,11 +32,12 @@
 // the shape of that failure is a zero that looks like a pass.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { hostname } from 'node:os';
 
+import { parseDocument } from '../evidence/record-files.mjs';
 import { EXIT_OK, EXIT_TOOL_FAILED, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY, EXIT_NAMES } from './lib/exit.mjs';
 import { buildObservation, PRODUCED_BY_WRAPPER } from './lib/observe.mjs';
 import { readLinkPolicy } from './lib/policy-link.mjs';
@@ -47,6 +48,7 @@ import { normalisePath } from './lib/refs.mjs';
 import { parseLinkCommand, screenLinkCommand } from './lib/cmdline.mjs';
 import { LINK, makeFinding, atOrAboveThreshold } from './lib/findings.mjs';
 import { openedFiles, digestFiles } from './lib/opened-files.mjs';
+import { callersDependencyFile, readLinkerReads } from './lib/linker-reads.mjs';
 import { describeOrigins } from './lib/origins.mjs';
 
 const USAGE = `vg-link — link-integrity wrapper (VG-LINK-0NN)
@@ -147,9 +149,9 @@ function cmdLink(own, linkArgv) {
   }
   let policyJson;
   try {
-    policyJson = JSON.parse(policyBytes.toString('utf8'));
+    policyJson = parseDocument(policyBytes);
   } catch (err) {
-    return fail(EXIT_INTEGRITY, [`the policy is not JSON: ${err.message}`]);
+    return fail(EXIT_INTEGRITY, [`the policy is refused: ${err.message}`]);
   }
   const policyResult = readLinkPolicy(policyJson);
   if (!policyResult.ok) return fail(EXIT_INTEGRITY, [`the policy is malformed: ${policyResult.detail}`]);
@@ -179,12 +181,22 @@ function cmdLink(own, linkArgv) {
   }
 
   const startedAt = Date.now();
-  const extra = parsed.direct ? [`-Map=${mapPath}`, '-t'] : [`-Wl,-Map=${mapPath}`, '-Wl,-t'];
-  const child = spawnSync(linkArgv[0], [...linkArgv.slice(1), ...extra], {
+  const toLinker = (option) => (parsed.direct ? option : `-Wl,${option}`);
+  const link = (options) => spawnSync(linkArgv[0], [...linkArgv.slice(1), ...options.map(toLinker)], {
     cwd: root,
     encoding: 'buffer',
     maxBuffer: 256 * 1024 * 1024,
   });
+  // The linker is also asked which files it reads, because a linker script can come
+  // in without the command line saying so (linker-reads.mjs).
+  const listPath = join(runDir, 'reads.txt');
+  let child = link([`-Map=${mapPath}`, '-t', `--dependency-file=${listPath}`]);
+  if (!child.error && child.status !== 0) {
+    // A linker that does not know the option fails on it, and that link worked
+    // before. Without it, this is the caller's own link, and its outcome stands.
+    rmSync(listPath, { force: true });
+    child = link([`-Map=${mapPath}`, '-t']);
+  }
 
   if (child.error) {
     return fail(EXIT_TOOL_FAILED, [`could not run ${linkArgv[0]}: ${child.error.message}`]);
@@ -195,6 +207,29 @@ function cmdLink(own, linkArgv) {
   if (child.status !== 0) {
     return fail(EXIT_TOOL_FAILED, [`the link failed with status ${child.status}; nothing was checked`]);
   }
+
+  // ---- which files the linker read -------------------------------------------
+  let list = null;
+  let listStat = null;
+  try {
+    listStat = statSync(listPath);
+    list = readFileSync(listPath);
+  } catch { /* readLinkerReads says so, and reads the printed command instead */ }
+  if (list !== null) {
+    // Only the last --dependency-file is written, so a caller's own was not. It is
+    // opened and written, as the linkers do it: it can be /dev/null, and a copy would
+    // put a file in its place.
+    const wanted = callersDependencyFile(linkArgv, root);
+    try {
+      if (wanted !== null) writeFileSync(resolve(root, wanted), list);
+    } catch (err) {
+      return fail(EXIT_TOOL_FAILED, [`the --dependency-file the command line asks for could not be written (${err.code}); nothing was checked`]);
+    }
+  }
+  const opened = openedFiles(stdoutText);
+  const linkerReads = readLinkerReads({
+    argv: linkArgv, direct: parsed.direct, root, listText: list?.toString('utf8') ?? null, listStat, traced: opened.map((f) => f.raw),
+  });
 
   // ---- is this the map we asked for, written by this run? -------------------
   let mapText = null;
@@ -225,7 +260,7 @@ function cmdLink(own, linkArgv) {
   // The bytes of every file the linker says it opened — from its trace, never
   // from the command line, which does not say where a search ended up. Read
   // after the link, because the trace exists only then (opened-files.mjs).
-  const fileDigests = digestFiles(openedFiles(stdoutText), { linkRoot: root, readFile: (p) => readFileSync(p) });
+  const fileDigests = digestFiles(opened, { linkRoot: root, readFile: (p) => readFileSync(p) });
 
   const observation = buildObservation({
     linkRoot: root,
@@ -236,6 +271,7 @@ function cmdLink(own, linkArgv) {
     artifactPath: artifactAbs,
     artifactBytes,
     fileDigests,
+    linkerReads,
   });
   observation.command.options = observation.command.options.map((o) => scrubText(o, root));
   observation.problems = observation.problems.map((p) => ({ ...p, why: scrubText(p.why, root), ...(p.text ? { text: scrubText(p.text, root) } : {}) }));
@@ -278,6 +314,9 @@ function cmdLink(own, linkArgv) {
   mkdirSync(dirname(recordPath), { recursive: true });
   writeFileSync(recordPath, `${JSON.stringify(sealed, null, 2)}\n`, 'utf8');
 
+  if (linkerReads.why !== undefined) {
+    console.log(`linker scripts looked for ${linkerReads.from === 'nothing' ? 'on the command line only' : 'in the link command the driver prints'}: ${linkerReads.why}`);
+  }
   report({ counts: v.counts, skipped: v.skipped, findings: v.findings, incomplete: v.incomplete, exitCode: v.exitCode, allowEmpty, origins: v.origins });
   console.log(`record        ${basename(recordPath)} (evidenceDigest ${sealed.evidenceDigest.slice(0, 16)}…)`);
   return v.exitCode;

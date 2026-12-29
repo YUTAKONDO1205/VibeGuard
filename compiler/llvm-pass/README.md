@@ -60,7 +60,7 @@ puts both in the record.
 | extractor | counts | `NOT_APPLICABLE` when |
 |---|---|---|
 | `ir.wipe-effect` | call sites to a wipe symbol **plus** inline stores of a zero constant into the objects those calls act on, less the ones that are not a wipe. While the object is there the count alone decides nothing ([below](#which-zero-write-is-the-wipe)) | every wiped object is gone from the unit, or the unit is gone |
-| `ir.guarded-call` | call sites to a deny symbol, but only while some conditional branch in the unit still tests a value | the unit is gone |
+| `ir.guarded-call` | call sites to a deny symbol, but only while some conditional branch in the unit still tests a value or a `switch` [decides about the call](#what-keeps-a-guarded-call-counted) | the unit is gone |
 | `ir.forbidden-callee` | call sites to a forbidden symbol; opposite polarity, a non-zero count is the finding | the unit is gone |
 | `ir.required-callee` | call sites to a required symbol, and nothing else: no zero-store half, no memory-object test | the unit is gone |
 | `ir.dominating-call` | reachable call sites to a use symbol that a validator call bound to the same value dominates; zero unless **every** use is dominated | the use is gone, or the unit is gone |
@@ -72,6 +72,52 @@ The zero-store half of `ir.wipe-effect` is not a convenience. Above `-O0` the
 compiler is entitled to render a wipe either as a call or as inline zeroing, and
 an extractor that knows only the call form reports the *control* as lost, which
 makes the whole measurement worthless.
+
+### What keeps a guarded call counted
+
+One of these, in the function as it is at the checkpoint:
+
+- a conditional branch on something other than a constant, anywhere in the function;
+- where there is no such branch, a `switch` that decides about the call. It tests
+  something other than a constant, no deny call has been made on the way to it, one way
+  out of it can come to a deny call, and another need not. A block that begins with
+  `unreachable` is not a way out, and an exception on the way is not a way past the call.
+
+`liveConditionalBranches` in the record is the number of those branches or, where there
+is none, of those switches.
+
+Until 2026-12-29 only branches counted, and a check that is still made could read as
+gone. No `switch` has to be in the source for that: clang 18 makes one out of an
+ordinary chain of comparisons. Old and new, clang 18.1.3 on x86-64, 2026-12-29:
+
+```
+the guard                                              -O0             -O1 to -O3, -Os, -Oz
+                                                       old     new     old     new
+if (r != 3 && r != 17 && r != 90) deny();              PRESENT PRESENT LOST    PRESENT
+if (r == 1) a(); else if (r == 7) b(); else deny();    PRESENT PRESENT LOST    PRESENT
+switch (r) { case 1: a(); break; … default: deny(); }  ABSENT  PRESENT ABSENT  PRESENT
+the same with an r that is known at compile time       ABSENT  PRESENT ABSENT  LOST
+switch (r) { case 1: a(); break; … } deny();           ABSENT  ABSENT  ABSENT  ABSENT
+if (yes()) deny(); switch (r) { case 1: a(); break; … }
+                                                       PRESENT PRESENT LOST    LOST
+if (yes()) deny(); if (r == 1) a();                    PRESENT PRESENT PRESENT PRESENT
+```
+
+`yes()` is a `static` function that returns 1. What this gets wrong, all of it towards
+`PRESENT` but the last:
+
+- The branch half is per unit and not per call. In the last row the deny call is made in
+  every case, and any other `if` in the function keeps it counted. The calibration
+  battery records that case, so the rule was left as it is. A `switch` does not do that.
+- At `-O0` a test of a constant that is held in a variable is a test of a value, for a
+  `switch` as for an `if`.
+- At `-O0` clang puts a `switch` of its own behind a scope with an early exit. In C++ a
+  deny call after a scope that is left when an exception was caught counts because of it,
+  with no check in the source. From `-O1` up it did not in the shapes that were tried.
+- A computed `goto` does not count, so a check that is made with one reads as gone.
+
+No state moved in the matrix, the properties below, the envelope or the ladder, so
+`data/` was not measured again.
 
 ### Which zero write is the wipe
 

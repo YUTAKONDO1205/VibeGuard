@@ -43,9 +43,11 @@ enum class Extractor {
   /// without passing a wipe, compared with the first checkpoint (WipeScope).
   WipeEffect,
   /// Fail-closed branch / authorisation. Same call-site count, but it only
-  /// counts while some conditional branch in the unit still tests a value. A
-  /// branch on a constant decides nothing, so the call it guards is waiting to
-  /// be swept up rather than protecting anything.
+  /// counts while some conditional branch in the unit still tests a value, or a
+  /// switch on a value decides whether the call is made. A branch on a constant
+  /// decides nothing, so the call it guards is waiting to be swept up rather than
+  /// protecting anything. A switch need not be in the source: above -O0 clang 18
+  /// makes one out of `if (r != 3 && r != 17)`.
   GuardedCall,
   /// Forbidden call. Same walk, opposite polarity: a non-zero count is the
   /// finding.
@@ -321,6 +323,8 @@ struct UnitFacts {
   int64_t EffectCallSites = 0;
   int64_t ZeroStores = 0;
   int64_t ForbiddenCallSites = 0;
+  /// Conditional branches on a value. For ir.guarded-call, and only in a unit that
+  /// has none: switches on a value that decide whether an effect call is made.
   int64_t LiveCondBranches = 0;
 
   int64_t AllocaCount = 0;
@@ -399,6 +403,9 @@ struct UnitFacts {
 struct ExtractorConfig {
   std::vector<std::string> EffectSymbols;
   std::vector<std::string> ForbiddenSymbols;
+
+  /// ir.guarded-call only: look for a switch where no branch tests a value.
+  bool Guard = false;
 
   /// ir.dominating-call only. The validator is spelled by EffectSymbols.
   bool Dominance = false;

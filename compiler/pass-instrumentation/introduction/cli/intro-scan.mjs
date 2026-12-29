@@ -51,6 +51,10 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // An unset shell variable leaves "", or nothing. With --intro-policy the built-in one would run.
+    if (['--opt', '--std', '--intro-policy', '--work', '--json', '--cc', '--cxx-bin', '--readelf'].includes(a) && !argv[i + 1]) {
+      throw new Error(`${a} needs a value`);
+    }
     if (a === '--allow-empty') opts.allowEmpty = true;
     else if (a === '--quiet') opts.quiet = true;
     else if (a === '--cxx') opts.cxx = true;

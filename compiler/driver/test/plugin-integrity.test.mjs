@@ -33,7 +33,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -556,6 +556,114 @@ test('the caller\'s own line reaches -### as it was written', { skip: noFake }, 
   await checkPlugins({ policy: policyAllowing(), argv: [path, `@${join(dir, 'x.rsp')}`, '--', 'b.o'], env: {} });
   // First, because everything after `--` is an input; and unexpanded.
   assert.deepEqual(readFileSync(join(dir, 'args'), 'utf8').trim().split('\n'), ['-###', '-###', `@${join(dir, 'x.rsp')}`, '--', 'b.o']);
+});
+
+test('where the compiler works is asked for only when something can move it', { skip: noFake }, async (t) => {
+  const dir = fixture(t);
+  const obj = join(dir, 'a.o');
+  writeFileSync(obj, 'an object');
+  const src = join(dir, 'a.c');
+  const rsp = join(dir, 'x.rsp');
+  writeFileSync(rsp, '-working-directory=d\n');
+  const ld = command('/usr/bin/ld.lld', '-o', 'app', obj);
+  const cc1 = command('/usr/bin/clang', '-cc1', '-emit-obj', src);
+  const config = `Configuration file: ${join(dir, 'x.cfg')}\n`;
+  for (const [asked, printed, argv, env] of [
+    [false, ld, [obj], {}],
+    [false, cc1, [obj], {}],
+    [true, command('/usr/bin/clang', '-cc1', '-working-directory', 'd', src), [obj], {}],
+    [true, command('/usr/bin/clang', '-cc1', `@${rsp}`, src), [obj], {}],
+    // A linker command does not show the option, and a -cc1 command does.
+    [true, config + ld, [obj], {}],
+    [false, config + cc1, [obj], {}],
+    [true, ld, ['-working-directory=d', obj], {}],
+    [false, cc1, ['-working-directory=d', obj], {}],
+    [true, ld, [obj], { CCC_OVERRIDE_OPTIONS: '+-working-directory=d' }],
+    // An `@file` that is standard input is empty for `-###`. The build gets it.
+    [true, cc1, [`@${rsp}`, obj], {}],
+    // The name in a path is not the option.
+    [false, ld, ['-L/src/my-working-directory-app', obj], {}],
+    [false, command('/usr/bin/clang', '-cc1', '-I', '/src/my-working-directory-app', src), [obj], {}],
+    // Nothing runs.
+    [false, '', ['-working-directory=d', '--version'], {}],
+  ]) {
+    rmSync(join(dir, 'edits'), { force: true });
+    await checkPlugins({ policy: policyAllowing(), argv: [fakeCompiler(dir, printed).path, ...argv], env });
+    const [, ...edits] = readFileSync(join(dir, 'edits'), 'utf8').split('\n').slice(0, -1);
+    assert.equal(edits.length > 0, asked, `${printed} ${argv}`);
+    // The edits are on the line of the question already. An `x-###` would make it a build.
+    assert.deepEqual(edits.filter(Boolean), []);
+  }
+});
+
+test('the place is asked for in three ways, because no clang answers all lines to one', { skip: noFake }, async (t) => {
+  const dir = fixture(t);
+  const other = join(dir, 'other');
+  mkdirSync(other);
+  const plug = makePlugin(other, 'libObserver.so', 'the bytes in the other directory');
+  const cc = join(dir, 'clang');
+  const before = process.cwd();
+  process.chdir(dir);
+  try {
+    // What the fake does with -fsyntax-only -dumpdir, with --target beside them, and with neither.
+    for (const [like, syntaxOnly, target, plain, answers = true] of [
+      ['clang 16, which has no notes file with -fsyntax-only', 'notes=', 'notes=', ':'],
+      ['clang 18, which refuses the -o when a config file adds a source', ':', 'status=1', 'status=1'],
+      ['a config file with a -dumpdir', 'notes="$at/$last-null.gcno"', 'status=1', 'notes="$at/side/null.gcno"'],
+      ['a target without a notes file', 'notes=', 'notes="$at/$last-null.gcno"', 'notes='],
+      ['a command that does not parse beside it', 'more=" \\"x"', 'more=" \\"x"', 'more=" \\"x"', false],
+    ]) {
+      writeFileSync(cc, [
+        '#!/bin/sh',
+        'for last; do :; done', // the output
+        `status=0; more=; at="${other}"; notes="$at/$last.gcno"`,
+        '[ "$1" = "-###" ] || { echo annotation2metadata; exit 0; }',
+        'case "$*" in "-### -### "*) ;; '
+          + `*"-fsyntax-only -dumpdir $last- --target=x86_64-linux-gnu "*) ${target}; echo "$last" >> names;; `
+          + `*"-fsyntax-only -dumpdir $last- "*) ${syntaxOnly}; echo "$last" >> names;; `
+          + `*) ${plain}; echo "$last" >> names;; esac`,
+        'echo " \\"/usr/bin/clang\\" \\"-cc1\\" \\"-working-directory\\" \\"$at\\" \\"-coverage-notes-file=$notes\\" \\"a.c\\"" >&2',
+        '[ -z "$more" ] || echo "$more" >&2',
+        'exit $status', '',
+      ].join('\n'));
+      chmodSync(cc, 0o755);
+      const r = await checkPlugins({ policy: policyAllowing(plug), argv: [cc, `-working-directory=${other}`, '-fpass-plugin=./libObserver.so', '-c', 'a.c'], env: { PATH: process.env.PATH } });
+      assert.deepEqual([ids(r), r.workingDirectory?.dir], answers ? [[], realpathSync(other)] : [['VG-PLG-001'], undefined], like);
+    }
+    // One name for each time it is asked, that no config file can have in it.
+    const names = readFileSync('names', 'utf8').trim().split('\n');
+    assert.deepEqual([new Set(names).size, names.filter((n) => !/^vg-[0-9a-f]{16}$/.test(n))], [5, []]);
+  } finally {
+    process.chdir(before);
+  }
+});
+
+test('a relative plugin is not judged by the file here when the compiler may be somewhere else', async (t) => {
+  const dir = fixture(t);
+  const plug = makePlugin(dir, 'libObserver.so', 'the bytes the policy lists');
+  const compilers = [join(dir, 'no-such-compiler')];
+  // It prints the option and not where that leads.
+  if (!noFake) compilers.push(fakeCompiler(dir, command('/usr/bin/clang', '-cc1', '-working-directory', 'other', 'a.c')).path);
+  const before = process.cwd();
+  process.chdir(dir);
+  try {
+    for (const cc of compilers) {
+      const check = (...argv) => checkPlugins({ policy: policyAllowing(plug), argv: [cc, ...argv, '-c'], env: {} });
+      const relative = await check('-working-directory=other', '-fpass-plugin=./libObserver.so');
+      assert.deepEqual(ids(relative), ['VG-PLG-001']);
+      assert.ok(!relative.findings[0].detail.includes(plug.sha256));
+      assert.equal(relative.complete, false);
+      assert.ok(relative.reasons.some((x) => /did not report where it works/.test(x)), relative.reasons.join('; '));
+      assert.equal(relative.effective.available, false, 'the printed names were not read as names here');
+      // One name for the file wherever the compiler is. The check stays unfinished.
+      const absolute = await check('-working-directory=other', `-fpass-plugin=${plug.path}`);
+      assert.deepEqual([ids(absolute), absolute.complete], [[], false]);
+    }
+    const plain = await checkPlugins({ policy: policyAllowing(plug), argv: [compilers[0], '-fpass-plugin=./libObserver.so', '-c'], env: {} });
+    assert.deepEqual(ids(plain), []);
+  } finally {
+    process.chdir(before);
+  }
 });
 
 test('the last edit of the environment puts -### back in front', { skip: noFake }, async (t) => {

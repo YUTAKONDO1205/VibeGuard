@@ -58,12 +58,12 @@
       "additionalProperties": false,
       "properties": {
         "required": {
-          "description": "Flags that must be present in the normalised command line.",
+          "description": "Options that must be in effect on the command line. Each is compared as an option and not as text, so any spelling of it counts, and the last -D or -U of a macro decides. A link that generates no code is not asked for an option that only a compile reads, nor a compile for one that only the link reads.",
           "type": "array",
           "items": { "type": "string" }
         },
         "forbidden": {
-          "description": "Flags that must not be. A match is VG-CFG-002.",
+          "description": "Options that must not be on the command line, in any spelling: -DNDEBUG also names `-D NDEBUG`, -DNDEBUG=1 and -Wp,-DNDEBUG. A match is VG-CFG-002.",
           "type": "array",
           "items": { "type": "string" }
         },
@@ -98,7 +98,7 @@
             "additionalProperties": false,
             "properties": {
               "functions": {
-                "description": "The functions the property is about, by their name in the source. Without it every function of the sources in scope is meant. A name that no source defines is not noticed.",
+                "description": "The functions the property is about, by their name in the source, by their symbol, or by an alias. For survive.secure-wipe a name that is an ifunc is exit 3, because which function runs is decided when the program is loaded: name the functions it can be. Without it every function of the sources in scope is meant. A name that no source defines is not noticed.",
                 "type": "array", "items": { "type": "string" }
               },
               "files": {
@@ -181,18 +181,22 @@
           }
         },
         "forbidStrings": {
-          "description": "Literal byte sequences that must not survive into the artefact. Compared against extracted strings; a hit is VG-ART-005.",
+          "description": "Literal byte sequences that must not survive into the artefact. Looked for in the whole file and, on x86-64 and AArch64, among the constants that instructions put together; a hit is VG-ART-005. packages/artifact-integrity/README.md lists what the second search does not see.",
           "type": "array",
           "items": { "type": "string" }
         },
-        "allowedDynamicDependencies": { "type": "array", "items": { "type": "string" } },
+        "allowedDynamicDependencies": {
+          "description": "The libraries the artefact may name in DT_NEEDED, DT_AUDIT, DT_DEPAUDIT, DT_FILTER or DT_AUXILIARY. Any other one is VG-ART-007, and so is a DT_RPATH or DT_RUNPATH. An empty list allows none.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "expectStrings": {
           "description": "Literal byte sequences that MUST be present in the artefact: the controls of the forbidStrings scan. compiler/elf-verifier/artefact-require.mjs refuses a scan that forbids something and expects nothing (exit 3), because without a control a scan that read nothing reads as clean. Added 2026-12-11; see interfaceExtensionsRequested.policyArtifactKeys in properties.json.",
           "type": "array",
           "items": { "type": "string" }
         },
         "stackProtector": {
-          "description": "Decides stack-protector from call sites in the image. controls: functions that certainly qualify for the protector, without which it is not decided at all. subjects: further functions the policy says must carry it. Read by compiler/elf-verifier/lib/configured.mjs. Added 2026-12-11.",
+          "description": "Decides stack-protector from call sites in the image. controls: functions that certainly qualify for the protector, without which it is not decided at all. subjects: further functions the policy says must carry it. Asked by `stack-protector` in require; naming functions without that is exit 3. Read by compiler/elf-verifier/lib/configured.mjs. Added 2026-12-11.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

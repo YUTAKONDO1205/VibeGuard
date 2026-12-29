@@ -276,6 +276,53 @@ describe('byte scan', () => {
     assert.equal(r.hits.length, 1);
   });
 
+  // What gcc-13.3 -O2 emitted for `char k[] = "hunter2-Zq81"; use(k);`, and what
+  // clang-18.1 -O2 emitted for returning the same bytes in a structure.
+  const PUT_TOGETHER = 'hunter2-Zq81';
+  const inHex = (s) => Buffer.from(s, 'latin1').toString('hex');
+  const withCode = (hex, extra) => cleanPie({
+    sections: [
+      { name: '.text.f', type: SHT.PROGBITS, flags: SHF.ALLOC | SHF.EXECINSTR, addr: 0x1100, data: Buffer.from(hex.replace(/ /g, ''), 'hex') },
+      { name: '.rodata', type: SHT.PROGBITS, flags: SHF.ALLOC, addr: 0x2000, data: Buffer.from(extra, 'latin1') },
+    ],
+  });
+  const STORED = `48b8${inHex('hunter2-')} 488d7c240b 488944240b 48b8${inHex('r2-Zq81')}00 4889442410 e800000000 c3`;
+  const RETURNED = `48b8${inHex('hunter2-')} ba${inHex('Zq81')} c3`;
+
+  test('SYNTH: a sequence that only instructions put together is a hit, VG-ART-005, exit 2', () => {
+    const elf = synth(withCode(STORED, `\0${CONTROL}\0`), 'scan-in-code');
+    assert.equal(elf.buf.indexOf(PUT_TOGETHER), -1);
+    const r = applyArtifactPolicy(elf, { forbidStrings: [PUT_TOGETHER], expectStrings: [CONTROL] });
+    assert.equal(r.scan.verdict, 'HITS');
+    assert.deepEqual(r.findings.map((f) => [f.id, f.where.unit]), [[ART.FORBIDDEN_STRING, '.text.f']]);
+    assert.match(r.findings[0].detail, /put together by 2 instruction constant/);
+    assert.equal(exitCodeFor(r), 2);
+  });
+
+  test('SYNTH: constants that cover it at places that were not read are PIECES, exit 3', () => {
+    const elf = synth(withCode(RETURNED, `\0${CONTROL}\0`), 'scan-pieces');
+    const r = applyArtifactPolicy(elf, { forbidStrings: [PUT_TOGETHER], expectStrings: [CONTROL] });
+    assert.equal(r.scan.verdict, 'PIECES');
+    assert.deepEqual(r.findings, []);
+    assert.match(r.incomplete.join(' '), /hunter2-Zq81.*was not read/);
+    assert.equal(exitCodeFor(r), 3);
+  });
+
+  test('SYNTH: with a broken control what instructions put together is withheld like any other hit', () => {
+    const elf = synth(withCode(STORED, '\0'), 'scan-in-code-broken');
+    const r = scanBytes(elf, { forbid: [PUT_TOGETHER], expect: [CONTROL] });
+    assert.equal(r.verdict, 'BROKEN');
+    assert.deepEqual([r.hits, r.unverifiedHits], [[], 1]);
+  });
+
+  test('SYNTH: a control is never found among instructions, and a clean record has no new keys', () => {
+    const elf = synth(withCode(STORED, `\0${CONTROL}\0`), 'scan-in-code-clean');
+    assert.equal(scanBytes(elf, { forbid: [], expect: [PUT_TOGETHER] }).verdict, 'BROKEN');
+    const clean = scanBytes(elf, { forbid: ['correct-horse'], expect: [CONTROL] });
+    assert.deepEqual(Object.keys(clean), ['verdict', 'broken', 'brokenReasons', 'controls', 'controlsChecked', 'hits', 'unverifiedHits', 'bytesScanned']);
+    assert.equal(clean.verdict, 'CLEAN');
+  });
+
   test('REAL: hardened carries the control and the secret', { skip: skipReal }, () => {
     const r = scanBytes(fixture('hardened'), { forbid: [SECRET], expect: [CONTROL] });
     assert.equal(r.verdict, 'HITS');
@@ -428,7 +475,133 @@ describe('PIE / NX / RELRO', () => {
 // The policy consumer and its exit codes
 // ════════════════════════════════════════════════════════════════════════════
 
+describe('allowedDynamicDependencies', () => {
+  /** An image that needs these libraries, with a DT_RUNPATH when given. */
+  const needs = (libs, runpath) => {
+    const names = [...libs, ...(runpath ? [runpath] : [])];
+    const strings = Buffer.from(`\0${names.join('\0')}\0`, 'latin1');
+    const at = (n) => strings.indexOf(`\0${n}\0`) + 1;
+    const entries = [...libs.map((n) => [DT.NEEDED, at(n)]), ...(runpath ? [[DT.RUNPATH, at(runpath)]] : []), [DT.NULL, 0]];
+    const data = Buffer.alloc(entries.length * 16);
+    entries.forEach(([tag, value], i) => { data.writeBigInt64LE(BigInt(tag), i * 16); data.writeBigUInt64LE(BigInt(value), i * 16 + 8); });
+    return buildElf64({
+      phdrs: [{ type: PT.DYNAMIC, flags: 0x6 }],
+      sections: [
+        { name: '.dynstr', type: SHT.STRTAB, flags: SHF.ALLOC, data: strings },
+        { name: '.dynamic', type: SHT.DYNAMIC, flags: SHF.ALLOC | SHF.WRITE, data, entsize: 16, link: 1 },
+      ],
+    });
+  };
+  const ask = (buf, name, allowed) => applyArtifactPolicy(synth(buf, name), { allowedDynamicDependencies: allowed });
+
+  test('SYNTH: a library the policy does not name is VG-ART-007, exit 2; the named ones are not', () => {
+    const r = ask(needs(['libc.so.6', 'libextra.so.1']), 'dep-extra', ['libc.so.6']);
+    assert.deepEqual(r.findings.map((f) => [f.id, f.severity, f.where.unit]), [['VG-ART-007', 'high', 'libextra.so.1']]);
+    assert.equal(exitCodeFor(r), 2);
+    const ok = ask(needs(['libc.so.6', 'libextra.so.1']), 'dep-ok', ['libc.so.6', 'libextra.so.1', 'libunused.so']);
+    assert.deepEqual([ok.findings, ok.incomplete], [[], []]);
+    assert.equal(exitCodeFor(ok), 0, 'the only question the policy asked was answered');
+    assert.deepEqual(ok.observation.dependencies, { state: 'CHECKED', needed: ['libc.so.6', 'libextra.so.1'], runPaths: [] });
+  });
+
+  test('SYNTH: an empty list allows none, and a search path in the image is a finding of its own', () => {
+    assert.equal(ask(needs(['libc.so.6']), 'dep-none', []).findings.length, 1);
+    const r = ask(needs(['libc.so.6'], '/opt/vendor/lib'), 'dep-runpath', ['libc.so.6']);
+    assert.deepEqual(r.findings.map((f) => f.where.unit), ['DT_RUNPATH']);
+  });
+
+  test('SYNTH: every entry that makes the loader load a library is read, and an entry whose name is not is exit 3', () => {
+    // gcc -Wl,--audit,liba.so:libb.so -Wl,--depaudit,libc.so; in a library also -Wl,-f and -Wl,-F
+    const image = (link = 1) => {
+      const strings = Buffer.from('\0libc.so.6\0liba.so:libb.so\0libd.so\0libf.so\0libx.so\0/opt/old\0', 'latin1');
+      const at = (n) => strings.indexOf(`\0${n}\0`) + 1;
+      const entries = [[DT.NEEDED, 'libc.so.6'], [DT.AUDIT, 'liba.so:libb.so'], [DT.DEPAUDIT, 'libd.so'], [DT.FILTER, 'libf.so'],
+        [DT.AUXILIARY, 'libx.so'], [DT.RPATH, '/opt/old']].map(([tag, name]) => [tag, at(name)]).concat([[DT.NULL, 0]]);
+      const data = Buffer.alloc(entries.length * 16);
+      entries.forEach(([tag, value], i) => { data.writeBigInt64LE(BigInt(tag), i * 16); data.writeBigUInt64LE(BigInt(value), i * 16 + 8); });
+      return buildElf64({
+        phdrs: [{ type: PT.DYNAMIC, flags: 0x6 }],
+        sections: [
+          { name: '.dynstr', type: SHT.STRTAB, flags: SHF.ALLOC, data: strings },
+          { name: '.dynamic', type: SHT.DYNAMIC, flags: SHF.ALLOC | SHF.WRITE, data, entsize: 16, link },
+        ],
+      });
+    };
+    const r = ask(image(), 'dep-audit', ['libc.so.6', 'liba.so']);
+    assert.deepEqual(r.findings.map((f) => f.where.unit).sort(), ['DT_RPATH', 'libb.so', 'libd.so', 'libf.so', 'libx.so']);
+    assert.match(r.findings.map((f) => f.detail).join(' '), /DT_AUDIT "libb\.so" is not in.*DT_DEPAUDIT "libd\.so"/);
+    assert.deepEqual(r.incomplete, []);
+    // sh_link 0 names no string table. The entries are there and their names cannot be read.
+    const blind = ask(image(0), 'dep-no-names', ['libc.so.6']);
+    assert.deepEqual(blind.findings, []);
+    assert.equal(blind.observation.dependencies.state, STATE.NOT_OBSERVED);
+    assert.equal(blind.incomplete.length, 6, 'one line for each entry');
+    assert.match(blind.incomplete.join(' '), /DT_NEEDED entry and its name could not be read/);
+    assert.equal(exitCodeFor(blind), 3);
+  });
+
+  test('SYNTH: a static image has none; one whose table cannot be read is exit 3', () => {
+    const fixed = applyArtifactPolicy(synth(buildElf64({ type: ET.EXEC }), 'dep-static'), { allowedDynamicDependencies: [] });
+    assert.equal(fixed.observation.dependencies.state, STATE.NOT_APPLICABLE);
+    assert.equal(exitCodeFor(fixed), 0);
+    const buf = needs(['libc.so.6'], '/opt/vendor/lib');
+    buf.writeBigUInt64LE(0n, 40); // e_shoff
+    buf.writeUInt16LE(0, 60); // e_shnum
+    const blind = ask(buf, 'dep-no-table', ['libc.so.6']);
+    assert.deepEqual(blind.findings, []);
+    assert.equal(exitCodeFor(blind), 3);
+    const unread = applyArtifactPolicy({ supported: false, path: 'x', reason: 'ELF32' }, { allowedDynamicDependencies: [] });
+    assert.equal(exitCodeFor(unread), 3);
+  });
+
+  test('SYNTH: the program takes the list from the policy file and from --allowed-lib, and failOn from the file', () => {
+    const [image, file] = [join(TMP, 'dep-cli'), join(TMP, 'dep-cli.json')];
+    writeFileSync(image, needs(['libc.so.6', 'libextra.so.1']));
+    const under = (policy, ...more) => {
+      writeFileSync(file, JSON.stringify(policy));
+      return runCli(['--artifact', image, '--policy', file, ...more]);
+    };
+    const artifact = { allowedDynamicDependencies: ['libc.so.6'] };
+    const r = under({ artifact });
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    assert.match(r.stdout, /dependencies=CHECKED needed=2 searchPaths=0/);
+    assert.match(r.stdout, /VG-ART-007[^]*libextra\.so\.1/);
+    assert.equal(under({ artifact }, '--allowed-lib', 'libextra.so.1').code, 0, 'the option adds to the list of the file');
+    assert.equal(under({ artifact, failOn: 'critical' }).code, 0, 'the finding is high');
+    assert.equal(runCli(['--artifact', image, '--allowed-lib', 'libc.so.6']).code, 2, 'without a policy file');
+  });
+
+  test('SYNTH: a policy that does not have the key gets no new record', () => {
+    const r = applyArtifactPolicy(synth(needs(['libc.so.6']), 'dep-unasked'), { require: ['nx'] });
+    assert.equal('dependencies' in r.observation, false);
+  });
+
+  test('REAL: rpath is refused for its search path, hardened passes, the static row has nothing to ask', { skip: skipReal }, () => {
+    const got = (name) => applyArtifactPolicy(fixture(name), { allowedDynamicDependencies: ['libc.so.6'] });
+    assert.deepEqual(got('rpath').findings.map((f) => [f.id, f.where.unit]), [['VG-ART-007', 'DT_RUNPATH']]);
+    assert.deepEqual(got('hardened').findings, []);
+    assert.equal(got('static-hardened').observation.dependencies.state, STATE.NOT_APPLICABLE);
+  });
+});
+
 describe('applyArtifactPolicy', () => {
+  test('SYNTH: functions named for a question the policy does not ask are exit 3, and asked they are not', () => {
+    const elf = synth(cleanPie(), 'named-unasked');
+    const ask = (more) => applyArtifactPolicy(elf, { require: ['nx'], ...more });
+    for (const more of [{ stackProtector: { controls: ['f'] } }, { stackProtector: { subjects: ['f'] } },
+      { sanitizers: { controls: ['f'] } }, { sanitizers: { require: [], subjects: ['f'] } }]) {
+      const r = ask(more);
+      assert.match(r.incomplete.join(' '), /names functions and .*so nothing was asked about them/, JSON.stringify(more));
+      assert.equal(exitCodeFor(r), 3);
+    }
+    const unasked = /nothing was asked about them/;
+    for (const more of [{ stackProtector: {}, sanitizers: {} }, { require: ['nx', 'stack-protector'], stackProtector: { controls: ['f'] } },
+      { sanitizers: { forbid: ['address'], controls: ['f'] } }, { sanitizers: { require: ['address'], controls: ['f'] } }]) {
+      assert.doesNotMatch(ask(more).incomplete.join(' '), unasked, JSON.stringify(more));
+    }
+    assert.equal(exitCodeFor(ask({ stackProtector: {}, sanitizers: {} })), 0);
+  });
+
   test('SYNTH: a requirement this component cannot decide is exit 3, never a pass', () => {
     const elf = synth(cleanPie(), 'unsupported-req');
     const r = applyArtifactPolicy(elf, { require: ['pie', 'fortify', 'build-id'] });

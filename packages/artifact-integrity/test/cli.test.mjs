@@ -194,6 +194,143 @@ test('a malformed policy is exit 4, not a pass and not a crash', () => {
   assert.equal(run([p, '--policy', join(d, 'absent.json')]).status, 4);
 });
 
+/** Run the hardened image, which holds the control string, under one policy document. */
+const CONTROL = 'artefact-integrity-control-string';
+function underPolicy(doc, args = []) {
+  const d = scratch();
+  const p = put(d, 'hardened', 'hardened');
+  const pol = join(d, 'policy.json');
+  writeFileSync(pol, JSON.stringify(doc));
+  const out = join(d, 'rec.json');
+  const r = run([p, '--policy', pol, '--json', out, ...args]);
+  let rec = null;
+  try { rec = JSON.parse(readFileSync(out, 'utf8')); } catch { /* refused before any record */ }
+  return { ...r, rec };
+}
+const HEAD = { policyVersion: 'policy-v0', failOn: 'high' };
+
+test('a whole policy file, its artifact section alone and the bare section ask the same', () => {
+  for (const section of [{ forbidStrings: [CONTROL] }, { $schema: 'x', forbidStrings: [CONTROL] }]) {
+    for (const doc of [{ ...HEAD, link: {}, artifact: section }, { artifact: section }, section]) {
+      const r = underPolicy(doc);
+      assert.equal(r.status, 2, `${JSON.stringify(doc)}\n${r.out}`);
+      assert.match(r.out, /VG-ART-005/);
+    }
+  }
+  assert.equal(underPolicy({ forbidStrings: ['not-in-there'] }).status, 0, 'the bare section can also be clean');
+});
+
+test('a key no policy has is exit 4 and is named: the check it was meant to be did not run', () => {
+  for (const [doc, key] of [
+    [{ artifact: { forbidString: [CONTROL] } }, 'forbidString'],
+    [{ forbidString: [CONTROL] }, 'forbidString'],
+    [{ artifact: { forbidStrings: ['x'], requires: ['pie'] } }, 'requires'],
+    [{ ...HEAD, artefact: { forbidStrings: [CONTROL] } }, 'artefact'],
+    [{ ...HEAD, forbidStrings: [CONTROL] }, 'forbidStrings'],
+  ]) {
+    const r = underPolicy(doc);
+    assert.equal(r.status, 4, `${JSON.stringify(doc)}\n${r.out}`);
+    assert.match(r.out, new RegExp(`${key}"? is not a policy key`));
+  }
+  assert.match(underPolicy({ ...HEAD, forbidStrings: [CONTROL] }).out, /It belongs inside "artifact"/);
+  assert.match(underPolicy({ ...HEAD, artefact: {} }).out, /A policy file has .*artifact/);
+});
+
+test('a policy of the wrong shape, or with an empty string, is exit 4', () => {
+  for (const doc of [
+    null, [], 'x', { artifact: null }, { artifact: [] }, { artifact: 'x' },
+    { artifact: { forbidStrings: CONTROL } }, { artifact: { forbidStrings: [7] } }, { artifact: { forbidStrings: [''] } },
+    { artifact: { forbidStrings: ['x'], expectStrings: CONTROL } }, { artifact: { expectStrings: [''] } },
+    { artifact: { allowedDynamicDependencies: null } }, { artifact: { allowedDynamicDependencies: 'libc.so.6' } },
+  ]) {
+    const r = underPolicy(doc);
+    assert.equal(r.status, 4, `${JSON.stringify(doc)}\n${r.out}`);
+  }
+});
+
+test('a key this program does not check is exit 3, until --checked-elsewhere names it', () => {
+  const artifact = {
+    require: ['pie'], sanitizers: { forbid: ['address'] }, stackProtector: { controls: ['f'] }, toolchain: { machine: 'x86_64' },
+  };
+  const open = underPolicy({ artifact });
+  assert.equal(open.status, 3, open.out);
+  for (const key of ['sanitizers', 'stackProtector', 'toolchain']) assert.match(open.out, new RegExp(`INCOMPLETE policy: artifact\\.${key} `));
+  assert.equal(open.rec.policyIncomplete.length, 3);
+  assert.match(open.out, /findings=0 incomplete=3/);
+  assert.match(underPolicy({ artifact }, ['--quiet']).out, /INCOMPLETE policy: artifact\.toolchain /, 'said with --quiet, too');
+
+  const one = underPolicy({ artifact }, ['--checked-elsewhere', 'sanitizers', '--checked-elsewhere', 'toolchain']);
+  assert.equal(one.status, 3, one.out);
+  assert.deepEqual(one.rec.checkedElsewhere, ['sanitizers', 'toolchain']);
+  assert.equal(one.rec.policyIncomplete.length, 1);
+
+  const all = underPolicy({ artifact }, Object.keys(artifact).slice(1).flatMap((k) => ['--checked-elsewhere', k]));
+  assert.equal(all.status, 0, all.out);
+  assert.match(all.out, /artifact\.sanitizers is not checked here: --checked-elsewhere/);
+
+  assert.equal(underPolicy({ artifact: { ...artifact, forbidStrings: [CONTROL] } }).status, 2, 'a finding still outranks it');
+});
+
+test('--checked-elsewhere takes only the keys this program leaves open', () => {
+  for (const key of ['forbidStrings', 'sanitizer', '']) {
+    const r = underPolicy({ artifact: { require: ['pie'] } }, ['--checked-elsewhere', key]);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /--checked-elsewhere/);
+  }
+});
+
+test('a policy that asks nothing of the artefact is exit 3, whichever way it asks nothing', () => {
+  const elsewhere = ['--checked-elsewhere', 'toolchain'];
+  for (const [doc, args, said] of [
+    [{}, [], 'has no "artifact" section'], [HEAD, [], 'has no "artifact" section'],
+    [{ artifact: {} }, [], 'nothing of the artefact that this'], [{ artifact: { require: [], forbidStrings: [] } }, [], 'nothing of the artefact that this'],
+    [{ artifact: { toolchain: { machine: 'x86_64' } } }, elsewhere, 'nothing of the artefact that this'],
+    [{ toolchain: { machine: 'x86_64' } }, elsewhere, 'nothing of the artefact that this'], // the bare section
+  ]) {
+    const r = underPolicy(doc, args);
+    assert.equal(r.status, 3, `${JSON.stringify(doc)}\n${r.out}`);
+    assert.match(r.out, /asks nothing of the artefact/);
+    assert.ok(r.out.includes(said), `${JSON.stringify(doc)}\n${r.out}`);
+  }
+});
+
+test('CONTROL: what the command line asks counts, and an ordinary record has no new keys', () => {
+  const r = underPolicy(HEAD, ['--forbid', 'not-in-there']);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(Object.keys(r.rec), ['inputs', 'checked', 'skipped', 'results']);
+  const none = underPolicy({ artifact: { allowedDynamicDependencies: [] } });
+  assert.equal(none.status, 2, 'an empty allowlist is a question');
+  assert.equal('policyIncomplete' in none.rec, false, none.out);
+  assert.equal(underPolicy(HEAD, ['--pin', r.rec.results[0].observation.sha256]).status, 0, 'a digest pin is a question too');
+  const d = scratch();
+  assert.equal(run([put(d, 'hardened', 'hardened')]).status, 0, 'no policy at all is a plain reading, as before');
+});
+
+test('an option left empty by an unset variable is refused, not skipped', () => {
+  const d = scratch();
+  const p = put(d, 'hardened', 'hardened');
+  for (const args of [['--forbid', ''], ['--expect', ''], ['--require', ''], ['--require', ','], ['--allowed-lib', ''],
+    ['--forbid'], ['--require'], ['--forbid', '--quiet'], ['--policy', '--quiet'], ['--pin', 'a', '--pin', 'b']]) {
+    const r = run([p, ...args]);
+    assert.equal(r.status, 1, `${args}\n${r.out}`);
+  }
+});
+
+test('what the command line adds, adds: --allowed-lib to the list of the policy, a second --require to the first', () => {
+  const none = { artifact: { allowedDynamicDependencies: ['libother.so'] } };
+  assert.equal(underPolicy(none).status, 2, 'the image needs libc.so.6');
+  assert.equal(underPolicy(none, ['--allowed-lib', 'libc.so.6']).status, 0);
+  const onlyC = { artifact: { allowedDynamicDependencies: ['libc.so.6'] } };
+  assert.equal(underPolicy(onlyC, ['--allowed-lib', 'libm.so.6']).status, 0, 'the list of the policy still counts');
+  const d = scratch();
+  const p = put(d, 'unhardened', 'unhardened');
+  for (const two of [['pie', 'no-writable-executable-section'], ['no-writable-executable-section', 'pie']]) {
+    const r = run([p, ...two.flatMap((x) => ['--require', x])]);
+    assert.equal(r.status, 2, r.out);
+    assert.match(r.out, /VG-ART-003.*pie/);
+  }
+});
+
 test('a digest pin that does not match is exit 4, and no VG-ART finding is invented', () => {
   const d = scratch();
   const p = put(d, 'hardened', 'hardened');

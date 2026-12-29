@@ -31,9 +31,10 @@ before another component here adds a `bin/`.
 
 1. **Policy.** `.vgpolicy.json`, found by searching upward from the working
    directory, or named with `--policy <path>`. Validated against
-   `policy.schema.json` before anything else happens. Unreadable, not JSON, or
-   schema-invalid is **exit 4**, and no record is written — a record of a build
-   checked against an unreadable policy is a record of nothing.
+   `policy.schema.json` before anything else happens. Unreadable, not JSON, a key
+   given twice, or schema-invalid is **exit 4**, and no record is written — a
+   record of a build checked against an unreadable policy is a record of nothing.
+   So is `--policy=` with nothing behind it.
 2. **Normalisation.** Response files expanded, `-Xclang` values paired,
    `-Wl,`/`-Xlinker` split, output and source files identified.
 3. **Toolchain pin.** Every file the pin names is hashed and compared, the
@@ -54,7 +55,10 @@ before another component here adds a `bin/`.
    `toolchain.compiler.overriddenByFlag`, which is inside the digested part of
    the record.
 4. **Flags.** `flags.required` (`VG-CFG-004`), `flags.forbidden`
-   (`VG-CFG-002`), `flags.optLevels` (`VG-CFG-003`).
+   (`VG-CFG-002`), `flags.optLevels` (`VG-CFG-003`). Decided once step 5 has read
+   from the compiler whether the line compiles anything, because a link of objects
+   does not owe a code generation flag. The findings stand in the record in this
+   place. See [Flag matching](#flag-matching).
 4b. **Declared properties.** Every `policy.properties[]` entry is cross-checked
    against `compiler/schema/properties.json`: the id must be in the catalogue
    (`VG-CFG-016`), the kind must agree with it (`VG-CFG-017`), and there must be
@@ -73,6 +77,12 @@ before another component here adds a `bin/`.
    or by a config file is checked too. When a load is refused, the shadow
    compile that reads the pass pipeline is not run, because it would execute the
    plugin.
+   A relative path on the line starts from the directory clang works in, and
+   `-working-directory` moves that. `lib/working-directory.mjs` asks clang where it is.
+   The plugin that is compared, the sources and link inputs that are read and the
+   artefacts that are digested are then the files clang opens there. The record has the
+   directory as `invocation.workingDirectory`, and only when it is not the one the
+   driver was started in.
    A link of native objects has no pass pipeline. `lib/link-inputs.mjs` reads the
    inputs to say so, the check stays complete, and the record says why in
    `checks.pluginIntegrity.pipelineNotApplicable`. A link that holds LLVM bitcode
@@ -117,7 +127,7 @@ between them, first match wins:
 | **1** | clang failed; its diagnostics already reached the caller | yes, and it failed |
 | **3** | the build succeeded but a check could not be completed, a `must-survive` property nobody could read included, and `verification.failOnIncomplete` (default true) | yes |
 | **3** | the record could not be written, so nothing was proved | yes |
-| **0** | everything asked for was checked and nothing was found | yes |
+| **0** | everything this driver reads of the policy was checked and nothing was found | yes |
 
 Two of those orderings were wrong on the first attempt and are worth stating,
 because both were only visible once the driver was run against a real
@@ -139,6 +149,34 @@ compiler:
   incompleteness first made every compile error exit 3 with the compiler never
   run and its diagnostics never printed — the driver answering "I could not
   check this" to a question whose real answer was "line 1 does not parse".
+
+A stop that this driver decides says why on stderr, one line for each reason. To a
+build that clang failed it adds none of these lines.
+
+**Exit 0 is not the whole policy.** One policy file serves several tools, and this
+one does not open the artefact or read the linker's own trace. Where a line links
+and the policy asks for something another tool checks, one line on stderr names the
+keys and the tool, and the record lists them as `policy.notReadHere`:
+
+```
+vgcc: requested and not checked by this step: policy.artifact.require (artefact-require reads it); policy.link.allowedObjects (vg-link reads it)
+```
+
+The exit code stays what it was, because that check is not one that failed here.
+A configure test that takes any output of a link for a failure (autoconf's
+`AC_LANG_WERROR` in front of `AC_LINK_IFELSE`) answers "no" to this line. For such a
+configure run, give the driver a policy without the keys it does not read.
+
+| Policy | Read by |
+|---|---|
+| `policyVersion`, `failOn`, `verification`, `toolchain`, `flags`, `evidence`, `fallback` | this driver |
+| `properties` | this driver for `must-survive`; the record names the reader of the other kinds |
+| `link.allowedLinkers` | this driver, and `vg-link` |
+| the rest of `link` | `vg-link` (`compiler/link-wrapper/`) |
+| `artifact` | `artefact-require` (`compiler/elf-verifier/`); its first four keys also `vg-artefact-verify` (`packages/artifact-integrity/`) |
+
+`lib/policy-readers.mjs` holds the table, and a test fails when the schema has a key
+that is not in it.
 
 ## Non-invasiveness
 
@@ -220,6 +258,70 @@ Patterns are matched against a space that includes the cc1 tokens behind
 `-Xclang` and the linker tokens behind `-Wl,`/`-Xlinker`, so a policy that
 forbids `-load` means it however the caller spelled it.
 
+A pattern names an option and not one way to write it. Where no token matches,
+`lib/flag-spelling.mjs` puts the options of the line and the pattern in one
+spelling and compares those. `-D NDEBUG`, `--define-macro=NDEBUG`,
+`-Wp,-D,NDEBUG`, `-Xclang -D -Xclang NDEBUG`, `CCC_OVERRIDE_OPTIONS='+-DNDEBUG'` and
+gcc's `--def NDEBUG` are all `-DNDEBUG`; `--std=c11` is `-std=c11`, `-fcf-protection` is
+`-fcf-protection=full`, and `-fsanitize-blacklist=F` is `-fsanitize-ignorelist=F`. The
+tables are clang-18's, and the tests hold them against its option table and
+`clang -###`. The second names of offload options (CUDA, HIP) and of `-m` options are
+not in them.
+
+A linker option is one through every route and in every spelling: `-Wl,-rpath,D`,
+`-Wl,--rpath=D`, `-Wl,-R,D`, two `-Xlinker` and `-rpath D` are one option, and so are
+`-s` and `-Wl,--strip-all`. The options of one `-Wl,` are compared one by one, so
+`-Wl,-rpath,*` and `-Wl,-z,*` find theirs wherever it stands, and `-Wl,-rpath` alone is
+that option with any value. A pattern of several (`-Wl,-z,relro,-z,now`) needs them
+next to each other and in that order. `-static` and `-Wl,-Bstatic` are two things.
+
+For a macro:
+
+- A forbidden `-DX` is any definition of X, whatever its value. `-DX=0` is that
+  value alone, and `-DX=*` is matched as text.
+- A required `-DX` is `-DX=1`, as it is to the compiler: `-D_FORTIFY_SOURCE=0` does
+  not meet a required `-D_FORTIFY_SOURCE`. The last `-D` or `-U` of the name
+  decides, and what `-Wp,` carries is read behind the plain options, wherever it
+  stands (measured on clang 15 to 20 and gcc 10 to 14).
+- A pattern of -D and -U alone asks for what they leave: `-Wp,-UX,-DX=3` is `-DX=3`,
+  met by `-UX -DX=3` and not met when a later `-UX` follows.
+
+Only options are read here. A definition in a file the compiler opens, a header
+or an `-include`, is no option. A file that holds options is another matter: for one
+that is handed on unopened, as for a `--config` file, the check is incomplete, exit 3.
+That is `-Wp,@file` and `-Wl,@file`, and `-D@file`, `-I @file` or `-T@file` too, because
+the driver hands the value on as a word of its own. It counts where there is such a
+file and the line runs the tool that opens it, for a policy that asks something of that
+tool. `-Wl,-rpath,@loader_path/lib` is no file. The check is incomplete as well
+
+- for `--driver-mode=cl` and a compiler named `clang-cl`, where options are spelled
+  another way,
+- for a `-D` or `-U` with a line break in the name, where a policy asks about macros:
+  clang reads what follows as source text (`-D$'X\n#define NDEBUG'`),
+- for a forbidden pattern that names two options at once, which no option can match.
+
+Not read, and not reported: the options in a gcc `-specs=` file, a long option of GNU ld
+or gold cut short (`--export-dyn`), and a letter of the linker with its value joined
+to it other than `-l`, `-L`, `-T`, `-R`, `-z` and `-o` (`-Wl,-efoo`). Outside the macros and
+the two families below, a pattern asks whether the option is there, not whether a later
+one undoes it: `-Wl,-z,relro,-z,norelro` meets a required `-Wl,-z,relro`.
+
+**Which line owes a required flag.** A line that links objects and compiles nothing
+does not owe a flag that only a compile reads, and a line that stops before the link
+does not owe a flag that only the link reads. `--version` owes neither. The record
+then says `"owed": false` and why. `flags.optLevels` is a question about a compile, too. Both
+lists are in `lib/flags.mjs` and hold what is known to be read by one step; a flag on
+neither, and one that both read (`-flto`, `-fsanitize=`, `-fprofile-generate`,
+`-Ofast`, and `-fno-fast-math` behind `-ffast-math`), is owed by every line. "Compiles
+nothing" needs both: the commands `clang -###` prints run no optimiser, and the line
+names no source. So a source from the environment or a config file, an assembler file,
+`-x c` and a link of bitcode all still owe the compile flags. So does every link by gcc,
+which compiles the objects of `gcc -flto` with no flag on the line. A line that only
+preprocesses or checks (`-E`, `-M`, `-fsyntax-only`) owes them too, because they change
+the text that is read: `-O2`, `-fPIC`, `-ffast-math` and `-fstack-protector-strong` all
+define macros in clang-18. A configure script whose `$CC -E` lacks them then takes
+another preprocessor, so put them in `CC`. A forbidden flag is forbidden on every line.
+
 Two families are read **in order** instead (`lib/configured.mjs`, 2026-12-07),
 because the compiler takes the last one and presence answers the wrong question:
 
@@ -233,8 +335,8 @@ because the compiler takes the last one and presence answers the wrong question:
   does not. A forbidden `-fsanitize=<names>` matches inside a comma list, which
   the exact-token rule missed.
 - Forbidden stack-protector patterns keep presence semantics.
-- `-Xclang -stack-protector ...` or `-Xclang -fsanitize=...` makes the reading
-  opaque (`complete: false`, exit 3): cc1 obeys them after the driver's own
+- `-Xclang -stack-protector ...` or `-Xclang -fsanitize=...`, also as `-Xclang=...`,
+  makes the reading opaque (`complete: false`, exit 3): cc1 obeys them after the driver's own
   translation, and this file does not model that.
 - On a link line, `policy.link.allowedLinkers` is compared with the last
   `-fuse-ld=`, or with `--ld-path=`, which wins in either order on clang-18.
@@ -243,8 +345,10 @@ because the compiler takes the last one and presence answers the wrong question:
 
 LTO mode and target are read and recorded under `checks.flags.configured`, and
 not compared with anything: `policy.toolchain` has no key for either.
-`checks.flags.configured` appears only when the policy asks one of the questions
-above, so other policies keep their record byte for byte. Not measured: gcc's
+`checks.flags.configured` appears only when the policy asks one of the questions of
+these families, or when the flag check was incomplete for one of the reasons above that
+stand on the line, which are then under `undecided`. Other policies keep their record
+byte for byte. Not measured: gcc's
 reading of the cc1 forms, `-Xarch_*`, and mold.
 
 ## What is read of a requested property
@@ -297,8 +401,18 @@ Some clears it does not see, or cannot settle:
   When one of these is deleted, nothing says so, also next to another clear that is
   `PRESENT`. The other forms that are not looked for are listed at the top of
   `lib/wipe-observation.mjs`.
+- A clear through a pointer to a function (`ops->wipe(key, 0, 32)`) is followed to what
+  this file gives the pointer. When only another file sets it, the call is not known to
+  clear anything.
 - `ABSENT` therefore means that no clear of a form the reader looks for was found,
   and not that the file has nothing to clear.
+- Zeros the program reads again are a value it works with, such as the padding of a last
+  block. For something whose name says it is a secret, or in a function the policy names,
+  a deleted clear like that is `NOT_OBSERVED` and exit 3. For anything else it is
+  `NOT_APPLICABLE` and exit 0. One field is enough for that when a loop of your own
+  cleared all of a struct. So are the other fields when a loop clears one field of each
+  struct in an array and the compiler dropped only some of the rounds. Name the function
+  in `scope.functions` when what was cleared matters.
 - `s = (struct s){ .fd = -1 };` clears the key in `s` as well. When the compiler drops
   it, that is reported; when it is there, it is not counted as a wipe.
 - A clear is only as long as the program made it. `memset(p, 0, sizeof p)` on a
@@ -492,7 +606,8 @@ and everything below it, a glob (`*`, `?`, `**`, `[ab]`, `{a,b}`), or a name wit
 slash, which is that name in any directory. A source is in scope when an entry names
 it **or a file it includes**, by clang's own `-MM` list: a wipe in a header, or in a
 `.c` another one includes, is compiled there and in no other place. When clang cannot
-list the files, the source is in scope.
+list the files, the source is in scope. Where the directory of the policy or of
+`-working-directory` is reached through a symlink, an entry may use either name.
 
 Every function of a source in scope is then read. With `scope.functions` the answer is
 about the clears in the functions it names: those written there or in something that is
@@ -506,7 +621,10 @@ function that could be meant is looked at, and a `LOST` in one of them is `NOT_O
 here. The record says how many other zero writes the answer
 leaves out, and in which functions some are not known to be there. It takes as many
 builds, because one clear can cover for another. A name is `handle` or
-`app::Session::rekey`; template arguments are ignored, and every instance is read.
+`app::Session::rekey`; template arguments are ignored, and every instance is read. The
+symbol of a function and the name of an alias are names of it too. A name that is an ifunc
+is `NOT_OBSERVED` and exit 3, because which function runs is decided when the program is
+loaded: name the functions it can be.
 
 What is not looked at: headers of a system include directory (`-isystem`), what a
 precompiled header was built from, and what a source on standard input includes. An

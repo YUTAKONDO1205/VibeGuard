@@ -60,6 +60,14 @@ test('stack protector: -Xclang -stack-protector makes the reading opaque', () =>
   assert.match(r.opaque, /-Xclang -stack-protector/);
 });
 
+test('stack protector: the joined form of -Xclang and one from the environment count the same', () => {
+  // Measured, clang-18: `-Xclang=-stack-protector -Xclang=0` switches the guard off.
+  assert.match(read(['a.c', '-fstack-protector-strong', '-Xclang=-stack-protector', '-Xclang=0']).stackProtector.opaque, /-Xclang -stack-protector/);
+  assert.ok(read(['a.c', '-fstack-protector-strong'], { CCC_OVERRIDE_OPTIONS: '+-Xclang +-stack-protector +-Xclang +0' }).stackProtector.opaque);
+  assert.match(read(['a.c', '-Xclang=-fsanitize=address']).sanitizers.opaque, /-Xclang -fsanitize=address/);
+  assert.equal(read(['a.c', '-fstack-protector-strong', '-Xclang=-disable-O0-optnone', '-o', '-Xclang']).stackProtector.effective, 'strong');
+});
+
 test('stack protector: CCC_OVERRIDE_OPTIONS is read in its place -- ^ before argv, + after', () => {
   assert.equal(read(['a.c', '-fstack-protector-strong'], { CCC_OVERRIDE_OPTIONS: '+-fno-stack-protector' }).stackProtector.effective, 'off');
   assert.equal(read(['a.c', '-fstack-protector-strong'], { CCC_OVERRIDE_OPTIONS: '^-fno-stack-protector' }).stackProtector.effective, 'strong');
