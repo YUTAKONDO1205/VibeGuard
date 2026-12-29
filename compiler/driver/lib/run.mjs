@@ -1,4 +1,4 @@
-// The driver proper: policy, normalisation, pin, flags, plugins, compile,
+// The driver proper: policy, normalisation, pin, plugins, flags, compile,
 // evidence, exit code —in that order, because each step's failure mode is only
 // safe if the steps before it have already succeeded.
 //
@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { splitDriverArgs, expandResponseFiles, normalise } from './cmdline.mjs';
+import { nothingRuns } from './effective-jobs.mjs';
 import { loadEvidenceModule } from './evidence-binding.mjs';
 import { EXIT_OK, EXIT_TOOL_FAILED, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY } from './exit.mjs';
 import { evaluateFallback, readFallbackPolicy } from './fallback.mjs';
@@ -20,23 +21,32 @@ import { CFG, atOrAboveThreshold, isWellFormedFinding, makeFinding, normaliseFin
 import { checkFlags } from './flags.mjs';
 import { parsePipeline, runObservation, runShipping } from './invoke.mjs';
 import { classifyLink } from './link-inputs.mjs';
-import { relativiseToken, toRecordPath } from './paths.mjs';
+import { pathAt, relativiseToken, toRecordPath } from './paths.mjs';
 import { observeProperties } from './property-observation.mjs';
 import {
   evidenceOutDir, failOnIncomplete, loadPolicy, pinPath, requireDigestMatch, sourceDateEpoch,
 } from './policy.mjs';
+import { notReadHere, notReadLine } from './policy-readers.mjs';
 import {
   CATALOGUE_PATH, CATALOGUE_RECORD_PATH, catalogueUnreadableFinding, checkProperties, countingLine,
   loadCatalogue,
 } from './properties.mjs';
 import { buildContext, buildRecord, writeRecord } from './record.mjs';
 import {
-  loadPin, pinnedSet, reconcileCompiler, resolveCompiler, sha256File, verifyPin,
+  defaultProbeVersion, loadPin, pinnedSet, reconcileCompiler, resolveCompiler, sha256File, verifyPin,
 } from './toolchain.mjs';
 
 const OBSERVATION_PIPELINE_FLAGS = ['-mllvm', '-print-pipeline-passes'];
 
 function say(stderr, msg) { stderr.write(`vgcc: ${msg}\n`); }
+
+/** A finding on one line of stderr. */
+const told = (f) => `${f.id} ${f.title}: ${f.detail}`.replace(/\s*\n\s*/g, ' ');
+
+// The findings that are the integrity failure of exit 4, and the ones that say a
+// check was not made without being one of its own steps' messages.
+const INTEGRITY_FINDINGS = new Set([CFG.DIGEST_MISMATCH, CFG.PIN_UNREADABLE, CFG.COMPILER_OUTSIDE_PIN, CFG.PACKAGE_VERSION_MISMATCH]);
+const UNFINISHED_FINDINGS = new Set([CFG.RESPONSE_FILE_UNREADABLE, CFG.PLUGIN_CHECK_UNAVAILABLE, CFG.PACKAGE_VERSION_UNOBSERVED]);
 
 /**
  * @param {{argv: string[], cwd: string, driverName: 'vgcc'|'vg++', mode: 'c'|'cxx',
@@ -190,8 +200,10 @@ export async function run({
   }
 
   // ---- 4. Flags. ------------------------------------------------------------
-  const flagResult = checkFlags(normalised, policy, env);
-  driverFindings.push(...flagResult.findings);
+  //
+  // Decided after the plugin check, which has the compiler say whether this line
+  // compiles anything. The findings keep their place in the record, which is here.
+  const flagsAt = driverFindings.length;
 
   // ---- 4b. Declared properties against the catalogue. ----------------------
   //
@@ -299,6 +311,19 @@ export async function run({
       where: { kind: 'invocation', path: null, unit: null, pass: null },
     }));
   }
+
+  // Only clang is taken at its word that a link compiles nothing. gcc links objects
+  // that hold its own intermediate code by compiling them, without a flag on the
+  // line, and the check above reads such an object as native code (measured, gcc-13).
+  const noPipeline = plugin.pipelineNotApplicable;
+  const idle = noPipeline !== null && noPipeline === nothingRuns({ argv: expansion.argv, commands: [] });
+  const asksOfFlags = Object.values(policy.flags ?? {}).some((list) => list?.length > 0);
+  const compilesNothing = noPipeline !== null && !idle && asksOfFlags
+    && (pinVerification.reportedClang ?? defaultProbeVersion(compilerPath)) !== null;
+  const flagResult = checkFlags(normalised, policy, env, {
+    noPipeline: compilesNothing ? noPipeline : null, idle, compiler: compilerPath, opens: (name) => existsSync(pathAt(cwd, name)),
+  });
+  driverFindings.splice(flagsAt, 0, ...flagResult.findings);
 
   const peerFindings = [];
   let malformedPeerFindings = 0;
@@ -520,6 +545,8 @@ export async function run({
         reason = 'checks-incomplete';
         // Only here: for a build that failed, the compiler has already said why.
         for (const r of plugin.reasons) say(stderr, `plugin check incomplete: ${r}`);
+        for (const r of flagResult.reasons) say(stderr, `flag check incomplete: ${r}`);
+        for (const f of driverFindings) if (UNFINISHED_FINDINGS.has(f.id)) say(stderr, told(f));
       } else if (atOrAboveThreshold(unobserved, policy.failOn).length > 0) {
         // failOn: low, in a policy that does not fail on incomplete checks.
         exitCode = EXIT_FINDINGS;
@@ -528,7 +555,19 @@ export async function run({
     }
   } else {
     shipping = { attempted: false, exitCode: null, signal: null, spawnError: null };
+    // Nothing was built, and nothing else says why. The two steps that read
+    // properties have said on their own lines what they found.
+    const said = new Set([...observed.lost.map((l) => l.finding), ...(fallbackResult?.findings ?? [])]);
+    const why = integrityFailure ? driverFindings.filter((f) => INTEGRITY_FINDINGS.has(f.id))
+      : !properties.complete ? properties.findings
+        : overThreshold.filter((f) => !said.has(f));
+    for (const line of new Set(why.map(told))) say(stderr, line);
   }
+
+  // What the policy asks of a link that another tool checks. A build that the
+  // compiler failed made nothing that could be checked.
+  const unreadHere = flagResult.links ? notReadHere(policy) : [];
+  if (unreadHere.length > 0 && exitCode !== EXIT_TOOL_FAILED) say(stderr, notReadLine(unreadHere));
 
   // ---- 8. Evidence. ---------------------------------------------------------
   const context = buildContext({ sourceDateEpoch: sourceDateEpoch(policy) });
@@ -550,6 +589,7 @@ export async function run({
       path: toRecordPath(loaded.path, root),
       failOnIncomplete: failOnIncomplete(policy),
       requireDigestMatch: requireDigestMatch(policy),
+      ...(unreadHere.length > 0 ? { notReadHere: unreadHere.map((u) => u.key) } : {}),
     },
     invocation: recordInvocation({
       normalised, expansion, cwd, root, driverName, directoryOf, workingDirectory: plugin.workingDirectory?.dir,
