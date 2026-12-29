@@ -26,6 +26,16 @@ import { forbidLinkerScripts } from './policy-link.mjs';
 import { PRODUCED_BY_WRAPPER } from './observe.mjs';
 import { judgeOrigins } from './origins.mjs';
 
+/** How a script was found, for a reader who has to find it. Without `seenBy`, nothing asked the linker. */
+function howFound({ seenBy, namedBy }) {
+  if (seenBy === undefined) return '';
+  if (namedBy !== undefined) return ` (named by ${namedBy})`;
+  if (seenBy.includes('command-line')) return ' (an input of the command line)';
+  return seenBy.includes('dependency-file')
+    ? ' (the linker lists it among the files it read; no option of the command line names it)'
+    : ' (the link command that the driver prints leads to it; no option of the command line names it)';
+}
+
 function authorise(input, link) {
   const objects = link?.allowedObjects;
   const libraries = link?.allowedLibraries;
@@ -183,12 +193,18 @@ export function verdict({ observation, policyResult, options = {} }) {
     if (scriptsForbidden) {
       findings.push(makeFinding({
         id: LINK.LINKER_SCRIPT_USED,
-        detail: `the link used the linker script ${JSON.stringify(s.ref)}. policy.link.forbidLinkerScripts is ${link?.forbidLinkerScripts === undefined ? 'absent, which the schema defaults to true' : 'true'}; a linker script can place, rename, wrap or discard any section, so a build that uses one is not described by the rest of this policy.`,
+        detail: `the link used the linker script ${JSON.stringify(s.ref)}${howFound(s)}. policy.link.forbidLinkerScripts is ${link?.forbidLinkerScripts === undefined ? 'absent, which the schema defaults to true' : 'true'}; a linker script can place, rename, wrap or discard any section, so a build that uses one is not described by the rest of this policy.`,
         where: { kind: 'link', path: s.ref },
       }));
     } else {
       decisions.push({ ref: s.ref, kind: 'linker-script', checked: true, allowed: true, by: 'policy.link.forbidLinkerScripts=false' });
     }
+  }
+
+  // A file the linker read and nobody here could judge may be a script. Whether it
+  // was one matters only to a policy that forbids them.
+  if (scriptsForbidden) {
+    for (const u of observation.command.scriptsUnread ?? []) incomplete.push({ what: `linker-script:${u.what}`, why: u.why });
   }
 
   // ---- 5. the inputs ---------------------------------------------------------

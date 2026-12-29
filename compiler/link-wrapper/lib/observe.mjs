@@ -29,6 +29,7 @@ import { makeRef, normalisePath } from './refs.mjs';
 import { readElfHeader } from './elf.mjs';
 import { sha256Hex } from './canonical.mjs';
 import { openedFiles } from './opened-files.mjs';
+import { joinScripts } from './scripts.mjs';
 
 /** The only provenance a verdict will accept. Constructed by the runner, nowhere else. */
 export const PRODUCED_BY_WRAPPER = 'wrapper';
@@ -45,6 +46,8 @@ export const PRODUCED_BY_WRAPPER = 'wrapper';
  * @param {Record<string, {sha256: string|null, size: number|null, error: string|null}>|null} a.fileDigests
  *        keyed by the path the trace printed, from opened-files.mjs digestFiles().
  *        null means no digest step ran, which every file then says.
+ * @param {object|null} a.linkerReads  from linker-reads.mjs readLinkerReads(). null
+ *        means the linker was not asked, and the scripts are the command line's alone.
  */
 export function buildObservation({
   linkRoot,
@@ -55,6 +58,7 @@ export function buildObservation({
   artifactPath = null,
   artifactBytes = null,
   fileDigests = null,
+  linkerReads = null,
 }) {
   const root = normalisePath(linkRoot);
   const problems = [];
@@ -197,7 +201,13 @@ export function buildObservation({
     }
   }
 
-  const scripts = command.linkerScripts.map((s) => ({ ref: makeRef(s, root).ref, base: basename(s) }));
+  const { scripts, unread } = joinScripts({
+    named: command.scripts,
+    reads: linkerReads,
+    // Only LLD writes the map this reads, and LLD's trace names no script.
+    inputs: map.sawHeader ? trace.entries.map((e) => e.raw) : [],
+    root,
+  });
 
   return {
     provenance: {
@@ -208,6 +218,9 @@ export function buildObservation({
         nonce: mapProvenance?.nonce ?? null,
       },
       trace: { stream: 'stdout' },
+      ...(linkerReads === null ? {} : {
+        linkerReads: { from: linkerReads.from, ...(linkerReads.why === undefined ? {} : { why: linkerReads.why }), files: linkerReads.files.length },
+      }),
     },
     command: {
       program: basename(command.program),
@@ -216,6 +229,7 @@ export function buildObservation({
       output: command.output ? makeRef(command.output, root).ref : null,
       options: command.linkerOptions,
       scripts,
+      ...(unread.length === 0 ? {} : { scriptsUnread: unread }),
       positionalInputs: command.positionalInputs.map((p) => makeRef(p, root).ref),
       refusals: screen.refusals,
       opaque: screen.opaque,

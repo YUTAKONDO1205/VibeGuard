@@ -15,6 +15,8 @@
 // prefix test that catches both also catches `-Machine` if a linker ever grows
 // one, and a prefix test narrow enough to avoid that misses `--print-map`.
 
+import { linkerBoundTokens } from '../../driver/lib/link-inputs.mjs';
+
 /** Linker options that write, redirect or suppress the map. */
 export const MAP_OPTIONS = Object.freeze([
   '-Map', '--Map', '-M', '--print-map', '--map', '--Map-file', '--map-file',
@@ -25,34 +27,62 @@ function optionName(tok) {
   return eq < 0 ? tok : tok.slice(0, eq);
 }
 
-/** Everything after `-Wl,` split on commas, which is how the driver passes it on. */
-function wlParts(tok) {
-  return tok.slice(4).split(',');
-}
-
-const SCRIPT_OPTIONS = new Set(['-T', '--script', '--default-script', '-dT']);
+const SCRIPT_OPTIONS = new Set(['-T', '-dT', '--script', '-script', '--default-script', '-default-script', '-c', '--mri-script', '-mri-script']);
 const SCRIPT_SUFFIX = /\.(?:ld|lds|x|ldscript)$/i;
 
-// `-T` takes its argument glued (`-Textra.ld`), separated (`-T extra.ld`) or
-// with an equals sign. GNU ld also spells four SECTION-ADDRESS options the same
-// way — `-Ttext=0x1000`, `-Tdata`, `-Tbss`, `-Trodata` — and those are not
-// scripts. Treating them as scripts would report a linker script on a build
-// that merely placed a section, which is a false positive at `high`.
-const SECTION_ADDRESS = /^-T(?:text-segment|text|data|bss|rodata|ldata)(?:$|=)/;
+// GNU ld spells its section-address options like a glued `-T`: `-Ttext=0x1000`.
+// Read as scripts they would be a false finding at `high` on a build that merely
+// placed a section. The text alone does not decide it: clang hands its own
+// `-Ttext=0x1000` to the linker as `-T text=0x1000`, and lld takes
+// `-Trodata-segment=1` for a script of that name (measured, 18.1.3). Then the
+// file is in the list the linker writes, and that is where it is found.
+const SECTION_ADDRESS = /^-T(?:text|data|bss|(?:text|rodata|ldata)-segment|rodata|ldata)(?:$|=)/;
 
 /**
- * The script a token names.
+ * The script a linker option names.
  *   null  the token is not a script option
- *   ''    it is, and the filename is the NEXT token
- *   other it is, and this is the filename
+ *   ''    it is, and the file is the NEXT token
+ *   other it is, and this is the file
+ *
+ * Only a long option takes `=`. For `-T=x` lld and gold open a file called `=x`,
+ * and GNU ld fails (measured).
  */
 function scriptArgument(tok) {
+  if (SCRIPT_OPTIONS.has(tok)) return '';
   const eq = tok.indexOf('=');
-  const name = eq < 0 ? tok : tok.slice(0, eq);
-  if (SCRIPT_OPTIONS.has(name)) return eq < 0 ? tok.slice(name.length) : tok.slice(eq + 1);
-  if (SECTION_ADDRESS.test(tok)) return null;
-  if (/^-T./.test(tok)) return tok.slice(2);
-  return null;
+  if (eq > 0 && /script$/.test(tok.slice(0, eq)) && SCRIPT_OPTIONS.has(tok.slice(0, eq))) return tok.slice(eq + 1);
+  return /^-T./.test(tok) && !SECTION_ADDRESS.test(tok) ? tok.slice(2) : null;
+}
+
+// Driver flags that are linker flags too and whose value is the next token.
+const DRIVER_VALUE = new Set(['-L', '-l', '-u', '-z', '-e']);
+
+// Names the Darwin loader expands: `-rpath,@loader_path/../lib` is no response file.
+const LOADER_NAME = /^@(?:loader_path|executable_path|rpath)(?:\/|$)/;
+
+/** Whether the program IS a linker. Its own options are then not behind `-Wl,`. */
+const isLinker = (program) => /(?:^|[\/\\])(?:ld|ld\.lld|ld\.gold|ld\.bfd|lld|lld-link|ld64\.lld)(?:-\d+)?$/.test(program);
+
+/**
+ * The tokens the linker gets from a link command, in order, each with the spelling
+ * it came by. An option and its value can arrive through different ones:
+ * `-Wl,-T -Wl,x`, `-Wl,-T x` and `-Xlinker -T -Xlinker x` are all `-T x` to it.
+ * Left out are the output and the choice of the linker, which parseLinkCommand
+ * reads for itself.
+ */
+export function linkerView(argv) {
+  const rest = argv.slice(1);
+  const direct = isLinker(argv[0] ?? '');
+  const line = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    // The long spelling of -Xlinker, which clang and gcc both take (measured).
+    const joined = direct ? null : /^--for-linker=([^]*)$/.exec(rest[i]);
+    if (joined) line.push('-Xlinker', joined[1]);
+    else if (rest[i] === '--for-linker' && !direct) line.push('-Xlinker');
+    else if (rest[i] === (direct ? '-o' : '--ld-path')) i += 1;
+    else if (!direct || !/^(?:-o(?!bj).|-fuse-ld=)/.test(rest[i])) line.push(rest[i]);
+  }
+  return direct ? line.map((text) => ({ text, via: '' })) : linkerBoundTokens(line);
 }
 
 /**
@@ -64,12 +94,15 @@ function scriptArgument(tok) {
  *   output: string|null,
  *   linkerOptions: string[],
  *   linkerScripts: string[],
+ *   scripts: {file: string, spelling: string|null}[],
  *   positionalInputs: string[],
  *   mapOptions: string[],
  *   responseFiles: string[],
  *   traceAlreadyRequested: boolean,
  *   linkerUndecided: {what: string, why: string}[]
  * }}
+ *   `scripts` holds the files of `linkerScripts` with the option that named each,
+ *   or null for an input that only has the suffix of one.
  */
 export function parseLinkCommand(argv, opts = {}) {
   const suffix = opts.scriptSuffixes ?? SCRIPT_SUFFIX;
@@ -84,6 +117,7 @@ export function parseLinkCommand(argv, opts = {}) {
     output: null,
     linkerOptions: [],
     linkerScripts: [],
+    scripts: [],
     positionalInputs: [],
     mapOptions: [],
     responseFiles: [],
@@ -95,17 +129,11 @@ export function parseLinkCommand(argv, opts = {}) {
     linkerUndecided: [],
   };
 
-  // When the program IS a linker, its own options are not behind `-Wl,`.
-  const directLinker = /(?:^|[\/\\])(?:ld|ld\.lld|ld\.gold|ld\.bfd|lld|lld-link|ld64\.lld)(?:-\d+)?$/.test(program);
+  const directLinker = isLinker(program);
   out.direct = directLinker;
   if (directLinker) out.linker = program.replace(/^.*[\\/]/, '');
 
-  const noteLinkerOption = (name, full) => {
-    out.linkerOptions.push(full);
-    if (MAP_OPTIONS.includes(name)) out.mapOptions.push(full);
-    if (name === '-t' || name === '--trace') out.traceAlreadyRequested = true;
-  };
-
+  // What the driver itself decides.
   for (let i = 0; i < rest.length; i += 1) {
     const tok = rest[i];
 
@@ -140,61 +168,50 @@ export function parseLinkCommand(argv, opts = {}) {
       continue;
     }
 
-    if (tok.startsWith('-fuse-ld=')) {
-      out.linker = tok.slice('-fuse-ld='.length);
-      continue;
-    }
-
-    if (tok.startsWith('-Wl,')) {
-      const parts = wlParts(tok);
-      for (let j = 0; j < parts.length; j += 1) {
-        const p = parts[j];
-        const name = optionName(p);
-        noteLinkerOption(name, p);
-        // gcc hands -Wl,-fuse-ld= to collect2, which picks the linker from it
-        // over the driver's own -fuse-ld=. Measured 2026-12-07:
-        // `gcc-13 -fuse-ld=gold -Wl,-fuse-ld=lld` linked with lld while this
-        // parser reported gold. clang passes it on to the linker instead. The
-        // two compilers disagree about what it does, so it decides nothing here.
-        if (name === '-fuse-ld') {
-          out.linkerUndecided.push({
-            what: `-Wl,${p}`,
-            why: '-Wl,-fuse-ld= selects the linker under gcc (collect2 reads it; measured with gcc-13) and is passed to the linker under clang, so the linker it implies depends on the driver',
-          });
-        }
-        // `-Wl,-T,file`, `-Wl,-T=file` and `-Wl,-Tfile` all reach the linker the same way.
-        const arg = scriptArgument(p);
-        if (arg !== null) {
-          if (arg !== '') out.linkerScripts.push(arg);
-          else if (j + 1 < parts.length) {
-            out.linkerScripts.push(parts[j + 1]);
-            j += 1;
-          }
-        }
-      }
-      continue;
-    }
-
-    if (directLinker) {
-      const name = optionName(tok);
-      if (tok.startsWith('-')) {
-        noteLinkerOption(name, tok);
-        const arg = scriptArgument(tok);
-        if (arg !== null) {
-          if (arg !== '') out.linkerScripts.push(arg);
-          else if (rest[i + 1] !== undefined) {
-            out.linkerScripts.push(rest[i + 1]);
-            i += 1;
-          }
-        }
-        continue;
-      }
-    }
-
-    if (tok.startsWith('-')) continue; // a compiler option; not ours to interpret
-    out.positionalInputs.push(tok);
-    if (suffix.test(tok)) out.linkerScripts.push(tok);
+    if (tok.startsWith('-fuse-ld=')) out.linker = tok.slice('-fuse-ld='.length);
   }
+
+  // What the linker gets.
+  const view = linkerView(args);
+  for (let i = 0; i < view.length; i += 1) {
+    const { text, via } = view[i];
+    const isOption = via !== '' || (directLinker && text.startsWith('-'));
+    if (isOption) {
+      const name = optionName(text);
+      out.linkerOptions.push(text);
+      if (MAP_OPTIONS.includes(name)) out.mapOptions.push(text);
+      if (name === '-t' || name === '--trace') out.traceAlreadyRequested = true;
+      // gcc hands -Wl,-fuse-ld= to collect2, which picks the linker from it
+      // over the driver's own -fuse-ld=. Measured 2026-12-07:
+      // `gcc-13 -fuse-ld=gold -Wl,-fuse-ld=lld` linked with lld while this
+      // parser reported gold. clang passes it on to the linker instead. The
+      // two compilers disagree about what it does, so it decides nothing here.
+      if (name === '-fuse-ld' && !directLinker) {
+        out.linkerUndecided.push({
+          what: `${via}${text}`,
+          why: '-Wl,-fuse-ld= selects the linker under gcc (collect2 reads it; measured with gcc-13) and is passed to the linker under clang, so the linker it implies depends on the driver',
+        });
+      }
+    }
+    if (text.startsWith('@') && !LOADER_NAME.test(text)) {
+      // The driver expands an `@file` of its own line, behind -Xlinker too, and the
+      // loop above has it. One inside -Wl, reaches the linker, which expands it.
+      if (via === '-Wl,') out.responseFiles.push(`${via}${text}`);
+      continue;
+    }
+    const named = scriptArgument(text);
+    if (named !== null) {
+      const file = named === '' ? view[i + 1]?.text : named;
+      if (named === '') i += 1;
+      if (file !== undefined) out.scripts.push({ file, spelling: `${via}${named === '' ? text : text.slice(0, -named.length).replace(/=$/, '')}` });
+      continue;
+    }
+    if (!directLinker && via === '' && DRIVER_VALUE.has(text)) { if (view[i + 1]?.via === '') i += 1; continue; }
+    if (isOption || text.startsWith('-')) continue;
+    out.positionalInputs.push(text);
+    if (suffix.test(text)) out.scripts.push({ file: text, spelling: null });
+  }
+  out.linkerScripts = out.scripts.map((s) => s.file);
 
   return out;
 }
