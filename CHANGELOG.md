@@ -137,21 +137,24 @@ reported. Everything below is in `compiler/`, `beyond/`, the two evidence packag
   be judged is exit 3, only where scripts are forbidden. Stubs like `libc.so`, version
   scripts, symbol lists and an object that is merely named `.ld` are no findings. The record
   has how they were looked for (`provenance.linkerReads`) and the digest of each. A map
-  named through `-Xlinker` or `--for-linker` is exit 4, before the link runs.
-- **A link says which parts of the policy it did not read.** `vgcc` does not look at
+  named through `-Xlinker` or `--for-linker` is exit 4, before the link runs. The README of
+  `compiler/link-wrapper` lists what it still does not see.
+- **A link says which parts of the policy it did not read.** The driver does not look at
   `artifact.require` and most of `link`; other tools do. It said nothing of that. A link
   now has one line on stderr and `policy.notReadHere` in the record. The exit code is as
   before.
 - **Every program that reads a policy refuses one it cannot take at its word.** A key given
-  twice in one object lost the first one without a word, in `vgcc`, `vg-link`,
+  twice in one object lost the first one without a word, in the driver, `vg-link`,
   `artefact-require.mjs` and `vg-artefact-verify`. That and bytes that are not UTF-8 are
   exit 4 now. In the last two so are a key the schema does not have (`forbidString`), a list
   that is not one, an empty string and a misspelt `failOn`, and a policy that asks nothing
   of the artefact is exit 3. `stackProtector`, `sanitizers` and `toolchain` are exit 3 in
   `vg-artefact-verify`, which does not check them, until `--checked-elsewhere <key>` says
-  that another program does. An option without a value, as an unset shell variable leaves
-  it, is refused: `--policy=` took the policy that is found by searching. A misspelt key of
-  the introduction policy is exit 4.
+  that another program does. In `artefact-require.mjs` a `stackProtector` or `sanitizers`
+  section that names functions and asks nothing about them is exit 3. An option without a
+  value, as an unset shell variable leaves it, is refused: `--policy=` took the policy that
+  is found by searching. So is a second `--artifact`, `--policy` or `--expect-*` of the same
+  program. A misspelt key of the introduction policy is exit 4.
 - **Both readers of `policy.artifact` check `allowedDynamicDependencies`**, and count the
   libraries named by `DT_AUDIT`, `DT_DEPAUDIT`, `DT_FILTER` and `DT_AUXILIARY` with those of
   `DT_NEEDED` (`VG-ART-007`). `artefact-require.mjs` did not read the key.
