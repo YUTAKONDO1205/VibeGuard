@@ -211,6 +211,20 @@ test('a property that is present at the shipping level recompiles nothing', { sk
   assert.equal(existsSync(join(fx.src, 'out.o')), true);
 });
 
+test('what is shipped under an enabled fallback is byte for byte what plain clang writes', { skip }, (t) => {
+  // One build this step has nothing to say against, and one it could not read.
+  for (const [unit, level, status] of [['kept.c', '-O2', 0], ['kept.c', '-O0', 0], ['heap.c', '-O2', 3]]) {
+    const fx = wipeProject(t, 'fb-noninvasive');
+    const r = compileWipe(fx, unit, level);
+    assert.equal(r.status, status, `${unit} ${level}: ${JSON.stringify(r.findings)}`);
+    assert.equal(r.fallback.status, 'observed', 'and the fallback did look');
+    const mine = sha256File(join(fx.src, 'out.o'));
+    rmSync(join(fx.src, 'out.o'));
+    assert.equal(runClang(['-c', unit, level, '-o', 'out.o'], { cwd: fx.src }).status, 0);
+    assert.equal(mine, sha256File(join(fx.src, 'out.o')), `${unit} ${level}`);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // The default path, unmoved
 // ---------------------------------------------------------------------------

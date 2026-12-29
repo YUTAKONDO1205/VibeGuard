@@ -4439,7 +4439,7 @@
   },
   {
    "name": "lost-in-findings",
-   "why": "failOn critical lets the driver exit 0 over its own finding that a property is gone",
+   "why": "a driver from before 2026-12-29 exits 0 under failOn critical over its own finding that a property is gone",
    "record": {
     "build": {
      "artifacts": [

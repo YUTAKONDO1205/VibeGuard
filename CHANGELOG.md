@@ -67,14 +67,18 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
   used to look the property up in its catalogue and not at the build: under a policy that
   requests `survive.secure-wipe`, a `memset` the optimiser deletes was exit 0 with no
   finding. The driver now builds the source again beside the shipped build, takes out one
-  clear at a time and compares the machine code. A clear that is gone is `VG-CFG-020`,
-  exit 2, and no object is written. What it cannot settle, `-flto` included, is
+  clear at a time and compares the machine code. A clear of a secret that is gone is
+  `VG-CFG-020`, exit 2, and no object is written. Of a secret means that the buffer is named
+  like one (`key`, `password`), or that the policy names the function in `scope.functions`.
+  Any other clear that is gone, and what the driver cannot settle, `-flto` included, is
   `VG-CFG-024` and exit 3 after the build. Any other `must-survive` property is read by the
   program given as `--vg-observer`, and is exit 3 without one. A build that passed before
   can stop, and a file takes several more compiles. A policy that requests no property is
-  not affected. Two losses are still not reported: an overwrite with something else than
-  zeros, and the clear of a key that never left the registers. The second is exit 3 when
-  `scope.functions` names the function.
+  not affected. Some losses are still not reported. The driver does not look for every form
+  of a clear: an overwrite with something else than zeros, `x = 0` on one variable and a
+  wipe function defined in another file are among those it leaves out, and its README has
+  more. The clear of a key that never left the registers is exit 3 when `scope.functions`
+  names the function, and nothing otherwise.
 - **`policy.fallback` no longer lets a build through that lost a property.** When the
   recompile brought the property back the finding was `high`, so under `failOn: critical`
   the build was exit 0 and the object it wrote did not have the property. It is `critical`

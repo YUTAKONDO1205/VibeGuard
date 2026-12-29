@@ -14,7 +14,8 @@ below).
 
 For a wipe the driver also has a reader of its own, `checks.propertyObservation`,
 and holds this observer's answer against it. Only that reader can say that a wipe was
-lost, and a build passes only when both say it is there.
+lost. What the driver makes of a wipe that one of the two sees and the other does not
+is in its README, under [A wipe is read twice](../driver/README.md#a-wipe-is-read-twice).
 
 It needs clang-18's `opt-18` and `llc-18`, and the plugin built from
 `compiler/llvm-pass`. x86-64 ELF only for wipes.
