@@ -1,7 +1,7 @@
 {
   "schemaVersion": "repro-expected-v0",
   "experiment": "second-vendor",
-  "recorded": "2026-12-24",
+  "recorded": "2026-12-29",
   "recordedFrom": {
     "commit": null,
     "note": "not recorded in a git checkout; the digests under \"inputs\" are what identifies the tree"

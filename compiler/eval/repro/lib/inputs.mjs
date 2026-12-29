@@ -26,7 +26,8 @@ export const INPUTS = {
     // What the driver's own reading of a wipe is built from.
     'compiler/eval/repair-loop/tools/lib/asm-zero-writes.mjs', 'compiler/eval/ai-generated/lib/ablation-cell.mjs'],
   'second-vendor': [...COMMON_INPUTS, ...RUNNER, 'compiler/eval/repro/first-oracle.mjs', 'compiler/eval/second-vendor', 'compiler/eval/lib'],
-  'negative-controls': [...RUNNER, 'compiler/eval/negative-controls', 'compiler/eval/lib', 'compiler/pass-instrumentation/introduction'],
+  'negative-controls': [...RUNNER, 'compiler/eval/negative-controls', 'compiler/eval/lib', 'compiler/pass-instrumentation/introduction',
+    'compiler/evidence/record-files.mjs'],
 };
 
 const LEFT_OUT = new Set(['test', 'expected', 'node_modules', '__pycache__']);
