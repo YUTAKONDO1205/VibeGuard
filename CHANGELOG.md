@@ -15,7 +15,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 No scan rule moved, so `ENGINE_VERSION` stays at `0.3.4` and a scan reports what 0.3.7
-reported. Everything below is in `compiler/`, `beyond/` and the two evidence packages.
+reported. Everything below is in `compiler/`, `beyond/`, the two evidence packages and
+`packages/artifact-integrity`.
 
 ### Added
 
@@ -121,6 +122,39 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
   builds that passed before can stop: libstdc++'s own fill templates are such a memset, so
   a C++ build normally needs that switch. Build the plugins and `vgpin-cc` from the same
   tree.
+- **`flags.required` and `flags.forbidden` compare options and not words.** A policy that
+  forbids `-DNDEBUG` passed `-D NDEBUG`, `-DNDEBUG=1`, `--define-macro=NDEBUG` and
+  `-Wp,-D,NDEBUG`, and one that requires `-Wl,-z,relro` refused `-z relro`. Every spelling
+  is one option now, whichever way it reaches the compiler or the linker. A definition that
+  a later `-U` undoes no longer meets a required one. A file of options that the driver does
+  not open (`-Wp,@file`), a line break in a `-D` and a compiler named `clang-cl` are exit 3.
+  A build that passed before can stop.
+- **`policy.link.forbidLinkerScripts` stops a script however it reached the linker.** It
+  knew `-Wl,-T` and inputs named `.ld`, and nearly every other way was exit 0: the driver's
+  own `-T`, `-Xlinker`, an input under any other name, `-l`, another script, a configuration
+  or specs file. `vg-link` now has the linker list the files it read (`--dependency-file`)
+  and judges each by its content. Such a build goes from exit 0 to 2, and a file that cannot
+  be judged is exit 3, only where scripts are forbidden. Stubs like `libc.so`, version
+  scripts, symbol lists and an object that is merely named `.ld` are no findings. The record
+  has how they were looked for (`provenance.linkerReads`) and the digest of each. A map
+  named through `-Xlinker` or `--for-linker` is exit 4, before the link runs.
+- **A link says which parts of the policy it did not read.** `vgcc` does not look at
+  `artifact.require` and most of `link`; other tools do. It said nothing of that. A link
+  now has one line on stderr and `policy.notReadHere` in the record. The exit code is as
+  before.
+- **Every program that reads a policy refuses one it cannot take at its word.** A key given
+  twice in one object lost the first one without a word, in `vgcc`, `vg-link`,
+  `artefact-require.mjs` and `vg-artefact-verify`. That and bytes that are not UTF-8 are
+  exit 4 now. In the last two so are a key the schema does not have (`forbidString`), a list
+  that is not one, an empty string and a misspelt `failOn`, and a policy that asks nothing
+  of the artefact is exit 3. `stackProtector`, `sanitizers` and `toolchain` are exit 3 in
+  `vg-artefact-verify`, which does not check them, until `--checked-elsewhere <key>` says
+  that another program does. An option without a value, as an unset shell variable leaves
+  it, is refused: `--policy=` took the policy that is found by searching. A misspelt key of
+  the introduction policy is exit 4.
+- **Both readers of `policy.artifact` check `allowedDynamicDependencies`**, and count the
+  libraries named by `DT_AUDIT`, `DT_DEPAUDIT`, `DT_FILTER` and `DT_AUXILIARY` with those of
+  `DT_NEEDED` (`VG-ART-007`). `artefact-require.mjs` did not read the key.
 
 ### Fixed
 
@@ -168,6 +202,47 @@ reported. Everything below is in `compiler/`, `beyond/` and the two evidence pac
   stderr says so.
 - **A repair could make a program call itself without end** in a unit that defines its own
   `memset`, `memcpy` or `memmove`. The plugins leave such a wipe alone and report it.
+- **An unapproved plugin ran under `-working-directory`.** clang changes to that directory
+  before it loads anything, and the driver compared a relative plugin path with the policy
+  where it was itself started. An approved plugin in that directory was refused. Both are
+  fixed, also when the option comes from a configuration file, a response file or
+  `CCC_OVERRIDE_OPTIONS`. When the directory cannot be known, a relative plugin is refused
+  and any other such line is exit 3. The inputs of a link, `scope.files`, the fallback and
+  the digests in the record are about the files clang reads and writes as well, and
+  `scope.files` matches a directory that is reached through a symbolic link.
+- **A build in two steps stopped for a flag the step does not read.** A link of objects was
+  exit 2 without `-fstack-protector-strong` and `-c` was exit 2 without `-Wl,-z,relro`. Each
+  line owes only what its steps read. A link that generates code, and every link by gcc,
+  still owes the compile flags.
+- **A correct fail-closed `switch` was reported as lost.** The IR observer counted a deny
+  call only while the function branched on a condition, so `switch (state) { ... default:
+  deny(); }` was exit 2, and so was `if (role != A && role != B && role != C) deny();` from
+  `-O1` up, which clang 18 turns into a `switch`. Both are exit 0. A deny call that was
+  optimised away, or that is made in every case, is still exit 2 beside an unrelated
+  `switch`. No recorded measurement moved.
+- **A stop with exit 2, 3 or 4 did not always say why.** Every one names its reason on
+  stderr now.
+- **An approved plugin loaded with `--analyze -Xanalyzer -load` was always refused.**
+- **`vg-link` was exit 3 for every shared library.** It looked for the entry point, and a
+  shared library has none: its entry address is 0. Linked by LLD it is exit 0 now when all
+  of its inputs are allowed. A link by GNU ld or gold is still exit 3, and the message says
+  that only the map of LLD is read.
+- **A forbidden string that instructions put together passed.** gcc at `-O2` stores
+  `char k[] = "hunter2-Zq81"` as two overlapping immediates, so the string is nowhere in the
+  file in one piece, and both readers of `policy.artifact.forbidStrings` answered 0. On
+  x86-64 and AArch64 it is `VG-ART-005` now, or exit 3 with the place to look at when the
+  constants cover it and it cannot be told whether they belong together. An artefact that
+  was clean can fail. `packages/artifact-integrity/README.md` lists what the search still
+  does not see. For any other machine a line says that the instructions were not read.
+- **A deleted wipe passed as a value the program reads, or as no wipe at all.** Exit 0
+  were a clear of one member of a struct when another member is read afterwards, a clear
+  through a pointer to a function (`void *(*wipe)(void *, int, size_t) = memset`), and a
+  function that `scope.functions` names by an alias, by its symbol or by a name given in
+  assembly. They are exit 2 when a name says secret or the policy names the function, and
+  exit 3 otherwise. An ifunc in `scope.functions` is exit 3: which function runs is decided
+  when the program is loaded. On 1,862 C files and 217 C++ files of open-source projects,
+  read without a scope, no answer changed. `compiler/driver/README.md` lists what still
+  passes.
 
 Some forms are read by neither plugin: zeroes reached through a parameter, a template or a
 function's return value, and loops over elements wider than a byte. A strict build passes and
