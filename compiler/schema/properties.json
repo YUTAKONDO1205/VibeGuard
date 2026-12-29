@@ -35,7 +35,7 @@
         "pre-opt-ir",
         "after-pass"
       ],
-      "counts": "Call sites to a configured deny or reject symbol, counted only while some conditional branch in the unit still tests a value. A branch on a constant decides nothing, so the call it leads to is waiting to be swept up rather than protecting anything.",
+      "counts": "Call sites to a configured deny or reject symbol, counted only while some conditional branch in the unit still tests a value or, where none does, a switch on a value decides whether the call is made. A branch on a constant decides nothing, so the call it leads to is waiting to be swept up rather than protecting anything. Until 2026-12-29 a switch did not count, and since clang 18 makes one out of an ordinary chain of comparisons above -O0, checks that were still made read as LOST or ABSENT.",
       "discriminates": "LOST from NOT_APPLICABLE. For this class NOT_APPLICABLE has one cause -- the unit was inlined away -- because a branch has no memory object to be promoted out of.",
       "degradationRisk": [
         "The live-branch test is per unit, not per call. Another live conditional branch elsewhere in the same function keeps an already-folded guard counted, which biases towards PRESENT. That is the dangerous direction, and it is why this extractor is marked implemented only for the single-guard shape its fixture has.",
@@ -427,8 +427,8 @@
         }
       ],
       "oracle": {
-        "counts": "call sites, gated on a live conditional branch",
-        "detail": "Call sites to the deny symbol, counted only while some conditional branch in the unit still tests a value.",
+        "counts": "call sites, gated on a live conditional branch or a switch that decides about the call",
+        "detail": "Call sites to the deny symbol, counted only while some conditional branch in the unit still tests a value or a switch decides whether the call is made.",
         "unitOfCount": "one IR function",
         "requiresControl": true,
         "controlRule": "A co-resident unit whose condition comes from outside the translation unit, so that neither the branch nor the deny call can be folded away."
@@ -483,7 +483,7 @@
         }
       ],
       "oracle": {
-        "counts": "call sites, gated on a live conditional branch",
+        "counts": "call sites, gated on a live conditional branch or a switch that decides about the call",
         "detail": "Same extractor and same rule as survive.fail-closed-branch, configured with the deny symbol of the authorisation path. It is listed separately because a policy names one or the other and the scopes differ.",
         "unitOfCount": "one IR function",
         "requiresControl": true,
@@ -532,8 +532,8 @@
         }
       ],
       "oracle": {
-        "counts": "call sites, gated on a live conditional branch",
-        "detail": "Trap and out-of-bounds handler call sites, counted only while some conditional branch in the unit still tests a value.",
+        "counts": "call sites, gated on a live conditional branch or a switch that decides about the call",
+        "detail": "Trap and out-of-bounds handler call sites, counted only while some conditional branch in the unit still tests a value or a switch decides whether the call is made.",
         "unitOfCount": "one IR function",
         "requiresControl": true,
         "controlRule": "A co-resident unit that checks a pointer index against a length returned by a function in another translation unit and traps explicitly. It indexes a pointer, not an array, so no sanitizer adds a second check to it."

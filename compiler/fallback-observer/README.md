@@ -269,7 +269,10 @@ from the IR, at all six levels.
   relocation model. The equality above was measured with the options shown there
   and is not known for others. With `-mavx` a small wipe is written in a form this
   reader does not know, and that is exit 3.
-- **Read code for the other five properties.** They are read as calls in the IR.
+- **Read code for the other five properties.** They are read as calls in the IR. The
+  call that a check leads to counts while a branch in the function still tests a value
+  or a `switch` decides whether the call is made, whichever the check was written as
+  ([the rule and its limits](../llvm-pass/README.md#what-keeps-a-guarded-call-counted)).
   That the code generator keeps a call to a function outside the file is
   expected, and was not measured here. When a loop with a check in it was unrolled
   and one copy of the check was folded, the answer is `PRESENT`.

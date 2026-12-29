@@ -8,6 +8,7 @@ void app_wipe(void *p, unsigned long n);
 int is_authorized(int uid);
 void deny_and_abort();
 void do_work(int uid);
+int next_state();
 }
 
 struct Job {
@@ -27,6 +28,29 @@ extern "C" void serve_beside_a_destructor(int uid) {
     Job job(uid);
     if (!is_authorized(uid)) deny_and_abort();
     do_work(uid);
+}
+
+/* Every call here can throw, the one in front of the refusal as well. */
+extern "C" void serve_by_state_beside_a_destructor(int uid) {
+    Job job(uid);
+    switch (next_state()) {
+    case 1: do_work(uid); break;
+    case 2: do_work(uid + 1); break;
+    default:
+        do_work(0);
+        deny_and_abort();
+    }
+}
+
+/* The refusal comes after the switch, whichever way that went. */
+extern "C" void serve_refused_after_a_switch(int uid) {
+    Job job(uid);
+    switch (next_state()) {
+    case 1: do_work(uid); break;
+    case 2: do_work(uid + 1); break;
+    default: do_work(0);
+    }
+    deny_and_abort();
 }
 
 extern "C" void clear_by_the_project(unsigned char *out) {

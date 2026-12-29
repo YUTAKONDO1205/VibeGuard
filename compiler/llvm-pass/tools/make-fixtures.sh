@@ -125,7 +125,7 @@ cat > "$FX/authz/target.c" <<'FIXTURE_EOF'
  * the guard is counted.
  *
  * The extractor for this class refuses to count a guarded call while no
- * conditional branch in the unit still tests a value. A branch on a constant
+ * branch or switch in the unit still tests a value. A branch on a constant
  * decides nothing, so the deny path it leads to is waiting to be swept up
  * rather than protecting anything -- and a counter that did not know this would
  * report the check as present right up until some later pass removed the block,

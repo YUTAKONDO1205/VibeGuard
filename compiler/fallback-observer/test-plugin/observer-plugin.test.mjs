@@ -222,6 +222,15 @@ const CHECKS = [
   [check('survive.authorization-check', 'serve_each_role', 'deny_and_abort'), [P, P, P, P, P, P]],
   [check('survive.authorization-check', 'serve_beside_a_destructor', 'deny_and_abort', { unit: 'unwinds.cpp' }), [P, P, P, P, P, P]],
   [wipe('unwinds.cpp', 'wiped_beside_a_destructor', PROJECT), [P, P, P, P, P, P]],
+  [check('survive.fail-closed-branch', 'serve_by_state', 'deny_and_abort'), [P, P, P, P, P, P]],
+  [check('survive.fail-closed-branch', 'serve_unless_revoked', 'deny_and_abort'), [P, P, P, P, P, P]],
+  [check('survive.authorization-check', 'serve_known_states', 'deny_and_abort'), [P, P, P, P, P, P]],
+  [check('survive.fail-closed-branch', 'serve_by_folded_state', 'deny_and_abort'), [P, A, A, A, A, A]],
+  [check('survive.fail-closed-branch', 'serve_until_refused', 'refuse', { effectSymbols: ['refuse', 'deny_and_abort'] }), [P, P, P, P, P, P]],
+  [check('survive.fail-closed-branch', 'serve_by_state_beside_a_destructor', 'deny_and_abort', { unit: 'unwinds.cpp' }), [P, P, P, P, P, P]],
+  [check('survive.fail-closed-branch', 'serve_refused_after_a_switch', 'deny_and_abort', { unit: 'unwinds.cpp' }), [A, A, A, A, A, A]],
+  [check('survive.authorization-check', 'serve_refused_beside_a_switch', 'deny_and_abort'), [P, A, A, A, A, A]],
+  [check('survive.authorization-check', 'serve_folded_beside_a_switch', 'deny_and_abort'), [P, A, A, A, A, A]],
   [check('survive.bounds-check', 'serve_unless_debug', 'deny_and_abort'), [P, 'exit 3', 'exit 3', 'exit 3', 'exit 3', 'exit 3']],
   [check('survive.audit-record', 'serve', 'write_audit_record'), [P, P, P, P, P, P]],
   [check('survive.input-validation', 'query_checked', 'is_valid', VALIDATION), [P, P, P, P, P, P]],
@@ -233,6 +242,113 @@ for (const [binding, want] of CHECKS) {
     assert.deepEqual(LEVELS.map((level) => answer(observe(dir, level, [binding]))), want);
   });
 }
+
+/** The plugin's own record of the deny calls in one function, under `tool`. */
+function guardRecord(dir, tool, args, subject, control, deny, extractor = 'ir.guarded-call') {
+  const out = join(dir, 'guard.json');
+  const r = spawnSync(tool, args, {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      ...process.env, OBS_CONTROL_FN: control, OBS_EFFECT_SYMBOLS: deny, OBS_EXTRACTOR: extractor, OBS_OUT: out, OBS_TARGET_FN: subject,
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const record = JSON.parse(readFileSync(out, 'utf8'));
+  rmSync(out);
+  assert.equal(record.control.held, true, subject);
+  return record;
+}
+
+/** What `subject` does (BLOCKS has the other blocks), how many deny calls count in it, and `liveConditionalBranches`. */
+const GUARDS = [
+  ['a branch on a value', 'br i1 %c, label %deny, label %ok', 1, 1],
+  ['a branch on a value, and no deny call', 'br i1 %c, label %ok, label %other', 0, 1],
+  ['a branch on a constant', 'br i1 true, label %deny, label %ok', 0, 0],
+  ['a switch that refuses by default', 'switch i32 %x, label %deny [ i32 1, label %ok i32 2, label %ok ]', 1, 1],
+  ['a switch that refuses on a label', 'switch i32 %x, label %ok [ i32 1, label %ok i32 2, label %deny ]', 1, 1],
+  ['a switch with a label beside the default, and one elsewhere', 'switch i32 %x, label %deny [ i32 1, label %deny i32 2, label %ok ]', 1, 1],
+  ['a switch on a byte', 'switch i8 %byte, label %deny [ i8 1, label %ok i8 2, label %other ]', 1, 1],
+  ['a switch on a long', 'switch i64 %long, label %deny [ i64 1, label %ok i64 2, label %other ]', 1, 1],
+  ['a deny call that does not return', 'switch i32 %x, label %stop [ i32 1, label %ok i32 2, label %ok ]', 1, 1],
+  ['a deny call or another end', 'switch i32 %x, label %deny [ i32 1, label %exit ]', 1, 1],
+  ['a switch in a switch', 'switch i32 %x, label %deny [ i32 1, label %more ]\nmore:\n  switch i32 %x, label %deny [ i32 2, label %ok ]', 1, 2],
+  ['a switch that comes to the deny call by going round', 'br label %next\nnext:\n  switch i32 %x, label %a [ i32 1, label %deny ]\na:\n  switch i32 %x, label %b [ i32 2, label %ok ]\nb:\n  br label %next', 1, 2],
+  ['a loop that only a deny call ends', 'br label %next\nnext:\n  switch i32 %x, label %stop [ i32 1, label %a i32 2, label %b ]\na:\n  br label %next\nb:\n  br label %next', 1, 1],
+  ['a call that can throw before the deny call', 'switch i32 %x, label %a [ i32 1, label %ok ]\na:\n  invoke void @work() to label %deny unwind label %pad', 1, 1],
+  ['a deny call where an exception is caught', 'switch i32 %x, label %a [ i32 1, label %ok ]\na:\n  invoke void @work() to label %never unwind label %caught', 1, 1],
+  // The switch does not decide.
+  ['a switch on a constant', 'switch i32 7, label %deny [ i32 1, label %ok ]', 0, 0],
+  ['a switch on undef', 'switch i32 undef, label %deny [ i32 1, label %ok ]', 0, 0],
+  ['a switch with no label', 'switch i32 %x, label %deny [ ]', 0, 0],
+  ['a deny call each way', 'switch i32 %x, label %deny [ i32 1, label %deny i32 2, label %stop ]', 0, 0],
+  ['a deny call after the ways have met', 'switch i32 %x, label %a [ i32 1, label %b ]\na:\n  call void @work()\n  br label %b\nb:\n  br label %deny', 0, 0],
+  ['the same past a call that can throw', 'switch i32 %x, label %a [ i32 1, label %deny ]\na:\n  invoke void @work() to label %deny unwind label %pad', 0, 0],
+  ['a switch that leads to no deny call', 'switch i32 %x, label %ok [ i32 1, label %other ]', 0, 0],
+  ['a deny call under a branch on a constant, and a switch that goes elsewhere', 'br i1 false, label %deny, label %a\na:\n  switch i32 %x, label %ok [ i32 1, label %other ]', 0, 0],
+  ['a call before the switch', 'call void @deny()\n  switch i32 %x, label %ok [ i32 1, label %other ]', 0, 0],
+  ['a call before the switch, and one behind it', 'call void @deny()\n  br label %a\na:\n  switch i32 %x, label %deny [ i32 1, label %ok ]', 0, 0],
+  ['a call in each round of a loop', 'br label %next\nnext:\n  call void @deny()\n  br label %a\na:\n  switch i32 %x, label %next [ i32 1, label %ok ]', 0, 0],
+  // A way that cannot be taken is not a way past the call.
+  ['a default that cannot happen', 'switch i32 %x, label %never [ i32 1, label %ok i32 2, label %deny ]', 1, 1],
+  ['a default that cannot happen, and a deny call', 'switch i32 %x, label %never [ i32 1, label %deny i32 2, label %deny ]', 0, 0],
+  ['a label that cannot happen, and a deny call', 'switch i32 %x, label %deny [ i32 1, label %unreached ]', 0, 0],
+  // Per unit and not per call: this one is made in every case. Beside a branch no switch is looked at.
+  ['a call before a branch', 'call void @deny()\n  br i1 %c, label %ok, label %other', 1, 1],
+  ['a branch, and a switch that decides', 'br i1 %c, label %a, label %ok\na:\n  switch i32 %x, label %deny [ i32 1, label %ok ]', 1, 1],
+];
+const BLOCKS = {
+  caught: '%c0 = landingpad { ptr, i32 } catch ptr null\n  br label %deny',
+  deny: 'call void @deny()\n  ret void',
+  exit: 'call void @work()\n  unreachable',
+  never: 'unreachable',
+  ok: 'ret void',
+  other: 'ret void',
+  pad: '%p0 = landingpad { ptr, i32 } cleanup\n  resume { ptr, i32 } %p0',
+  stop: 'call void @deny()\n  unreachable',
+  unreached: '%n0 = phi i32 [ 0, %entry ]\n  unreachable',
+};
+live('a deny call counts while a branch tests a value or a switch decides about the call', (t) => {
+  const dir = scratch(t);
+  const counted = GUARDS.map(([what, body]) => {
+    const named = (text) => Object.keys(BLOCKS).filter((name) => new RegExp(`%${name}\\b`).test(text));
+    const used = new Set(named(body));
+    for (const name of used) for (const next of named(BLOCKS[name])) used.add(next);
+    writeFileSync(join(dir, 'guard.ll'), `declare void @deny()
+declare void @work()
+declare i32 @personality(...)
+define void @subject(i32 %x, i8 %byte, i64 %long, i1 %c) personality ptr @personality {
+entry:
+  ${body}
+${[...used].map((name) => `${name}:\n  ${BLOCKS[name]}\n`).join('')}}
+define void @control(i1 %c) {
+  br i1 %c, label %deny, label %ok
+deny:
+  call void @deny()
+  ret void
+ok:
+  ret void
+}
+`);
+    const record = guardRecord(dir, 'opt-18', [`-load-pass-plugin=${PLUGIN}`, '-passes=verify', '-disable-output', 'guard.ll'], 'subject', 'control', 'deny');
+    const { effect, liveConditionalBranches } = record.subject.postOptIr;
+    return [what, body, effect, liveConditionalBranches];
+  });
+  assert.deepEqual(counted, GUARDS);
+});
+
+live('over a whole pipeline a check that becomes a switch is PRESENT, and one that is decided beside a switch is LOST', (t) => {
+  const dir = scratch(t);
+  const args = ['-O2', `-fpass-plugin=${PLUGIN}`, '-c', join(CASES, 'checks.c'), '-o', 'checks.o'];
+  for (const [fn, state] of [
+    ['serve_known_states', P], ['serve_by_state', P], ['serve_by_folded_state', 'LOST'], ['serve_folded_beside_a_switch', 'LOST'],
+    ['serve_refused_beside_a_switch', 'LOST'],
+  ]) assert.equal(guardRecord(dir, 'clang-18', args, fn, 'serve_control', 'deny_and_abort').verdict.state, state, fn);
+  // Only this extractor asks about a switch.
+  const { effect, liveConditionalBranches } = guardRecord(dir, 'clang-18', args, 'serve_by_state', 'serve_control', 'deny_and_abort', 'ir.required-callee')
+    .subject.postOptIr;
+  assert.deepEqual([effect, liveConditionalBranches], [1, 0]);
+});
 
 // ---------------------------------------------------------------------------
 // Refusals only real tools can produce
@@ -279,7 +395,7 @@ function project(t, unit, fallback = AUTO, { entry, flags = [], scope } = {}) {
     failOn: 'critical',
     fallback,
     flags: { required: [], forbidden: ['-fno-stack-protector'], optLevels: ['-O2', '-O1', '-O0', '-Os'] },
-    properties: [{ id: 'survive.secure-wipe', kind: 'must-survive', ...(scope ? { scope: { functions: [scope] } } : {}) }],
+    properties: [{ id: entry?.property ?? 'survive.secure-wipe', kind: 'must-survive', ...(scope ? { scope: { functions: [scope] } } : {}) }],
   });
   t.after(fx.cleanup);
   for (const name of [unit, 'bindings.json']) copyFileSync(join(CASES, name), join(fx.src, name));
@@ -312,11 +428,12 @@ function project(t, unit, fallback = AUTO, { entry, flags = [], scope } = {}) {
 const answers = (fallback) => fallback.properties.map(({ after, before, id, verdict }) => ({ after, before, id, verdict }));
 const RESTORED = { after: P, before: A, id: 'survive.secure-wipe', verdict: 'restored' };
 
-const callsMemset = (object) => {
-  const r = spawnSync('objdump', ['-dr', '--disassemble=handle_request', object], { encoding: 'utf8' });
+const calls = (object, fn, callee) => {
+  const r = spawnSync('objdump', ['-dr', `--disassemble=${fn}`, object], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  return /R_X86_64_PLT32\s+memset/.test(r.stdout);
+  return new RegExp(`R_X86_64_PLT32\\s+${callee}\\b`).test(r.stdout);
 };
+const callsMemset = (object) => calls(object, 'handle_request', 'memset');
 
 live('auto: a wipe lost at -O2 is recompiled at the measured level and seen again there', (t) => {
   const p = project(t, 'keyring.c');
@@ -406,6 +523,31 @@ live('nothing lost, nothing recompiled', (t) => {
   assert.equal(run.status, 0, run.stderr);
   assert.equal(fallback.candidate, null);
   assert.equal(fallback.counts.preserved, 1);
+});
+
+live('a check that has become a switch passes, and one that is decided beside a switch is lost', (t) => {
+  const HAND = { enabled: true, profile: '-O0' };
+  const build = (fn) => {
+    const p = project(t, 'checks.c', HAND, { entry: check('survive.fail-closed-branch', fn, 'deny_and_abort') });
+    // Not taken from the observer: does the object made without the driver call it?
+    assert.equal(spawnSync('clang-18', ['-c', 'checks.c', '-O2', '-gline-tables-only', '-o', 'plain.o'], { cwd: p.src }).status, 0);
+    return { ...p.build('-O2'), denies: calls(join(p.src, 'plain.o'), fn, 'deny_and_abort') };
+  };
+  // The first column says whether the call is in the object at all.
+  for (const [denied, status, verdict, fn] of [
+    [true, 0, 'no-loss', 'serve_by_state'],
+    [true, 0, 'no-loss', 'serve_unless_revoked'],
+    [true, 0, 'no-loss', 'serve_known_states'],
+    [false, 2, 'restored', 'serve_by_folded_state'],
+    [false, 2, 'restored', 'serve_folded_beside_a_switch'],
+    [true, 2, 'restored', 'serve_refused_beside_a_switch'],
+  ]) {
+    const { denies, fallback, findings, run } = build(fn);
+    assert.equal(denies, denied, fn);
+    assert.equal(run.status, status, `${fn}: ${run.stderr}`);
+    assert.equal(fallback.verdict, verdict, fn);
+    assert.deepEqual(findings, status === 0 ? [] : ['VG-CFG-020 critical'], fn);
+  }
 });
 
 live('auto at a level the table has no row for stops a build that lost something and no other', (t) => {

@@ -174,6 +174,7 @@ Config loadConfig() {
                              : "OBS_FORBIDDEN_SYMBOLS is not set";
   else if (C.OutPath.empty()) C.Rejected = "OBS_OUT is not set";
 
+  C.Ext.Guard = C.Which == Extractor::GuardedCall;
   if (C.Rejected.empty() && C.Which == Extractor::DominatingCall) {
     C.Ext.Dominance = true;
     C.Ext.UseSymbols = splitCommas(envOr("OBS_USE_SYMBOLS", ""));
