@@ -31,7 +31,7 @@ export const SEPARATE_VALUE_FLAGS = new Set([
   '-serialize-diagnostics', '-dependency-file', '-index-store-path',
   '-bundle_loader', '-allowable_client', '-current_version',
   '-compatibility_version', '-filelist', '-weak_library', '-dylib_file',
-  '--output', '-fmodule-file', '-fmodule-map-file',
+  '--output', '-fmodule-file', '-fmodule-map-file', '-working-directory',
   // Long aliases of -D/-U. clang honours them; omitting them made the `ndebug`
   // axis misread a real command line in both directions (2026-08-17).
   '--define-macro', '--undefine-macro',

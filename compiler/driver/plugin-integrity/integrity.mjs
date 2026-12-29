@@ -44,7 +44,7 @@
 // clean. `complete: false` is the only honest answer to "the pipeline could not
 // be captured", and callers turn it into exit 3.
 
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { constants as FS, createReadStream, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { access, mkdir, realpath, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -58,6 +58,7 @@ import {
   TO_LLD_LINK, classifyLink, compilerBoundTokens, isFile, linkerBoundTokens, linksForWindows, programKind,
 } from '../lib/link-inputs.mjs';
 import { pathAt } from '../lib/paths.mjs';
+import { asksWhere, directoryOf, mayMove, movesSomething, readDirectories } from '../lib/working-directory.mjs';
 
 // ---------------------------------------------------------------------------
 // Finding construction
@@ -94,10 +95,11 @@ function finding(id, detail, where) {
 // interfaces.md section 5: absolute paths must not appear in a record. Paths
 // inside the working tree become relative; anything outside it is reduced to
 // its basename, which is also the only part the policy matches on. The full
-// path is deliberately dropped rather than emitted.
-function recordPath(p, cwd) {
+// path is deliberately dropped rather than emitted. `from` is where a relative `p`
+// starts, when that is not the working tree itself.
+function recordPath(p, cwd, from = cwd) {
   if (p == null) return null;
-  const abs = isAbsolute(p) ? p : resolve(cwd, p);
+  const abs = isAbsolute(p) ? p : resolve(from, p);
   const rel = relative(cwd, abs);
   if (rel && !/^\.\.(?:[\\/]|$)/.test(rel)) return rel.split('\\').join('/');
   return basename(abs);
@@ -341,7 +343,35 @@ function effectiveCommands({ argv, env, cwd }) {
   // Bytes that are no UTF-8 have become this character, so a path that holds it is
   // not the one the tools get.
   const garbled = read.commands.some((c) => c.some((t) => t.includes('\uFFFD')));
-  return { failed: r.failed, commands: read.commands, malformed: read.malformed || garbled };
+  // A default config file is on no command line, but clang names each one it reads.
+  const configured = /^Configuration file: /m.test(r.stderr);
+  return { failed: r.failed, commands: read.commands, malformed: read.malformed || garbled, configured };
+}
+
+/**
+ * Where the names on the line start from, or null when the compiler does not say. See
+ * lib/working-directory.mjs. Asked with one more `-###`, and only when a printed command
+ * shows that something moves. Where the printed commands cannot show it, the option can
+ * be on the line, or in a config file, or be made by an `s/…/…/` of the environment. An
+ * `@file` can be standard input, which `-###` does not get and the build does.
+ */
+function directoriesOf({ line, hasResponseFile, override, env, shadowEnv, effective, cwd }) {
+  const shown = effective.failed || effective.malformed ? null : movesSomething(effective.commands, cwd);
+  const moves = shown === null
+    ? effective.configured || mayMove(line) || /(?:^#?|\s)s\//.test(env.CCC_OVERRIDE_OPTIONS ?? '')
+    : shown || (hasResponseFile && mayMove(line));
+  if (!moves) return { dir: cwd, files: cwd };
+  // The question would be about a line without the edit, and the edit can be of this option.
+  if (override.opaque) return null;
+  const output = `vg-${randomBytes(8).toString('hex')}`;
+  const { sources } = normalise(line.slice(1));
+  for (const extra of asksWhere(output)) {
+    const r = run(line[0], ['-###', ...shadowArgs(line, null, sources, output, extra)], cwd, shadowEnv);
+    const { commands, malformed } = parseEffectiveCommands(r.stderr);
+    const said = r.failed || malformed ? null : readDirectories({ commands, output, cwd });
+    if (said !== null) return said;
+  }
+  return null;
 }
 
 function scanEffectiveCommand(tokens, cwd, unreadable) {
@@ -456,7 +486,7 @@ function inPrivateDirectory(use, failed) {
   }
 }
 
-function capturePipeline({ line, env, cwd, link, commands, blocked, idle }) {
+function capturePipeline({ line, env, cwd, link, commands, blocked, idle, named }) {
   const unavailable = (reason, applicable = true) => ({
     available: false, applicable, method: null, reason,
     units: [], unitCount: 0, passes: [], raw: null,
@@ -485,12 +515,12 @@ function capturePipeline({ line, env, cwd, link, commands, blocked, idle }) {
   if (blocked !== null) return unavailable(`the shadow compile was not run, because ${blocked}`);
 
   return inPrivateDirectory(
-    (dir) => captureUnits({ line, env, cwd, sources, allSources, output: join(dir, 'unit.o'), unavailable }),
+    (dir) => captureUnits({ line, env, cwd, sources, allSources, output: join(dir, 'unit.o'), unavailable, named }),
     unavailable,
   );
 }
 
-function captureUnits({ line, env, cwd, sources, allSources, output, unavailable }) {
+function captureUnits({ line, env, cwd, sources, allSources, output, unavailable, named }) {
   const units = [];
   const failures = [];
   for (const src of sources) {
@@ -498,14 +528,14 @@ function captureUnits({ line, env, cwd, sources, allSources, output, unavailable
     const text = r.stdout.trim();
     if (r.failed || text === '') {
       failures.push(
-        `${recordPath(src, cwd)} (exit ${r.code}` +
+        `${named(src)} (exit ${r.code}` +
         `${r.stderr.trim() ? ': ' + withoutPaths(r.stderr.trim().split('\n')[0]) : ''})`,
       );
       continue;
     }
     // One complete pipeline per line; one source per shadow run, so one line.
     const raw = text.split('\n').filter((l) => l.trim())[0];
-    units.push({ source: recordPath(src, cwd), passes: splitPipeline(raw), raw });
+    units.push({ source: named(src), passes: splitPipeline(raw), raw });
   }
 
   // Partial capture is not capture. If any unit could not be observed, the
@@ -540,13 +570,14 @@ function captureUnits({ line, env, cwd, sources, allSources, output, unavailable
 /**
  * What the linker is handed, from argv and from the commands the compiler
  * reports for it. The second source matters for the same reason it does above:
- * a config file can add an object, a source file or `-flto`.
+ * a config file can add an object, a source file or `-flto`. The linker is started
+ * in `dir`.
  */
-function classifyFromBoth({ argv, cwd, env, commands, produced }) {
-  if (commands === null) return classifyLink({ argv: argv.slice(1), cwd, env });
+function classifyFromBoth({ argv, dir, env, commands, produced }) {
+  if (commands === null) return classifyLink({ argv: argv.slice(1), cwd: dir, env });
   const link = classifyLink({
     argv: argv.slice(1),
-    cwd,
+    cwd: dir,
     env,
     linkCommands: commands.filter((c) => !isCc1(c)),
     // The linker is also handed what the steps in front of it have not written yet.
@@ -565,20 +596,20 @@ function classifyFromBoth({ argv, cwd, env, commands, produced }) {
  * `-Xclang -emit-llvm-bc` the object is bitcode itself. So each source is compiled
  * to the side first. The build that ships stays the caller's own.
  */
-function classifyWithObjects({ line, link, blocked, shadowEnv, ...both }) {
+function classifyWithObjects({ line, link, blocked, shadowEnv, cwd, opens, named, ...both }) {
   const { sources } = normalise(line.slice(1));
   const cannot = (why) => ({ ...link, kind: 'unknown', reason: `an object can ask the linker for a library, and the objects of this line were not read: ${why}` });
   if (blocked !== null) return cannot(blocked);
   if (link.pending !== sources.length) return cannot('the compiler reports other steps than the command line shows');
   // What comes from a pipe is there once, and the build needs it.
-  if (!sources.every((s) => isFile(pathAt(both.cwd, s)))) return cannot('a source is not a regular file');
+  if (!sources.every((s) => isFile(pathAt(opens(s), s)))) return cannot('a source is not a regular file');
   return inPrivateDirectory((dir) => {
     const produced = [];
     for (const [i, src] of sources.entries()) {
       mkdirSync(join(dir, String(i)));
       const output = join(dir, String(i), `${basename(src)}.o`);
-      const r = run(line[0], shadowArgs(line, src, sources, output), both.cwd, shadowEnv);
-      if (r.failed) return cannot(`compiling ${recordPath(src, both.cwd)} to the side ended with exit ${r.code}`);
+      const r = run(line[0], shadowArgs(line, src, sources, output), cwd, shadowEnv);
+      if (r.failed) return cannot(`compiling ${named(src)} to the side ended with exit ${r.code}`);
       produced.push(output);
     }
     return classifyFromBoth({ ...both, produced });
@@ -597,9 +628,13 @@ function classifyWithObjects({ line, link, blocked, shadowEnv, ...both }) {
  *   expanded here for the scan, and handed unexpanded to `-###`.
  * @param {object}   o.env     environment the compiler would see
  * @param {string}   [o.labDir] where to drop raw capture artefacts; never under compiler/
- * @returns {Promise<{findings: object[], pipeline: object, complete: boolean, reasons: string[], effective: object}>}
+ * @returns {Promise<{findings: object[], pipeline: object, complete: boolean, reasons: string[], effective: object,
+ *            workingDirectory: {dir: string, of: (name: string, asWritten?: boolean) => string}|null}>}
  *   `reasons` says why `complete` is false, one line each, and is empty when it is true.
  *   `effective` says whether the `-###` reading was available.
+ *   `workingDirectory` is null when nothing on the line moves its names. Otherwise `dir` is
+ *   where the compiler works, and `of(name)` the directory a name on the line starts from.
+ *   `of(name, true)` is the same directory by the name the line has for it.
  */
 export async function checkPlugins({ policy, argv, env, labDir }) {
   const findings = [];
@@ -613,16 +648,34 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
   argv = [...callerArgv.slice(0, 1), ...expandTokens(callerArgv.slice(1), cwd, unreadable)];
   const hasResponseFile = callerArgv.slice(1).some((t) => /^@./.test(t));
 
-  const where = { path: recordPath(normalise(argv.slice(1)).sources[0] ?? null, cwd) };
+  const override = parseOverrideEnv(env.CCC_OVERRIDE_OPTIONS);
+  const { CCC_OVERRIDE_OPTIONS: _applied, ...shadowEnv } = env;
+  const line = [argv[0], ...override.prepend, ...argv.slice(1), ...override.append];
+  const effective = effectiveCommands({ argv: callerArgv, env, cwd });
+  const idle = effective.malformed || effective.failed ? null
+    : nothingRuns({ argv: argv.slice(1), commands: effective.commands });
+
+  // -- 0. where do its names start from? --------------------------------------
+  //
+  // `cwd` is where the compiler is started, for this check and for the build.
+  // Everything a step of the compiler opens starts from `dir`.
+  const directories = idle !== null ? { dir: cwd, files: cwd }
+    : directoriesOf({ line, hasResponseFile, override, env, shadowEnv, effective, cwd });
+  const dir = directories?.dir ?? cwd;
+  if (dir !== cwd) effective.commands = effective.commands.map(([program, ...rest]) => [/[\\/]/.test(program) ? pathAt(dir, program) : program, ...rest]);
+  const opens = (name, asWritten = false) => directoryOf(
+    name, (asWritten && directories?.written) || directories || { dir, files: dir }, effective.commands,
+  );
+  const named = (name) => recordPath(name, cwd, name === '-' ? cwd : opens(name));
+  const where = { path: named(normalise(argv.slice(1)).sources[0] ?? null) };
 
   // -- 1. what did the command line ask to load? ----------------------------
   //
   // Two readings. The token scan comes first because it knows the spelling the
   // caller used; the effective commands come second because they also hold what
   // the caller did not write. One load seen by both is one load.
-  const requested = scanDriverTokens(argv.slice(1), 'argv', cwd, unreadable);
-  const override = parseOverrideEnv(env.CCC_OVERRIDE_OPTIONS);
-  requested.push(...scanDriverTokens([...override.prepend, ...override.append], 'env:CCC_OVERRIDE_OPTIONS', cwd, unreadable));
+  const requested = scanDriverTokens(argv.slice(1), 'argv', dir, unreadable);
+  requested.push(...scanDriverTokens([...override.prepend, ...override.append], 'env:CCC_OVERRIDE_OPTIONS', dir, unreadable));
   if (override.opaque) {
     // The environment rewrites arguments in a way the token scan does not
     // replay. `-###` does, so a load it produces is found below; but the
@@ -630,16 +683,16 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
     reasons.add('CCC_OVERRIDE_OPTIONS rewrites or removes arguments, and that edit is not replayed');
   }
 
-  const effective = effectiveCommands({ argv: callerArgv, env, cwd });
   // In a printed command an `@name` is often the value of an option, as in
   // `-I@scope`. When it is no file, every tool leaves it as it is, and so it hides
   // nothing. One the caller wrote as an argument of its own has been noted above.
   const inPrinted = new Map();
-  for (const command of effective.commands) requested.push(...scanEffectiveCommand(command, cwd, inPrinted));
+  for (const command of effective.commands) requested.push(...scanEffectiveCommand(command, dir, inPrinted));
   for (const [name, why] of inPrinted) if (why !== 'ENOENT') unreadable.set(name, why);
 
   const namesConfig = argv.slice(1).some((t) => /^--config(?:=|$|-(?:user|system)-dir=)/.test(t));
   if (effective.malformed) reasons.add('a command printed by the compiler under -### could not be parsed');
+  if (directories === null) reasons.add('the line or a config file can move the compiler to another directory (-working-directory), and the compiler did not report where it works');
   if (namesConfig && (effective.failed || effective.commands.length === 0)) {
     reasons.add('the command line names a config file, and the compiler did not report what it adds under -###');
   } else if (effective.failed && hasResponseFile) {
@@ -658,17 +711,16 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
 
   // What the linker reads comes before the loads are judged: a script for gold can
   // load a plugin.
-  const idle = effective.malformed || effective.failed ? null
-    : nothingRuns({ argv: argv.slice(1), commands: effective.commands });
   const unread = idle !== null ? null : effective.malformed ? 'a printed command could not be parsed'
     : effective.failed ? 'the compiler did not accept the line under -###'
       : effective.commands.length === 0 ? 'the compiler printed no command under -###'
-        : null;
+        : directories === null ? 'the compiler did not report the directory it works in'
+          : null;
   const readable = unread === null;
   // Where nothing runs, no linker reads anything either.
   const commands = idle !== null ? [] : readable ? effective.commands : null;
-  let link = classifyFromBoth({ argv, cwd, env, commands });
-  requested.push(...scanLinkerItems(link.options.map((text) => ({ text, via: '' })), ORIGIN_SCRIPT, cwd, unreadable));
+  let link = classifyFromBoth({ argv, dir, env, commands });
+  requested.push(...scanLinkerItems(link.options.map((text) => ({ text, via: '' })), ORIGIN_SCRIPT, dir, unreadable));
   for (const name of link.unread) reasons.add(`the linker script ${name} could not be read, and a script can load a plugin`);
   // gcc reads linker options from its specs, and an offload wrapper starts a linker
   // of its own, and neither is in the printed command. Measured: with
@@ -681,10 +733,11 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
   // name it puts directories of its own for `$ORIGIN`, `$LIB` and `$PLATFORM`.
   // Neither is decided by the working directory, so both keep their own identity.
   const loaderDecides = (spec) => !/[\\/]/.test(spec) || spec.includes('$');
+  const isUnplaced = (spec) => directories === null && !isAbsolute(spec);
   const loads = [];
   const seen = new Set();
   for (const load of requested) {
-    const key = `${load.slot}\0${loaderDecides(load.spec) ? load.spec : pathAt(cwd, load.spec)}`;
+    const key = `${load.slot}\0${loaderDecides(load.spec) || isUnplaced(load.spec) ? load.spec : pathAt(dir, load.spec)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     loads.push(load);
@@ -699,7 +752,7 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
   // -- 2. resolve, digest, compare ------------------------------------------
   const manifest = [];
   for (const load of loads) {
-    const abs = pathAt(cwd, load.spec);
+    const abs = pathAt(dir, load.spec);
     const name = basename(abs);
     const via = load.origin === 'argv' ? load.spelling
       : load.origin === ORIGIN_EFFECTIVE ? `${load.spelling} (not on the command line: read from the compiler's -### output)`
@@ -724,6 +777,14 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
         `${name} was loaded with ${via} ${how}, so the dynamic loader chose the file and its contents were not checked against the policy.`,
         where));
       reasons.add(`${name} was named ${how}, so the file that was loaded is not known`);
+      manifest.push({ name, slot: load.slot, origin: load.origin, sha256: null, verdict: 'unresolved' });
+      continue;
+    }
+
+    if (isUnplaced(load.spec)) {
+      findings.push(finding('VG-PLG-001',
+        `${name} was loaded with ${via} by a relative path, and the directory it starts from is not known, so its contents were not checked against the policy.`,
+        where));
       manifest.push({ name, slot: load.slot, origin: load.origin, sha256: null, verdict: 'unresolved' });
       continue;
     }
@@ -795,15 +856,13 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
     : !readable ? `what the line loads could not be read: ${unread}`
       : override.opaque ? 'CCC_OVERRIDE_OPTIONS would edit it in a way that is not replayed'
         : null;
-  const { CCC_OVERRIDE_OPTIONS: _applied, ...shadowEnv } = env;
-  const line = [argv[0], ...override.prepend, ...argv.slice(1), ...override.append];
   const allowed = tc.allowedPassPipeline;
   // Only where it decides something. With a source that has a pipeline of its own
   // and no list of allowed passes, nothing is said about the linker's.
   if (link.kind === 'native-objects' && link.pending > 0 && (Array.isArray(allowed) || !commands.some(runsPipeline))) {
-    link = classifyWithObjects({ line, link, blocked, shadowEnv, argv, cwd, env, commands });
+    link = classifyWithObjects({ line, link, blocked, shadowEnv, cwd, opens, named, argv, dir, env, commands });
   }
-  const pipeline = capturePipeline({ line, env: shadowEnv, cwd, link, commands, blocked, idle });
+  const pipeline = capturePipeline({ line, env: shadowEnv, cwd, link, commands, blocked, idle, named });
   if (!pipeline.available && pipeline.applicable) {
     // interfaces.md section 7: "we did not look" is never reported as "clean".
     reasons.add(pipeline.reason);
@@ -863,7 +922,8 @@ export async function checkPlugins({ policy, argv, env, labDir }) {
     }
   }
 
-  return { findings, pipeline, complete, reasons: [...reasons], effective: reading };
+  const workingDirectory = directories?.written === undefined ? null : { dir, of: opens };
+  return { findings, pipeline, complete, reasons: [...reasons], effective: reading, workingDirectory };
 }
 
 export default { checkPlugins };

@@ -17,7 +17,7 @@ clang with LLD 18.1.3 and GNU ld and gold from binutils 2.42;
 ```js
 import { checkPlugins } from './integrity.mjs';
 
-const { findings, pipeline, complete, reasons, effective } = await checkPlugins({
+const { findings, pipeline, complete, reasons, effective, workingDirectory } = await checkPlugins({
   policy,   // parsed .vgpolicy.json; may be null or partial
   argv,     // the full compiler command line, argv[0] being the compiler,
             // with any @file left as the caller wrote it
@@ -39,6 +39,7 @@ a plugin can be loaded with nothing in `argv` at all.
 | `complete` | `false` if any check could not be carried out. Callers turn this into exit 3. |
 | `reasons` | Why `complete` is `false`, one line each. Empty when it is `true`. |
 | `effective` | `{ available, commands, reason }`: whether the compiler's own list of commands (`-###`) could be read, and why not. |
+| `workingDirectory` | `null` when nothing on the line moves its names. Otherwise `{ dir, of }`: where the compiler works, and the directory a given name starts from (`of(name, true)` is that directory by the name the line has for it, which is another one behind a symlink). Absolute paths, for the caller and not for a record. |
 
 ```js
 pipeline = {
@@ -173,6 +174,44 @@ path with a `$` in it. The loader puts directories of its own for `$ORIGIN`, `$L
 `$PLATFORM`, so `./$LIB/libX.so` loaded a file below `./lib` while the file below a
 directory called `$LIB` had the bytes the policy lists.
 
+### A relative path starts from the directory the compiler works in
+
+With `-working-directory=DIR` clang changes to DIR before it opens anything. Then
+`-fpass-plugin=./libX.so` loads `DIR/libX.so`, and the same holds for `-fplugin=`, for
+`-Xclang -load`, and for every load and `@file` of the linker's. A `libX.so` where clang
+was started is another file, and its digest says nothing about the one that runs.
+
+The line does not show where that is. The option can be in a config file or in
+`CCC_OVERRIDE_OPTIONS`, the last one counts, `--driver-mode=cl` ignores it, and behind
+`-Xarch_host` clang prints it for `-cc1` and does not move. So clang is asked. With
+`--coverage`, `-###` prints the path of the notes file in full, starting from the directory
+clang works in. A second `-###` gets the caller's options, `--coverage`, `/dev/null` as the
+source and a random name as the output.
+
+It is run when a printed `-cc1` command has the option, or an `@file` of it does. A linker
+command does not show the option. So where no `-cc1` was printed it is run when the option
+is on the line or a config file was read. The same goes for an option in an `@file` of the
+line, because `-###` finds nothing in one that is standard input. No other line pays for it.
+
+Where that does not answer, two more are run. The first has `-fsyntax-only` and a
+`-dumpdir` of its own: clang 18 does not take the `-o` when the config file adds a source,
+and a `-dumpdir` in a config file gives the notes file another name. The second has
+`--target` for x86-64 Linux as well, because nvptx64 and amdgcn have no notes file. The
+directory is the same for every target.
+
+When the directory is not known, `complete` is `false`, also when nothing on the line is
+relative, and a plugin with a relative path is `VG-PLG-001`. A plugin with an absolute
+path is compared as always. clang does not say for a DIR that is not there, for
+`--driver-mode=cl` with `/clang:-working-directory=`, and up to clang 16 for nvptx64 and
+amdgcn. It is not asked under an edit of `CCC_OVERRIDE_OPTIONS` that is not replayed,
+because the question would be about the line without the edit. That matters when a printed
+command has the option, and for a link that an `s/…/…/` could have given it.
+
+`compiler/driver/lib/working-directory.mjs` also says where sources and outputs start.
+`-cc1` applies the option once more, so under a relative DIR its files are in `DIR/DIR`.
+`compiler/driver/test/working-directory.test.mjs` runs plain clang on each of these
+lines and holds the check against the file clang opened.
+
 ### No token is stepped over
 
 Which token is the value of which option is for each tool to say, and they
@@ -190,8 +229,9 @@ One rule, `expandResponseFiles` in `compiler/driver/lib/cmdline.mjs`, for the dr
 for the tokens the linker gets (`-Wl,@file`), for the tokens `-cc1` gets (`-Wp,@file`,
 `-mllvm=@file`) and for an `@file` that is itself the value of `-mllvm` or
 `-plugin-opt`: `-Wl,-mllvm=@file` loads what the file names. Nested files are
-followed, relative to the working directory. A file with a UTF-16 byte order mark is
-decoded, because clang and lld decode it. A file that is missing, is no regular file or
+followed. An `@file` on the caller's line starts from the directory the compiler is
+started in, and one that `-cc1` or a linker reads from the directory it works in. A file
+with a UTF-16 byte order mark is decoded, because clang and lld decode it. A file that is missing, is no regular file or
 is not plain text is `complete: false` with its name. Not plain text are a NUL, a form
 feed, a vertical tab, and bytes that are nothing in UTF-8 (or, behind the mark, in
 UTF-16). lld takes such bytes for part of a path. Decoded here they would name another
@@ -306,6 +346,8 @@ What could not be read is `complete: false` with a reason:
   `clang-offload-packager`),
 - a linker script of a `-T` that is there and cannot be read,
 - a printed command that does not parse, or that holds bytes that are not UTF-8,
+- the directory the compiler works in, when something can move it and `-###` did not
+  report it,
 - a config file on the line, when `-###` failed or printed no command,
 - a response file on the line, when `-###` failed.
 
@@ -545,6 +587,10 @@ Stated because an unstated limit reads as a covered case.
 - **The linker itself is not examined.** `-fuse-ld=`, `--ld-path=`, `-B` and
   `COMPILER_PATH` choose a program to execute. The first two are what
   `policy.link.allowedLinkers` is about; nothing here looks at the other two.
+- **An `@file` behind `-Xclang` is looked for where the compiler is started.** clang
+  expands it there when it exists, and `-cc1` looks in the directory of
+  `-working-directory` otherwise. One that is only in the second place is reported as
+  missing, here and as `VG-CFG-006` by the driver, although clang accepts the line.
 - **The dynamic loader is not examined.** `LD_PRELOAD` puts code into the
   compiler with no plugin flag at all (checked with the marker plugin).
 - **A link through `gcc` or an offload wrapper is never complete,** even when nothing on

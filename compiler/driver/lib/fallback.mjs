@@ -124,6 +124,7 @@ import { measuredIdsFor } from './measured-property-ids.mjs';
 import { relativiseToken, toRecordPath } from './paths.mjs';
 import { sha256File } from './toolchain.mjs';
 import { observationArgv, sourceKind } from './wipe-observation.mjs';
+import { realName } from './working-directory.mjs';
 
 // Re-exported rather than redefined. Both moved to `config-axes.mjs` because
 // `derive-frontier-sidecar.mjs` has to read a command line into the six axes the
@@ -2054,7 +2055,7 @@ export function inScopeFiles(files, path, root) {
 const INCLUDED = new WeakMap(); // the argument list of a run -> source -> includedBy()
 
 /**
- * The files `source` includes, absolute, from clang's own list; null when clang gave
+ * The files `source` includes, from clang's own list and by its names; null when clang gave
  * none. Not the ones of a system include directory (`-MM`), which a scope is not
  * about. Asked once per run, because two steps need the answer.
  */
@@ -2068,7 +2069,7 @@ function includedBy(source, { compiler, compilerArgv, cwd, env }) {
     });
     const names = (res.stdout ?? '').replace(/\\\r?\n/g, ' ').replace(/^.*?:\s/, '').match(/(?:\\[ #]|\$\$|\S)+/g) ?? [];
     known.set(source, res.error || res.status !== 0 ? null
-      : names.map((n) => resolve(cwd, line.workingDirectory ?? '.', n.replace(/\\([ #])/g, '$1').replace(/\$\$/g, '$'))));
+      : names.map((n) => n.replace(/\\([ #])/g, '$1').replace(/\$\$/g, '$')));
   }
   return known.get(source);
 }
@@ -2083,9 +2084,15 @@ function includedBy(source, { compiler, compilerArgv, cwd, env }) {
  *
  * An entry that names no file of any source is not noticed: one invocation cannot
  * know that. Standard input is no file, and what it includes is not looked up.
+ *
+ * `directoryOf` gives the directory a name on the line starts from. It is `cwd`, where
+ * the compiler is started, unless the line has -working-directory. A directory reached
+ * through a symlink has two names. An entry may use either, for the directory of the
+ * source and for the one of the policy.
  */
-export function sourceInScope(files, source, { compiler, compilerArgv, cwd, env = process.env, root }) {
-  const named = (path) => inScopeFiles(files, toRecordPath(resolve(cwd, path), root), root);
+export function sourceInScope(files, source, { compiler, compilerArgv, cwd, directoryOf = () => cwd, env = process.env, root }) {
+  const named = (path) => [directoryOf(source), directoryOf(source, true)].some((dir) => [root, realName(root)]
+    .some((base) => inScopeFiles(files, toRecordPath(resolve(dir, path), base), base)));
   if (!Array.isArray(files) || files.length === 0) return true;
   if (source === '-') return named(source);
   return named(source) || (includedBy(source, { compiler, compilerArgv, cwd, env })?.some(named) ?? true);
@@ -2134,6 +2141,8 @@ function nothingToRecompile({ normalised, compilerArgv, cwd, linkKind }) {
  * one does or nobody read the commands: an assembly file, `-E`, `--version`.
  * There is no level to recompile such a line at.
  *
+ * `directoryOf` is what sourceInScope takes.
+ *
  * `unobserved` are those of `findings` that say something was not read and nothing
  * about the program. A build is not refused for them before the compiler has run: a
  * source that does not compile cannot be read either, and has diagnostics to show.
@@ -2142,7 +2151,7 @@ function nothingToRecompile({ normalised, compilerArgv, cwd, linkKind }) {
  */
 export function evaluateFallback({
   policy, normalised, compilerArgv, compiler, cwd, root, workDir, observer, env = process.env, blocked = null,
-  exposureFrontier = null, wipeReader = null, linkKind = null, noOptimiser = null,
+  exposureFrontier = null, wipeReader = null, linkKind = null, noOptimiser = null, directoryOf = () => cwd,
 }) {
   const declared = readFallbackPolicy(policy);
   // `fb` is rebound once, when `profile: "auto"` is resolved to a level. Every
@@ -2216,7 +2225,7 @@ export function evaluateFallback({
   // would be refused for matching no row before anyone noticed it is a link. The
   // policy checks above still apply: they are about the policy and not the line.
   const inScope = (id, source) => policy.properties.some((p) => p?.id === id && p.kind === 'must-survive'
-    && sourceInScope(p.scope?.files, source, { compiler, compilerArgv, cwd, env, root }));
+    && sourceInScope(p.scope?.files, source, { compiler, compilerArgv, cwd, directoryOf, env, root }));
   const { sources } = normalised;
   const nothing = nothingToRecompile({ normalised, compilerArgv, cwd, linkKind })
     ?? (noOptimiser !== null ? { reason: 'no-optimiser-runs', why: noOptimiser } : null)
@@ -2336,7 +2345,7 @@ export function evaluateFallback({
   const observerSha = sha256File(observerPath);
   const cmd = observerCommand(observerPath);
   const [unit] = sources;
-  const unitPath = unit === '-' ? unit : toRecordPath(resolve(cwd, unit), root);
+  const unitPath = unit === '-' ? unit : toRecordPath(resolve(directoryOf(unit), unit), root);
   // The line without what writes a file of the caller's, and with room for flags.
   const toObserve = observationArgv(compilerArgv, unit, { cwd }).argv;
   // The same function `driverConfigAxes` matched the table on. Two spellings of

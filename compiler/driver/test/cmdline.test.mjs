@@ -76,6 +76,14 @@ test('values of separate-value flags never become sources', () => {
   assert.deepEqual(n.linkInputs, []);
 });
 
+test('the directory of -working-directory is no input of the link', () => {
+  for (const argv of [['-working-directory', 'd', 'b.o'], ['-working-directory=d', 'b.o'], ['-o', 'app', 'b.o', '-working-directory', 'd']]) {
+    assert.deepEqual(normalise(argv).linkInputs, ['b.o'], argv.join(' '));
+  }
+  // A directory called x.c is no source either.
+  assert.deepEqual(normalise(['-working-directory', 'x.c', '-c', 'a.c']).sources, ['a.c']);
+});
+
 test('link inputs are classified apart from sources', () => {
   const n = normalise(['a.c', 'b.o', 'libx.a', '-o', 'app']);
   assert.deepEqual(n.sources, ['a.c']);

@@ -73,6 +73,12 @@ before another component here adds a `bin/`.
    or by a config file is checked too. When a load is refused, the shadow
    compile that reads the pass pipeline is not run, because it would execute the
    plugin.
+   A relative path on the line starts from the directory clang works in, and
+   `-working-directory` moves that. `lib/working-directory.mjs` asks clang where it is.
+   The plugin that is compared, the sources and link inputs that are read and the
+   artefacts that are digested are then the files clang opens there. The record has the
+   directory as `invocation.workingDirectory`, and only when it is not the one the
+   driver was started in.
    A link of native objects has no pass pipeline. `lib/link-inputs.mjs` reads the
    inputs to say so, the check stays complete, and the record says why in
    `checks.pluginIntegrity.pipelineNotApplicable`. A link that holds LLVM bitcode
@@ -492,7 +498,8 @@ and everything below it, a glob (`*`, `?`, `**`, `[ab]`, `{a,b}`), or a name wit
 slash, which is that name in any directory. A source is in scope when an entry names
 it **or a file it includes**, by clang's own `-MM` list: a wipe in a header, or in a
 `.c` another one includes, is compiled there and in no other place. When clang cannot
-list the files, the source is in scope.
+list the files, the source is in scope. Where the directory of the policy or of
+`-working-directory` is reached through a symlink, an entry may use either name.
 
 Every function of a source in scope is then read. With `scope.functions` the answer is
 about the clears in the functions it names: those written there or in something that is

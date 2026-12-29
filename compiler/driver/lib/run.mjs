@@ -252,7 +252,7 @@ export async function run({
 
   let plugin = {
     findings: [], pipeline: null, pipelineAvailable: null, pipelineNotApplicable: null, complete: false, reasons: [],
-    loadsUnread: false,
+    loadsUnread: false, workingDirectory: null,
   };
   let pluginError = null;
   if (integrityFailure) {
@@ -283,6 +283,7 @@ export async function run({
         complete: raw?.complete === true,
         reasons: Array.isArray(raw?.reasons) ? raw.reasons : [],
         loadsUnread: raw?.effective?.available === false,
+        workingDirectory: raw?.workingDirectory ?? null,
       };
     } catch (err) {
       pluginError = err?.message ?? String(err);
@@ -316,6 +317,10 @@ export async function run({
     }));
   }
 
+  // The directory a name on the compiler's line starts from. What the driver opens
+  // for itself, and every process it starts, stays with `cwd`.
+  const directoryOf = plugin.workingDirectory?.of ?? (() => cwd);
+
   // ---- 5a. The requested properties, observed. -----------------------------
   //
   // §4b established that each requested property has an extractor somewhere. That
@@ -337,6 +342,7 @@ export async function run({
     compilerArgv,
     compiler: compilerPath,
     cwd,
+    directoryOf,
     root,
     workDir: outDir ? resolve(outDir, 'work', 'property-observation') : null,
     observer: own.observer,
@@ -372,6 +378,7 @@ export async function run({
       compilerArgv,
       compiler: compilerPath,
       cwd,
+      directoryOf,
       root,
       workDir: outDir ? resolve(outDir, 'work', 'driver-fallback') : null,
       observer: own.observer,
@@ -388,7 +395,7 @@ export async function run({
       // fallback is for, so it cannot also be the reason not to try it.
       blocked: stopped,
       wipeReader: observed.wipeReader,
-      linkKind: normalised.sources.length === 0 ? classifyLink({ argv: compilerArgv, cwd }).kind : null,
+      linkKind: normalised.sources.length === 0 ? classifyLink({ argv: normalised.argv, cwd: plugin.workingDirectory?.dir ?? cwd }).kind : null,
       noOptimiser: plugin.pipelineNotApplicable,
     });
     // The fallback raises its own VG-CFG-020 for a property it found lost, which
@@ -476,7 +483,7 @@ export async function run({
       exitCode = EXIT_TOOL_FAILED;
       reason = 'tool-failed';
     } else {
-      artifacts = digestArtifacts(normalised.expectedArtifacts, cwd, root);
+      artifacts = digestArtifacts(normalised.expectedArtifacts, directoryOf, root);
 
       // Anything added for observation runs separately and writes elsewhere;
       // the artefact the caller keeps is the one from the run above.
@@ -544,7 +551,9 @@ export async function run({
       failOnIncomplete: failOnIncomplete(policy),
       requireDigestMatch: requireDigestMatch(policy),
     },
-    invocation: recordInvocation({ normalised, expansion, cwd, root, driverName }),
+    invocation: recordInvocation({
+      normalised, expansion, cwd, root, driverName, directoryOf, workingDirectory: plugin.workingDirectory?.dir,
+    }),
     toolchain: {
       clang: pinVerification.reportedClang ?? (pin?.clang ?? null),
       // Inside the digest, deliberately. See the note next to `context` above.
@@ -670,32 +679,37 @@ function readPipeline(pipeline) {
   return { pipeline: null, pipelineAvailable: false, pipelineNotApplicable: null };
 }
 
-function recordInvocation({ normalised, expansion, cwd, root, driverName }) {
+function recordInvocation({
+  normalised, expansion, cwd, root, driverName, directoryOf = () => cwd, workingDirectory = cwd,
+}) {
+  const placed = (p) => toRecordPath(resolve(directoryOf(p), p), root);
   return {
     action: normalised.action,
     argv: normalised.argv.map((t) => relativiseToken(t, root)),
     cwd: toRecordPath(cwd, root),
     driver: driverName,
-    linkInputs: normalised.linkInputs.map((p) => toRecordPath(resolve(cwd, p), root)),
+    linkInputs: normalised.linkInputs.map(placed),
     optLevels: normalised.optLevels,
-    output: normalised.output === null ? null : toRecordPath(resolve(cwd, normalised.output), root),
+    output: normalised.output === null ? null : placed(normalised.output),
     plugins: {
       frontend: normalised.plugins.frontend.map(baseName),
       legacyLoad: normalised.plugins.legacyLoad.map(baseName),
       pass: normalised.plugins.pass.map(baseName),
     },
     responseFilesExpanded: expansion.expanded.length,
-    sources: normalised.sources.map((p) => (p === '-' ? '-' : toRecordPath(resolve(cwd, p), root))),
+    sources: normalised.sources.map((p) => (p === '-' ? '-' : placed(p))),
     unpairedXclang: normalised.unpairedXclang.length,
+    // Only where the compiler works in another directory; every other record keeps its digest.
+    ...(workingDirectory === cwd ? {} : { workingDirectory: toRecordPath(workingDirectory, root) }),
   };
 }
 
 function baseName(p) { return String(p).split(/[\\/]/).pop(); }
 
-function digestArtifacts(expected, cwd, root) {
+function digestArtifacts(expected, directoryOf, root) {
   const out = [];
   for (const rel of expected) {
-    const abs = resolve(cwd, rel);
+    const abs = resolve(directoryOf(rel), rel);
     if (!existsSync(abs)) continue;
     let bytes = 0;
     try { bytes = statSync(abs).size; } catch { continue; }
