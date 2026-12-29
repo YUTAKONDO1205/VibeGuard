@@ -220,7 +220,9 @@ test('another name of an option gives the commands its own spelling gives', { sk
   mkdirSync(join(dir, 'v_working_directory'));
   for (const d of [dir, join(dir, 'v_working_directory')]) writeFileSync(join(d, 'a.cc'), 'int main() { return 0; }\n');
   writeFileSync(join(dir, 'v.cfg'), '-Dv_config\n');
-  const ask = (...argv) => spawnSync(CLANGXX, ['-###', ...argv, 'a.cc'], { cwd: dir, encoding: 'utf8' });
+  // The clang of Ubuntu 26.04 records the line as it was typed unless it is told not to,
+  // and two spellings never share that.
+  const ask = (...argv) => spawnSync(CLANGXX, ['-###', '-gno-record-command-line', ...argv, 'a.cc'], { cwd: dir, encoding: 'utf8' });
   const commands = (...argv) => {
     const { stderr } = ask(...argv);
     const found = stderr.split('\n').filter((l) => l.startsWith(' "')).join('\n');
