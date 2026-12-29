@@ -29,7 +29,7 @@ export const POLICY_READERS = new Map(Object.entries({
   'link.generatedObjects': LINK,
   'link.pinnedLibraries': LINK,
   'link.symbolProviders': LINK,
-  'artifact.allowedDynamicDependencies': 'vg-artefact-verify',
+  'artifact.allowedDynamicDependencies': ARTEFACT,
   'artifact.expectStrings': ARTEFACT,
   'artifact.forbidStrings': ARTEFACT,
   'artifact.require': ARTEFACT,

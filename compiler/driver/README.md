@@ -173,8 +173,7 @@ configure run, give the driver a policy without the keys it does not read.
 | `properties` | this driver for `must-survive`; the record names the reader of the other kinds |
 | `link.allowedLinkers` | this driver, and `vg-link` |
 | the rest of `link` | `vg-link` (`compiler/link-wrapper/`) |
-| `artifact.allowedDynamicDependencies` | `vg-artefact-verify` (`packages/artifact-integrity/`) |
-| the rest of `artifact` | `artefact-require` (`compiler/elf-verifier/`) |
+| `artifact` | `artefact-require` (`compiler/elf-verifier/`); its first four keys also `vg-artefact-verify` (`packages/artifact-integrity/`) |
 
 `lib/policy-readers.mjs` holds the table, and a test fails when the schema has a key
 that is not in it.

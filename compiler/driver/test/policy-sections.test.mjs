@@ -10,8 +10,6 @@ import { POLICY_READERS, notReadHere, notReadLine } from '../lib/policy-readers.
 import { DRIVER_DIR, evidenceRecords, liveBuildSkipReason, makeFixture, runClang, runDriver } from './helpers.mjs';
 
 const skip = liveBuildSkipReason();
-const REPO = resolve(DRIVER_DIR, '..', '..');
-const OTHERS = { 'vg-link': 'compiler/link-wrapper', 'artefact-require': 'compiler/elf-verifier', 'vg-artefact-verify': 'packages/artifact-integrity' };
 
 test('every key of the policy schema has a reader, and every reader has a key', () => {
   const schema = JSON.parse(readFileSync(resolve(DRIVER_DIR, '..', 'schema', 'policy.schema.json'), 'utf8'));
@@ -27,9 +25,8 @@ test('the tool named for a key is one whose source names that key', () => {
   };
   for (const [key, tool] of POLICY_READERS) {
     if (tool === 'vgcc') continue;
-    assert.ok(tool in OTHERS, tool);
-    const files = read[tool]?.map((f) => resolve(DRIVER_DIR, '..', f)) ?? [resolve(REPO, OTHERS[tool], 'bin', `${tool}.mjs`)];
-    assert.ok(files.some((f) => readFileSync(f, 'utf8').includes(key.split('.')[1])), `${tool} reads ${key}`);
+    assert.ok(tool in read, tool);
+    assert.ok(read[tool].some((f) => readFileSync(resolve(DRIVER_DIR, '..', f), 'utf8').includes(key.split('.')[1])), `${tool} reads ${key}`);
   }
 });
 
