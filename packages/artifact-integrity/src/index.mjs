@@ -6,7 +6,7 @@
 export {
   readElf, linkForm, isDynamicallyLinked,
   undefinedSymbols, definedSymbols, exportedSymbols,
-  neededLibraries, runPaths, pltCallSites, dynstrNames, initFunctions,
+  neededLibraries, loadedLibraries, runPaths, pltCallSites, dynstrNames, initFunctions,
   dynTag, dynTags, dynFlagValue,
   ET, PT, PF, SHT, SHF, STB, STT, SHN, DT, DF, DF_1, R_X86_64, NT_GNU_BUILD_ID,
 } from './elf.mjs';
@@ -21,6 +21,8 @@ export {
   extractStrings, sectionAt, findForbiddenStrings, checkResidueControls,
   debugSections, findBuildPaths, buildPathShapes, redactPath,
 } from './residue.mjs';
+
+export { findCodeStrings, readsInstructions, ASSEMBLED, PIECES } from './code-strings.mjs';
 
 export {
   observe, verifyArtifact, verifyPath, exitCodeFor,

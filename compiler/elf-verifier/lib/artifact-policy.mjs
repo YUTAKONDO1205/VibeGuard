@@ -12,23 +12,26 @@
 // This file is that consumer, for the subset it can actually decide. It is NOT
 // a second ELF parser: every field comes from `./elf.mjs`, and `decidePie`,
 // `decideNx` and `decideRelroFull` there are called rather than rewritten. What
-// is added is the three things that reader does not do —
+// is added is the four things that reader does not do —
 //
 //   1. W+X, at BOTH granularities (Elf64_Shdr.sh_flags and Elf64_Phdr.p_flags).
 //   2. A forbidden-byte scan whose control string is a REQUIRED argument.
 //   3. RELRO as a three-valued level (none / partial / full) instead of a
 //      boolean, and PIE/NX as states that can abstain instead of booleans that
 //      cannot.
+//   4. The libraries the image names against `artifact.allowedDynamicDependencies`.
 //
 // ── HONESTY NOTE, WRITTEN BEFORE THE CODE ───────────────────────────────────
 //
 // `packages/artifact-integrity/` already implements this question for the
 // shipped product, and it is tracked and tested. That package cannot be
-// imported here: `packages/**` and `compiler/**` do not reference each other in
-// either direction, and `scripts/check-packaging-invariants.mjs` enforces it.
+// imported here: no program in `packages/**` or `compiler/**` uses the other's
+// code, and `scripts/check-packaging-invariants.mjs` enforces the first half.
+// (A test on this side may read both: it compares what they must share.)
 // So this is an independent second implementation over `compiler/`'s own
 // reader, which is the same argument `artefact-README.md` already makes for
-// `artefact-controls.mjs`. It is not a claim that the question was unanswered
+// `artefact-controls.mjs`. One part is not independent: ./code-strings.mjs is a
+// copy of the package's file. This is not a claim that the question was unanswered
 // anywhere in the repository — only that it was unanswered HERE, which is what
 // `properties.json` says and what a `compiler/`-side policy would hit.
 //
@@ -66,7 +69,12 @@ import {
   decideNx as decideNxBoolean,
   decideRelroFull as decideRelroFullBoolean,
   dynTag,
+  neededLibraries,
+  loadedLibraries,
+  unreadDependencies,
+  runPaths,
 } from './elf.mjs';
+import { findCodeStrings, describeCodeString, readsInstructions, ASSEMBLED } from './code-strings.mjs';
 import {
   decideStackProtector, decideSanitizers, decideToolchain, readIdentity, identifyLinker, producers, ltoWitness,
 } from './configured.mjs';
@@ -88,7 +96,7 @@ export const STATE = {
  *
  * VG-ART-005 is not a free choice: `compiler/schema/policy.schema.json` pins
  * `artifact.forbidStrings` to it ("a hit is VG-ART-005") and
- * `compiler/schema/properties.json` repeats the pin. The other two match the
+ * `compiler/schema/properties.json` repeats the pin. 003, 004 and 007 match the
  * allocation `packages/artifact-integrity/README.md` already published, so the
  * two implementations do not disagree about what a number means.
  */
@@ -96,6 +104,7 @@ export const ART = {
   HARDENING_ABSENT: 'VG-ART-003',
   WRITABLE_EXECUTABLE: 'VG-ART-004',
   FORBIDDEN_STRING: 'VG-ART-005',
+  UNAUTHORISED_DEPENDENCY: 'VG-ART-007',
   // Allocated 2026-12-07 by this component, inside the VG-ART-0NN block, from
   // the 008..049 range nothing in the tree used when they were taken. Not
   // ratified anywhere else; reported for the schema rather than written into it.
@@ -107,6 +116,7 @@ export const SEVERITY = {
   'VG-ART-003': 'high',
   'VG-ART-004': 'critical',
   'VG-ART-005': 'critical',
+  'VG-ART-007': 'high',
   'VG-ART-010': 'high',
   'VG-ART-011': 'high',
 };
@@ -385,6 +395,12 @@ export function sectionAt(elf, offset) {
  * Searched with `Buffer.indexOf` over the whole image rather than against an
  * extracted printable-run list: a secret can straddle a non-printable byte, and
  * a run-based extractor would miss it and report clean.
+ *
+ * A sequence that is nowhere in one piece is then looked for among the constants
+ * of the instructions (./code-strings.mjs). One the instructions put together
+ * is a hit with `code` set; one their constants only cover is in `pieces`, and
+ * without a hit the verdict is PIECES, which is exit 3. A control is never
+ * looked for that way: it shows that the plain search works.
  */
 export function scanBytes(elf, { forbid = [], expect } = {}) {
   if (!Array.isArray(expect)) {
@@ -425,15 +441,24 @@ export function scanBytes(elf, { forbid = [], expect } = {}) {
     }
   }
 
+  const whole = new Set(raw.map((h) => h.needle));
+  const inCode = findCodeStrings(elf, forbid.filter((n) => typeof n === 'string' && n !== '' && !whole.has(n)));
+  for (const c of inCode) {
+    if (c.state === ASSEMBLED) raw.push({ needle: c.needle, offset: c.offset, section: c.section, code: describeCodeString(c) });
+  }
+  const pieces = inCode.filter((c) => c.state !== ASSEMBLED);
+
   const broken = brokenReasons.length > 0;
   return {
-    verdict: broken ? 'BROKEN' : raw.length > 0 ? 'HITS' : 'CLEAN',
+    verdict: broken ? 'BROKEN' : raw.length > 0 ? 'HITS' : pieces.length > 0 ? 'PIECES' : 'CLEAN',
     broken,
     brokenReasons,
     controls,
     controlsChecked: controls.length,
     hits: broken ? [] : raw,
     unverifiedHits: broken ? raw.length : 0,
+    ...(pieces.length > 0 && !broken && { pieces }),
+    ...(forbid.length > 0 && !readsInstructions(elf) && { instructionsNotRead: `machine ${elf.ehdr.e_machine}` }),
     bytesScanned: elf.buf.length,
   };
 }
@@ -482,7 +507,8 @@ export function observe(elf) {
  *                         for an image that reader refuses (ELF32, big-endian):
  *                         only the toolchain questions are asked of that one,
  *                         and everything else is NOT_OBSERVED.
- * @param {object} policy  `{ require, forbidStrings, expectStrings, stackProtector,
+ * @param {object} policy  `{ require, forbidStrings, expectStrings,
+ *                         allowedDynamicDependencies, stackProtector,
  *                         sanitizers, toolchain }`. The last three are read by
  *                         ./configured.mjs; see the README for their shape.
  * @returns {{observation, findings, incomplete, notObserved, unsupported, scan, records}}
@@ -494,6 +520,7 @@ export function applyArtifactPolicy(elf, policy = {}) {
   const required = policy.require ?? [];
   const forbid = policy.forbidStrings ?? [];
   const expect = policy.expectStrings ?? [];
+  const allowedDeps = policy.allowedDynamicDependencies ?? null;
   const sp = policy.stackProtector ?? {};
   const san = policy.sanitizers ?? {};
   const sanRequire = san.require ?? [];
@@ -562,6 +589,15 @@ export function applyArtifactPolicy(elf, policy = {}) {
     findings.push(finding(ART.HARDENING_ABSENT,
       `A required hardening property is ${rec.state}: ${name}`,
       describe(rec), elf.path, name));
+  }
+
+  // Functions named for a question nobody asked: the policy reads as if they were checked.
+  const names = (x) => (x.controls ?? []).length + (x.subjects ?? []).length > 0;
+  if (names(sp) && !required.includes('stack-protector')) {
+    incomplete.push('artifact.stackProtector names functions and artifact.require does not hold "stack-protector", so nothing was asked about them');
+  }
+  if (names(san) && sanRequire.length === 0 && sanForbid.length === 0) {
+    incomplete.push('artifact.sanitizers names functions and neither requires nor forbids a sanitizer, so nothing was asked about them');
   }
 
   // ── sanitizers ────────────────────────────────────────────────────────────
@@ -650,18 +686,59 @@ export function applyArtifactPolicy(elf, policy = {}) {
     for (const h of scan.hits) {
       findings.push(finding(ART.FORBIDDEN_STRING,
         'A forbidden byte sequence survived into the artefact',
-        `${JSON.stringify(h.needle)} at file offset 0x${h.offset.toString(16)}` +
-        (h.section ? ` in ${h.section}` : ' (outside any section)') + '.',
+        h.code ?? (`${JSON.stringify(h.needle)} at file offset 0x${h.offset.toString(16)}` +
+        (h.section ? ` in ${h.section}` : ' (outside any section)') + '.'),
         elf.path, h.section));
     }
+    for (const c of scan.pieces ?? []) incomplete.push(describeCodeString(c));
   }
   observation.scan = scan;
 
-  if (required.length === 0 && forbid.length === 0 && expect.length === 0
+  // ── dynamic dependencies ──────────────────────────────────────────────────
+  // An empty list is a question too: nothing may be needed.
+  if (allowedDeps !== null) {
+    if (!parsed) {
+      notRead('allowedDynamicDependencies');
+    } else if (!isDynamicallyLinked(elf)) {
+      observation.dependencies = { state: STATE.NOT_APPLICABLE, why: 'statically linked' };
+    } else if (elf.dynamic.length === 0) {
+      const why = 'the image has a PT_DYNAMIC segment and no section table entry for it, which is where the dependencies are read from';
+      observation.dependencies = { state: STATE.NOT_OBSERVED, why };
+      notObserved.push({ property: 'allowedDynamicDependencies', why });
+      incomplete.push(`allowedDynamicDependencies: NOT_OBSERVED — ${why}`);
+    } else {
+      const needed = neededLibraries(elf);
+      const paths = runPaths(elf);
+      const unread = unreadDependencies(elf);
+      observation.dependencies = { state: unread.length > 0 ? STATE.NOT_OBSERVED : 'CHECKED', needed, runPaths: paths };
+      for (const tag of unread) {
+        const why = `the image has a ${tag} entry and its name could not be read`;
+        notObserved.push({ property: 'allowedDynamicDependencies', why });
+        incomplete.push(`allowedDynamicDependencies: NOT_OBSERVED — ${why}`);
+      }
+      for (const { tag, name } of loadedLibraries(elf).filter((d) => d.name && !allowedDeps.includes(d.name))) {
+        findings.push(finding(ART.UNAUTHORISED_DEPENDENCY,
+          'A dynamic dependency the policy does not authorise',
+          `${tag} ${JSON.stringify(name)} is not in allowedDynamicDependencies ` +
+          `(${allowedDeps.map((d) => JSON.stringify(d)).join(', ') || 'empty'}).`,
+          elf.path, name));
+      }
+      for (const rp of paths) {
+        findings.push(finding(ART.UNAUTHORISED_DEPENDENCY,
+          'The artefact carries a library search path',
+          `${rp.tag} = ${JSON.stringify(rp.value)}. A search path in the image decides at run time which file an ` +
+          'authorised DT_NEEDED is, so the list above does not bound it.',
+          elf.path, rp.tag));
+      }
+    }
+  }
+
+  if (required.length === 0 && forbid.length === 0 && expect.length === 0 && allowedDeps === null
     && sanRequire.length === 0 && sanForbid.length === 0 && !tcAsked) {
     incomplete.push(
-      'the policy asked nothing of the artefact: require, forbidStrings, expectStrings, sanitizers and ' +
-      'toolchain are all empty. A check that examined nothing is not a clean check.');
+      'the policy asked nothing of the artefact: require, forbidStrings, expectStrings, ' +
+      'allowedDynamicDependencies, sanitizers and toolchain are all empty. ' +
+      'A check that examined nothing is not a clean check.');
   }
 
   return { observation, findings, incomplete, notObserved, unsupported, scan, records };

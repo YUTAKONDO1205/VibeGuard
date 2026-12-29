@@ -33,6 +33,7 @@ import { spawnSync } from 'node:child_process';
 
 import { looksLikeElf64Lsb, collectArtefacts } from '../lib/artefact-set.mjs';
 import { RANK, worse } from '../run-artefact-policy.mjs';
+import { SHT, SHF } from '../lib/elf.mjs';
 import { cleanPie } from './synth-elf64.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -310,6 +311,47 @@ describe('run-artefact-policy: the cases a clean checkout hits', () => {
 // ════════════════════════════════════════════════════════════════════════════
 // THE RUNNER over the 24 real binaries
 // ════════════════════════════════════════════════════════════════════════════
+
+describe('run-artefact-policy: strings in instructions', () => {
+  const inHex = (s) => Buffer.from(s, 'latin1').toString('hex');
+  // "hunter2-Zq81" returned in rax and rdx: its places are not read.   clang-18.1 -O2
+  const image = (name, machine) => {
+    const buf = cleanPie({
+      sections: [
+        { name: '.text.f', type: SHT.PROGBITS, flags: SHF.ALLOC | SHF.EXECINSTR, addr: 0x1100, data: Buffer.from(`48b8${inHex('hunter2-')}ba${inHex('Zq81')}c3`, 'hex') },
+        { name: '.rodata', type: SHT.PROGBITS, flags: SHF.ALLOC, addr: 0x2000, data: Buffer.from(`\0${CONTROL}\0`, 'latin1') },
+      ],
+    });
+    buf.writeUInt16LE(machine, 18);
+    writeFileSync(join(TMP, name), buf);
+    return join(TMP, name);
+  };
+  const ask = (needle, path, ...more) => {
+    const json = join(TMP, 'pieces.record.json');
+    const r = run(['--policy', policyFile('pieces.json', { forbidStrings: [needle], expectStrings: [CONTROL] }), '--artifact', path, '--json', json, ...more]);
+    return { ...r, scan: JSON.parse(readFileSync(json, 'utf8')).artefacts[0].scan };
+  };
+
+  test('SYNTH: a string its constants only cover is exit 3, and the record counts it', () => {
+    const r = ask('hunter2-Zq81', image('pieces', 62));
+    assert.equal(r.code, 3, r.stdout);
+    assert.match(r.stdout, /scan=PIECES/);
+    assert.match(r.stdout, /INCOMPLETE {2}pieces: forbidden string "hunter2-Zq81"/);
+    assert.deepEqual([r.scan.verdict, r.scan.pieces], ['PIECES', 1]);
+  });
+
+  test('SYNTH: an image whose instructions are not read is named, also with --quiet, and no other is', () => {
+    for (const quiet of [[], ['--quiet']]) {
+      const r = ask('hunter2-Zq81', image('riscv', 243), ...quiet);
+      assert.match(r.stdout, /NOT READ {4}riscv: instructions \(machine 243\)/);
+      assert.equal(r.scan.instructionsNotRead, 'machine 243');
+      const clean = ask('correct-horse', image('x86', 62), ...quiet);
+      assert.equal(clean.code, 0, clean.stdout);
+      assert.doesNotMatch(clean.stdout, /NOT READ/);
+      assert.deepEqual(Object.keys(clean.scan), ['verdict', 'controlsChecked', 'hits', 'unverifiedHits', 'bytesScanned']);
+    }
+  });
+});
 
 describe('run-artefact-policy: the fixture matrix', () => {
   test('REAL: the whole matrix under the shipped policy is exit 2 and inspects all 24',

@@ -17,20 +17,30 @@
 // error is exit 4 there. So the reader is run against an artefact path that
 // does not exist: a shape it accepts goes on to fail on the missing file with
 // some OTHER exit code, and that difference is the reader's answer.
+//
+// A SECOND PROGRAM READS THE SAME SECTION: vg-artefact-verify, in the shipped
+// package. Neither side may import the other, so what the two must share is
+// compared here: the key names, and the search for strings that instructions
+// put together (code-strings.mjs, one file in two places).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 import { loadPolicy } from '../lib/policy.mjs';
-import { EXIT_INTEGRITY } from '../lib/exit.mjs';
+import { EXIT_OK, EXIT_TOOL_FAILED, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY } from '../lib/exit.mjs';
+import { readElf, SHT, SHF } from '../../elf-verifier/lib/elf.mjs';
+import { findCodeStrings } from '../../elf-verifier/lib/code-strings.mjs';
+import { cleanPie } from '../../elf-verifier/test/synth-elf64.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const READER = join(HERE, '..', '..', 'elf-verifier', 'artefact-require.mjs');
+const PACKAGE = join(HERE, '..', '..', '..', 'packages', 'artifact-integrity');
+const VERIFIER = join(PACKAGE, 'bin', 'vg-artefact-verify.mjs');
 
 function base() {
   return {
@@ -125,4 +135,183 @@ test('the reader still runs past the shape check on an accepted policy (the prob
   const a = answers(base());
   assert.notEqual(a.readerStatus, EXIT_INTEGRITY, 'an accepted shape must fail later, on the missing artefact');
   assert.notEqual(a.readerStatus, 0, 'a missing artefact must not be a pass');
+});
+
+// ── the two programs that read the section ──────────────────────────────────
+
+const SCHEMA = JSON.parse(readFileSync(join(HERE, '..', '..', 'schema', 'policy.schema.json'), 'utf8'));
+const POLICY_KEYS = Object.keys(SCHEMA.properties);
+const ARTIFACT_KEYS = Object.keys(SCHEMA.properties.artifact.properties);
+
+/** Exit codes of both programs on one policy document and one image. */
+function both(policy, image = null, options = []) {
+  const dir = mkdtempSync(join(tmpdir(), 'vg-artkeys-'));
+  try {
+    const file = join(dir, 'policy.json');
+    const artefact = join(dir, 'artefact');
+    writeFileSync(file, JSON.stringify(policy));
+    if (image) writeFileSync(artefact, image);
+    const run = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
+    const reader = run([READER, '--artifact', artefact, '--policy', file, ...options]);
+    const verifier = run([VERIFIER, artefact, '--policy', file, ...options]);
+    return { reader: reader.status, verifier: verifier.status, text: `${reader.stdout}${reader.stderr}\n${verifier.stdout}${verifier.stderr}` };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('both programs know every key of the schema, at both levels', () => {
+  // A list for the keys that are lists and an object for the others.
+  const value = (properties, k) => (properties[k].type === 'array' ? ['x'] : {});
+  for (const k of ARTIFACT_KEYS) {
+    const r = both({ artifact: { [k]: value(SCHEMA.properties.artifact.properties, k) } });
+    assert.deepEqual([r.reader === EXIT_INTEGRITY, r.verifier === EXIT_INTEGRITY], [false, false], `artifact.${k}: ${r.text}`);
+  }
+  const whole = Object.fromEntries(POLICY_KEYS.map((k) => [k, k === 'artifact' ? { require: ['pie'] } : value(SCHEMA.properties, k)]));
+  const r = both(whole);
+  assert.deepEqual([r.reader === EXIT_INTEGRITY, r.verifier === EXIT_INTEGRITY], [false, false], r.text);
+});
+
+test('both programs refuse a misspelt key with exit 4 and name it, as the schema does', () => {
+  const misspelt = [
+    ...ARTIFACT_KEYS.map((k) => [`${k}s`, { ...base(), artifact: { ...base().artifact, [`${k}s`]: ['x'] } }]),
+    ...POLICY_KEYS.map((k) => [`${k}x`, { ...base(), [`${k}x`]: {} }]),
+    ['artefact', { policyVersion: 'policy-v0', failOn: 'high', artefact: base().artifact }],
+  ];
+  for (const [key, policy] of misspelt) {
+    const r = both(policy);
+    assert.deepEqual([r.reader, r.verifier], [EXIT_INTEGRITY, EXIT_INTEGRITY], `${key}: ${r.text}`);
+    assert.equal(r.text.match(new RegExp(`${key}"? is not a `, 'g'))?.length, 2, `${key} is not named by both: ${r.text}`);
+    assert.equal(answers(policy).driverAccepts, false, `the schema takes ${key}`);
+  }
+  const outside = both({ ...base(), forbidStrings: ['x'] });
+  assert.equal(outside.text.match(/"forbidStrings" is not a .* It belongs inside "artifact"/g)?.length, 2, outside.text);
+});
+
+test('both programs refuse a list that is not one, and an empty string, which asks nothing', () => {
+  for (const key of ['require', 'forbidStrings', 'expectStrings', 'allowedDynamicDependencies']) {
+    for (const value of ['pie', [7], null, ['']]) {
+      const policy = { ...base(), artifact: { require: ['pie'], [key]: value } };
+      const r = both(policy);
+      assert.deepEqual([r.reader, r.verifier], [EXIT_INTEGRITY, EXIT_INTEGRITY], `${key}=${JSON.stringify(value)}: ${r.text}`);
+    }
+  }
+  for (const policy of [null, [], { artifact: null }, { artifact: [] }]) {
+    const r = both(policy);
+    assert.deepEqual([r.reader, r.verifier], [EXIT_INTEGRITY, EXIT_INTEGRITY], `${JSON.stringify(policy)}: ${r.text}`);
+  }
+});
+
+test('both programs refuse an option an unset shell variable left without a value', () => {
+  const run = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
+  const refused = (r, why, what) => {
+    assert.equal(r.status, EXIT_TOOL_FAILED, `${what}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, why, what);
+  };
+  // "$V" leaves an empty word. $V leaves none, so the option ends the line or takes the next option for its value.
+  for (const option of ['--forbid', '--expect', '--allowed-lib', '--require', '--policy']) {
+    for (const rest of [[''], [], ['--quiet']]) {
+      const what = `${option} ${JSON.stringify(rest)}`;
+      refused(run([READER, '--artifact', process.execPath, option, ...rest]), new RegExp(`${option} needs a value`), what);
+      refused(run([VERIFIER, process.execPath, option, ...rest]), new RegExp(`${option} needs a value`), what);
+    }
+  }
+  for (const option of ['--sp-control', '--sp-subject', '--require-sanitizer', '--forbid-sanitizer', '--san-control',
+    '--san-subject', '--allowed-linker', '--expect-machine', '--expect-class', '--expect-byte-order', '--expect-lto']) {
+    refused(run([READER, '--artifact', process.execPath, option]), new RegExp(`${option} needs a value`), option);
+  }
+  for (const option of ['--require', '--forbid-sanitizer', '--allowed-linker', '--sp-control']) {
+    refused(run([READER, '--artifact', process.execPath, option, ',']), new RegExp(`${option} names nothing`), option);
+  }
+  // The first of two would be ignored, and what it asks with it.
+  refused(run([READER, '--artifact', process.execPath, '--policy', 'a', '--policy', 'b']), /--policy is given twice/, 'policy');
+  refused(run([READER, '--artifact', process.execPath, '--artifact', 'b']), /--artifact is given twice/, 'artifact');
+  refused(run([READER, '--artifact', process.execPath, '--expect-machine', 'arm', '--expect-machine', 'x86_64']), /--expect-machine is given twice/, 'machine');
+  refused(run([VERIFIER, process.execPath, '--policy', 'a', '--policy', 'b']), /--policy is given twice/, 'policy');
+  refused(run([VERIFIER, process.execPath, '--pin', 'a', '--pin', 'b']), /--pin is given twice/, 'pin');
+});
+
+test('CONTROL: a string that starts with dashes is a value, and lists given twice add up', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vg-artkeys-'));
+  try {
+    const image = join(dir, 'image');
+    const fixed = cleanPie({
+      sections: [{ name: '.rodata', type: SHT.PROGBITS, flags: SHF.ALLOC, addr: 0x2000, data: Buffer.from('\0-----BEGIN KEY-----\0', 'latin1') }],
+    });
+    fixed.writeUInt16LE(2, 16); // ET_EXEC: not position independent
+    writeFileSync(image, fixed);
+    const codes = (args) => [
+      spawnSync(process.execPath, [READER, '--artifact', image, ...args], { encoding: 'utf8' }).status,
+      spawnSync(process.execPath, [VERIFIER, image, ...args], { encoding: 'utf8' }).status,
+    ];
+    const both = (code) => [code, code];
+    assert.deepEqual(codes(['--forbid', '-----BEGIN KEY-----', '--expect', 'KEY']), both(EXIT_FINDINGS));
+    assert.deepEqual(codes(['--forbid', '--', '--expect', 'KEY']), both(EXIT_FINDINGS));
+    assert.deepEqual(codes(['--require', 'nx', '--expect', 'KEY']), both(EXIT_OK));
+    assert.deepEqual(codes(['--require', 'nx', '--require', 'pie']), both(EXIT_FINDINGS), 'the second is asked');
+    assert.deepEqual(codes(['--require', 'pie', '--require', 'nx']), both(EXIT_FINDINGS), 'the first is asked');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const inHex = (s) => Buffer.from(s, 'latin1').toString('hex');
+/** An image with a control string in .rodata and this machine code beside .text. */
+const withCode = (hex, machine = 62) => {
+  const buf = cleanPie({
+    sections: [
+      { name: '.text.f', type: SHT.PROGBITS, flags: SHF.ALLOC | SHF.EXECINSTR, addr: 0x1100, data: Buffer.from(hex, 'hex') },
+      { name: '.rodata', type: SHT.PROGBITS, flags: SHF.ALLOC, addr: 0x2000, data: Buffer.from('\0control-marker\0', 'latin1') },
+    ],
+  });
+  buf.writeUInt16LE(machine, 18);
+  return buf;
+};
+const IMAGES = {
+  // char k[] = "hunter2-Zq81"; use(k);  gcc-13.3 -O2
+  stored: withCode(`48b8${inHex('hunter2-')}488d7c240b488944240b48b8${inHex('r2-Zq81')}004889442410e800000000c3`),
+  // the same bytes returned in a structure, clang-18.1 -O2, x86-64 and AArch64
+  returned: withCode(`48b8${inHex('hunter2-')}ba${inHex('Zq81')}c3`),
+  returnedArm: withCode('00ad8ed2412b8e52c08daef20127a672a04ccef240a6e5f2c0035fd6', 183),
+  // memcmp(p, "hunter2-Zq81", 12) == 0, clang-18.1 -O2 for AArch64
+  comparedArm: withCode('0aad8ed2080040f9090840b9ca8daef24b2b8e52aa4ccef20b27a6724aa6e5f229010bca08010acac0035fd6', 183),
+};
+
+test('both programs give the same exit code for a string that is nowhere in one piece', () => {
+  const ask = (needle) => ({ artifact: { forbidStrings: [needle], expectStrings: ['control-marker'] } });
+  for (const [name, code] of [['stored', EXIT_FINDINGS], ['returned', EXIT_INCOMPLETE], ['returnedArm', EXIT_INCOMPLETE], ['comparedArm', EXIT_FINDINGS]]) {
+    const r = both(ask('hunter2-Zq81'), IMAGES[name]);
+    assert.deepEqual([r.reader, r.verifier], [code, code], `${name}: ${r.text}`);
+    const clean = both(ask('hunter3-Zq81'), IMAGES[name]);
+    assert.deepEqual([clean.reader, clean.verifier], [EXIT_OK, EXIT_OK], `${name}, a string that is not there: ${clean.text}`);
+    assert.doesNotMatch(clean.text, /instructions not read/);
+  }
+  // RISC-V: only the plain search ran, and both say so, also with --quiet: the exit code does not.
+  const other = Buffer.from(IMAGES.stored);
+  other.writeUInt16LE(243, 18);
+  for (const options of [[], ['--quiet']]) {
+    const r = both(ask('hunter2-Zq81'), other, options);
+    assert.equal(r.text.match(/instructions not read \(machine 243\)/g)?.length, 2, r.text);
+    assert.doesNotMatch(both(ask('hunter2-Zq81'), IMAGES.stored, options).text, /instructions not read/);
+  }
+});
+
+test('the search for strings put together by instructions is one file in two places, and answers alike', async () => {
+  const here = readFileSync(join(HERE, '..', '..', 'elf-verifier', 'lib', 'code-strings.mjs'), 'utf8');
+  const there = readFileSync(join(PACKAGE, 'src', 'code-strings.mjs'), 'utf8');
+  assert.equal(here.replaceAll('\r\n', '\n'), there.replaceAll('\r\n', '\n'), 'copy the edited one over the other');
+  const pkg = await import(pathToFileURL(join(PACKAGE, 'src', 'index.mjs')).href);
+  const dir = mkdtempSync(join(tmpdir(), 'vg-artkeys-'));
+  try {
+    for (const [name, image] of Object.entries(IMAGES)) {
+      const file = join(dir, name);
+      writeFileSync(file, image);
+      const needles = ['hunter2-Zq81', 'hunter2-', 'Zq81', 'hunter3-Zq81'];
+      const mine = findCodeStrings(readElf(file), needles);
+      assert.deepEqual(pkg.findCodeStrings(pkg.readElf(file), needles), mine, name);
+      assert.ok(mine.some((x) => x.needle === needles[0]), `${name}: the needle was not found, so the two agree on nothing`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

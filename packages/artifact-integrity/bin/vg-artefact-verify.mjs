@@ -23,6 +23,7 @@ import { join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyPath, exitCodeFor, EXIT_OK, EXIT_TOOL_FAILED, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY } from '../src/verify.mjs';
 import { STATE } from '../src/properties.mjs';
+import { readPolicyDocument, asksSomething, UNCHECKED_KEYS } from '../src/policy-file.mjs';
 
 const USAGE = `vg-artefact-verify — verify a finished ELF against the artefact policy
 
@@ -31,14 +32,22 @@ const USAGE = `vg-artefact-verify — verify a finished ELF against the artefact
 Options
   --policy <file>        JSON with { require, forbidStrings, expectStrings,
                          allowedDynamicDependencies }. Same shape as
-                         policy.artifact in compiler/schema/policy.schema.json.
-  --require <a,b,c>      Override policy.require.
+                         policy.artifact in compiler/schema/policy.schema.json;
+                         a whole policy file is read too. A key that is in
+                         neither is exit 4. A policy that asks nothing here is
+                         exit 3.
+  --checked-elsewhere <key>
+                         ${Object.keys(UNCHECKED_KEYS).join(' | ')}: policy keys this
+                         program does not check, each exit 3 when the policy
+                         uses it. This says another program checks it. Repeatable.
+  --require <a,b,c>      Override policy.require. Repeatable.
   --forbid <s>           Add a forbidden literal. Repeatable.
   --expect <s>           Add a control literal that MUST be found; if it is not,
                          the extractor is broken and the run is INCOMPLETE.
                          Repeatable.
-  --allowed-lib <name>   Add an authorised DT_NEEDED. Repeatable; enables the
-                         dependency check.
+  --allowed-lib <name>   Add a library the image may name in DT_NEEDED, DT_AUDIT,
+                         DT_DEPAUDIT, DT_FILTER or DT_AUXILIARY. Repeatable;
+                         enables the dependency check.
   --pin <sha256>         Compare the artefact digest. A mismatch is exit 4. No
                          VG-ART finding is emitted: that id is owned elsewhere.
   --fail-on <sev>        low|medium|high|critical. Default medium.
@@ -51,26 +60,48 @@ Exit codes (compiler/schema/interfaces.md section 7)
   0 clean · 1 tool failed · 2 findings · 3 a check could not be completed · 4 digest/policy
 `;
 
+/** Every option name, to see one where a value belongs. */
+const OPTIONS = new Set(USAGE.match(/--[a-z-]+/g));
+
 function parseArgs(argv) {
   const o = {
     inputs: [], policy: null, require: null, forbid: [], expect: [], allowedLibs: null,
-    pin: null, failOn: 'medium', recursive: false, allowEmpty: false, json: null, quiet: false,
+    pin: null, failOn: 'medium', recursive: false, allowEmpty: false, json: null, quiet: false, checkedElsewhere: [],
   };
+  const seen = new Set();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // An unset shell variable leaves "", or nothing, so that the next option is taken for the value.
     const next = () => {
       const v = argv[++i];
-      if (v === undefined) throw new Error(`${a} needs a value`);
+      if (!v || OPTIONS.has(v)) throw new Error(`${a} needs a value`);
       return v;
+    };
+    // The first of two would be ignored, and what it asks with it.
+    const only = () => {
+      if (seen.has(a)) throw new Error(`${a} is given twice`);
+      seen.add(a);
+      return next();
     };
     switch (a) {
       case '-h': case '--help': o.help = true; break;
-      case '--policy': o.policy = next(); break;
-      case '--require': o.require = next().split(',').map((s) => s.trim()).filter(Boolean); break;
+      case '--policy': o.policy = only(); break;
+      case '--require':
+        (o.require ??= []).push(...next().split(',').map((s) => s.trim()).filter(Boolean));
+        if (o.require.length === 0) throw new Error('--require names nothing');
+        break;
       case '--forbid': o.forbid.push(next()); break;
       case '--expect': o.expect.push(next()); break;
       case '--allowed-lib': (o.allowedLibs ??= []).push(next()); break;
-      case '--pin': o.pin = next().toLowerCase(); break;
+      case '--checked-elsewhere': {
+        const key = next();
+        if (!Object.hasOwn(UNCHECKED_KEYS, key)) {
+          throw new Error(`--checked-elsewhere takes ${Object.keys(UNCHECKED_KEYS).join(', ')}; ${key} is not one of them`);
+        }
+        o.checkedElsewhere.push(key);
+        break;
+      }
+      case '--pin': o.pin = only().toLowerCase(); break;
       case '--fail-on': o.failOn = next(); break;
       case '--recursive': o.recursive = true; break;
       case '--allow-empty': o.allowEmpty = true; break;
@@ -146,6 +177,8 @@ function main(argv) {
   }
 
   let policy = { require: [], forbidStrings: [], expectStrings: [], allowedDynamicDependencies: null };
+  let unchecked = [];
+  let hasSection = false;
   if (opts.policy) {
     let text;
     try {
@@ -161,26 +194,28 @@ function main(argv) {
       process.stderr.write(`vg-artefact-verify: policy is not JSON: ${e.message}\n`);
       return EXIT_INTEGRITY;
     }
-    const a = parsed.artifact ?? parsed;
-    if (typeof a !== 'object' || a === null || Array.isArray(a)) {
-      process.stderr.write('vg-artefact-verify: policy.artifact must be an object\n');
+    const read = readPolicyDocument(parsed);
+    if (read.error) {
+      process.stderr.write(`vg-artefact-verify: ${read.error}\n`);
       return EXIT_INTEGRITY;
     }
-    policy = {
-      require: a.require ?? [],
-      forbidStrings: a.forbidStrings ?? [],
-      expectStrings: a.expectStrings ?? [],
-      allowedDynamicDependencies: a.allowedDynamicDependencies ?? null,
-    };
-    if (!Array.isArray(policy.require) || !Array.isArray(policy.forbidStrings)) {
-      process.stderr.write('vg-artefact-verify: policy.artifact.require and .forbidStrings must be arrays\n');
-      return EXIT_INTEGRITY;
-    }
+    ({ policy, unchecked, hasSection } = read);
   }
   if (opts.require) policy.require = opts.require;
   policy.forbidStrings = [...policy.forbidStrings, ...opts.forbid];
   policy.expectStrings = [...policy.expectStrings, ...opts.expect];
   if (opts.allowedLibs) policy.allowedDynamicDependencies = [...(policy.allowedDynamicDependencies ?? []), ...opts.allowedLibs];
+
+  // What the policy asks and this run leaves open, whatever the artefacts say.
+  const policyIncomplete = unchecked.filter((k) => !opts.checkedElsewhere.includes(k)).map((k) =>
+    `artifact.${k} asks ${UNCHECKED_KEYS[k]}; this program does not check it. ` +
+    `If another one does, say so with --checked-elsewhere ${k}.`);
+  if (opts.policy && !asksSomething(policy) && !opts.pin) {
+    policyIncomplete.push(hasSection
+      ? 'the policy asks nothing of the artefact that this program checks'
+      : 'the policy has no "artifact" section, so it asks nothing of the artefact');
+  }
+  const elsewhere = unchecked.filter((k) => opts.checkedElsewhere.includes(k));
 
   const { files, skipped, missing } = collect(opts);
 
@@ -217,11 +252,20 @@ function main(argv) {
 
     if (!opts.quiet) report(f, r, code);
     else for (const fi of r.findings) process.stdout.write(`  ${fi.severity.toUpperCase().padEnd(8)} ${fi.id}  ${rel(f)}  ${fi.title}\n`);
+    // Also with --quiet: it says what the exit code does not cover.
+    if (r.observation.instructionsNotRead) {
+      process.stdout.write(`  instructions not read (${r.observation.instructionsNotRead})${opts.quiet ? `  ${rel(f)}` : ''}: forbidden strings were looked for in one piece only\n`);
+    }
   }
 
   for (const [p, why] of skipped) process.stdout.write(`  SKIPPED  ${rel(p)} — ${why}\n`);
+  for (const k of elsewhere) process.stdout.write(`  artifact.${k} is not checked here: --checked-elsewhere\n`);
+  for (const inc of policyIncomplete) {
+    process.stdout.write(`  INCOMPLETE policy: ${inc}\n`);
+    bump(EXIT_INCOMPLETE);
+  }
 
-  return finish({ inputs: files.length + missing.length, checked, skipped, results, worst, opts });
+  return finish({ inputs: files.length + missing.length, checked, skipped, results, worst, opts, policyIncomplete, elsewhere });
 }
 
 function rel(p) {
@@ -260,9 +304,9 @@ function report(f, r, code) {
   process.stdout.write(`  exit ${code}\n`);
 }
 
-function finish({ inputs, checked, skipped, results, worst, opts }) {
+function finish({ inputs, checked, skipped, results, worst, opts, policyIncomplete, elsewhere }) {
   const findings = results.reduce((n, r) => n + (r.findings?.length ?? 0), 0);
-  const incomplete = results.reduce((n, r) => n + (r.incomplete?.length ?? 0), 0);
+  const incomplete = results.reduce((n, r) => n + (r.incomplete?.length ?? 0), policyIncomplete.length);
 
   process.stdout.write(`\ninputs=${inputs} checked=${checked} skipped=${skipped.length}\n`);
   process.stdout.write(`findings=${findings} incomplete=${incomplete}\n`);
@@ -274,6 +318,8 @@ function finish({ inputs, checked, skipped, results, worst, opts }) {
   if (opts.json) {
     writeFileSync(opts.json, JSON.stringify({
       inputs, checked, skipped: skipped.map(([p, why]) => ({ path: rel(p), why })), results,
+      ...(policyIncomplete.length > 0 && { policyIncomplete }),
+      ...(elsewhere.length > 0 && { checkedElsewhere: elsewhere }),
     }, null, 2) + '\n');
   }
 
