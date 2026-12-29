@@ -270,7 +270,9 @@ discarded, and then the Map is byte-identical to the no-script build (`diff` cle
 
 Related: `/lib/x86_64-linux-gnu/libc.so` is itself a GNU ld script
 (`/* GNU ld script ... GROUP ( ... ) */`), so on any normal glibc link a linker script is
-always in play — visible only through `--verbose`, never through the Map or `-t`.
+always in play — visible through `--verbose` and `--dependency-file`, never through the Map or
+`-t`. (Added 2026-12-29: the dependency file of bfd 2.42, gold 1.16 and lld-18 names it, and
+that of bfd and lld-18 names a `-T` script; gold refused the script tried.)
 
 ## 1.7 取れなかったもの (問い1)
 
@@ -278,6 +280,7 @@ always in play — visible only through `--verbose`, never through the Map or `-
 - **shared libraries** — absent from the Map entirely. Use `-t`, `--verbose`, or `--cref`.
 - **which file a reference resolved to** — not in the Map. Use `--cref`.
 - **linker script filename / "was `-T` used"** — not in the Map, not in `-t`, not in `--verbose`.
+  It is in the file of `--dependency-file`.
 - **constructor symbol on the `.init_array` line** — not in the Map; recoverable only by
   joining with relocations (§1.5).
 - I did **not** test: `-Map` under `--gc-sections`, `--icf`, ThinLTO-with-Map, or non-x86_64

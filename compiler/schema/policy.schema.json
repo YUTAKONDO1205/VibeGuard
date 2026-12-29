@@ -58,12 +58,12 @@
       "additionalProperties": false,
       "properties": {
         "required": {
-          "description": "Flags that must be present in the normalised command line.",
+          "description": "Options that must be in effect on the command line. Each is compared as an option and not as text, so any spelling of it counts, and the last -D or -U of a macro decides. A link that generates no code is not asked for an option that only a compile reads, nor a compile for one that only the link reads.",
           "type": "array",
           "items": { "type": "string" }
         },
         "forbidden": {
-          "description": "Flags that must not be. A match is VG-CFG-002.",
+          "description": "Options that must not be on the command line, in any spelling: -DNDEBUG also names `-D NDEBUG`, -DNDEBUG=1 and -Wp,-DNDEBUG. A match is VG-CFG-002.",
           "type": "array",
           "items": { "type": "string" }
         },
