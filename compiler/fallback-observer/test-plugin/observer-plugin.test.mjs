@@ -295,8 +295,10 @@ function project(t, unit, fallback = AUTO, { entry, flags = [], scope } = {}) {
     const [{ path: file, record }] = records;
     const findings = record.findings.map((f) => `${f.id} ${f.severity}`);
     // Both readers of driver records, on a record nobody wrote by hand: a loss is
-    // exit 2 also when the policy let the build pass, and no pass becomes a loss.
+    // exit 2 in the driver and in both, and no pass becomes a loss.
     const answer = findings.some((f) => /^VG-CFG-02[01] /.test(f)) ? 2 : run.status;
+    assert.equal(run.status, answer, run.stderr);
+    assert.equal(existsSync(join(fx.src, 'out.o')), answer !== 2, 'an object that lost its wipe is not written');
     for (const [reader, option] of [[VERIFY, '--driver-record'], [VERIFY_RECORD, '--record']]) {
       const r = spawnSync(process.execPath, [reader, option, file, '--root', fx.dir, '--record-root', fx.src], { encoding: 'utf8' });
       assert.equal(r.status, answer, `${reader}: ${r.stdout}${r.stderr}`);
@@ -318,22 +320,25 @@ const callsMemset = (object) => {
 
 live('auto: a wipe lost at -O2 is recompiled at the measured level and seen again there', (t) => {
   const p = project(t, 'keyring.c');
-  const { fallback, run } = p.build('-O2');
-  assert.equal(run.status, 0, run.stderr);
+  const { fallback, findings, run } = p.build('-O2');
+  assert.equal(run.status, 2, run.stderr);
+  assert.deepEqual(findings, ['VG-CFG-020 critical']);
   assert.equal(fallback.profileSource, 'auto');
   assert.equal(fallback.profile, '-O0');
   assert.deepEqual(fallback.profileResolution.rows[0].matchedAs, ['survive.secure-wipe']);
   assert.equal(fallback.verdict, 'restored');
   assert.deepEqual(answers(fallback), [RESTORED]);
-  // Not taken from the observer: the two objects, disassembled.
-  assert.equal(callsMemset(join(p.src, 'out.o')), false);
+  // Not taken from the observer: the object the line asks for, made without the
+  // driver, and the candidate, both disassembled.
+  assert.equal(spawnSync('clang-18', ['-c', 'keyring.c', '-O2', '-gline-tables-only', '-o', 'plain.o'], { cwd: p.src }).status, 0);
+  assert.equal(callsMemset(join(p.src, 'plain.o')), false);
   assert.equal(callsMemset(join(p.src, fallback.candidate.path)), true);
 });
 
 live('auto: a wipe of 32 bytes is lost at -O1 as well, and is seen again at the level the table names', (t) => {
   for (const level of ['-O1', '-O2']) {
     const { fallback, run } = project(t, 'key.c').build(level);
-    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.status, 2, run.stderr);
     assert.equal(fallback.profile, '-O0');
     assert.deepEqual(answers(fallback), [RESTORED], level);
   }
@@ -359,17 +364,17 @@ live('a build whose wipe is gone is not passed because some other zeroing is lef
     [wipe('keyring.c', 'handle_request'), ['-ftrivial-auto-var-init=pattern']],
   ]) {
     const { fallback, run } = project(t, entry.unit.split(/[\\/]/).at(-1), AUTO, { entry, flags, scope: entry.function }).build('-O2');
-    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.status, 2, run.stderr);
     assert.equal(fallback.profile, '-O0');
     assert.deepEqual(answers(fallback), [RESTORED], entry.function);
   }
 });
 
-live('without scope.functions the driver answers for the whole file, and one wipe it cannot settle is exit 3', (t) => {
+live('without scope.functions the driver answers for the whole file, and lists a wipe it cannot settle beside the lost one', (t) => {
   // The binding is about one function of copies.c. The driver's own reader is told
   // of functions by the policy alone, and there are others in that file.
   const { fallback, findings, run } = project(t, 'copies.c', AUTO, { entry: wipe('copies.c', 'clears_a_table_first') }).build('-O2');
-  assert.equal(run.status, 3, run.stderr);
+  assert.equal(run.status, 2, run.stderr);
   assert.deepEqual(answers(fallback), [RESTORED]);
   assert.ok(findings.includes('VG-CFG-024 low'), findings.join('; '));
 });
@@ -392,7 +397,7 @@ live('a build with one copy of the wipe left is not passed, whichever level is a
 live('the same wipe with the level written by hand', (t) => {
   const p = project(t, 'key.c', { enabled: true, profile: '-O0' });
   const { fallback, run } = p.build('-O2');
-  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.status, 2, run.stderr);
   assert.equal(fallback.verdict, 'restored');
 });
 

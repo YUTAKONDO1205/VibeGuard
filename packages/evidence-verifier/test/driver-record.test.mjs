@@ -442,7 +442,7 @@ const fallbackThat = (before, after, verdict = before === 'PRESENT' ? 'preserved
 });
 
 test('a record that says a property was lost in what it shipped is not clean, whatever its policy accepts', () => {
-  // failOn critical and a `high` loss: the driver exits 0, and so did this.
+  // failOn critical and a `high` loss: a driver from before 2026-12-29 exits 0, and so did this.
   const records = {
     'the finding and the reading': (r) => { r.findings = [LOST]; r.checks.fallback = fallbackThat('LOST', 'PRESENT'); },
     'the finding alone': (r) => { r.findings = [LOST]; },

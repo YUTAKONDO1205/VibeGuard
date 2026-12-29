@@ -358,12 +358,12 @@ no `complete: false` in it. Here it is exit 3. A field the answer rests on that 
 missing, or is of another type than the driver writes, is exit 3 too, and takes part
 in no contradiction.
 
-A policy with `failOn: critical` lets the driver exit 0 on a build in which it saw
-a property gone (`VG-CFG-020`, high). The policy may accept that. Here it is
-`VG-ART-097` and exit 2. So is a loss `checks.fallback` read, also when it is
-`restored`: that is said of a recompiled candidate, and the artefact in the record
-is the build as it was configured. A row or a verdict of that block that is
-neither a loss nor a reading that held is exit 3.
+Until 2026-12-29 a policy with `failOn: critical` let the driver exit 0 on a build in
+which it saw a property gone, when its fallback had brought the property back in a
+second file (`VG-CFG-020`, high). Such a record is `VG-ART-097` and exit 2 here. So is
+a loss `checks.fallback` read, also when it is `restored`: that is said of a recompiled
+candidate, and the artefact in the record is the build as it was configured. A row or a
+verdict of that block that is neither a loss nor a reading that held is exit 3.
 
 For a wipe the driver reads the machine code beside the observer's IR, and that
 reading decides (`machine` in the row). `ABSENT` in the IR and `PRESENT` in the code

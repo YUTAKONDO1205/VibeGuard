@@ -8,7 +8,8 @@
 // measuring a difference that exists.
 //
 // Each claim has its opposite beside it:
-//   restored   <-> still lost          (profile -O0 vs -O1, same fixture)
+//   restored   <-> still lost          (profile -O0 vs -O1, same fixture: a
+//                                       candidate or none, and exit 2 for both)
 //   fallback fires <-> fallback does not fire   (lost at -O2 vs present at -O0)
 //   enabled    <-> disabled            (identical exit code and findings)
 //   opted in   <-> never mentioned     (identical evidence digest)
@@ -90,16 +91,18 @@ test('the fixture really loses the guarded call at -O2, keeps it at -O0, and sti
 // Success control: lost at -O2, restored by the approved -O0 recompile
 // ---------------------------------------------------------------------------
 
-test('a property lost at -O2 and restored at -O0 becomes a warning and a recorded candidate', { skip }, (t) => {
+test('a property lost at -O2 and restored at -O0 is a refused build and a recorded candidate', { skip }, (t) => {
   const fx = makeFixture('fb-restored', policyFor({ profile: '-O0', optLevels: ['-O2', '-O0'] }));
   t.after(fx.cleanup);
 
   const r = runDriver(['-c', 'guard.c', '-O2', '-o', 'out.o', '--vg-observer', OBSERVER_FIXTURE], {
     cwd: fx.src, env: observerEnv(),
   });
-  // VG-CFG-020 is `high` when the fallback restored the property, and this
-  // policy's failOn is `critical`: the threshold decides, not the driver.
-  assert.equal(r.status, 0, r.stderr);
+  // The recompile has the property and the build that was asked for does not, so
+  // that one is refused under every failOn. Until 2026-12-29 this was `high`,
+  // which `failOn: critical` lets through: exit 0 and an object without it.
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(existsSync(join(fx.src, 'out.o')), false, 'nothing is shipped');
 
   const record = fallbackOf(fx);
   const fb = record.checks.fallback;
@@ -125,18 +128,13 @@ test('a property lost at -O2 and restored at -O0 becomes a warning and a recorde
   assert.equal(sha256File(candidateAbs), fb.candidate.sha256);
 
   const byId = findingsById(record);
-  assert.equal(byId.get('VG-CFG-020').severity, 'high');
+  assert.equal(byId.get('VG-CFG-020').severity, 'critical');
   assert.equal(byId.has('VG-CFG-021'), false);
   assert.equal(byId.has('VG-CFG-022'), false);
+  assert.ok(r.stderr.includes(fb.candidate.path), 'a build that stops says where the other object is');
 
-  // Non-invasiveness is untouched: the shipping artefact is still byte-for-byte
-  // what plain clang emits for the caller's own command line.
-  assert.equal(existsSync(join(fx.src, 'out.o')), true);
-  const mine = sha256File(join(fx.src, 'out.o'));
-  rmSync(join(fx.src, 'out.o'));
   assert.equal(runClang(['-c', 'guard.c', '-O2', '-o', 'out.o'], { cwd: fx.src }).status, 0);
-  assert.equal(mine, sha256File(join(fx.src, 'out.o')));
-  assert.notEqual(mine, fb.candidate.sha256, 'the candidate is a different build, or it rescued nothing');
+  assert.notEqual(sha256File(join(fx.src, 'out.o')), fb.candidate.sha256, 'the candidate is a different build, or it rescued nothing');
 });
 
 // ---------------------------------------------------------------------------
@@ -211,6 +209,20 @@ test('a property that is present at the shipping level recompiles nothing', { sk
   assert.equal(fb.candidate, null);
   assert.deepEqual(record.findings, []);
   assert.equal(existsSync(join(fx.src, 'out.o')), true);
+});
+
+test('what is shipped under an enabled fallback is byte for byte what plain clang writes', { skip }, (t) => {
+  // One build this step has nothing to say against, and one it could not read.
+  for (const [unit, level, status] of [['kept.c', '-O2', 0], ['kept.c', '-O0', 0], ['heap.c', '-O2', 3]]) {
+    const fx = wipeProject(t, 'fb-noninvasive');
+    const r = compileWipe(fx, unit, level);
+    assert.equal(r.status, status, `${unit} ${level}: ${JSON.stringify(r.findings)}`);
+    assert.equal(r.fallback.status, 'observed', 'and the fallback did look');
+    const mine = sha256File(join(fx.src, 'out.o'));
+    rmSync(join(fx.src, 'out.o'));
+    assert.equal(runClang(['-c', unit, level, '-o', 'out.o'], { cwd: fx.src }).status, 0);
+    assert.equal(mine, sha256File(join(fx.src, 'out.o')), `${unit} ${level}`);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -630,7 +642,7 @@ test('a macro clear that only the back end deletes is not a silent pass', { skip
   const settled = {
     ABSENT: [3, 'unusable', ['VG-CFG-022:low']],
     NOT_OBSERVED: [3, 'unusable', ['VG-CFG-022:low', 'VG-CFG-024:low']],
-    LOST: [0, 'restored', ['VG-CFG-020:high']],
+    LOST: [2, 'restored', ['VG-CFG-020:critical']],
   };
   assert.deepEqual([r.status, r.verdict, r.findings], settled[state], state);
 });
@@ -775,21 +787,22 @@ test('a candidate that cannot be built is not a recorded one', { skip }, (t) => 
   const r = runDriver(['-O2', 'inline.c', '-o', 'prog', '--vg-observer', OBSERVER_FIXTURE], { cwd: fx.src, env: WIPE_ENV });
   const record = fallbackOf(fx);
   const fb = record.checks.fallback;
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 2, r.stderr);
   assert.equal(fb.verdict, 'restored');
   assert.equal(fb.candidate, null);
   assert.equal(fb.complete, false);
   assert.match(fb.claim, /could not be built, so none is recorded/);
-  assert.deepEqual(record.findings.map((f) => `${f.id}:${f.severity}`).sort(), ['VG-CFG-020:high', 'VG-CFG-022:high']);
+  assert.deepEqual(record.findings.map((f) => `${f.id}:${f.severity}`).sort(), ['VG-CFG-020:critical', 'VG-CFG-022:high']);
 });
 
 test('a wipe lost at -O2 comes back at -O0 and does not at -O1, in C and in C++', { skip }, (t) => {
   for (const [unit, bin] of [['dead.c', undefined], ['dead.cpp', CXX_BIN]]) {
     const back = compileWipe(wipeProject(t, 'fb-wipe-o0'), unit, '-O2', { bin });
-    assert.equal(back.status, 0, `${unit}: ${JSON.stringify(back.findings)}`);
+    assert.equal(back.status, 2, `${unit}: ${JSON.stringify(back.findings)}`);
     assert.equal(back.verdict, 'restored');
-    assert.deepEqual(back.findings, ['VG-CFG-020:high']);
+    assert.deepEqual(back.findings, ['VG-CFG-020:critical']);
     assert.equal(back.fallback.candidate.profile, '-O0');
+    assert.equal(back.shipped, false);
 
     // The IR at -O1 has the wipe. Only the machine code says it is gone.
     const gone = compileWipe(wipeProject(t, 'fb-wipe-o1', { profile: '-O1' }), unit, '-O2', { bin });
@@ -801,6 +814,22 @@ test('a wipe lost at -O2 comes back at -O0 and does not at -O1, in C and in C++'
     assert.equal(gone.fallback.candidate, null);
     assert.equal(gone.shipped, false);
   }
+});
+
+test('no setting of the fallback lets a build through that lost its wipe', { skip }, (t) => {
+  // `critical` is the loosest failOn there is. Each row was read at the same level of
+  // the same file, and only the block differs. The first is a policy without one.
+  const read = [];
+  for (const fallback of [undefined, { enabled: false }, ...['-O0', '-O1'].flatMap((profile) =>
+    [true, false].map((rejectIfStillLost) => ({ enabled: true, profile, rejectIfStillLost })))]) {
+    const fx = wipeProject(t, 'fb-wipe-settings', { failOn: 'critical', fallback, verification: { failOnIncomplete: false } });
+    const r = runDriver(['-c', 'dead.c', '-O2', '-o', 'out.o', '--vg-observer', OBSERVER_FIXTURE], { cwd: fx.src, env: WIPE_ENV });
+    const at = JSON.stringify(fallback) ?? 'no block';
+    assert.equal(r.status, 2, `${at}: ${r.stderr}`);
+    assert.equal(existsSync(join(fx.src, 'out.o')), false, at);
+    read.push(fallbackOf(fx).checks.fallback?.verdict ?? null);
+  }
+  assert.deepEqual(read, [null, 'disabled', 'restored', 'restored', 'reject', 'reject'], 'and the blocks did different things');
 });
 
 test('a wipe kept somewhere else in the file does not restore the one that was lost', { skip }, (t) => {
@@ -821,7 +850,7 @@ int handle_request`);
     assert.equal(back.verdict, 'restored', helper);
     assert.equal(back.fallback.candidate.profile, '-O0');
     // What the driver's own reading says of the uncalled copy of the helper is not this step's.
-    assert.deepEqual(back.findings.filter((f) => f !== 'VG-CFG-024:low'), ['VG-CFG-020:high']);
+    assert.deepEqual(back.findings.filter((f) => f !== 'VG-CFG-024:low'), ['VG-CFG-020:critical']);
   }
 
   for (const [name, define, clear] of [
@@ -850,15 +879,14 @@ const one = (id, finalState) => ({ id, kind: 'must-survive', historyComplete: tr
 process.stdout.write(JSON.stringify({ observationVersion: 'observation-v0', properties: [one(${JSON.stringify(PROP)}, 'LOST'), one(${JSON.stringify(WIPE)}, /call .*@llvm\\.memset/.test(ir) ? 'PRESENT' : 'LOST')] }));
 `, 'utf8');
   const r = compileWipe(fx, 'dead.c', '-O2', { observer, env: {} });
-  assert.deepEqual([r.status, r.verdict, r.findings], [0, 'restored', ['VG-CFG-020:high']]);
+  assert.deepEqual([r.status, r.verdict, r.findings], [2, 'restored', ['VG-CFG-020:critical']]);
   assert.equal(r.fallback.candidate.profile, '-O0');
   assert.deepEqual(r.fallback.properties.map((p) => p.verdict), ['restored', 'not-applicable']);
 });
 
 test('a line with `--` or a dependency file is recompiled, and the caller\'s files are not written', { skip }, (t) => {
   const fx = wipeProject(t, 'fb-wipe-line', { failOn: 'high' });
-  // failOn: high stops the build at the restored loss, so whatever is written here
-  // this step wrote.
+  // The build stops at the restored loss, so whatever is written here this step wrote.
   const r = runDriver(['-O2', '-c', '-MMD', '-MF', 'dead.d', '-save-temps', '-o', 'out.o', '--vg-observer', OBSERVER_FIXTURE, '--', 'dead.c'], { cwd: fx.src, env: WIPE_ENV });
   assert.equal(r.status, 2, r.stderr);
   const fb = fallbackOf(fx).checks.fallback;
@@ -904,7 +932,7 @@ test('a wipe in a file the source includes is not left out by scope.files', { sk
     const { on, off } = besideNoFallback(fx, ['-c', source, '-O2', '-o', 'out.o']);
     const at = `${source} with ${files}`;
     assert.equal(off.status, lost ? 2 : 0, at);
-    assert.equal(on.status, 0, at);
+    assert.equal(on.status, off.status, at);
     assert.equal(on.record.checks.fallback.verdict, lost ? 'restored' : 'not-applicable', at);
     assert.equal(off.record.checks.propertyObservation.properties[0].state, lost ? 'LOST' : 'NOT_APPLICABLE', at);
   }
@@ -947,7 +975,7 @@ test('a link this step cannot recompile is an incomplete check and not a refusal
 test('a wipe only the back end deletes is found at the shipping level', { skip }, (t) => {
   const r = compileWipe(wipeProject(t, 'fb-wipe-backend'), 'dead.c', '-O1');
   assert.equal(r.verdict, 'restored');
-  assert.deepEqual(r.findings, ['VG-CFG-020:high']);
+  assert.deepEqual(r.findings, ['VG-CFG-020:critical']);
   assert.equal(r.fallback.properties[0].before, 'PRESENT');
   assert.equal(r.fallback.properties[0].machine.before.state, 'LOST');
 });
@@ -977,8 +1005,8 @@ process.stdout.write(JSON.stringify({
     return [r.status, r.verdict, ...r.fallback.properties.map((p) => `${p.id}:${p.verdict}`)];
   };
   assert.deepEqual(run('both.c', '-O0', '-O0'), [0, 'no-loss', `${PROP}:preserved`, `${WIPE}:preserved`]);
-  assert.deepEqual(run('both.c', '-O2', '-O0'), [0, 'restored', `${PROP}:restored`, `${WIPE}:restored`]);
-  assert.deepEqual(run('both-kept.c', '-O2', '-O0'), [0, 'restored', `${PROP}:restored`, `${WIPE}:preserved`]);
+  assert.deepEqual(run('both.c', '-O2', '-O0'), [2, 'restored', `${PROP}:restored`, `${WIPE}:restored`]);
+  assert.deepEqual(run('both-kept.c', '-O2', '-O0'), [2, 'restored', `${PROP}:restored`, `${WIPE}:preserved`]);
   assert.deepEqual(run('both-kept.c', '-O2', '-O1'), [2, 'reject', `${PROP}:still-lost`, `${WIPE}:preserved`]);
 });
 
@@ -993,7 +1021,7 @@ test('units compiled at the same time are each judged on their own code', { skip
       cwd: fx.src, env: { ...process.env, ...WIPE_ENV }, stdio: 'ignore',
     }).on('close', done);
   })));
-  assert.deepEqual(status, units.map((u) => (u.kind === 'heap.c' ? 3 : 0)));
+  assert.deepEqual(status, units.map((u) => ({ 'dead.c': 2, 'heap.c': 3 }[u.kind] ?? 0)));
 
   const want = {
     'dead.c': ['restored', 'LOST'], 'kept.c': ['no-loss', 'PRESENT'], 'heap.c': ['unusable', 'LOST'], 'brace.c': ['not-applicable', 'PRESENT'],
@@ -1031,10 +1059,10 @@ test('two identical fallback runs write one record, so nothing volatile leaked i
     t.after(fx.cleanup);
 
     const argv = ['-c', 'guard.c', '-O2', ...extra, '-o', 'out.o', '--vg-observer', OBSERVER_FIXTURE];
-    assert.equal(runDriver(argv, { cwd: fx.src, env: observerEnv() }).status, 0);
+    assert.equal(runDriver(argv, { cwd: fx.src, env: observerEnv() }).status, 2);
     const first = evidenceRecords(fx.evidence);
     assert.equal(first.length, 1);
-    assert.equal(runDriver(argv, { cwd: fx.src, env: observerEnv() }).status, 0);
+    assert.equal(runDriver(argv, { cwd: fx.src, env: observerEnv() }).status, 2);
 
     const after = evidenceRecords(fx.evidence);
     assert.equal(after.length, 1, 'the fallback block must not carry a duration, a path or a clock');

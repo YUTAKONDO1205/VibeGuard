@@ -251,11 +251,11 @@ leaves the root like any other.
   digest;
 - `checks.propertyObservation` has an answer for every property the policy
   requests; see below;
-- the record does not report a must-survive property as gone. A policy with
-  `failOn: critical` lets a build through on which the driver read such a loss,
-  because that finding is `high`. Here it is `VG-ART-097` and exit 2. A caller who
-  shares the policy's threshold passes `--fail-on critical`; the loss is printed
-  and the exit is 0;
+- the record does not report a must-survive property as gone. Until 2026-12-29 the
+  driver let such a build through under `failOn: critical` when its fallback had
+  brought the property back in a second file, because that finding was `high`. Here it
+  is `VG-ART-097` and exit 2. A caller who shares that threshold passes `--fail-on
+  critical`; the loss is printed and the exit is 0;
 - `checks.fallback`, when it is there, has a usable reading of each property it
   lists. `lost`, `still-lost`, `restored` and a block that ends in `reject` are a
   loss (097): `restored` is the fallback build, and the build as it was

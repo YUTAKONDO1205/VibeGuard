@@ -601,7 +601,9 @@ test('a wipe in both readings at the fallback level is restored, and the candida
   assert.equal(r.record.verdict, 'restored');
   assert.equal(r.complete, true);
   assert.deepEqual(r.record.counts, { lost: 1, notApplicable: 0, preserved: 0, requested: 1, restored: 1, stillLost: 0, unusable: 0 });
-  assert.deepEqual(ids(r), ['VG-CFG-020:high']);
+  // The finding is about the build the command line asks for, and that one lost it.
+  assert.deepEqual(ids(r), ['VG-CFG-020:critical']);
+  assert.ok(r.record.claim.endsWith(`the candidate is recorded (${r.record.candidate.path}), and the build this command line asks for does not have it`), r.record.claim);
   assert.deepEqual(r.record.properties, [{
     after: 'PRESENT',
     before: 'LOST',
@@ -919,7 +921,7 @@ test('a build that left no IR does not keep the machine code from answering', (t
 
   const gone = asked(GONE, { machine: { '-O2': GONE, '-O0': HELD }, fails: ['ir-O2', 'ir-O0'] });
   assert.equal(gone.record.verdict, 'restored');
-  assert.deepEqual(ids(gone), ['VG-CFG-020:high']);
+  assert.deepEqual(ids(gone), ['VG-CFG-020:critical']);
 
   // A guard has no second reading, and what stopped the build is in the finding.
   const guard = asked(HELD, { ir: { '-O2': { [WIPE]: 'PRESENT', [GUARD]: 'PRESENT' } } });
@@ -1143,8 +1145,8 @@ test('a restoration without an artefact says so and is not complete', (t) => {
   assert.equal(r.record.candidate, null);
   assert.equal(r.complete, false);
   assert.equal(r.record.complete, false);
-  assert.deepEqual(ids(r), ['VG-CFG-020:high', 'VG-CFG-022:high']);
-  assert.match(r.record.claim, /the candidate artefact could not be built, so none is recorded, and the shipping artefact is unchanged$/);
+  assert.deepEqual(ids(r), ['VG-CFG-020:critical', 'VG-CFG-022:high']);
+  assert.match(r.record.claim, /the candidate artefact could not be built, so none is recorded, and the build this command line asks for does not have it$/);
   assert.doesNotMatch(r.record.claim, /the candidate is recorded/);
 });
 
@@ -1425,8 +1427,8 @@ test('a guard that came back does not carry a wipe that did not', (t) => {
     machine: { '-O2': GONE, '-O0': machine },
   });
   for (const [machine, reason, expected] of [
-    [GONE, 'still-lost', ['VG-CFG-020:critical', 'VG-CFG-021:critical', 'VG-CFG-020:high']],
-    [UNREAD, 'machine-code-did-not-confirm', ['VG-CFG-020:critical', 'VG-CFG-022:high', 'VG-CFG-020:high']],
+    [GONE, 'still-lost', ['VG-CFG-020:critical', 'VG-CFG-021:critical', 'VG-CFG-020:critical']],
+    [UNREAD, 'machine-code-did-not-confirm', ['VG-CFG-020:critical', 'VG-CFG-022:high', 'VG-CFG-020:critical']],
   ]) {
     const r = both(machine);
     assert.equal(r.record.reason, reason);

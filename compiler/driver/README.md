@@ -358,8 +358,8 @@ run does not report clean.
 `policy.schema.json` has carried a `fallback` block since the schema was
 written, and nothing in `compiler/` read it. It now has one reader, here.
 The intent, from the schema: recompile what lost a property at an approved lower
-optimisation level, check again, and either offer the result as a candidate or
-refuse the build.
+optimisation level, check again, and offer the result as a candidate when it has the
+property. The build that lost it is refused either way.
 
 **Off by default and opted into per policy.** A policy with no `fallback` block
 never enters this step. This is not a research claim — `-fno-builtin-memset`,
@@ -533,8 +533,8 @@ is generated there and no source is named.
 | nothing in the source to lose (`nothing-to-lose`) | — | — | — |
 | the line generates no code, links only native objects, or no property names this source (`no-code-generated`, `link-of-native-objects`, `not-in-scope`) | — | — | — |
 | not read at the shipping level, or a line this step cannot recompile (`multi-source-invocation`, `no-source-to-recompile`) | — | `VG-CFG-022` at `low`, `complete: false` | — |
-| lost, restored by the recompile | `high` | — | recorded, with digest and byte count |
-| lost, restored, and the candidate could not be built | `high` | `VG-CFG-022` at `high`, `complete: false` | **none** |
+| lost, restored by the recompile (`restored`) | `critical` | — | recorded, with digest and byte count |
+| lost, restored, and the candidate could not be built | `critical` | `VG-CFG-022` at `high`, `complete: false` | **none** |
 | lost, still lost after the recompile (`still-lost`) | `critical` | `VG-CFG-021` at `critical`, or `high` with `rejectIfStillLost: false` | **none** |
 | lost, restored, and the recompile loses another property (`fallback-loses-another-property`) | `critical` | `VG-CFG-021` as above | **none** |
 | lost, and the recompile not confirmed in the machine code (`machine-code-did-not-confirm`) | `critical` | `VG-CFG-022` at `high`, `complete: false` | **none** |
@@ -545,19 +545,24 @@ A `VG-CFG-022` at `low` is acted on after the build and under no `failOn` before
 says nothing about the program, and a source that does not compile has diagnostics to
 show.
 
-`critical` is the top of the severity ladder, so a still-lost property is at or
-above every legal `failOn` and is exit 2 under all of them. **There is no
+`critical` is the top of the severity ladder, so a lost property is at or above
+every legal `failOn` and is exit 2 under all of them, restored or not. **There is no
 setting of `fallback` that turns a lost `must-survive` property into a pass**,
 and `rejectIfStillLost: false` is not one either — it lowers `VG-CFG-021` by one
 rung, recording that the policy chose not to treat the failed rescue as its own
 separate refusal, and leaves `VG-CFG-020` where it is.
 
-A policy that wants the candidate workflow sets `failOn: critical`, under which
-the restored case (`high`) is exit 0 with the warning and the candidate both in
-the record, and the still-lost case is still exit 2. The caller's own artefact is
-always the one their command line asked for; the candidate is a separate file under
-`<evidence.out>/work/driver-fallback/`, in a directory named after the command line,
-and the finding says so.
+The finding is about the build the command line asks for, and a recompile does not
+change that one. The candidate is a separate file under
+`<evidence.out>/work/driver-fallback/`, in a directory named after the command line.
+stderr and the record name it, and nothing puts it in the place of the output. It
+shows that the source keeps the property at the fallback level. To ship it, compile
+that one file at that level, or write the wipe so that it stays, with
+`explicit_bzero` for example. Both are exit 0 (measured on 2026-12-29).
+
+Until 2026-12-29 the restored case was `high`. Under `failOn: critical` that was exit
+0 and an object without the property: with a 32-byte key and `-O2`, `make` linked the
+program and all 32 bytes were still on its stack afterwards.
 
 `fallback.profile` must appear in `flags.optLevels` when that list is
 non-empty. Recompiling at a level the policy has never been evaluated at is the

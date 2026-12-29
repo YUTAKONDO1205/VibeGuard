@@ -506,10 +506,11 @@ export function verifyDriverRecord(record, { root = null, recordRoot = null, fil
     findings.push(finding('VG-ART-096', 'high', 'The driver did not exit 0 for this invocation',
       `exitCode is ${record.exitCode} (${record.exitReason}), with ${said.length} finding(s) in the record.`, where));
   }
-  // `failOn: critical` lets the driver exit 0 on a build in which it saw a
-  // property gone. The policy may accept that. It is still not clean. A build
-  // that was refused shipped nothing to have lost anything; the driver's reading
-  // in checks.propertyObservation is of this command line, and stands either way.
+  // Until 2026-12-29 `failOn: critical` let the driver exit 0 on a build in which it
+  // saw a property gone, when its fallback had brought the property back in a second
+  // file. Such a record is not clean. A build that was refused shipped nothing to have
+  // lost anything; the driver's reading in checks.propertyObservation is of this
+  // command line, and stands either way.
   const shipped = at(record, '/build/shipping/attempted') !== false;
   const lost = [
     ...observation.lost,

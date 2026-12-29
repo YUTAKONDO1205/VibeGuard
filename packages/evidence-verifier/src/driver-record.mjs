@@ -24,13 +24,14 @@
 // reader who takes that 0 as "everything was checked" has been told something
 // the record does not say.
 //
-// The last line is there for the same reason. With `failOn: critical` the driver
-// exits 0 on a build in which it read a must-survive property as gone, because
-// that finding is `high`. The policy was free to accept it. This file is not free
-// to call it clean without a word. The record's other findings below its own
-// threshold do not change the answer, and are listed in the result. A property
-// that was requested and that nobody read is "not checked", and a record written
-// before the driver recorded its readings is in that position.
+// The last line is there for the same reason. With `failOn: critical` a driver from
+// before 2026-12-29 exits 0 on a build in which it read a must-survive property as
+// gone, when its fallback had brought the property back in a second file: that
+// finding was `high`. This file is not free to call it clean without a word. The
+// record's other findings below its own threshold do not change the answer, and are
+// listed in the result. A property that was requested and that nobody read is "not
+// checked", and a record written before the driver recorded its readings is in that
+// position.
 //
 // ── WHAT IT NEVER MEANS ─────────────────────────────────────────────────────
 //

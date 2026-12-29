@@ -396,10 +396,13 @@ test('a fallback that decided the property is the one that reports it', { skip }
       env: { VG_TEST_OBSERVER_PROPERTY: GUARD },
     });
     const record = recordOf(fx);
-    return [r.status, record.findings.filter((f) => f.id === 'VG-CFG-020').map((f) => f.severity), row(record, GUARD).state];
+    // Both steps raise it at `critical`. Only the fallback can say what a recompile came to.
+    const said = record.findings.filter((f) => f.id === 'VG-CFG-020')
+      .map((f) => [f.severity, /recompiling .+? at (-O\d) (restores|did not bring)/.exec(f.detail)?.slice(1).join(' ')]);
+    return [r.status, said, row(record, GUARD).state];
   };
-  assert.deepEqual(run('-O0'), [0, ['high'], 'LOST'], 'restored: the fallback\'s own severity stands');
-  assert.deepEqual(run('-O1'), [2, ['critical'], 'LOST'], 'still lost');
+  assert.deepEqual(run('-O0'), [2, [['critical', '-O0 restores']], 'LOST'], 'restored, and this build still does not have it');
+  assert.deepEqual(run('-O1'), [2, [['critical', '-O1 did not bring']], 'LOST'], 'still lost');
 });
 
 test('a lost wipe under an enabled fallback is one VG-CFG-020, whoever decides it', { skip }, (t) => {
