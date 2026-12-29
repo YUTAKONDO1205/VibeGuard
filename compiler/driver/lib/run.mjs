@@ -321,7 +321,11 @@ export async function run({
   const compilesNothing = noPipeline !== null && !idle && asksOfFlags
     && (pinVerification.reportedClang ?? defaultProbeVersion(compilerPath)) !== null;
   const flagResult = checkFlags(normalised, policy, env, {
-    noPipeline: compilesNothing ? noPipeline : null, idle, compiler: compilerPath, opens: (name) => existsSync(pathAt(cwd, name)),
+    noPipeline: compilesNothing ? noPipeline : null,
+    idle,
+    compiler: compilerPath,
+    // -cc1 and the linker open an `@file` of their own from where the compiler goes.
+    opens: (name) => existsSync(pathAt(plugin.workingDirectory?.dir ?? cwd, name)),
   });
   driverFindings.splice(flagsAt, 0, ...flagResult.findings);
 

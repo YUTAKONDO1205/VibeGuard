@@ -57,6 +57,10 @@ test('the reader of an option decides when it is read', () => {
   const { options } = line('-Xarch_host', '-DX', '-Xarch_device', '-DY', '-Xarch_arm64', '-DZ', '-Wp,-DW');
   assert.deepEqual(options.filter((o) => macroOf(o.text)).map((o) => [o.text, o.plain, o.elsewhere]),
     [['-DX', true, false], ['-DY', true, true], ['-DZ', true, true], ['-DW', false, false]]);
+  // -Xanalyzer carries nothing into a compile, and takes no word that another option carries.
+  const beside = line('-Xanalyzer', '-D', '-Wp,-DX', '-Xanalyzer', '@f');
+  assert.deepEqual(beside.options.map((o) => [o.text, o.elsewhere]), [['-DX', false], ['-D@f', true]]);
+  assert.deepEqual(beside.files, []);
 });
 
 test('the environment puts its options around the line, and a file of options is named', () => {

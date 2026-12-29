@@ -82,14 +82,15 @@ export function linkerBoundTokens(args) {
 
 /**
  * The same line as -cc1 gets it, for the flags that matter here: what `-Xclang`,
- * `-Xpreprocessor` and `-Wp,` carry is unwrapped, and every other token stays
- * where it is. Nothing is left out, so nothing can be hidden behind a value.
+ * `-Xpreprocessor`, `-Xanalyzer` and `-Wp,` carry is unwrapped, and every other token
+ * stays where it is. Nothing is left out, so nothing can be hidden behind a value.
+ * -cc1 gets what `-Xanalyzer` carries only under `--analyze`.
  */
 export function compilerBoundTokens(args) {
   const out = [];
   let via = '';
   for (const t of args) {
-    if (t === '-Xclang' || t === '-Xpreprocessor') { via = `${t} `; continue; }
+    if (t === '-Xclang' || t === '-Xpreprocessor' || t === '-Xanalyzer') { via = `${t} `; continue; }
     const joined = /^-Xclang=(.*)$/s.exec(t);
     if (joined) out.push({ text: joined[1], via: '-Xclang=' });
     else if (t.startsWith('-Wp,')) for (const part of t.slice(4).split(',')) out.push({ text: part, via: '-Wp,' });

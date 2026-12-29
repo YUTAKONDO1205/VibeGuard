@@ -116,7 +116,9 @@ const takesValue = (tok) => SEPARATE_VALUE_FLAGS.has(tok) || JOINED_OR_SEPARATE.
 
 // Hands its value to another tool or to another compile than the one for this
 // target. `-Xarch_host` hands it to this one, in its place (measured).
-const ELSEWHERE = /^-X(?:arch_(?!host$)|openmp-target|offload-linker|cuda-|assembler$|analyzer$)/;
+const ELSEWHERE = /^-X(?:arch_(?!host$)|openmp-target|offload-linker|cuda-|assembler$)/;
+// What this carries is read under `--analyze` alone, which makes no code.
+const TO_THE_ANALYZER = '-Xanalyzer ';
 
 /** One option in the spelling used here. An option of its own spelling comes back as it is. */
 export function canonicalOption(tok, value) {
@@ -147,7 +149,7 @@ function optionsIn(items) {
     if (item.text === '--' && item.via === '') { ended = true; continue; }
     if (!/^-./s.test(item.text) || (ended && !item.fromEnv)) continue;
     const before = items[i - 1];
-    const elsewhere = before !== undefined && ELSEWHERE.test(before.text);
+    const elsewhere = item.via === TO_THE_ANALYZER || (before !== undefined && ELSEWHERE.test(before.text));
     if (ELSEWHERE.test(item.text)) continue;
     const next = takesValue(item.text) ? items[i + 1] : undefined;
     if (next !== undefined) i += 1;
@@ -167,7 +169,7 @@ function optionsIn(items) {
 // first the plain options, then what -Wp, and -Xpreprocessor carry, then what
 // -Xclang does, wherever each stands on the line. Measured with -D and -U on
 // clang 15 to 20 and gcc 10 to 14: `-Wp,-UX -DX` leaves X undefined.
-const reader = ({ via }) => (via === '' ? 0 : via.startsWith('-Xclang') ? 2 : 1);
+const reader = ({ via }) => (via === '' ? 0 : via === TO_THE_ANALYZER ? 3 : via.startsWith('-Xclang') ? 2 : 1);
 
 // ── the linker's options ────────────────────────────────────────────────────
 
@@ -266,9 +268,9 @@ export function readLine(normalised, env = {}) {
   const parts = [[override.prepend, true], [normalised.argv ?? [], false], [override.append, true]];
   const items = parts.flatMap(([args, fromEnv]) => compilerBoundTokens(args).map((t) => ({ ...t, fromEnv })));
   const forLinker = parts.flatMap(([args]) => linkerTokens(args));
-  const options = [0, 1, 2].flatMap((r) => optionsIn(items.filter((t) => reader(t) === r)));
+  const options = [0, 1, 2, 3].flatMap((r) => optionsIn(items.filter((t) => reader(t) === r)));
   // One that stands on the line itself has been expanded, or is VG-CFG-006.
-  const handedOn = (tokens) => tokens.filter((t) => t.via !== '' && /^@./.test(t.text)).map((t) => t.text);
+  const handedOn = (tokens) => tokens.filter((t) => t.via !== '' && t.via !== TO_THE_ANALYZER && /^@./.test(t.text)).map((t) => t.text);
   const inValues = (wanted) => options.filter((o) => o.plain && !o.elsewhere && wanted(o.text)).map((o) => fileInValue(o.text)).filter((f) => f !== null);
   return {
     options,

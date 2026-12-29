@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
   copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
@@ -258,6 +258,50 @@ test('a link that only a config file moves is asked about as well', { skip: skip
   const approved = await s.driver('other', line);
   assert.deepEqual([approved.status, approved.ran, approved.built], [3, 'other', true], approved.stderr);
   assert.match(approved.stderr, /the compiler reports other steps than the command line shows/);
+});
+
+test('a plugin for the analyzer is approved by its bytes as well', { skip }, async (t) => {
+  const s = twoPlugins(t, 'wd-analyzer');
+  const load = (p) => ['--analyze', '-Xanalyzer', '-load', '-Xanalyzer', p, join(s.dir, 'a.c'), '-o', 'OUT'];
+  await loadsFrom(s, 'start')('-Xanalyzer', load('./plug/libMarker.so'));
+  await loadsFrom(s, 'other')('-Xanalyzer, moved', ['-working-directory=other', ...load('./plug/libMarker.so')]);
+  // Each carrier comes to -cc1 on its own, so the word behind -load is not the next one here.
+  const mixed = ['--analyze', '-Xanalyzer', '-load', '-Xclang', './plug/libMarker.so', '-Xanalyzer', './other/plug/libMarker.so', 'a.c', '-o', 'OUT'];
+  assert.equal((await s.clang(mixed)).ran, 'other');
+  const r = await s.driver('start', mixed);
+  assert.deepEqual([r.status, r.ran], [2, null], r.stderr);
+});
+
+test('a file of options is looked for where the compiler goes', { skip }, (t) => {
+  const fx = makeFixture('wd-options');
+  t.after(fx.cleanup);
+  const dir = realpathSync(fx.src);
+  mkdirSync(join(dir, 'other'));
+  writeFileSync(join(dir, 'a.c'), '#ifdef NDEBUG\nint n;\n#endif\nint main(void) { return 0; }\n');
+  writeFileSync(join(dir, 'p.json'), JSON.stringify({
+    policyVersion: 'policy-v0', failOn: 'high', evidence: { out: '../evidence' }, flags: { forbidden: ['-DNDEBUG', '-Wl,-z,execstack'] },
+  }));
+  const holds = { '-Wp,@o.rsp': '-DNDEBUG\n', '-Wl,@l.rsp': '-z\nexecstack\n' };
+  const inOutput = { '-Wp,@o.rsp': ['nm', []], '-Wl,@l.rsp': ['readelf', ['-lW']] };
+  for (const [flag, text] of Object.entries(holds)) {
+    for (const [at, moves, status] of [['other', true, 3], ['.', false, 3], ['.', true, 0], ['other', false, 0]]) {
+      const file = join(dir, at, flag.slice(5));
+      writeFileSync(file, text);
+      const argv = [...(moves ? [`-working-directory=${join(dir, 'other')}`] : []), flag, join(dir, 'a.c'), '-o', join(dir, 'app')];
+      const said = `${flag}, the file in ${at}, ${moves ? 'moved' : 'not moved'}`;
+      // Plain clang first: with the file it is told of, or it fails for want of it.
+      const plain = runClang(argv, { cwd: dir });
+      assert.equal(plain.status === 0, status === 3, `${said}: ${plain.stderr}`);
+      if (status === 3) {
+        const [tool, args] = inOutput[flag];
+        assert.match(execFileSync(tool, [...args, join(dir, 'app')], { encoding: 'utf8' }), /\bn$|RWE/m, said);
+      }
+      const r = runDriver(['--policy=p.json', ...argv], { cwd: dir });
+      assert.equal(r.status, status === 3 ? 3 : 1, `${said}: ${r.stderr}`);
+      assert.equal(/is a file of options that is handed on unopened/.test(r.stderr), status === 3, `${said}: ${r.stderr}`);
+      rmSync(file);
+    }
+  }
 });
 
 test('a plugin is approved where the driver started when the compiler does not move', { skip }, async (t) => {
