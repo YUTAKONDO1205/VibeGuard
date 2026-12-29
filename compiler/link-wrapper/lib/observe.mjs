@@ -193,10 +193,13 @@ export function buildObservation({
   let entry = { address: null, symbol: null, input: null, resolved: 'NOT_OBSERVED' };
   if (artifact?.elf) {
     const at = inputDefiningAddress(map, artifact.elf.entry);
+    // An entry address of zero is how ELF says that there is none, as in nearly every
+    // shared library. Without a map that was read it says nothing.
+    const none = artifact.elf.entry === 0 && map.sections.length > 0;
     entry = at
       ? { address: artifact.elf.entry, symbol: at.symbol, input: refOf(at.input), resolved: 'PRESENT' }
-      : { address: artifact.elf.entry, symbol: null, input: null, resolved: 'ABSENT' };
-    if (!at) {
+      : { address: artifact.elf.entry, symbol: null, input: null, resolved: none ? 'NONE' : 'ABSENT' };
+    if (!at && !none) {
       problems.push({ what: 'entry-point', why: `no symbol in the map sits at the entry address 0x${artifact.elf.entry.toString(16)}` });
     }
   }

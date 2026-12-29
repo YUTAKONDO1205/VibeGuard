@@ -106,6 +106,25 @@ test('an artefact that was never read leaves the entry point NOT_OBSERVED, never
   assert.ok(v.incomplete.some((i) => i.what === 'entry-point'));
 });
 
+test('an entry address of zero is no entry point when a map was read, and says nothing when none was', () => {
+  const at = 24; // e_entry, in the header of a 64-bit file
+  const header = Buffer.from(elfHeader('neg.elfhdr.hex'));
+  assert.equal(header.readBigUInt64LE(at), 0x1670n);
+  header.writeBigUInt64LE(0n, at);
+  const built = (mapText) => buildObservation({
+    linkRoot: LINK_ROOT, argv: NEG_ARGV, mapText, mapProvenance: WRAPPER_PROVENANCE, traceText: fixture('neg.trace'),
+    artifactPath: `${LINK_ROOT}/neg.bin`, artifactBytes: header,
+  });
+  const o = built(fixture('neg.map.txt'));
+  assert.deepEqual(o.entry, { address: 0, symbol: null, input: null, resolved: 'NONE' });
+  assert.equal(judge(o, approvingPolicy()).exitCode, EXIT_OK);
+  const unread = built('');
+  assert.equal(unread.entry.resolved, 'ABSENT');
+  assert.match(judge(unread, approvingPolicy()).incomplete.find((i) => i.what === 'entry-point').why, /Only the map that LLD writes/);
+  header.writeBigUInt64LE(0x9999n, at);
+  assert.match(judge(built(fixture('neg.map.txt')), approvingPolicy()).incomplete.find((i) => i.what === 'entry-point').why, /was ABSENT: no symbol/);
+});
+
 // ── the other policy fields ──────────────────────────────────────────────────
 
 test('a linker script is caught, and forbidLinkerScripts defaults to true when absent', () => {

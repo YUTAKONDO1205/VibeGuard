@@ -19,7 +19,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readd
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXIT_OK, EXIT_FINDINGS, EXIT_INTEGRITY } from '../lib/exit.mjs';
+import { EXIT_OK, EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_INTEGRITY } from '../lib/exit.mjs';
 import { CLI } from './helpers.mjs';
 
 const ALLOW_SKIP_VAR = 'VG_LINK_ALLOW_SKIP';
@@ -114,8 +114,16 @@ function prepare() {
   return LAB;
 }
 
-function link(args, extraEnv = {}) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd: LAB, encoding: 'utf8', env: { ...process.env, ...extraEnv } });
+function link(args, extraEnv = {}, cwd = LAB) {
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: { ...process.env, ...extraEnv } });
+}
+
+/** A directory in the lab with the sources in it. */
+function mkdirAt(name) {
+  const dir = join(LAB, name);
+  mkdirSync(dir, { recursive: true });
+  for (const [file, text] of Object.entries(SOURCES)) writeFileSync(join(dir, file), text, 'utf8');
+  return dir;
 }
 
 function ldFlag() {
@@ -183,6 +191,25 @@ test('live POSITIVE: an unapproved object linked in is detected', (t) => {
     // .init_array attribution needs a map, and only lld writes one here.
     assert.match(r.stdout, /VG-LINK-009/);
   }
+});
+
+test('live: a shared library has no entry point to ask about, and what goes into it is still judged', (t) => {
+  if (needToolchain(t, 'a shared library has no entry point to ask about')) return;
+  prepare();
+  for (const c of ['main', 'helper', 'rogue']) {
+    const r = spawnSync(CC, ['-c', '-O2', '-fPIC', `${c}.c`, '-o', `${c}.o`], { cwd: mkdirAt('pic'), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+  }
+  const shared = (...objects) => link(['link', '--policy', '../policy.json', '--root', '.', '--record', 'so.json', '--',
+    CC, ...ldFlag(), '-shared', ...objects, '-o', 'lib.so'], {}, join(LAB, 'pic'));
+  const r = shared('main.o', 'helper.o');
+  // Only lld writes a map that is read here. Without one the answer stays open.
+  assert.equal(r.status, usesLld ? EXIT_OK : EXIT_INCOMPLETE, `${r.stdout}\n${r.stderr}`);
+  const { entry } = JSON.parse(readFileSync(join(LAB, 'pic', 'so.json'), 'utf8')).observation;
+  assert.deepEqual([entry.address, entry.resolved], [0, usesLld ? 'NONE' : 'ABSENT']);
+  const bad = shared('main.o', 'helper.o', 'rogue.o');
+  assert.equal(bad.status, EXIT_FINDINGS, `${bad.stdout}\n${bad.stderr}`);
+  assert.match(bad.stdout, /VG-LINK-001/);
 });
 
 test('live: a post-link modification of the artefact is detected', (t) => {

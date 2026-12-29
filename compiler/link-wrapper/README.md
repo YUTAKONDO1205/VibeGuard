@@ -17,6 +17,10 @@ vg-link.mjs link  --policy <policy.json> [--root <dir>] [--record <out.json>]
 vg-link.mjs recheck <record.json | directory> --root <dir> [--allow-empty]
 ```
 
+Link with LLD (`-fuse-ld=lld`). It is the only linker whose map is read here. A link by
+GNU ld or gold that has no finding is exit 3, because which input defines the entry
+point is not known.
+
 ## The one design decision everything else follows from
 
 **The map is produced by the wrapper.** There is no flag that accepts a map
@@ -93,7 +97,7 @@ asserts the distinction directly.
 | `VG-LINK-007` | critical | the map was not produced by this wrapper |
 | `VG-LINK-008` | high | the map and the input trace describe different links |
 | `VG-LINK-009` | high | `.init_array` carries a contribution from an unauthorised input |
-| `VG-LINK-010` | high | the entry point is defined by an unauthorised input |
+| `VG-LINK-010` | high | the entry point is defined by an unauthorised input. A file whose entry address is 0 has none, as nearly every shared library |
 | `VG-LINK-011` | high | the link command line could not be fully observed |
 | `VG-LINK-012` | high | a symbol `policy.link.symbolProviders` names is defined by an input that is not its approved provider |
 | `VG-LINK-013` | critical | a generated object linked in does not have the digest its generation record gives |
@@ -406,11 +410,11 @@ there is none, because a skipped live test and a passing one are the same green
 tick in a summary:
 
 ```sh
-node --test compiler/link-wrapper/test/live-link.test.mjs           # 7 cases
+node --test compiler/link-wrapper/test/live-link.test.mjs           # 8 cases
 VG_LINK_ALLOW_SKIP=1 node --test compiler/link-wrapper/test/live-link.test.mjs
 ```
 
-With the variable set, the six toolchain cases skip and are listed by name in
+With the variable set, the seven toolchain cases skip and are listed by name in
 the output. `VG_LINK_SCRATCH=<dir>` moves the live build off the system
 temporary directory.
 

@@ -290,8 +290,10 @@ export function verdict({ observation, policyResult, options = {} }) {
         where: { kind: 'artifact', path: entry.input },
       }));
     }
-  } else {
-    incomplete.push({ what: 'entry-point', why: `the entry point was ${entry.resolved}: no symbol in the map sits at the artefact's entry address` });
+  } else if (entry.resolved !== 'NONE') {
+    incomplete.push({ what: 'entry-point', why: observation.sections?.length === 0
+      ? 'the entry point is not known: nothing was read from the map of this link. Only the map that LLD writes is read here (-fuse-ld=lld)'
+      : `the entry point was ${entry.resolved}: no symbol in the map sits at the artefact's entry address` });
   }
 
   // ---- 9. origins: where a definition, or a file's bytes, came from -----------
